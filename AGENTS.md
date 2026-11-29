@@ -24,9 +24,24 @@ master    0.17.0, the last stable
 
 Test builds and the final release are tagged from the release branch.
 
+## Before a release
+
+Run the leak smoke test against the release candidate, from an elevated PowerShell. It stops any
+running Nitrous first, so run it when the tray is not needed:
+
+```powershell
+pwsh -NoProfile -File tools/leak-test.ps1 -Exe bin\0.20.0\Nitrous-0.20.0.exe
+```
+
+About four minutes: it samples the tray at idle, fires a burst of short-lived processes at the WMI
+event path, then opens the dashboard and samples that. Exit code 0 is a pass. Add `-SoakMinutes 10`
+when the release changed background polling, event subscriptions or timers - a four-minute window
+cannot see a slow leak. Treat a failure as a blocker: the last tray leak grew from 20 MB to 500 MB
+in an hour while every shorter sample looked healthy.
+
 ## Build and publish
 
-Test builds go to `bin\<release>\Nitrous-<version>.exe` — the folder is the release line, the file name is
+Test builds go to `bin\<release>\Nitrous-<version>.exe` - the folder is the release line, the file name is
 the full version including any test suffix, so a tester build is never mistaken for the release:
 
 ```
