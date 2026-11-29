@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0-test.8 - 2026-11-29
+
+### Sound
+
+- The preset names now match DTS:X Ultra and NitroSense: Automatic, Music, Voice, Movies, Strategy,
+  RPG, Shooter, Custom Audio, Off. The game modes are DTS's Strategy/RPG/Shooter presets, not
+  "Game 1/2/3", so the list reads the same as the app's Content Mode grid.
+
 ## 0.20.0-test.7 - 2026-11-29
 
 ### Diagnostics
