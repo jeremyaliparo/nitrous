@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0-test.7 - 2026-11-29
+
+### Diagnostics
+
+- The audio section records the DSP path (`AMD`/`APO`/...), whether a CAPX APO is installed, whether
+  the endpoint's APO is switched on, and the AMD DSP version - the fields that separate "the
+  controller accepted the mode" from "the audio path is processing it".
+- The redactor no longer rewrites a normal `System32\DTS\PC\APO4x` path as `<domain>\<user>` when a
+  tester's account name happens to match a path segment.
+
 ## 0.20.0-test.6 - 2026-11-29
 
 ### Diagnostics
