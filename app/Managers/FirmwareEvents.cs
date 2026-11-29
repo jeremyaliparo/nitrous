@@ -93,10 +93,18 @@ internal static class FirmwareEvents
 
     private static void OnEventArrived(object sender, EventArrivedEventArgs e)
     {
-        if (!IsModeKey(e.NewEvent["EventDetail"] as byte[])) return;
+        try
+        {
+            if (!IsModeKey(e.NewEvent["EventDetail"] as byte[])) return;
 
-        Logger.Info("Firmware event: mode key pressed.");
-        ModeKeyPressed?.Invoke();
+            Logger.Info("Firmware event: mode key pressed.");
+            ModeKeyPressed?.Invoke();
+        }
+        finally
+        {
+            // Release the event's COM object now instead of leaving it to the finalizer.
+            try { e.NewEvent?.Dispose(); } catch { }
+        }
     }
 
     /// <summary>Kind 7 with value 4 or 5 is the Mode key; anything else is another event.</summary>

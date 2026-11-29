@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Management;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,7 @@ internal sealed class ProcessEventWatcher : IDisposable
 
     private ManagementEventWatcher? _startWatcher;
     private ManagementEventWatcher? _stopWatcher;
+    private string[] _executables = [];
     private bool _stopping;
     private int _restarting;
 
@@ -37,11 +39,20 @@ internal sealed class ProcessEventWatcher : IDisposable
 
     public bool IsRunning { get; private set; }
 
-    public bool Start()
+    /// <summary>
+    /// Watches only the named executables (file names with extension). The filter matters: with no
+    /// filter WMI marshals every process start/stop on the system into this process, and each one
+    /// carries native memory that is only released at the next collection - which made an idle tray
+    /// grow by tens of MB per minute. An empty list is not watched at all.
+    /// </summary>
+    public bool Start(IReadOnlyCollection<string> executables)
     {
         lock (_gate)
         {
             if (IsRunning) return true;
+            if (executables.Count == 0) return false;
+
+            _executables = [.. executables];
 
             try
             {
@@ -51,7 +62,8 @@ internal sealed class ProcessEventWatcher : IDisposable
                 _stopWatcher.Start();
                 SnapshotLocked();
                 IsRunning = true;
-                Logger.Info($"App profiles: process events active ({_counts.Count} processes tracked).");
+                Logger.Info($"App profiles: process events active for {_executables.Length} app(s) " +
+                            $"({_counts.Count} processes tracked).");
                 return true;
             }
             catch (Exception ex)
@@ -98,41 +110,69 @@ internal sealed class ProcessEventWatcher : IDisposable
     {
         var watcher = new ManagementEventWatcher(
             new ManagementScope(@"\\.\root\cimv2"),
-            new WqlEventQuery($"SELECT * FROM {eventClass}"));
+            new WqlEventQuery(Query(eventClass)));
         watcher.EventArrived += handler;
         watcher.Stopped += OnWatcherStopped;
         return watcher;
     }
 
+    /// <summary>
+    /// WQL for the watched executables. WMI filters intrinsic trace events itself, so the process
+    /// only receives the app starts and stops it cares about.
+    /// </summary>
+    private string Query(string eventClass)
+    {
+        if (_executables.Length == 0) return $"SELECT * FROM {eventClass}";
+
+        var predicate = string.Join(" OR ",
+            _executables.Select(name => $"ProcessName = '{name.Replace("'", "''")}'"));
+        return $"SELECT * FROM {eventClass} WHERE {predicate}";
+    }
+
     private void OnProcessStarted(object sender, EventArrivedEventArgs e)
     {
-        var name = Normalize(e.NewEvent["ProcessName"]);
-        if (name.Length == 0) return;
-
-        lock (_gate)
+        try
         {
-            _counts.TryGetValue(name, out var count);
-            _counts[name] = count + 1;
-        }
+            var name = Normalize(e.NewEvent["ProcessName"]);
+            if (name.Length == 0) return;
 
-        RaiseChanged(name, started: true);
+            lock (_gate)
+            {
+                _counts.TryGetValue(name, out var count);
+                _counts[name] = count + 1;
+            }
+
+            RaiseChanged(name, started: true);
+        }
+        finally
+        {
+            // Release the event's COM object now instead of leaving it to the finalizer.
+            try { e.NewEvent?.Dispose(); } catch { }
+        }
     }
 
     private void OnProcessStopped(object sender, EventArrivedEventArgs e)
     {
-        var name = Normalize(e.NewEvent["ProcessName"]);
-        if (name.Length == 0) return;
-
-        lock (_gate)
+        try
         {
-            if (_counts.TryGetValue(name, out var count))
-            {
-                if (count <= 1) _counts.Remove(name);
-                else _counts[name] = count - 1;
-            }
-        }
+            var name = Normalize(e.NewEvent["ProcessName"]);
+            if (name.Length == 0) return;
 
-        RaiseChanged(name, started: false);
+            lock (_gate)
+            {
+                if (_counts.TryGetValue(name, out var count))
+                {
+                    if (count <= 1) _counts.Remove(name);
+                    else _counts[name] = count - 1;
+                }
+            }
+
+            RaiseChanged(name, started: false);
+        }
+        finally
+        {
+            try { e.NewEvent?.Dispose(); } catch { }
+        }
     }
 
     private void OnWatcherStopped(object? sender, StoppedEventArgs e)
@@ -152,7 +192,7 @@ internal sealed class ProcessEventWatcher : IDisposable
                 IsRunning = false;
             }
 
-            if (Start())
+            if (Start(_executables))
                 RaiseResynced();
         }, TaskScheduler.Default);
     }

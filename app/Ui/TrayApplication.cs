@@ -87,6 +87,8 @@ public class TrayApplication : ApplicationContext
     private readonly SemaphoreSlim _appProfileGate = new(1, 1);
     private ProcessEventWatcher? _processWatcher;
     private HashSet<string> _appWatchNames = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _appWatchExecutables = new(StringComparer.OrdinalIgnoreCase);
+    private bool _appProfilePollingStarted;
 
     private volatile bool _shuttingDown;
     private int _cleanupStarted;
@@ -1063,18 +1065,6 @@ public class TrayApplication : ApplicationContext
     {
         ReloadAppWatchNames();
 
-        _processWatcher = new ProcessEventWatcher();
-        _processWatcher.ProcessChanged += OnProcessChanged;
-        _processWatcher.Resynced += OnProcessResynced;
-
-        if (!_processWatcher.Start())
-        {
-            Logger.Warn("App profiles: process events unavailable; using the polling fallback.");
-            _processWatcher.Dispose();
-            _processWatcher = null;
-            StartAppProfilePollingFallback();
-        }
-
         _ = EvaluateAppProfilesAsync("startup");
 
         Task.Run(() =>
@@ -1126,13 +1116,61 @@ public class TrayApplication : ApplicationContext
     private void ReloadAppWatchNames()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var rule in AppProfileStore.Load())
         {
-            if (rule.Enabled)
-                names.Add(rule.MatchName);
+            if (!rule.Enabled) continue;
+            names.Add(rule.MatchName);
+            executables.Add(rule.Executable);
         }
 
         _appWatchNames = names;
+
+        var changed = !_appWatchExecutables.SetEquals(executables);
+        _appWatchExecutables = executables;
+
+        // With no rules there is nothing to watch. Leaving the WMI subscription up makes every
+        // process start/stop on the system land in the tray, and each event carries native memory
+        // that made an idle tray grow by tens of MB per minute.
+        if (executables.Count == 0)
+        {
+            _processWatcher?.Dispose();
+            _processWatcher = null;
+            return;
+        }
+
+        if (_processWatcher is null)
+        {
+            StartProcessWatcher();
+        }
+        else if (changed)
+        {
+            // The watched names are part of the WQL query, so a change means resubscribing.
+            _processWatcher.Dispose();
+            _processWatcher = null;
+            StartProcessWatcher();
+        }
+    }
+
+    private void StartProcessWatcher()
+    {
+        _processWatcher = new ProcessEventWatcher();
+        _processWatcher.ProcessChanged += OnProcessChanged;
+        _processWatcher.Resynced += OnProcessResynced;
+
+        if (!_processWatcher.Start(_appWatchExecutables))
+        {
+            Logger.Warn("App profiles: process events unavailable; using the polling fallback.");
+            _processWatcher.Dispose();
+            _processWatcher = null;
+
+            if (!_appProfilePollingStarted)
+            {
+                _appProfilePollingStarted = true;
+                StartAppProfilePollingFallback();
+            }
+        }
     }
 
     private void OnProcessChanged(string name, bool started)
