@@ -1069,6 +1069,7 @@ public partial class NitrousDashboard : Window
             TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
             TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
             TogCardFans.IsChecked = SettingsManager.Get("ShowFansCard", 1) == 1;
+            TogCardSound.IsChecked = SettingsManager.Get("ShowSoundCard", 1) == 1;
 
             OsdPositionBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(UiPreferences.OsdPositions, UiPreferences.OsdPosition));
@@ -1152,6 +1153,7 @@ public partial class NitrousDashboard : Window
             TogCardDisplay.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         FanSection.Visibility =
             TogCardFans.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSoundSectionVisibility();
     }
 
     private void CompactNav_Toggled(object sender, RoutedEventArgs e)
@@ -1182,6 +1184,7 @@ public partial class NitrousDashboard : Window
         SettingsManager.Save("ShowPowerCard", TogCardPower.IsChecked == true ? 1 : 0);
         SettingsManager.Save("ShowDisplayCard", TogCardDisplay.IsChecked == true ? 1 : 0);
         SettingsManager.Save("ShowFansCard", TogCardFans.IsChecked == true ? 1 : 0);
+        SettingsManager.Save("ShowSoundCard", TogCardSound.IsChecked == true ? 1 : 0);
         ApplyDashCardVisibility();
     }
 
@@ -5195,10 +5198,12 @@ public partial class NitrousDashboard : Window
 
     private void UpdateSoundSectionVisibility()
     {
-        SoundSection.Visibility = TrueHarmonyCard.Visibility == Visibility.Visible ||
-                                  MicCard.Visibility == Visibility.Visible
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        // The Theme page can hide the whole section; the cards keep working when it is hidden.
+        var shown = TogCardSound.IsChecked != false &&
+                    (TrueHarmonyCard.Visibility == Visibility.Visible ||
+                     MicCard.Visibility == Visibility.Visible);
+
+        SoundSection.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void MicRowLevel_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

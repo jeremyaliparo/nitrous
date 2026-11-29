@@ -1835,6 +1835,14 @@
 											<TextBlock Text="Fans" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
 											<CheckBox Grid.Column="1" x:Name="TogCardFans" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center" Checked="DashCardOption_Toggled" Unchecked="DashCardOption_Toggled"/>
 										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Sound" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="TrueHarmony and the microphone card."/>
+											<CheckBox Grid.Column="1" x:Name="TogCardSound" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center" Checked="DashCardOption_Toggled" Unchecked="DashCardOption_Toggled"/>
+										</Grid>
 									</StackPanel>
 								</Border>
 
@@ -2505,5 +2513,8 @@
 		</Grid>
 	</Border>
 </Window>
+
+
+
 
 

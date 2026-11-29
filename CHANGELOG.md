@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.7 - 2026-11-29
+
+### Dashboard
+
+- **A "Sound" toggle under Theme -> Dashboard cards.** It hides the whole SOUND section (TrueHarmony
+  and the microphone card) for people who never touch either; both keep working while hidden, and
+  the dash simply drops the section from the page.
+
 ## 0.21.0-test.6 - 2026-11-29
 
 ### Microphone
