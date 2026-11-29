@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0-test.11 - 2026-11-29
+
+### Sound
+
+- **Target the endpoint Windows is actually playing on.** A machine can expose several audio
+  endpoints with the same name (two Realtek "Speakers"); Nitrous now prefers the one whose GUID
+  matches the current default output instead of the first usable one it finds. The diagnostics also
+  record the default endpoint's GUID beside the DTS endpoint's, so a mismatch is visible.
+
 ## 0.20.0-test.10 - 2026-11-29
 
 ### Sound
