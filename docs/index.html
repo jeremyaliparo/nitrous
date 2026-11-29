@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nitrous — Pure hardware control for Acer Nitro laptops</title>
-  <meta name="description" content="Nitrous is a portable, open-source NitroSense alternative for Acer Nitro laptops. Fan curves, firmware power modes, GPU clocks, refresh rate, RGB and diagnostics — with no background services and no telemetry.">
+  <meta name="description" content="Nitrous is a portable, open-source NitroSense alternative for Acer Nitro laptops. Fan curves, firmware power modes, GPU clocks, Acer TrueHarmony, refresh rate, RGB and diagnostics — with no background services and no telemetry.">
   <meta name="author" content="Jeremy Aliparo">
   <meta name="theme-color" content="#06060a">
   <meta name="color-scheme" content="dark">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nitrous">
   <meta property="og:title" content="Nitrous — Pure hardware control for Acer Nitro laptops">
-  <meta property="og:description" content="One portable executable. Firmware power modes, fan curves, GPU clocks, refresh rate and RGB — backed up before every write.">
+  <meta property="og:description" content="One portable executable. Firmware power modes, fan curves, GPU clocks, Acer TrueHarmony, refresh rate and RGB — backed up before every write.">
   <meta property="og:url" content="https://jeremyaliparo.github.io/nitrous/">
   <meta property="og:image" content="https://jeremyaliparo.github.io/nitrous/assets/og.jpg">
   <meta property="og:image:alt" content="The Nitrous logo and wordmark with the tagline 'Pure hardware control for Acer Nitro laptops', beside a violet and cyan light ribbon on black.">
@@ -21,7 +21,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Nitrous — Pure hardware control for Acer Nitro laptops">
-  <meta name="twitter:description" content="One portable executable. Firmware power modes, fan curves, GPU clocks, refresh rate and RGB — backed up before every write.">
+  <meta name="twitter:description" content="One portable executable. Firmware power modes, fan curves, GPU clocks, Acer TrueHarmony, refresh rate and RGB — backed up before every write.">
   <meta name="twitter:image" content="https://jeremyaliparo.github.io/nitrous/assets/og.jpg">
 
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -77,12 +77,12 @@
           "@type": "SoftwareApplication",
           "@id": "https://jeremyaliparo.github.io/nitrous/#app",
           "name": "Nitrous",
-          "description": "Portable, open-source hardware control for Acer Nitro laptops: fan curves, firmware power modes, GPU clock offsets, refresh rate, keyboard and lid lighting, and diagnostics.",
+          "description": "Portable, open-source hardware control for Acer Nitro laptops: fan curves, firmware power modes, GPU clock offsets, Acer TrueHarmony, refresh rate, keyboard and lid lighting, and diagnostics.",
           "url": "https://jeremyaliparo.github.io/nitrous/",
           "downloadUrl": "https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Windows 10, Windows 11",
-          "softwareVersion": "0.19.0",
+          "softwareVersion": "0.20.0",
           "license": "https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE",
           "softwareHelp": "https://github.com/jeremyaliparo/nitrous#readme",
           "releaseNotes": "https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md",
@@ -220,7 +220,7 @@
       <a class="brand" href="#top">
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 8h12l24 34V8h12v48H44L20 22v34H8z" fill="url(#nitroGrad)"/></svg>
         <span class="brand-name">Nitrous</span>
-        <span class="brand-tag">v<span data-gh-version>0.19.0</span></span>
+        <span class="brand-tag">v<span data-gh-version>0.20.0</span></span>
       </a>
 
       <nav class="nav" id="primary-nav" aria-label="Primary">
@@ -281,7 +281,7 @@
           <div class="hero-cta reveal delay-3">
             <a class="btn btn-primary btn-lg" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
               <svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>
-              Download Nitrous <span class="btn-version" data-gh-version>0.19.0</span>
+              Download Nitrous <span class="btn-version" data-gh-version>0.20.0</span>
             </a>
             <a class="btn btn-ghost btn-lg" href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener">
               <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
@@ -477,10 +477,13 @@
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-display"/></svg></span>
               <span class="feature-kicker">Display</span>
             </div>
-            <h3>Refresh rate that follows power.</h3>
+            <h3>Refresh rate per monitor.</h3>
             <p>
-              Switch to any rate your panel advertises. Auto uses your chosen rate on AC and
-              60 Hz on battery. LCD overdrive appears only where the display reports support.
+              Every attached display keeps its own rate, with a Monitor selector when there is more
+              than one. Auto uses your chosen rate on AC and 60 Hz on battery. The list is what the
+              monitor declares in its EDID plus the rate it is running, so it matches Windows
+              Settings, and the cards are named from the monitor itself. LCD overdrive appears only
+              where the display reports support.
             </p>
             <div class="feature-viz viz-hz" aria-hidden="true">
               <b>144</b><span>Hz</span>
@@ -653,7 +656,7 @@
                 <figcaption>Setup · App Profiles</figcaption>
               </figure>
             </div>
-            <p class="shot-hint"><span class="pulse-dot" aria-hidden="true"></span>Live app · v<span data-gh-version>0.19.0</span></p>
+            <p class="shot-hint"><span class="pulse-dot" aria-hidden="true"></span>Live app · v<span data-gh-version>0.20.0</span></p>
           </div>
         </div>
       </div>
@@ -849,8 +852,8 @@
               <span class="eyebrow">Latest release</span>
               <span class="release-badge">Stable</span>
             </div>
-            <p class="release-version">v<span data-gh-version>0.19.0</span></p>
-            <p class="release-date">Released <span data-gh-date>Nov 28, 2026</span></p>
+            <p class="release-version">v<span data-gh-version>0.20.0</span></p>
+            <p class="release-date">Released <span data-gh-date>Nov 29, 2026</span></p>
 
             <dl class="release-rows">
               <div><dt>Platform</dt><dd>Windows 10 / 11 x64</dd></div>
@@ -995,7 +998,7 @@
               <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
             </a>
           </div>
-          <p class="cta-foot">v<span data-gh-version>0.19.0</span> · MIT · Windows 10/11 x64 · .NET 10 Desktop Runtime</p>
+          <p class="cta-foot">v<span data-gh-version>0.20.0</span> · MIT · Windows 10/11 x64 · .NET 10 Desktop Runtime</p>
         </div>
       </div>
     </section>
@@ -1020,7 +1023,7 @@
           </div>
           <p class="footer-status">
             <span class="pulse-dot" aria-hidden="true"></span>
-            Actively maintained · v<span data-gh-version>0.19.0</span> · <span data-gh-date>Nov 28, 2026</span>
+            Actively maintained · v<span data-gh-version>0.20.0</span> · <span data-gh-date>Nov 29, 2026</span>
           </p>
         </div>
 
@@ -1062,5 +1065,8 @@
   <script src="js/main.js" defer></script>
 </body>
 </html>
+
+
+
 
 

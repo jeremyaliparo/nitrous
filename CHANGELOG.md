@@ -3,6 +3,52 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0 - 2026-11-29
+
+### Sound
+
+**0.20.0 adds Acer TrueHarmony and per-monitor refresh control.**
+
+- **TrueHarmony, on the output that is actually in use.** The DTS APO4 preset is a control on the
+  dashboard: Off, Music, Voice, Movies, Strategy, RPG, Shooter, Custom Audio and Automatic. It
+  drives the DTS controller's own COM interface, keeps the output suffix (built-in speakers,
+  headphones, external) so a preset never moves between outputs, and reads the mode back, so a
+  preset DTS refused is never claimed. When Windows is playing somewhere DTS cannot reach -
+  Bluetooth, HDMI or a virtual device - the card names that device instead of looking broken.
+- **Automatic.** The DTS:X Ultra content mode is offered too. It is not a mode object: the APO's
+  operating-mode control carries `APO4-Automatic`, and selecting it cycles the endpoint's APO
+  switch once so the change is applied the same way a manual preset is.
+- The preset names match DTS:X Ultra and NitroSense: Automatic, Music, Voice, Movies, Strategy, RPG,
+  Shooter, Custom Audio.
+
+### Display
+
+- **A refresh rate per monitor.** With more than one display attached, a Monitor selector appears
+  above the refresh list and every display keeps its own rate: the chosen rate on AC and 60 Hz on
+  battery in Auto, or the chosen rate on both in Fixed. Rates are re-applied when a monitor is
+  attached or the layout changes, and a monitor Nitrous has never configured keeps Windows' mode.
+- **The list matches Windows.** Nitrous keeps the rates the monitor declares in its EDID - base and
+  CTA detailed timings plus the DisplayID timings laptop panels use for their fast modes - and the
+  rate it is running now, instead of every mode the driver can synthesize. The built-in panel now
+  lists 60/120/180 Hz rather than 48/60/75/100/120/180. Rates a display has run at stay offered.
+- **Monitors have names.** The card and the selector show the monitor's own EDID name ("27G64",
+  "NE160QDM-NYL") instead of only the adapter.
+
+### Performance
+
+- **The tray no longer leaks memory.** It subscribed to every process start and stop on the system
+  even with no app-profile rules, and each WMI event carried native memory released only at the next
+  collection: an idle tray grew from ~20 MB to 500 MB in an hour. The subscription now exists only
+  while a rule is enabled, is filtered to the watched executables, and releases each event's COM
+  object.
+
+### Diagnostics
+
+- The audio section records the endpoint GUID, the DSP path (APO or AMD), CAPX/APO state, auto
+  content mode, the AMD DSP version and whether Windows has audio enhancements disabled, plus the
+  default playback endpoint and whether it is the DTS one. The redactor no longer rewrites a normal
+  `System32\DTS\PC\APO4x` path when an account name matches a path segment.
+
 ## 0.20.0-test.12 - 2026-11-29
 
 ### Performance

@@ -82,11 +82,18 @@ Polls the GPU only while its tab is open, checking a sleeping dGPU through Windo
 
 ### Display
 
-**Refresh rate**<br>
-Switch to any rate the panel advertises. `Auto` uses your chosen rate on AC and drops to 60 Hz on battery.
+**Refresh rate, per monitor**<br>
+Every attached display keeps its own rate. With more than one, a Monitor selector appears above the list. `Auto` uses your chosen rate on AC and drops to 60 Hz on battery; `Fixed` applies it on both. The list is what the monitor declares in its EDID plus the rate it is running, so it matches Windows Settings instead of every mode the driver can synthesize, and rates a display has run at stay offered. A monitor Nitrous has never configured keeps Windows' mode. Monitors are named from their own EDID ("27G64", "NE160QDM-NYL").
 
 **LCD overdrive**<br>
 Panel response overdrive wherever the display reports support for it.
+
+---
+
+### Sound
+
+**Acer TrueHarmony**<br>
+The DTS APO4 preset is on the dashboard: Off, Music, Voice, Movies, Strategy, RPG, Shooter, Custom Audio and Automatic. It drives the DTS controller directly, follows the output in use (built-in speakers, headphones, external), and reads the mode back so a refused change is never claimed. If Windows is playing on Bluetooth, HDMI or a virtual device, the card says so - DTS only processes its own endpoint.
 
 ---
 
