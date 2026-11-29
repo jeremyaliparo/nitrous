@@ -814,7 +814,7 @@ public class TrayApplication : ApplicationContext
             {
                 _appRestoreAudio = savedAudio;
             }
-            else
+            else if (!string.IsNullOrWhiteSpace(rule.Audio))
             {
                 // Start the read beside the power switch; the sound is untouched until the audio
                 // block runs, so the value is still the pre-rule one and nothing waits for it.

@@ -3,6 +3,13 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.4 - 2026-11-29
+
+### App profiles
+
+- A rule that leaves the sound alone no longer spends a DTS helper round trip when it starts; the
+  pre-rule preset is only read for rules that set one.
+
 ## 0.21.0-test.3 - 2026-11-29
 
 ### TrueHarmony
