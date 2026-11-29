@@ -574,6 +574,7 @@ public partial class NitrousDashboard : Window
             SelectSetupTab(
                 key.Contains("system") ? "System"
                 : key.Contains("keys") || key.Contains("keyboard") || key.Contains("hotkey") ? "Keyboard"
+                : key.Contains("sound") || key.Contains("mic") ? "Sound"
                 : key.Contains("appearance") || key.Contains("theme") ? "Appearance"
                 : "Power");
         }
@@ -1069,7 +1070,6 @@ public partial class NitrousDashboard : Window
             TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
             TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
             TogCardFans.IsChecked = SettingsManager.Get("ShowFansCard", 1) == 1;
-            TogCardSound.IsChecked = SettingsManager.Get("ShowSoundCard", 1) == 1;
 
             OsdPositionBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(UiPreferences.OsdPositions, UiPreferences.OsdPosition));
@@ -1153,7 +1153,6 @@ public partial class NitrousDashboard : Window
             TogCardDisplay.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         FanSection.Visibility =
             TogCardFans.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        UpdateSoundSectionVisibility();
     }
 
     private void CompactNav_Toggled(object sender, RoutedEventArgs e)
@@ -1184,7 +1183,6 @@ public partial class NitrousDashboard : Window
         SettingsManager.Save("ShowPowerCard", TogCardPower.IsChecked == true ? 1 : 0);
         SettingsManager.Save("ShowDisplayCard", TogCardDisplay.IsChecked == true ? 1 : 0);
         SettingsManager.Save("ShowFansCard", TogCardFans.IsChecked == true ? 1 : 0);
-        SettingsManager.Save("ShowSoundCard", TogCardSound.IsChecked == true ? 1 : 0);
         ApplyDashCardVisibility();
     }
 
@@ -2232,11 +2230,13 @@ public partial class NitrousDashboard : Window
         var power = SetupPowerTab.IsChecked == true;
         var system = SetupSystemTab.IsChecked == true;
         var keyboard = SetupKeyboardTab.IsChecked == true;
+        var sound = SetupSoundTab.IsChecked == true;
 
         SetupPowerPanel.Visibility = power ? Visibility.Visible : Visibility.Collapsed;
         SetupSystemPanel.Visibility = system ? Visibility.Visible : Visibility.Collapsed;
         SetupKeyboardPanel.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
-        SetupAppearancePanel.Visibility = !power && !system && !keyboard
+        SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
+        SetupAppearancePanel.Visibility = !power && !system && !keyboard && !sound
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -2247,7 +2247,7 @@ public partial class NitrousDashboard : Window
         if (!_captureMode)
         {
             SettingsManager.Save("SetupTab",
-                power ? "Power" : system ? "System" : keyboard ? "Keyboard" : "Appearance");
+                power ? "Power" : system ? "System" : keyboard ? "Keyboard" : sound ? "Sound" : "Appearance");
         }
     }
 
@@ -2257,6 +2257,7 @@ public partial class NitrousDashboard : Window
         {
             "System" => SetupSystemTab,
             "Keyboard" or "Keys" => SetupKeyboardTab,
+            "Sound" or "Microphone" => SetupSoundTab,
             "Appearance" or "Theme" => SetupAppearanceTab,
             _ => SetupPowerTab
         };
@@ -5057,7 +5058,6 @@ public partial class NitrousDashboard : Window
         finally
         {
             _micLoading = false;
-            UpdateSoundSectionVisibility();
         }
     }
 
@@ -5087,12 +5087,11 @@ public partial class NitrousDashboard : Window
                 1 => "1 device",
                 _ => $"{devices.Count} devices"
             };
-            MicCard.Visibility = devices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            MicEmptyText.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally
         {
             _micLoading = false;
-            UpdateSoundSectionVisibility();
         }
     }
 
@@ -5198,12 +5197,9 @@ public partial class NitrousDashboard : Window
 
     private void UpdateSoundSectionVisibility()
     {
-        // The Theme page can hide the whole section; the cards keep working when it is hidden.
-        var shown = TogCardSound.IsChecked != false &&
-                    (TrueHarmonyCard.Visibility == Visibility.Visible ||
-                     MicCard.Visibility == Visibility.Visible);
-
-        SoundSection.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        SoundSection.Visibility = TrueHarmonyCard.Visibility == Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void MicRowLevel_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

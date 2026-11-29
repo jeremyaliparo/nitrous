@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.8 - 2026-11-29
+
+### Dashboard
+
+- **The microphone moved to a Setup tab of its own.** Setup -> Sound lists every input device with
+  its level, mute and lock; the Dash keeps only the one-row TrueHarmony card, so a machine with a
+  headset and a USB interface no longer pushes the fans and everything below off the page.
+- The Theme -> Dashboard "Sound" switch from test.7 is gone with it; the Dash section it hid is now
+  a single row again.
+
 ## 0.21.0-test.7 - 2026-11-29
 
 ### Dashboard
