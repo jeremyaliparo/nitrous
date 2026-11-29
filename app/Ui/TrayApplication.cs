@@ -89,6 +89,12 @@ public class TrayApplication : ApplicationContext
     private string _appRestoreAudio = "";
     private string _appAppliedAudio = "";
 
+    // Microphone level guard: the device it last saw as the default input, and the last value it
+    // had to correct (so a repeated lower logs once a minute, not every tick).
+    private string _micGuardDevice = "";
+    private double _micLoggedFrom = -1;
+    private DateTime _micLoggedAt = DateTime.MinValue;
+
     private readonly EventWaitHandle _appProfileChanged = AppProfileChangeSignal.CreateReceiver();
     private readonly SemaphoreSlim _appProfileGate = new(1, 1);
     private ProcessEventWatcher? _processWatcher;
@@ -1801,8 +1807,7 @@ public class TrayApplication : ApplicationContext
         });
 
         // Fan curve engine.
-        Task.Run(async () =>
-        {
+        Task.Run(async () =>        {
             using var timer = new PeriodicTimer(FanEngineTick);
             try
             {
@@ -2022,6 +2027,84 @@ public class TrayApplication : ApplicationContext
         // App profiles: WMI process start/stop events, with a polling fallback only when WMI
         // refuses the subscription. No periodic process scan in the normal path.
         StartAppProfileEngine();
+
+        StartMicrophoneGuard();
+    }
+
+    /// <summary>
+    /// Holds the input level the user pinned in the microphone card. Nothing in Windows restores
+    /// that value once another program writes it - a call app with automatic gain, a device switch,
+    /// an APO reload - so the tray watches it and puts it back. Each correction is logged with the
+    /// value it found, which is also the evidence for what moved it.
+    /// </summary>
+    private void StartMicrophoneGuard()
+    {
+        Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            try
+            {
+                while (!_engineCts.Token.IsCancellationRequested)
+                {
+                    await timer.WaitForNextTickAsync(_engineCts.Token);
+
+                    try
+                    {
+                        GuardMicrophone();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Warn("Microphone: the level guard failed.", ex);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    private void GuardMicrophone()
+    {
+        // One registry read per tick while the guard is off; the device is only opened when the
+        // user asked for it.
+        if (!MicrophoneManager.KeepEnabled) return;
+
+        var target = MicrophoneManager.KeepLevel;
+        var device = MicrophoneManager.KeepDevice;
+        if (target < 0 || device.Length == 0) return;
+
+        var state = MicrophoneManager.Read();
+        if (state is null) return;
+
+        if (!string.Equals(state.Id, device, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.Equals(_micGuardDevice, state.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _micGuardDevice = state.Id;
+                Logger.Info($"Microphone: the default input is now {state.Name}; keep is paused until " +
+                            "it is enabled for that device.");
+            }
+
+            return;
+        }
+
+        _micGuardDevice = state.Id;
+        if (Math.Abs(state.Level - target) <= MicrophoneManager.KeepTolerance) return;
+
+        var was = state.Level;
+        if (!MicrophoneManager.SetLevel(target)) return;
+
+        // The same value coming back within a minute is one fight, not thirty log lines.
+        if (Math.Abs(was - _micLoggedFrom) > MicrophoneManager.KeepTolerance ||
+            DateTime.UtcNow - _micLoggedAt > TimeSpan.FromMinutes(1))
+        {
+            _micLoggedFrom = was;
+            _micLoggedAt = DateTime.UtcNow;
+            Logger.Info($"Microphone: {state.Name} was at {was * 100:0}%; put back to {target * 100:0}%.");
+        }
     }
 
     private void CleanupResources(bool killUiProcesses)

@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.5 - 2026-11-29
+
+### Microphone
+
+- **A Microphone card under Sound.** It shows the default input device, its input volume, and a mute
+  switch, and lets you set the level from the dashboard instead of the Windows Sound window - the one
+  place on these Realtek arrays where the top of the slider is +30 dB of boost.
+- **"Keep at this level".** Nothing in Windows puts the input level back once another program writes
+  it, so the tray watches the pinned level and restores it within a couple of seconds. Every
+  correction is logged with the value it found (`Microphone: Microphone Array (Realtek(R) Audio) was
+  at 50%; put back to 100%.`), which is also how to find out what keeps lowering it. If Windows
+  switches to a different input device, the guard says so and pauses rather than changing a device
+  you did not pin.
+- The diagnostics bundle now has a `microphone` section: device, level, mute, and the pinned target.
+
 ## 0.21.0-test.4 - 2026-11-29
 
 ### App profiles

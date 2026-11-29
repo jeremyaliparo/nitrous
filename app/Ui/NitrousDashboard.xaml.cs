@@ -116,6 +116,7 @@ public partial class NitrousDashboard : Window
         InitializeLcdOverdrive();
         InitializeBootLogo();
         InitializeTrueHarmony();
+        InitializeMicrophone();
 
         _keepAwakeLoading = true;
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
@@ -214,6 +215,9 @@ public partial class NitrousDashboard : Window
             whisperVm.WhisperModeActive = whisperActive;
 
         UpdateAppProfileActiveText();
+
+        // The input level can be moved by another program; the mic card is where that shows up.
+        RefreshMicrophone();
 
         var activeFan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile fan)
             ? fan
@@ -2290,6 +2294,7 @@ public partial class NitrousDashboard : Window
 
         // The DTS preset follows the audio jack, so the sound card may be showing another output now.
         if (SoundSection.Visibility == Visibility.Visible) RefreshTrueHarmony();
+        RefreshMicrophone(force: true);
     }
 
     /// <summary>
@@ -4901,6 +4906,9 @@ public partial class NitrousDashboard : Window
     /// </summary>
     private void InitializeTrueHarmony()
     {
+        // The mic card shares the SOUND section, so the DTS card only appears when DTS answers.
+        TrueHarmonyCard.Visibility = Visibility.Collapsed;
+
         _ = Task.Run(() =>
         {
             var state = DtsTrueHarmony.Read();
@@ -4956,7 +4964,8 @@ public partial class NitrousDashboard : Window
 
         SoundCurrentText.Text = message ?? DtsTrueHarmony.OutputLabel(state.OutputSuffix);
         SoundCurrentText.ToolTip = $"{state.FriendlyName} · {state.OutputSuffix}";
-        SoundSection.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TrueHarmonyCard.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSoundSectionVisibility();
 
         // DTS only processes its own endpoint. Say so when Windows is playing somewhere else,
         // otherwise a preset change looks broken while the audio is on Bluetooth or HDMI.
@@ -4998,8 +5007,99 @@ public partial class NitrousDashboard : Window
         }
     }
 
-    private async void LcdOverdrive_Toggled(object sender, RoutedEventArgs e)
+    private bool _micLoading;
+    private string _micDeviceId = "";
+    private DateTime _micLastRefresh;
+
+    /// <summary>
+    /// The default input device and its level. Read on open, on activation and on a slow tick: any
+    /// program can move that number, and this card is where the user sees that it happened.
+    /// </summary>
+    private void InitializeMicrophone()
     {
+        _micLoading = true;
+        try
+        {
+            TogMicKeep.IsChecked = MicrophoneManager.KeepEnabled;
+        }
+        finally
+        {
+            _micLoading = false;
+        }
+
+        RefreshMicrophone(force: true);
+    }
+
+    private void RefreshMicrophone(bool force = false)
+    {
+        if (!force && (DateTime.UtcNow - _micLastRefresh).TotalMilliseconds < 2000) return;
+        _micLastRefresh = DateTime.UtcNow;
+
+        var state = MicrophoneManager.Read();
+
+        _micLoading = true;
+        try
+        {
+            MicCard.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
+            if (state is not null)
+            {
+                _micDeviceId = state.Id;
+                MicDeviceText.Text = state.Name;
+                MicDeviceText.ToolTip = state.Id;
+                MicLevelText.Text = $"{state.Level * 100:0}%";
+                if (!MicLevelSlider.IsMouseCaptureWithin)
+                    MicLevelSlider.Value = Math.Round(state.Level * 100, 1);
+                TogMicMute.IsChecked = state.Muted;
+            }
+        }
+        finally
+        {
+            _micLoading = false;
+            UpdateSoundSectionVisibility();
+        }
+    }
+
+    private void UpdateSoundSectionVisibility()
+    {
+        SoundSection.Visibility = TrueHarmonyCard.Visibility == Visibility.Visible ||
+                                  MicCard.Visibility == Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void MicLevel_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_micLoading) return;
+
+        MicLevelText.Text = $"{MicLevelSlider.Value:0}%";
+        if (!MicrophoneManager.SetLevel(MicLevelSlider.Value / 100.0)) return;
+
+        // Keep follows the user: the level they just chose is the one to hold.
+        if (MicrophoneManager.KeepEnabled && _micDeviceId.Length > 0)
+            MicrophoneManager.SaveKeepTarget(_micDeviceId, MicLevelSlider.Value / 100.0);
+    }
+
+    private void MicMute_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_micLoading) return;
+        if (!MicrophoneManager.SetMute(TogMicMute.IsChecked == true))
+            Logger.Warn("Microphone: the mute switch did not take.");
+    }
+
+    private void MicKeep_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_micLoading) return;
+
+        var enabled = TogMicKeep.IsChecked == true;
+        MicrophoneManager.SetKeepEnabled(enabled);
+        if (enabled && _micDeviceId.Length > 0)
+            MicrophoneManager.SaveKeepTarget(_micDeviceId, MicLevelSlider.Value / 100.0);
+
+        Logger.Info($"Microphone: keep {(enabled ? "on" : "off")} at {MicLevelSlider.Value:0}% " +
+                    $"({MicDeviceText.Text}).");
+    }
+
+    private async void LcdOverdrive_Toggled(object sender, RoutedEventArgs e)    {
         if (_lcdOverdriveLoading || _lcdOverdriveBusy || !_lcdOverdriveAvailable) return;
 
         var wanted = TogLcdOverdrive.IsChecked == true;

@@ -161,6 +161,20 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "audio.json", audio);
             }
 
+            progress?.Report("Reading microphone...");
+            var microphone = await CollectSectionAsync(
+                "microphone",
+                () => Task.Run(MicrophoneManager.GetDiagnosticsSnapshot, cancellationToken),
+                DisplayTimeout,
+                errors,
+                cancellationToken).ConfigureAwait(false);
+
+            if (microphone != null)
+            {
+                report["microphone"] = microphone;
+                WriteJson(temporaryDirectory, "microphone.json", microphone);
+            }
+
             progress?.Report("Querying startup task...");
             var startup = await CollectSectionAsync(
                 "startup",
