@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0-test.9 - 2026-11-29
+
+### Sound
+
+- **Says when Windows is playing somewhere else.** DTS only processes its own endpoint: with
+  Bluetooth, HDMI or a virtual device as the default output, a preset change is inaudible by design.
+  The sound card now names the device Windows is playing on instead of leaving the control looking
+  broken, and the diagnostics record the default endpoint and whether it is the DTS one.
+
 ## 0.20.0-test.8 - 2026-11-29
 
 ### Sound
