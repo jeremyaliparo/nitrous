@@ -1316,6 +1316,14 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
+											<TextBlock Text="New rule sound" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="NewAppSoundBox" Width="110" Style="{StaticResource CompactComboBoxStyle}"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
 											<ComboBox x:Name="AppRunningBox" Grid.Column="0" Style="{StaticResource CompactComboBoxStyle}"
 												DropDownOpened="AppRunningBox_DropDownOpened" ToolTip="Apps with a window. The list refreshes when it opens."/>
 											<Button Grid.Column="1" x:Name="AppRunningAddButton" Content="ADD" Click="AppRunningAdd_Click" Style="{StaticResource GhostBtn}" FontSize="9" FontWeight="Bold" Padding="8,2" Margin="8,0,0,0" ToolTip="Add the selected running app."/>
@@ -1503,7 +1511,18 @@
 											</StackPanel>
 											<TextBox Grid.Column="1" x:Name="TxtHkFan" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_CycleFan"/>
 										</Grid>
-										<Grid Margin="0,8,0,0" Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
+										<Grid Margin="0,8,0,0">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
+						<StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+							<TextBlock Text="Toggle App Profiles" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+							<TextBlock Text="Pauses or resumes every app rule without deleting it." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+						</StackPanel>
+						<TextBox Grid.Column="1" x:Name="TxtHkAppProfiles" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_AppProfiles"/>
+					</Grid>
+					<Grid Margin="0,8,0,0" Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>

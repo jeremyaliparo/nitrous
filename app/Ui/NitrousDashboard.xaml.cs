@@ -1320,6 +1320,7 @@ public partial class NitrousDashboard : Window
         {
             TogAppProfiles.IsChecked = AppProfileStore.Enabled;
             BuildNewAppProfileChoices();
+            BuildNewAppSoundChoices();
             AppRunningBox.Items.Clear();
             AppRunningBox.Items.Add(new ComboBoxItem
             {
@@ -1371,6 +1372,26 @@ public partial class NitrousDashboard : Window
 
         NewAppFanBox.SelectedIndex = 0;
     }
+
+    /// <summary>TrueHarmony presets a rule can ask for; "Leave" keeps the current sound.</summary>
+    private static List<(string Key, string Label)> AppSoundChoices()
+    {
+        var choices = new List<(string Key, string Label)> { ("", "Sound: Leave") };
+        foreach (var (key, label) in DtsTrueHarmony.Presets)
+            choices.Add((key, $"Sound: {label}"));
+        return choices;
+    }
+
+    private void BuildNewAppSoundChoices()
+    {
+        NewAppSoundBox.Items.Clear();
+        foreach (var (key, label) in AppSoundChoices())
+            NewAppSoundBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+        NewAppSoundBox.SelectedIndex = 0;
+    }
+
+    private string SelectedNewSound() =>
+        NewAppSoundBox.SelectedItem is ComboBoxItem { Tag: string audio } ? audio : "";
 
     private void BuildAppProfileList()
     {
@@ -1489,6 +1510,23 @@ public partial class NitrousDashboard : Window
         fan.SelectedIndex = Math.Max(0, Array.IndexOf(FanChoices, rule.Fan));
         fan.SelectionChanged += AppRuleFan_Changed;
 
+        var soundChoices = AppSoundChoices();
+        var sound = new ComboBox
+        {
+            Width = 150,
+            Style = (Style)FindResource("CompactComboBoxStyle"),
+            Tag = index,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center,
+            ToolTip = "TrueHarmony preset while this app runs."
+        };
+        foreach (var (key, label) in soundChoices)
+            sound.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+
+        sound.SelectedIndex = Math.Max(0, soundChoices.FindIndex(c =>
+            string.Equals(c.Key, rule.Audio, StringComparison.OrdinalIgnoreCase)));
+        sound.SelectionChanged += AppRuleSound_Changed;
+
         var bottom = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1500,9 +1538,13 @@ public partial class NitrousDashboard : Window
         bottom.Children.Add(profile);
         bottom.Children.Add(fan);
 
+        var soundRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        soundRow.Children.Add(sound);
+
         var content = new StackPanel();
         content.Children.Add(top);
         content.Children.Add(bottom);
+        content.Children.Add(soundRow);
 
         var border = new Border
         {
@@ -1542,6 +1584,16 @@ public partial class NitrousDashboard : Window
         SaveAppRules();
     }
 
+    private void AppRuleSound_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appProfilesLoading || sender is not ComboBox { Tag: int index } combo) return;
+        if (index < 0 || index >= _appRules.Count) return;
+        if (combo.SelectedItem is not ComboBoxItem { Tag: string audio }) return;
+
+        _appRules[index].Audio = audio;
+        SaveAppRules();
+    }
+
     private void AppRuleEnabled_Toggled(object sender, RoutedEventArgs e)
     {
         if (_appProfilesLoading || sender is not CheckBox { Tag: int index } toggle) return;
@@ -1578,7 +1630,7 @@ public partial class NitrousDashboard : Window
         try { display = System.Diagnostics.FileVersionInfo.GetVersionInfo(dialog.FileName).ProductName; }
         catch { }
 
-        AddAppRule(executable, display, SelectedNewProfile(), SelectedNewFan());
+        AddAppRule(executable, display, SelectedNewProfile(), SelectedNewFan(), SelectedNewSound());
     }
 
     private void AppRunningBox_DropDownOpened(object? sender, EventArgs e)
@@ -1639,10 +1691,11 @@ public partial class NitrousDashboard : Window
             return;
         }
 
-        AddAppRule(app.Executable, app.Title, SelectedNewProfile(), SelectedNewFan());
+        AddAppRule(app.Executable, app.Title, SelectedNewProfile(), SelectedNewFan(), SelectedNewSound());
     }
 
-    private void AddAppRule(string executable, string? displayName, PowerProfile profile, AppFanMode fan)
+    private void AddAppRule(string executable, string? displayName, PowerProfile profile, AppFanMode fan,
+        string audio = "")
     {
         executable = System.IO.Path.GetFileName(executable);
         if (string.IsNullOrWhiteSpace(executable)) return;
@@ -1661,6 +1714,7 @@ public partial class NitrousDashboard : Window
                 : displayName.Trim(),
             Profile = AppProfileStore.ClampForThisMachine(profile),
             Fan = fan,
+            Audio = audio,
             Enabled = true
         });
 
@@ -1695,6 +1749,15 @@ public partial class NitrousDashboard : Window
 
         AppProfileActiveText.Foreground = (Brush)FindResource(
             string.IsNullOrWhiteSpace(active) ? "TextDimBrush" : "AccentBrush");
+
+        // The hotkey can flip the master switch from the tray; keep the dashboard in step.
+        var enabled = AppProfileStore.Enabled;
+        if (!_appProfilesLoading && TogAppProfiles.IsChecked != enabled)
+        {
+            _appProfilesLoading = true;
+            TogAppProfiles.IsChecked = enabled;
+            _appProfilesLoading = false;
+        }
     }
 
     private void LoadUiScaleOptions(int saved)
@@ -1952,6 +2015,7 @@ public partial class NitrousDashboard : Window
         {
             TxtHkCycle.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_CyclePower", ""));
             TxtHkDash.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_Dashboard", ""));
+            TxtHkAppProfiles.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_AppProfiles", ""));
             TxtHkFan.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_CycleFan", ""));
             TxtHkScreenSync.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_ScreenSync", ""));
             TxtHkSoundSync.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_SoundSync", ""));
@@ -4917,6 +4981,9 @@ public partial class NitrousDashboard : Window
             {
                 Logger.Info($"TrueHarmony: {message}");
                 ApplySoundState(applied, null);
+
+                // A rule that owns the sound must see a manual change as the new restore target.
+                AppProfileChangeSignal.Notify();
             }
             else
             {

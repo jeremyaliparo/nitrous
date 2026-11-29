@@ -83,6 +83,12 @@ public class TrayApplication : ApplicationContext
     private FanProfile _appRestoreFan = FanProfile.Auto;
     private FanProfile _appAppliedFan = FanProfile.Auto;
 
+    private volatile bool _appAudioOwned;
+    private bool _appManualAudioOverride;
+    private bool _appAudioApplying;
+    private string _appRestoreAudio = "";
+    private string _appAppliedAudio = "";
+
     private readonly EventWaitHandle _appProfileChanged = AppProfileChangeSignal.CreateReceiver();
     private readonly SemaphoreSlim _appProfileGate = new(1, 1);
     private ProcessEventWatcher? _processWatcher;
@@ -119,6 +125,7 @@ public class TrayApplication : ApplicationContext
     private const int HK_SOUND_SYNC = 4;
     private const int HK_NEXT_EFFECT = 5;
     private const int HK_NVIDIA_APP = 6;
+    private const int HK_APP_PROFILES = 7;
     private const int HK_DASHBOARD = 99;
 
     private static readonly (string Name, KeyboardEffect Effect)[] GlobalEffectCycle =
@@ -692,7 +699,7 @@ public class TrayApplication : ApplicationContext
 
         if (!AppProfileStore.Enabled)
         {
-            if (_appRuleOwned || _appFanOwned) await RestoreAppRuleAsync("app profiles disabled");
+            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("app profiles disabled");
             else ClearStaleRestore();
             return;
         }
@@ -700,7 +707,7 @@ public class TrayApplication : ApplicationContext
         var rules = AppProfileStore.Load();
         if (!rules.Exists(r => r.Enabled))
         {
-            if (_appRuleOwned || _appFanOwned) await RestoreAppRuleAsync("no enabled rules");
+            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("no enabled rules");
             else ClearStaleRestore();
             return;
         }
@@ -735,6 +742,20 @@ public class TrayApplication : ApplicationContext
             }
         }
 
+        if (_appAudioOwned && !_appAudioApplying)
+        {
+            var currentAudio = await Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
+            if (currentAudio.Length > 0 &&
+                !string.Equals(currentAudio, _appAppliedAudio, StringComparison.OrdinalIgnoreCase))
+            {
+                _appManualAudioOverride = true;
+                _appRestoreAudio = currentAudio;
+                _appAppliedAudio = currentAudio;
+                Logger.Info($"App profiles: manual sound {DtsTrueHarmony.LabelFor(currentAudio)} " +
+                            "wins until the active app changes.");
+            }
+        }
+
         HashSet<string> running;
         try
         {
@@ -749,7 +770,7 @@ public class TrayApplication : ApplicationContext
         var index = rules.FindIndex(rule => rule.Enabled && running.Contains(rule.MatchName));
         if (index < 0)
         {
-            if (_appRuleOwned || _appFanOwned) await RestoreAppRuleAsync("app closed");
+            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("app closed");
             else ClearStaleRestore();
             return;
         }
@@ -757,7 +778,7 @@ public class TrayApplication : ApplicationContext
         var rule = rules[index];
         var target = AppProfileStore.ClampForThisMachine(rule.Profile);
         var targetFan = FanFor(rule.Fan);
-        var newSession = !_appRuleOwned && !_appFanOwned;
+        var newSession = !_appRuleOwned && !_appFanOwned && !_appAudioOwned;
         var winnerChanged = !newSession && _appRuleIndex != index;
 
         if (winnerChanged)
@@ -765,6 +786,7 @@ public class TrayApplication : ApplicationContext
             // A new app takes over: its rule wins over any manual setting for the previous one.
             _appManualOverride = false;
             _appManualFanOverride = false;
+            _appManualAudioOverride = false;
         }
 
         if (newSession)
@@ -781,6 +803,14 @@ public class TrayApplication : ApplicationContext
                 ? restoredFan
                 : GetBaseFan(isOnline);
             SettingsManager.Save(AppProfileStore.FanRestoreKey, _appRestoreFan.ToString());
+
+            var savedAudio = SettingsManager.Get(AppProfileStore.AudioRestoreKey, "");
+            _appRestoreAudio = !string.IsNullOrWhiteSpace(savedAudio)
+                ? savedAudio
+                : await Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
+            if (!string.IsNullOrWhiteSpace(_appRestoreAudio))
+                SettingsManager.Save(AppProfileStore.AudioRestoreKey, _appRestoreAudio);
+
             _appStartupSweepDone = true;
         }
 
@@ -878,6 +908,54 @@ public class TrayApplication : ApplicationContext
             }
         }
 
+        // --- sound --------------------------------------------------------------------------
+        var targetAudio = string.IsNullOrWhiteSpace(rule.Audio) ? null : rule.Audio;
+        if (targetAudio is null)
+        {
+            if (_appAudioOwned)
+            {
+                var restoreAudio = _appRestoreAudio;
+                var manualAudio = _appManualAudioOverride;
+                _appAudioOwned = false;
+                _appManualAudioOverride = false;
+                _appAppliedAudio = "";
+                SettingsManager.Delete(AppProfileStore.AudioRestoreKey);
+
+                if (!manualAudio && !string.IsNullOrWhiteSpace(restoreAudio))
+                    await ApplyAppRuleAudioAsync(restoreAudio, "app-rule-restore");
+            }
+        }
+        else
+        {
+            if (!_appAudioOwned)
+            {
+                if (!newSession)
+                {
+                    _appRestoreAudio = await Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
+                    if (!string.IsNullOrWhiteSpace(_appRestoreAudio))
+                        SettingsManager.Save(AppProfileStore.AudioRestoreKey, _appRestoreAudio);
+                }
+
+                _appAudioOwned = true;
+                _appManualAudioOverride = false;
+            }
+
+            if (!_appManualAudioOverride &&
+                !string.Equals(_appAppliedAudio, targetAudio, StringComparison.OrdinalIgnoreCase))
+            {
+                _appAudioApplying = true;
+                try
+                {
+                    if (await ApplyAppRuleAudioAsync(targetAudio, "app-rule"))
+                        _appAppliedAudio = targetAudio;
+                }
+                finally
+                {
+                    _appAudioApplying = false;
+                }
+            }
+        }
+
         // Keep the active label current for fan-only changes and name edits.
         var label = _appManualOverride
             ? $"{rule.DisplayName} \u2192 {_appAppliedProfile} (manual)"
@@ -886,11 +964,29 @@ public class TrayApplication : ApplicationContext
             SettingsManager.Save(AppProfileStore.ActiveKey, label);
     }
 
+    /// <summary>
+    /// Applies a TrueHarmony preset for a rule; false when DTS could not take it. Sound is optional,
+    /// so a failure is logged and the rule's power/fan work continues.
+    /// </summary>
+    private async Task<bool> ApplyAppRuleAudioAsync(string preset, string source)
+    {
+        var (applied, message) = await Task.Run(() => DtsTrueHarmony.Set(preset));
+        if (applied is null)
+        {
+            Logger.Warn($"App profiles: {source}: sound {preset} was not applied ({message}).");
+            return false;
+        }
+
+        Logger.Info($"App profiles: {source}: sound -> {message}.");
+        return true;
+    }
+
     private async Task RestoreAppRuleAsync(string reason)
     {
         var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
         var powerOwned = _appRuleOwned;
         var fanOwned = _appFanOwned;
+        var audioOwned = _appAudioOwned;
 
         // With AutoSwitch on the AC/DC slots were never touched, so they are the truthful base;
         // with it off the saved snapshots are the base because Last*Mode holds the rule value.
@@ -902,9 +998,13 @@ public class TrayApplication : ApplicationContext
                     : _appRestoreProfile)
             : (PowerProfile?)null;
         var fanTarget = fanOwned ? ChooseFanRestore(isOnline) : (FanProfile?)null;
+        var audioTarget = audioOwned && !string.IsNullOrWhiteSpace(_appRestoreAudio)
+            ? _appRestoreAudio
+            : null;
 
         var previousPower = _appAppliedProfile;
         var previousFan = _appAppliedFan;
+        var previousAudio = _appAppliedAudio;
         _appRuleOwned = false;
         _appRuleProfileValue = -1;
         _appRuleIndex = -1;
@@ -914,12 +1014,17 @@ public class TrayApplication : ApplicationContext
         _appFanOwned = false;
         _appFanModeValue = -1;
         _appManualFanOverride = false;
+        _appAudioOwned = false;
+        _appManualAudioOverride = false;
+        _appAppliedAudio = "";
         SettingsManager.Save(AppProfileStore.ActiveKey, "");
         SettingsManager.Delete(AppProfileStore.RestoreKey);
         SettingsManager.Delete(AppProfileStore.FanRestoreKey);
+        SettingsManager.Delete(AppProfileStore.AudioRestoreKey);
 
         Logger.Info($"App profiles: {reason}; restoring {powerTarget?.ToString() ?? "mode untouched"}/" +
-                    $"{fanTarget?.ToString() ?? "fans untouched"} (was {previousPower}/{previousFan}).");
+                    $"{fanTarget?.ToString() ?? "fans untouched"}/" +
+                    $"{audioTarget ?? "sound untouched"} (was {previousPower}/{previousFan}/{previousAudio}).");
 
         if (powerTarget is { } power)
         {
@@ -947,6 +1052,12 @@ public class TrayApplication : ApplicationContext
             }
 
             _appAppliedFan = fan;
+        }
+
+        if (audioTarget is { } audio)
+        {
+            if (await ApplyAppRuleAudioAsync(audio, "app-rule-restore"))
+                _appAppliedAudio = audio;
         }
     }
 
@@ -1199,10 +1310,13 @@ public class TrayApplication : ApplicationContext
             $"APP PROFILE \u00b7 {profile.ToString().ToUpperInvariant()}", title);
     }
 
-    private static string ActiveRuleText(AppProfileRule rule, PowerProfile profile) =>
-        rule.Fan == AppFanMode.Leave
-            ? $"{rule.DisplayName} \u2192 {profile}"
-            : $"{rule.DisplayName} \u2192 {profile} \u00b7 {rule.Fan} fans";
+    private static string ActiveRuleText(AppProfileRule rule, PowerProfile profile)
+    {
+        var text = $"{rule.DisplayName} \u2192 {profile}";
+        if (rule.Fan != AppFanMode.Leave) text += $" \u00b7 {rule.Fan} fans";
+        if (!string.IsNullOrWhiteSpace(rule.Audio)) text += $" \u00b7 {DtsTrueHarmony.LabelFor(rule.Audio)} sound";
+        return text;
+    }
 
     /// <summary>No app is running at tray start: saved restore values are stale.</summary>
     private void ClearStaleRestore()
@@ -1211,6 +1325,7 @@ public class TrayApplication : ApplicationContext
         _appStartupSweepDone = true;
         SettingsManager.Delete(AppProfileStore.RestoreKey);
         SettingsManager.Delete(AppProfileStore.FanRestoreKey);
+        SettingsManager.Delete(AppProfileStore.AudioRestoreKey);
         // A previous tray may have been killed while a rule was active; the new tray has no
         // matching app, so the label must not keep claiming one.
         SettingsManager.Save(AppProfileStore.ActiveKey, "");
@@ -1221,12 +1336,14 @@ public class TrayApplication : ApplicationContext
         if (_shuttingDown) return;
 
         _hotkeys.UnregisterAll(
-            HK_CYCLE_POWER, HK_CYCLE_FAN, HK_SCREEN_SYNC, HK_SOUND_SYNC, HK_NEXT_EFFECT, HK_DASHBOARD);
+            HK_CYCLE_POWER, HK_CYCLE_FAN, HK_SCREEN_SYNC, HK_SOUND_SYNC, HK_NEXT_EFFECT,
+            HK_NVIDIA_APP, HK_APP_PROFILES, HK_DASHBOARD);
 
         RegisterSavedHotkey("Hotkey_CyclePower", HK_CYCLE_POWER);
         RegisterSavedHotkey("Hotkey_Dashboard", HK_DASHBOARD);
         RegisterSavedHotkey("Hotkey_CycleFan", HK_CYCLE_FAN);
         RegisterSavedHotkey("Hotkey_NvidiaApp", HK_NVIDIA_APP);
+        RegisterSavedHotkey("Hotkey_AppProfiles", HK_APP_PROFILES);
         // Registered whether or not a vendor tool was found: detection can fail at logon, when the
         // Start apps list is not populated yet, and the press resolves it then. It also must not
         // live inside a lighting branch - a single-colour keyboard has no zones and would skip it.
@@ -1302,6 +1419,9 @@ public class TrayApplication : ApplicationContext
             case HK_NVIDIA_APP:
                 NvidiaTools.Open();
                 break;
+            case HK_APP_PROFILES:
+                _ = ToggleAppProfilesAsync();
+                break;
         }
     }
 
@@ -1329,6 +1449,27 @@ public class TrayApplication : ApplicationContext
             try { await CyclePowerModeAsync(); }
             catch (Exception ex) { Logger.Warn("Power: the mode key could not change the mode.", ex); }
         });
+    }
+
+    /// <summary>
+    /// Flips the app-profiles master switch from the hotkey. Turning it on starts the engine;
+    /// turning it off restores whatever the active rule was holding. The dashboard follows the
+    /// setting on its next tick.
+    /// </summary>
+    private async Task ToggleAppProfilesAsync()
+    {
+        if (_shuttingDown) return;
+
+        var enabled = !AppProfileStore.Enabled;
+        AppProfileStore.SetEnabled(enabled);
+
+        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+        ShowStatusOsd(ModeColors.For(GetActivePowerProfile(isOnline)),
+            "APP PROFILES \u00b7 HOTKEY", enabled ? "ON" : "OFF");
+
+        Logger.Info($"App profiles: {(enabled ? "enabled" : "disabled")} by hotkey.");
+        AppProfileChangeSignal.Notify();
+        await EvaluateAppProfilesAsync(enabled ? "hotkey enabled" : "hotkey disabled");
     }
 
     private async Task CyclePowerModeAsync()

@@ -18,6 +18,9 @@ public sealed class AppProfileRule
     /// <summary>What the rule does to the fans; <see cref="AppFanMode.Leave"/> by default.</summary>
     public AppFanMode Fan { get; set; } = AppFanMode.Leave;
 
+    /// <summary>TrueHarmony preset applied while the app runs; empty leaves the sound alone.</summary>
+    public string Audio { get; set; } = "";
+
     public bool Enabled { get; set; } = true;
 
     [JsonIgnore]
@@ -35,6 +38,7 @@ public static class AppProfileStore
     public const string ActiveKey = "AppProfileActive";
     public const string RestoreKey = "AppProfileRestoreMode";
     public const string FanRestoreKey = "AppFanRestoreMode";
+    public const string AudioRestoreKey = "AppAudioRestoreMode";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -87,6 +91,8 @@ public static class AppProfileStore
             if (!Enum.IsDefined(rule.Fan))
                 rule.Fan = AppFanMode.Leave;
 
+            rule.Audio = NormalizeAudio(rule.Audio);
+
             rule.Executable = executable;
             rule.DisplayName = string.IsNullOrWhiteSpace(rule.DisplayName)
                 ? Path.GetFileNameWithoutExtension(executable)
@@ -103,4 +109,17 @@ public static class AppProfileStore
         profile == PowerProfile.Turbo && !AcerWmiManager.IsTurboModeSupported()
             ? PowerProfile.Performance
             : profile;
+
+    /// <summary>Keeps only a preset the DTS controller actually offers; anything else leaves the sound alone.</summary>
+    private static string NormalizeAudio(string? audio)
+    {
+        if (string.IsNullOrWhiteSpace(audio)) return "";
+
+        foreach (var (key, _) in DtsTrueHarmony.Presets)
+        {
+            if (string.Equals(key, audio, StringComparison.OrdinalIgnoreCase)) return key;
+        }
+
+        return "";
+    }
 }
