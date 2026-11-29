@@ -134,6 +134,8 @@ internal static class DtsTrueHarmony
         result["enhancementsDisabled"] = EnhancementsDisabled(state.RegistryPath);
         result["defaultRenderEndpoint"] = state.DefaultEndpoint;
         result["endpointIsDefault"] = state.IsDefaultEndpoint;
+        var (_, defaultGuid) = DefaultRenderEndpoint();
+        result["defaultRenderEndpointGuid"] = defaultGuid;
         result["presets"] = state.Bases.ToArray();
         return result;
     }
@@ -149,6 +151,10 @@ internal static class DtsTrueHarmony
     private static (State? Applied, string Message) SetOnEndpoint(
         IDTSEndpointInfo endpoint, State state, string baseName)
     {
+        // Read back against the same default endpoint the selection used, so the result keeps the
+        // "is this the output Windows is playing on" answer.
+        var (defaultName, defaultGuid) = DefaultRenderEndpoint();
+
         // Match the suffix the current output is on, not another output's stored preset.
         var suffix = string.IsNullOrWhiteSpace(state.OutputSuffix)
             ? "APO4-Internal Stereo"
@@ -165,7 +171,7 @@ internal static class DtsTrueHarmony
             // Automatic has no mode object, so nothing reloads; cycle the APO switch to force it.
             ForceApoReload(endpoint);
 
-            var applied = ReadEndpoint(endpoint);
+            var applied = ReadEndpoint(endpoint, defaultName, defaultGuid);
             return applied is { Automatic: true }
                 ? (applied, $"{LabelFor(AutomaticBase)} · {OutputLabel(applied.OutputSuffix)}")
                 : (null, "DTS did not keep Automatic.");
@@ -222,7 +228,7 @@ internal static class DtsTrueHarmony
             WriteOperatingModeControl(endpoint, baseName);
 
             // Read back: the UI must not claim a mode DTS refused.
-            var after = ReadEndpoint(endpoint);
+            var after = ReadEndpoint(endpoint, defaultName, defaultGuid);
             if (after is { CurrentBase.Length: > 0 } fresh &&
                 string.Equals(fresh.CurrentBase, baseName, StringComparison.OrdinalIgnoreCase))
             {
@@ -261,13 +267,17 @@ internal static class DtsTrueHarmony
             var bestScore = -1;
             var seen = false;
 
+            // A machine can expose several endpoints with the same friendly name (two Realtek
+            // "Speakers"); only the one Windows is playing on can be heard, so that one wins.
+            var (defaultName, defaultGuid) = DefaultRenderEndpoint();
+
             try
             {
                 while (endpoints.Next(out var endpoint) == 0 && endpoint is not null)
                 {
                     seen = true;
 
-                    var state = ReadEndpoint(endpoint);
+                    var state = ReadEndpoint(endpoint, defaultName, defaultGuid);
                     if (state is null)
                     {
                         Marshal.ReleaseComObject(endpoint);
@@ -313,13 +323,14 @@ internal static class DtsTrueHarmony
     private static int Score(State state)
     {
         var score = 1;
+        if (state.IsDefaultEndpoint) score += 100;
         if (!string.IsNullOrWhiteSpace(state.OutputSuffix)) score += 2;
         if (state.FriendlyName.Contains("Speaker", StringComparison.OrdinalIgnoreCase)) score += 3;
         if (state.OutputSuffix.Contains("Internal", StringComparison.OrdinalIgnoreCase)) score += 2;
         return score;
     }
 
-    private static State? ReadEndpoint(IDTSEndpointInfo endpoint)
+    private static State? ReadEndpoint(IDTSEndpointInfo endpoint, string? defaultEndpoint, string? defaultGuid)
     {
         endpoint.FriendlyName(out var friendly);
         endpoint.RegistryPath(out var registryPath);
@@ -345,7 +356,6 @@ internal static class DtsTrueHarmony
             return null;
 
         var dsp = ReadDspInfo(endpoint);
-        var (defaultEndpoint, defaultGuid) = DefaultRenderEndpoint();
         var endpointGuid = EndpointGuid(registryPath);
         var isDefaultEndpoint = endpointGuid is not null && defaultGuid is not null &&
             string.Equals(endpointGuid.Trim('{', '}'), defaultGuid.Trim('{', '}'),
