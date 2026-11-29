@@ -62,7 +62,10 @@ internal static class DtsTrueHarmony
     private static bool _loggedUnavailable;
 
     /// <summary>Reads the active endpoint and its presets; null when DTS is not installed or idle.</summary>
-    public static State? Read()
+    public static State? Read() => DtsHost.Read();
+
+    /// <summary>Reads in this process. The controller commits memory DTS never returns (see DtsHost).</summary>
+    internal static State? ReadInProcess()
     {
         try
         {
@@ -79,7 +82,10 @@ internal static class DtsTrueHarmony
     /// Selects a preset on the current output (speaker/headphone/external) and returns the state
     /// DTS reports afterwards, so the UI shows the mode that was actually applied.
     /// </summary>
-    public static (State? Applied, string Message) Set(string baseName)
+    public static (State? Applied, string Message) Set(string baseName) => DtsHost.Set(baseName);
+
+    /// <summary>Applies a preset in this process; only the DTS helper entry point calls this.</summary>
+    internal static (State? Applied, string Message) SetInProcess(string baseName)
     {
         try
         {
@@ -104,7 +110,15 @@ internal static class DtsTrueHarmony
     }
 
     /// <summary>What the controller reports, for a diagnostics bundle - no state is changed.</summary>
-    public static Dictionary<string, object?> GetDiagnosticsSnapshot()
+    public static Dictionary<string, object?> GetDiagnosticsSnapshot() =>
+        DtsHost.Diagnostics() ?? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["installed"] = false,
+            ["available"] = false,
+            ["error"] = "The DTS helper did not answer."
+        };
+
+    internal static Dictionary<string, object?> GetDiagnosticsSnapshotInProcess()
     {
         var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         var controller = FindController();
@@ -112,7 +126,7 @@ internal static class DtsTrueHarmony
         result["installed"] = controller is not null;
         result["controllerDirectory"] = controller;
 
-        var state = Read();
+        var state = ReadInProcess();
         if (state is null)
         {
             result["available"] = false;

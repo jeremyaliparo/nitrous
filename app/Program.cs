@@ -28,7 +28,16 @@ static class Program
         catch (InvalidOperationException) { }
 
         var isUi = args.Any(arg => string.Equals(arg, "--ui", StringComparison.OrdinalIgnoreCase));
-        Logger.Initialize(isUi ? "dashboard" : "tray");
+        var isDtsHelper = args.Any(arg => string.Equals(arg, DtsHost.Argument, StringComparison.OrdinalIgnoreCase));
+        Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : "tray");
+
+        // TrueHarmony runs in a short-lived child: every DTS controller instantiation commits ~22 MB
+        // that the controller never returns, and the tray switches presets for app rules all day.
+        if (isDtsHelper)
+        {
+            Environment.ExitCode = DtsHost.Run(args);
+            return;
+        }
 
         // Offscreen capture runs before the elevation gate on purpose: rendering the visual tree
         // reads no hardware, so a screenshot should not need an administrator prompt.

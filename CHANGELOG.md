@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.3 - 2026-11-29
+
+### TrueHarmony
+
+- **TrueHarmony now runs in a short-lived helper process.** The DTS controller commits about 22 MB
+  of native memory each time it is instantiated and never gives it back - measured on the AN16S-61,
+  where a full garbage collection recovered 4 MB of a 24 MB step, and the controller's endpoint
+  objects cannot be reused across calls. 0.20.0 only paid that per preset click in the dashboard;
+  app profiles switch presets on every app start and stop, so the tray would have grown by ~50 MB
+  per switch all day. Each operation now runs in a child of Nitrous.exe that applies it and exits,
+  which returns the memory to Windows. Same control, same result, bounded memory.
+- App profiles are unchanged on the surface: the tray held 24-33 MB across eight open/close cycles
+  in testing, against 24 -> 496 MB before.
+
 ## 0.21.0-test.2 - 2026-11-29
 
 ### App profiles

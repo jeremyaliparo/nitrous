@@ -508,7 +508,7 @@ public class TrayApplication : ApplicationContext
             // The dGPU/EC readback is back; reconcile the process set in case WMI events were
             // missed while Windows was asleep.
             if (_processWatcher is { IsRunning: true }) _processWatcher.Resync();
-            else _ = EvaluateAppProfilesAsync("resume");
+            else _ = EvaluateAppProfilesAsync("resume", userChange: true);
         }
     }
 
@@ -680,12 +680,12 @@ public class TrayApplication : ApplicationContext
     /// overwriting the AC/DC slots, so reverting cannot restore the game profile by accident.
     /// Power and fans are owned independently: a rule may change one or both.
     /// </summary>
-    private async Task EvaluateAppProfilesAsync(string reason)
+    private async Task EvaluateAppProfilesAsync(string reason, bool userChange = false)
     {
         await _appProfileGate.WaitAsync();
         try
         {
-            await EvaluateAppProfilesCoreAsync(reason);
+            await EvaluateAppProfilesCoreAsync(reason, userChange);
         }
         finally
         {
@@ -693,7 +693,7 @@ public class TrayApplication : ApplicationContext
         }
     }
 
-    private async Task EvaluateAppProfilesCoreAsync(string reason)
+    private async Task EvaluateAppProfilesCoreAsync(string reason, bool userChange)
     {
         if (_shuttingDown) return;
 
@@ -742,7 +742,9 @@ public class TrayApplication : ApplicationContext
             }
         }
 
-        if (_appAudioOwned && !_appAudioApplying)
+        // Reading DTS costs a short-lived helper process, so only look for a manual preset change
+        // when a person could have made one; process events are our own apply/restore traffic.
+        if (userChange && _appAudioOwned && !_appAudioApplying)
         {
             var currentAudio = await Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
             if (currentAudio.Length > 0 &&
@@ -781,6 +783,9 @@ public class TrayApplication : ApplicationContext
         var newSession = !_appRuleOwned && !_appFanOwned && !_appAudioOwned;
         var winnerChanged = !newSession && _appRuleIndex != index;
 
+        // Reading DTS costs a helper process; the base is captured while the power switch runs.
+        Task<string>? audioBase = null;
+
         if (winnerChanged)
         {
             // A new app takes over: its rule wins over any manual setting for the previous one.
@@ -805,11 +810,16 @@ public class TrayApplication : ApplicationContext
             SettingsManager.Save(AppProfileStore.FanRestoreKey, _appRestoreFan.ToString());
 
             var savedAudio = SettingsManager.Get(AppProfileStore.AudioRestoreKey, "");
-            _appRestoreAudio = !string.IsNullOrWhiteSpace(savedAudio)
-                ? savedAudio
-                : await Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
-            if (!string.IsNullOrWhiteSpace(_appRestoreAudio))
-                SettingsManager.Save(AppProfileStore.AudioRestoreKey, _appRestoreAudio);
+            if (!string.IsNullOrWhiteSpace(savedAudio))
+            {
+                _appRestoreAudio = savedAudio;
+            }
+            else
+            {
+                // Start the read beside the power switch; the sound is untouched until the audio
+                // block runs, so the value is still the pre-rule one and nothing waits for it.
+                audioBase = Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
+            }
 
             _appStartupSweepDone = true;
         }
@@ -909,6 +919,13 @@ public class TrayApplication : ApplicationContext
         }
 
         // --- sound --------------------------------------------------------------------------
+        if (audioBase is not null)
+        {
+            _appRestoreAudio = await audioBase;
+            if (!string.IsNullOrWhiteSpace(_appRestoreAudio))
+                SettingsManager.Save(AppProfileStore.AudioRestoreKey, _appRestoreAudio);
+        }
+
         var targetAudio = string.IsNullOrWhiteSpace(rule.Audio) ? null : rule.Audio;
         if (targetAudio is null)
         {
@@ -1176,7 +1193,7 @@ public class TrayApplication : ApplicationContext
     {
         ReloadAppWatchNames();
 
-        _ = EvaluateAppProfilesAsync("startup");
+        _ = EvaluateAppProfilesAsync("startup", userChange: true);
 
         Task.Run(() =>
         {
@@ -1187,7 +1204,7 @@ public class TrayApplication : ApplicationContext
                 {
                     if (WaitHandle.WaitAny(handles) != 0) break;
                     ReloadAppWatchNames();
-                    _ = EvaluateAppProfilesAsync("settings changed");
+                    _ = EvaluateAppProfilesAsync("settings changed", userChange: true);
                 }
             }
             catch (ObjectDisposedException) { }
@@ -1469,7 +1486,7 @@ public class TrayApplication : ApplicationContext
 
         Logger.Info($"App profiles: {(enabled ? "enabled" : "disabled")} by hotkey.");
         AppProfileChangeSignal.Notify();
-        await EvaluateAppProfilesAsync(enabled ? "hotkey enabled" : "hotkey disabled");
+        await EvaluateAppProfilesAsync(enabled ? "hotkey enabled" : "hotkey disabled", userChange: true);
     }
 
     private async Task CyclePowerModeAsync()
@@ -1526,7 +1543,7 @@ public class TrayApplication : ApplicationContext
             _powerGate.Release();
         }
 
-        _ = EvaluateAppProfilesAsync("manual power");
+        _ = EvaluateAppProfilesAsync("manual power", userChange: true);
     }
 
     private void ShowProfileOsd(PowerProfile profile)
@@ -1593,7 +1610,7 @@ public class TrayApplication : ApplicationContext
             Logger.Error("Fans: the hotkey cycle failed.", ex);
         }
 
-        _ = EvaluateAppProfilesAsync("manual fan");
+        _ = EvaluateAppProfilesAsync("manual fan", userChange: true);
     }
 
     /// <summary>
