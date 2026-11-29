@@ -48,7 +48,11 @@ internal static class DtsTrueHarmony
         bool Automatic,
         string RegistryPath,
         bool ApoEnabled,
-        bool AutoContentModeEnabled);
+        bool AutoContentModeEnabled,
+        string DspPlatform,
+        bool CapxApo,
+        bool EndpointApoEnabled,
+        string AmdDspVersion);
 
     private static bool _loggedUnavailable;
 
@@ -118,6 +122,10 @@ internal static class DtsTrueHarmony
         result["output"] = state.OutputSuffix;
         result["apoEnabled"] = state.ApoEnabled;
         result["autoContentModeEnabled"] = state.AutoContentModeEnabled;
+        result["dspPlatform"] = state.DspPlatform;
+        result["capxApo"] = state.CapxApo;
+        result["endpointApoEnabled"] = state.EndpointApoEnabled;
+        result["amdDspVersion"] = state.AmdDspVersion;
         result["enhancementsDisabled"] = EnhancementsDisabled(state.RegistryPath);
         result["presets"] = state.Bases.ToArray();
         return result;
@@ -325,6 +333,8 @@ internal static class DtsTrueHarmony
         if (!TryParse(currentName, out var modeBase, out var suffix) || modeBase.Length == 0)
             return null;
 
+        var dsp = ReadDspInfo(endpoint);
+
         // The control, not the mode object, is what the APO processes: it also carries
         // "APO4-Automatic", which has no mode object of its own.
         var automaticSupported = TryParse(controlValue, out var controlBase, out _);
@@ -371,8 +381,68 @@ internal static class DtsTrueHarmony
             .ToList();
 
         return new State(friendly, currentBase, suffix, ordered, automatic,
-            registryPath ?? "", apoEnabled, autoContentMode);
+            registryPath ?? "", apoEnabled, autoContentMode,
+            dsp.Platform, dsp.CapxApo, dsp.ApoEnabled, dsp.AmdVersion);
     }
+
+    /// <summary>
+    /// The endpoint's DSP state: whether DTS runs as an APO or in an AMD/Intel DSP, whether a CAPX
+    /// APO is installed, whether the endpoint's APO is switched on, and the AMD DSP version. This is
+    /// what separates "the controller accepted a mode" from "the audio path is processing it".
+    /// </summary>
+    private static (string Platform, bool CapxApo, bool ApoEnabled, string AmdVersion) ReadDspInfo(
+        IDTSEndpointInfo endpoint)
+    {
+        var platform = "";
+        var capxApo = false;
+        var apoEnabled = false;
+        var amdVersion = "";
+
+        try
+        {
+            if (endpoint is not IDTSEndpointInfo5 info) return (platform, capxApo, apoEnabled, amdVersion);
+
+            if (info.GetDspOffloadPlatType(out var type) == 0)
+                platform = PlatformName(type);
+
+            if (info.IsCapxApoInstalled(out var installed) == 0)
+                capxApo = installed != 0;
+
+            if (info.GetApoOnOff(out var on) == 0)
+                apoEnabled = on != 0;
+
+            if (info.GetAmdInterface(out var pointer) == 0 && pointer != IntPtr.Zero)
+            {
+                var dsp = (IDTSAPOAmdDSP)Marshal.GetObjectForIUnknown(pointer);
+                Marshal.Release(pointer);
+                try
+                {
+                    if (dsp.AmdDSPVersion(out var version) == 0) amdVersion = version ?? "";
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(dsp);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("TrueHarmony: could not read the DSP state.", ex);
+        }
+
+        return (platform, capxApo, apoEnabled, amdVersion);
+    }
+
+    private static string PlatformName(int value) => value switch
+    {
+        0 => "CML",
+        1 => "TGLV1",
+        2 => "AMD",
+        3 => "ADL",
+        4 => "MTL",
+        5 => "APO",
+        _ => $"unknown ({value})"
+    };
 
     /// <summary>The endpoint GUID the controller's registry path carries, e.g. "{096836A5-...}".</summary>
     private static string? EndpointGuid(string? registryPath)
@@ -609,5 +679,48 @@ internal static class DtsTrueHarmony
         [PreserveSig] int SetValue(int value);
         [PreserveSig] int GetStrValue([MarshalAs(UnmanagedType.BStr)] out string value);
         [PreserveSig] int SetStrValue([MarshalAs(UnmanagedType.BStr)] string value);
+    }
+
+    // Flat vtable: IDTSEndpointInfo (10 methods) + Info2 (3) + Info3 (1) + Info4 (3) + Info5 (2).
+    [ComImport, Guid("aa88198d-eb90-46ea-81c0-3dfa18a573e2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IDTSEndpointInfo5
+    {
+        [PreserveSig] int FriendlyName([MarshalAs(UnmanagedType.BStr)] out string value);
+        [PreserveSig] int ConfigFile([MarshalAs(UnmanagedType.BStr)] out string value);
+        [PreserveSig] int RegistryPath([MarshalAs(UnmanagedType.BStr)] out string value);
+        [PreserveSig] int GetOpModeEnumerator(out IntPtr enumerator);
+        [PreserveSig] int SetDefault();
+        [PreserveSig] int SetMode([MarshalAs(UnmanagedType.Interface)] IDTSOperatingMode mode);
+        [PreserveSig] int GetMode(out IDTSOperatingMode mode);
+        [PreserveSig] int GetConfig(out int config);
+        [PreserveSig] int SetConfig(int config);
+        [PreserveSig] int ConfigEnum(out IntPtr enumerator);
+
+        [PreserveSig] int EndpointProp(int prop, out ulong value);
+        [PreserveSig] int GetIntelInterface(out IntPtr dsp);
+        [PreserveSig] int GetAmdInterface(out IntPtr dsp);
+
+        [PreserveSig] int HeadsetConnected(out int connected);
+
+        [PreserveSig] int GetDspOffloadPlatType(out int platform);
+        [PreserveSig] int GetApoOnOff(out int value);
+        [PreserveSig] int SetApoOnOff(int value);
+
+        [PreserveSig] int IsCapxApoInstalled(out int value);
+        [PreserveSig] int SetTuningMode(int value);
+    }
+
+    [ComImport, Guid("ad2c5f21-d8e8-4e77-9b50-cb2f8976014b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IDTSAPOAmdDSP
+    {
+        [PreserveSig] int ProcessConfigFile([MarshalAs(UnmanagedType.BStr)] string file,
+            [MarshalAs(UnmanagedType.BStr)] out string error, int setDefault);
+        [PreserveSig] int WriteControls([MarshalAs(UnmanagedType.Interface)] IDTSOperatingMode mode,
+            [MarshalAs(UnmanagedType.BStr)] string tech, int setDefault);
+        [PreserveSig] int ApoEnable(int value, int setDefault);
+        [PreserveSig] int Property([MarshalAs(UnmanagedType.BStr)] string name, int setDefault, IntPtr value);
+        [PreserveSig] int PropertySet([MarshalAs(UnmanagedType.BStr)] string name, int setDefault, IntPtr value);
+        [PreserveSig] int GetDspDeviceId(out Guid id);
+        [PreserveSig] int AmdDSPVersion([MarshalAs(UnmanagedType.BStr)] out string version);
     }
 }

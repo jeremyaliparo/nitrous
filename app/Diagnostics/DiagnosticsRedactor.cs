@@ -14,7 +14,7 @@ namespace Nitrous.Diagnostics;
 public static class DiagnosticsRedactor
 {
     private static readonly Regex DomainUserPattern = new(
-        @"\b[^\s\\]+\\" + Regex.Escape(Environment.UserName) + @"\b",
+        @"\b[^\s\\]+\\" + Regex.Escape(Environment.UserName) + @"\b(?!\\)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex UserPathPattern = new(
