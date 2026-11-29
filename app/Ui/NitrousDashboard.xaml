@@ -885,6 +885,9 @@
 										<Line x:Name="TemperatureHoverLine" Y1="0" Y2="50" Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1" StrokeDashArray="2 2" Visibility="Collapsed"/>
 										<Ellipse x:Name="TemperatureHoverCpuDot" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 										<Ellipse x:Name="TemperatureHoverGpuDot" Width="6" Height="6" Fill="{DynamicResource TextMutedBrush}" Visibility="Collapsed"/>
+									<Border x:Name="TemperatureHoverChip" Visibility="Collapsed" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="4,1" Opacity="0.95">
+										<TextBlock x:Name="TemperatureHoverText" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
+									</Border>
 									</Canvas>
 								</Grid>
 							</Grid>
@@ -903,7 +906,7 @@
 									</Grid>
 									<TextBlock Text="{Binding AuxHistoryStatsText}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,1,0,0"/>
 								</StackPanel>
-								<TextBlock x:Name="TemperatureHoverText" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed"/>
+
 							</Grid>
 						</StackPanel>
 					</Border>

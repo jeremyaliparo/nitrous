@@ -411,8 +411,24 @@ public partial class NitrousDashboard : Window
         if (gpu) text += $" \u00b7 GPU {TemperatureDisplay.Short((int)sample.Gpu)}";
 
         TemperatureHoverText.Text = text;
-        TemperatureHoverText.Visibility = Visibility.Visible;
-        TemperatureStats.Visibility = Visibility.Collapsed;
+        TemperatureHoverChip.Visibility = Visibility.Visible;
+        PositionTemperatureHoverChip(column);
+    }
+
+    /// <summary>
+    /// Puts the readout inside the plot on the half the pointer is not on, so it never covers the
+    /// dashed line or its dots. The chip is part of the fixed 50 px chart and the stats block below
+    /// it is never touched, so hovering cannot change the card's height.
+    /// </summary>
+    private void PositionTemperatureHoverChip(double column)
+    {
+        TemperatureHoverChip.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = TemperatureHoverChip.DesiredSize;
+        var width = TemperaturePlot.ActualWidth > 0 ? TemperaturePlot.ActualWidth : 288;
+
+        var left = column < width / 2 ? width - size.Width - 2 : 2;
+        Canvas.SetLeft(TemperatureHoverChip, Math.Max(0, left));
+        Canvas.SetTop(TemperatureHoverChip, 0);
     }
 
     private void TemperaturePlot_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) => ClearTemperatureHover();
@@ -423,8 +439,7 @@ public partial class NitrousDashboard : Window
         TemperatureHoverLine.Visibility = Visibility.Collapsed;
         TemperatureHoverCpuDot.Visibility = Visibility.Collapsed;
         TemperatureHoverGpuDot.Visibility = Visibility.Collapsed;
-        TemperatureHoverText.Visibility = Visibility.Collapsed;
-        TemperatureStats.Visibility = Visibility.Visible;
+        TemperatureHoverChip.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Capture-only: a capture has no mouse, so the readout is placed by fraction of width.</summary>

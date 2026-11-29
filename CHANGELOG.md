@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.10 - 2026-11-30
+
+### Dashboard
+
+- **The temperature chart's hover readout no longer changes the card's height.** It used to replace
+  the two-line stats block with a single line, so hovering shrank the card and the page moved under
+  the pointer - and a readout that wrapped made it jump again as the pointer moved along the graph.
+  The readout is now a small chip inside the chart itself (on the half the pointer is not on), and
+  the stats stay visible, so the card is the same height hovered or not.
+
 ## 0.21.0-test.9 - 2026-11-29
 
 ### Dashboard
