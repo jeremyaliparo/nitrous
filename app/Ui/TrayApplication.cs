@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
@@ -89,11 +90,12 @@ public class TrayApplication : ApplicationContext
     private string _appRestoreAudio = "";
     private string _appAppliedAudio = "";
 
-    // Microphone level guard: the device it last saw as the default input, and the last value it
-    // had to correct (so a repeated lower logs once a minute, not every tick).
-    private string _micGuardDevice = "";
-    private double _micLoggedFrom = -1;
-    private DateTime _micLoggedAt = DateTime.MinValue;
+    // Microphone level guard: Core Audio notifications for the endpoints, the coalescing flag for a
+    // burst of them, and the last correction per device (a repeated fight logs once a minute).
+    private MicrophoneWatcher? _microphoneWatcher;
+    private int _micReconcilePending;
+    private readonly Dictionary<string, (double From, DateTime At)> _micRestoreLog = new();
+    private readonly object _micLogGate = new();
 
     private readonly EventWaitHandle _appProfileChanged = AppProfileChangeSignal.CreateReceiver();
     private readonly SemaphoreSlim _appProfileGate = new(1, 1);
@@ -2041,7 +2043,28 @@ public class TrayApplication : ApplicationContext
     {
         Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            // Core Audio pushes every level, mute and device change; nothing here polls the audio
+            // stack. The timer at the bottom is the fallback for a notification the API did not
+            // deliver (a device that arrived while the machine was asleep, for example).
+            try
+            {
+                MicrophoneManager.MigrateLegacyPin();
+                _microphoneWatcher = new MicrophoneWatcher();
+                _microphoneWatcher.Changed += OnMicrophoneChanged;
+                _microphoneWatcher.Sync();
+
+                Logger.Info(_microphoneWatcher.HasVolumeSubscriptions
+                    ? "Microphone: listening for level changes on the input devices."
+                    : "Microphone: the input devices do not report changes; using the fallback poll.");
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Microphone: live change notifications are unavailable; using the fallback poll.", ex);
+            }
+
+            ReconcileMicrophone("startup");
+
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
             try
             {
                 while (!_engineCts.Token.IsCancellationRequested)
@@ -2050,7 +2073,7 @@ public class TrayApplication : ApplicationContext
 
                     try
                     {
-                        GuardMicrophone();
+                        ReconcileMicrophone("fallback");
                     }
                     catch (OperationCanceledException)
                     {
@@ -2066,53 +2089,74 @@ public class TrayApplication : ApplicationContext
         });
     }
 
-    private void GuardMicrophone()
+    private void OnMicrophoneChanged()
     {
-        // One registry read per tick while the guard is off; the device is only opened when the
-        // user asked for it.
-        if (!MicrophoneManager.KeepEnabled) return;
+        if (_shuttingDown) return;
+        if (Interlocked.Exchange(ref _micReconcilePending, 1) != 0) return;
 
-        var target = MicrophoneManager.KeepLevel;
-        var device = MicrophoneManager.KeepDevice;
-        if (target < 0 || device.Length == 0) return;
-
-        var state = MicrophoneManager.Read();
-        if (state is null) return;
-
-        if (!string.Equals(state.Id, device, StringComparison.OrdinalIgnoreCase))
+        _ = Task.Run(async () =>
         {
-            if (!string.Equals(_micGuardDevice, state.Id, StringComparison.OrdinalIgnoreCase))
+            try
             {
-                _micGuardDevice = state.Id;
-                Logger.Info($"Microphone: the default input is now {state.Name}; keep is paused until " +
-                            "it is enabled for that device.");
+                // A mute next to a device switch arrives as two events; reconcile once they settle.
+                await Task.Delay(120);
+                ReconcileMicrophone("change");
             }
-
-            return;
-        }
-
-        _micGuardDevice = state.Id;
-        if (Math.Abs(state.Level - target) <= MicrophoneManager.KeepTolerance) return;
-
-        var was = state.Level;
-        if (!MicrophoneManager.SetLevel(target)) return;
-
-        // The same value coming back within a minute is one fight, not thirty log lines.
-        if (Math.Abs(was - _micLoggedFrom) > MicrophoneManager.KeepTolerance ||
-            DateTime.UtcNow - _micLoggedAt > TimeSpan.FromMinutes(1))
-        {
-            _micLoggedFrom = was;
-            _micLoggedAt = DateTime.UtcNow;
-            Logger.Info($"Microphone: {state.Name} was at {was * 100:0}%; put back to {target * 100:0}%.");
-        }
+            catch (Exception ex)
+            {
+                Logger.Warn("Microphone: the level guard failed.", ex);
+            }
+            finally
+            {
+                Volatile.Write(ref _micReconcilePending, 0);
+            }
+        });
     }
 
+    /// <summary>
+    /// Puts every pinned level back where the user left it. Nothing in Windows does that once
+    /// another program writes the value, and the write is logged so a "my mic keeps dropping"
+    /// report arrives with the clock times of the drops.
+    /// </summary>
+    private void ReconcileMicrophone(string reason)
+    {
+        var pins = MicrophoneManager.Pins;
+        if (pins.Count == 0) return;
+
+        foreach (var pin in pins)
+        {
+            var state = MicrophoneManager.Read(pin.Id);
+            if (state is null) continue;
+            if (Math.Abs(state.Level - pin.Level) <= MicrophoneManager.KeepTolerance) continue;
+
+            var was = state.Level;
+            if (!MicrophoneManager.SetLevel(pin.Id, pin.Level)) continue;
+
+            // The same value coming back within a minute is one fight, not thirty log lines.
+            lock (_micLogGate)
+            {
+                if (_micRestoreLog.TryGetValue(pin.Id, out var last) &&
+                    Math.Abs(last.From - was) <= MicrophoneManager.KeepTolerance &&
+                    DateTime.UtcNow - last.At < TimeSpan.FromMinutes(1))
+                {
+                    continue;
+                }
+
+                _micRestoreLog[pin.Id] = (was, DateTime.UtcNow);
+            }
+
+            Logger.Info($"Microphone: {state.Name} was at {was * 100:0}%; put back to " +
+                        $"{pin.Level * 100:0}% ({reason}).");
+        }
+    }
     private void CleanupResources(bool killUiProcesses)
     {
         if (Interlocked.Exchange(ref _cleanupStarted, 1) != 0) return;
 
         _shuttingDown = true;
         _engineCts.Cancel();
+        SafeDispose(_microphoneWatcher, "microphone watcher");
+        _microphoneWatcher = null;
         LightingSync.Stop();
         FirmwareEvents.Stop();
         _nitroHook.Dispose();
@@ -2259,3 +2303,4 @@ public class TrayApplication : ApplicationContext
         }
     }
 }
+

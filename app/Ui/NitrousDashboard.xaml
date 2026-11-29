@@ -989,36 +989,10 @@
 									<ColumnDefinition Width="*"/>
 								</Grid.ColumnDefinitions>
 								<TextBlock Text="Microphone" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
-								<TextBlock x:Name="MicDeviceText" Grid.Column="1" Foreground="{DynamicResource TextDimBrush}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
+								<TextBlock x:Name="MicSummaryText" Grid.Column="1" Foreground="{DynamicResource TextDimBrush}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
 							</Grid>
-							<Grid Margin="0,8,0,0">
-								<Grid.ColumnDefinitions>
-									<ColumnDefinition Width="Auto"/>
-									<ColumnDefinition Width="*"/>
-								</Grid.ColumnDefinitions>
-								<TextBlock Text="Input volume" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" VerticalAlignment="Center"/>
-								<TextBlock x:Name="MicLevelText" Grid.Column="1" Text="0%" Foreground="{DynamicResource AccentBrush}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-							</Grid>
-							<Slider x:Name="MicLevelSlider" Margin="0,2,0,0" Minimum="0" Maximum="100" Style="{StaticResource ModernSliderStyle}" ValueChanged="MicLevel_Changed"/>
-							<Grid Margin="0,8,0,0">
-								<Grid.ColumnDefinitions>
-									<ColumnDefinition Width="*"/>
-									<ColumnDefinition Width="Auto"/>
-								</Grid.ColumnDefinitions>
-								<TextBlock Text="Mute" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
-								<CheckBox x:Name="TogMicMute" Grid.Column="1" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="MicMute_Toggled" Unchecked="MicMute_Toggled"/>
-							</Grid>
-							<Grid Margin="0,8,0,0">
-								<Grid.ColumnDefinitions>
-									<ColumnDefinition Width="*"/>
-									<ColumnDefinition Width="Auto"/>
-								</Grid.ColumnDefinitions>
-								<StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
-									<TextBlock Text="Keep at this level" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5"/>
-									<TextBlock Text="Puts the volume back if another program lowers it, and logs the change." FontSize="9" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
-								</StackPanel>
-								<CheckBox x:Name="TogMicKeep" Grid.Column="1" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="MicKeep_Toggled" Unchecked="MicKeep_Toggled"/>
-							</Grid>
+							<TextBlock Margin="0,2,0,0" Text="Every input device Windows is using, each with its own level and lock." FontSize="9" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+							<StackPanel x:Name="MicDeviceList" Margin="0,8,0,0"/>
 						</StackPanel>
 					</Border>
 					</StackPanel>
@@ -2531,4 +2505,5 @@
 		</Grid>
 	</Border>
 </Window>
+
 

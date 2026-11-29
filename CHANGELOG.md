@@ -3,6 +3,19 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.6 - 2026-11-29
+
+### Microphone
+
+- **One row per input device.** The card lists every active capture endpoint - the built-in array,
+  a headset, a USB interface - each with its own level, mute and "Keep at this level". They are
+  separate devices to Windows and each keeps its own stored value, so they are separate here too.
+- **The guard no longer polls.** Core Audio pushes level, mute and device changes to the tray, so a
+  pinned level is put back within milliseconds of another program writing it, and a device that comes
+  or goes re-registers on the spot. A 20 s reconcile remains only as the fallback for a notification
+  that never arrived. With nothing pinned, the tray makes no audio calls at all.
+- The single-device pin from test.5 is carried over on first start.
+
 ## 0.21.0-test.5 - 2026-11-29
 
 ### Microphone

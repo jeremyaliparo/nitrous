@@ -5008,25 +5008,18 @@ public partial class NitrousDashboard : Window
     }
 
     private bool _micLoading;
-    private string _micDeviceId = "";
     private DateTime _micLastRefresh;
+    private readonly Dictionary<string, MicRow> _micRows = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record MicRow(Slider Level, TextBlock Percent, CheckBox Mute, CheckBox Keep);
 
     /// <summary>
-    /// The default input device and its level. Read on open, on activation and on a slow tick: any
-    /// program can move that number, and this card is where the user sees that it happened.
+    /// The input devices and their levels. Every active capture endpoint gets a row, because a laptop
+    /// with a headset or a USB interface has more than one and each keeps its own value.
     /// </summary>
     private void InitializeMicrophone()
     {
-        _micLoading = true;
-        try
-        {
-            TogMicKeep.IsChecked = MicrophoneManager.KeepEnabled;
-        }
-        finally
-        {
-            _micLoading = false;
-        }
-
+        MicrophoneManager.MigrateLegacyPin();
         RefreshMicrophone(force: true);
     }
 
@@ -5035,21 +5028,27 @@ public partial class NitrousDashboard : Window
         if (!force && (DateTime.UtcNow - _micLastRefresh).TotalMilliseconds < 2000) return;
         _micLastRefresh = DateTime.UtcNow;
 
-        var state = MicrophoneManager.Read();
+        var devices = MicrophoneManager.Enumerate();
+        var sameDevices = devices.Count == _micRows.Count &&
+                          devices.All(device => _micRows.ContainsKey(device.Id));
+        if (!sameDevices)
+        {
+            BuildMicrophoneList(devices);
+            return;
+        }
 
         _micLoading = true;
         try
         {
-            MicCard.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
-            if (state is not null)
+            foreach (var device in devices)
             {
-                _micDeviceId = state.Id;
-                MicDeviceText.Text = state.Name;
-                MicDeviceText.ToolTip = state.Id;
-                MicLevelText.Text = $"{state.Level * 100:0}%";
-                if (!MicLevelSlider.IsMouseCaptureWithin)
-                    MicLevelSlider.Value = Math.Round(state.Level * 100, 1);
-                TogMicMute.IsChecked = state.Muted;
+                if (!_micRows.TryGetValue(device.Id, out var row)) continue;
+
+                row.Percent.Text = $"{device.Level * 100:0}%";
+                if (!row.Level.IsMouseCaptureWithin)
+                    row.Level.Value = Math.Round(device.Level * 100, 1);
+                row.Mute.IsChecked = device.Muted;
+                row.Keep.IsChecked = MicrophoneManager.PinLevel(device.Id) >= 0;
             }
         }
         finally
@@ -5057,6 +5056,141 @@ public partial class NitrousDashboard : Window
             _micLoading = false;
             UpdateSoundSectionVisibility();
         }
+    }
+
+    private void BuildMicrophoneList(List<MicrophoneManager.State> devices)
+    {
+        _micLoading = true;
+        try
+        {
+            MicDeviceList.Children.Clear();
+            _micRows.Clear();
+
+            for (var index = 0; index < devices.Count; index++)
+            {
+                if (index > 0)
+                {
+                    var divider = new Border { Height = 1, Margin = new Thickness(0, 9, 0, 9) };
+                    divider.SetResourceReference(Border.BackgroundProperty, "BorderSubtleBrush");
+                    MicDeviceList.Children.Add(divider);
+                }
+
+                MicDeviceList.Children.Add(CreateMicDeviceRow(devices[index]));
+            }
+
+            MicSummaryText.Text = devices.Count switch
+            {
+                0 => "",
+                1 => "1 device",
+                _ => $"{devices.Count} devices"
+            };
+            MicCard.Visibility = devices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            _micLoading = false;
+            UpdateSoundSectionVisibility();
+        }
+    }
+
+    private StackPanel CreateMicDeviceRow(MicrophoneManager.State device)
+    {
+        var name = new TextBlock
+        {
+            Text = device.Name,
+            FontSize = 10.5,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+
+        var percent = new TextBlock
+        {
+            Text = $"{device.Level * 100:0}%",
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        percent.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(name);
+        Grid.SetColumn(percent, 1);
+        header.Children.Add(percent);
+
+        var level = new Slider
+        {
+            Minimum = 0,
+            Maximum = 100,
+            Value = Math.Round(device.Level * 100, 1),
+            Style = (Style)FindResource("ModernSliderStyle"),
+            Tag = device.Id,
+            Margin = new Thickness(0, 2, 0, 0)
+        };
+        level.ValueChanged += MicRowLevel_Changed;
+
+        var muteLabel = SmallLabel("Mute");
+        var mute = new CheckBox
+        {
+            Style = (Style)FindResource("ModernToggleStyle"),
+            IsChecked = device.Muted,
+            Tag = device.Id,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        mute.Checked += MicRowMute_Toggled;
+        mute.Unchecked += MicRowMute_Toggled;
+
+        var keepLabel = SmallLabel("Keep at this level");
+        var keep = new CheckBox
+        {
+            Style = (Style)FindResource("ModernToggleStyle"),
+            IsChecked = MicrophoneManager.PinLevel(device.Id) >= 0,
+            Tag = device.Id,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Puts this level back if another program lowers it, and logs the change."
+        };
+        keep.Checked += MicRowKeep_Toggled;
+        keep.Unchecked += MicRowKeep_Toggled;
+
+        var muteRow = TwoColumnRow(muteLabel, mute, new Thickness(0, 6, 0, 0));
+        var keepRow = TwoColumnRow(keepLabel, keep, new Thickness(0, 6, 0, 0));
+
+        var row = new StackPanel();
+        row.Children.Add(header);
+        row.Children.Add(level);
+        row.Children.Add(muteRow);
+        row.Children.Add(keepRow);
+
+        _micRows[device.Id] = new MicRow(level, percent, mute, keep);
+        return row;
+    }
+
+    private TextBlock SmallLabel(string text)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = 10,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextBodyBrush");
+        return label;
+    }
+
+    private static Grid TwoColumnRow(UIElement left, UIElement right, Thickness margin)
+    {
+        var grid = new Grid { Margin = margin };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(right);
+        return grid;
     }
 
     private void UpdateSoundSectionVisibility()
@@ -5067,36 +5201,41 @@ public partial class NitrousDashboard : Window
             : Visibility.Collapsed;
     }
 
-    private void MicLevel_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void MicRowLevel_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_micLoading) return;
+        if (_micLoading || sender is not Slider { Tag: string id } slider) return;
+        if (!_micRows.TryGetValue(id, out var row)) return;
 
-        MicLevelText.Text = $"{MicLevelSlider.Value:0}%";
-        if (!MicrophoneManager.SetLevel(MicLevelSlider.Value / 100.0)) return;
+        row.Percent.Text = $"{slider.Value:0}%";
+        if (!MicrophoneManager.SetLevel(id, slider.Value / 100.0)) return;
 
-        // Keep follows the user: the level they just chose is the one to hold.
-        if (MicrophoneManager.KeepEnabled && _micDeviceId.Length > 0)
-            MicrophoneManager.SaveKeepTarget(_micDeviceId, MicLevelSlider.Value / 100.0);
+        // A moved slider on a pinned device is the new target: keep follows the user.
+        if (MicrophoneManager.PinLevel(id) >= 0)
+            MicrophoneManager.SavePin(id, slider.Value / 100.0);
     }
 
-    private void MicMute_Toggled(object sender, RoutedEventArgs e)
+    private void MicRowMute_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_micLoading) return;
-        if (!MicrophoneManager.SetMute(TogMicMute.IsChecked == true))
+        if (_micLoading || sender is not CheckBox { Tag: string id } check) return;
+        if (!MicrophoneManager.SetMute(id, check.IsChecked == true))
             Logger.Warn("Microphone: the mute switch did not take.");
     }
 
-    private void MicKeep_Toggled(object sender, RoutedEventArgs e)
+    private void MicRowKeep_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_micLoading) return;
+        if (_micLoading || sender is not CheckBox { Tag: string id } check) return;
+        if (!_micRows.TryGetValue(id, out var row)) return;
 
-        var enabled = TogMicKeep.IsChecked == true;
-        MicrophoneManager.SetKeepEnabled(enabled);
-        if (enabled && _micDeviceId.Length > 0)
-            MicrophoneManager.SaveKeepTarget(_micDeviceId, MicLevelSlider.Value / 100.0);
-
-        Logger.Info($"Microphone: keep {(enabled ? "on" : "off")} at {MicLevelSlider.Value:0}% " +
-                    $"({MicDeviceText.Text}).");
+        if (check.IsChecked == true)
+        {
+            MicrophoneManager.SavePin(id, row.Level.Value / 100.0);
+            Logger.Info($"Microphone: keeping {MicrophoneManager.Read(id)?.Name ?? id} at {row.Level.Value:0}%.");
+        }
+        else
+        {
+            MicrophoneManager.RemovePin(id);
+            Logger.Info("Microphone: the level guard was turned off for this device.");
+        }
     }
 
     private async void LcdOverdrive_Toggled(object sender, RoutedEventArgs e)    {
@@ -5463,3 +5602,4 @@ public partial class NitrousDashboard : Window
             box.Text = box == GpuMemoryInput ? viewModel.GpuMemoryOffsetText : viewModel.GpuCoreOffsetText;
     }
 }
+
