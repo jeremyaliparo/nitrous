@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.1 - 2026-11-29
+
+### App profiles
+
+- **A TrueHarmony preset per rule.** Each app rule can switch the DTS audio preset while the app
+  runs, beside the power mode and fans. The preset in use when the rule starts is saved and put back
+  when the app closes; a preset you change by hand during the rule becomes the new restore target,
+  so the engine does not fight you. The rule row and the New rule section show the choice.
+- **A Toggle App Profiles hotkey.** Bind it in Setup -> Keys. It flips the app-profiles master
+  switch from anywhere, restores whatever the active rule was holding when it turns off, and shows
+  the state on the OSD. The dashboard toggle follows.
+
 ## 0.20.0 - 2026-11-29
 
 ### Sound
