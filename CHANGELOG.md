@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0-test.10 - 2026-11-29
+
+### Sound
+
+- **Automatic now applies.** Presets are audible because `SetMode` reinitialises the APO — that is
+  the brief gap you hear while switching. Automatic has no mode object, so it was only written into
+  the config and never reloaded; it now cycles the endpoint's APO switch once after writing
+  `APO4-Automatic`, which forces the same reload. Expect the same brief gap on Automatic now.
+
 ## 0.20.0-test.9 - 2026-11-29
 
 ### Sound
