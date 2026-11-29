@@ -1317,7 +1317,7 @@
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
 											<TextBlock Text="New rule sound" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
-											<ComboBox Grid.Column="1" x:Name="NewAppSoundBox" Width="110" Style="{StaticResource CompactComboBoxStyle}"/>
+											<ComboBox Grid.Column="1" x:Name="NewAppSoundBox" Width="150" Style="{StaticResource CompactComboBoxStyle}"/>
 										</Grid>
 										<Grid Margin="0,8,0,0">
 											<Grid.ColumnDefinitions>

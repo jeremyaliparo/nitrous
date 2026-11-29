@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.2 - 2026-11-29
+
+### App profiles
+
+- The New rule sound list is wide enough for "Custom Audio"; the labels were being clipped.
+
 ## 0.21.0-test.1 - 2026-11-29
 
 ### App profiles
