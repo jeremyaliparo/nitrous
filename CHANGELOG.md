@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.20.0-test.12 - 2026-11-29
+
+### Performance
+
+- **The tray stops watching every process when there are no app-profile rules.** WMI delivered
+  every process start and stop on the system into the tray even with no rules configured, and each
+  event carried native memory that was only released at the next collection: an idle tray grew from
+  ~20 MB to 500 MB in an hour. The subscription now exists only while at least one rule is enabled,
+  its query is filtered to the watched executables, and each event's COM object is disposed in the
+  handler.
+
 ## 0.20.0-test.11 - 2026-11-29
 
 ### Sound
