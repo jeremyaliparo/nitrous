@@ -55,7 +55,9 @@ internal static class DtsTrueHarmony
         string DspPlatform,
         bool CapxApo,
         bool EndpointApoEnabled,
-        string AmdDspVersion);
+        string AmdDspVersion,
+        bool IsDefaultEndpoint,
+        string DefaultEndpoint);
 
     private static bool _loggedUnavailable;
 
@@ -130,6 +132,8 @@ internal static class DtsTrueHarmony
         result["endpointApoEnabled"] = state.EndpointApoEnabled;
         result["amdDspVersion"] = state.AmdDspVersion;
         result["enhancementsDisabled"] = EnhancementsDisabled(state.RegistryPath);
+        result["defaultRenderEndpoint"] = state.DefaultEndpoint;
+        result["endpointIsDefault"] = state.IsDefaultEndpoint;
         result["presets"] = state.Bases.ToArray();
         return result;
     }
@@ -337,6 +341,11 @@ internal static class DtsTrueHarmony
             return null;
 
         var dsp = ReadDspInfo(endpoint);
+        var (defaultEndpoint, defaultGuid) = DefaultRenderEndpoint();
+        var endpointGuid = EndpointGuid(registryPath);
+        var isDefaultEndpoint = endpointGuid is not null && defaultGuid is not null &&
+            string.Equals(endpointGuid.Trim('{', '}'), defaultGuid.Trim('{', '}'),
+                StringComparison.OrdinalIgnoreCase);
 
         // The control, not the mode object, is what the APO processes: it also carries
         // "APO4-Automatic", which has no mode object of its own.
@@ -385,7 +394,8 @@ internal static class DtsTrueHarmony
 
         return new State(friendly, currentBase, suffix, ordered, automatic,
             registryPath ?? "", apoEnabled, autoContentMode,
-            dsp.Platform, dsp.CapxApo, dsp.ApoEnabled, dsp.AmdVersion);
+            dsp.Platform, dsp.CapxApo, dsp.ApoEnabled, dsp.AmdVersion,
+            isDefaultEndpoint, defaultEndpoint ?? "");
     }
 
     /// <summary>
@@ -446,6 +456,77 @@ internal static class DtsTrueHarmony
         5 => "APO",
         _ => $"unknown ({value})"
     };
+
+    /// <summary>
+    /// Windows' current default playback endpoint, as a friendly name and endpoint GUID. DTS only
+    /// processes its own endpoint: when Windows is playing to Bluetooth, HDMI or a virtual device,
+    /// a preset change is inaudible by design.
+    /// </summary>
+    private static (string? Name, string? Guid) DefaultRenderEndpoint()
+    {
+        try
+        {
+            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+
+            // eRender = 0, eConsole = 0.
+            if (enumerator.GetDefaultAudioEndpoint(0, 0, out var device) != 0 || device is null)
+                return (null, null);
+
+            try
+            {
+                if (device.GetId(out var id) != 0 || string.IsNullOrWhiteSpace(id)) return (null, null);
+
+                var open = id.LastIndexOf('{');
+                if (open < 0) return (null, null);
+                var guid = id[open..].Trim();
+
+                using var key = Registry.LocalMachine.OpenSubKey(
+                    $@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{guid}\Properties");
+
+                var name = key?.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string;
+                var deviceName = key?.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6") as string;
+
+                var friendly = name is null ? deviceName
+                    : deviceName is null ? name
+                    : $"{name} ({deviceName})";
+
+                return (friendly, guid);
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(device);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("TrueHarmony: could not read the default playback device.", ex);
+            return (null, null);
+        }
+    }
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+    private class MMDeviceEnumeratorComObject
+    {
+    }
+
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceEnumerator
+    {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+        [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr callback);
+        [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr callback);
+    }
+
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDevice
+    {
+        [PreserveSig] int Activate(ref Guid iid, int classContext, IntPtr activationParams, out IntPtr instance);
+        [PreserveSig] int OpenPropertyStore(int access, out IntPtr store);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetState(out int state);
+    }
 
     /// <summary>The endpoint GUID the controller's registry path carries, e.g. "{096836A5-...}".</summary>
     private static string? EndpointGuid(string? registryPath)

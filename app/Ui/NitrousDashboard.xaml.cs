@@ -4893,6 +4893,15 @@ public partial class NitrousDashboard : Window
         SoundCurrentText.Text = message ?? DtsTrueHarmony.OutputLabel(state.OutputSuffix);
         SoundCurrentText.ToolTip = $"{state.FriendlyName} · {state.OutputSuffix}";
         SoundSection.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // DTS only processes its own endpoint. Say so when Windows is playing somewhere else,
+        // otherwise a preset change looks broken while the audio is on Bluetooth or HDMI.
+        var offEndpoint = !state.IsDefaultEndpoint && !string.IsNullOrWhiteSpace(state.DefaultEndpoint);
+        SoundOutputHint.Text = offEndpoint
+            ? $"TrueHarmony only affects the {DtsTrueHarmony.OutputLabel(state.OutputSuffix)}. " +
+              $"Windows is playing on {state.DefaultEndpoint}."
+            : string.Empty;
+        SoundOutputHint.Visibility = offEndpoint ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void SoundPreset_Changed(object sender, SelectionChangedEventArgs e)

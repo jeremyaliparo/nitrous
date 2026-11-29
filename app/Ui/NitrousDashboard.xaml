@@ -971,10 +971,15 @@
 						<TextBlock x:Name="SoundCurrentText" Grid.Column="1" Foreground="{DynamicResource TextDimBrush}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
 					</Grid>
 					<Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="12,10" Margin="0,0,0,16">
-						<Grid>
-							<TextBlock Text="TrueHarmony" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
-							<ComboBox x:Name="SoundPresetBox" HorizontalContentAlignment="Center" Width="120" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="SoundPreset_Changed"/>
-						</Grid>
+						<StackPanel>
+							<Grid>
+								<TextBlock Text="TrueHarmony" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+								<ComboBox x:Name="SoundPresetBox" HorizontalContentAlignment="Center" Width="120" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="SoundPreset_Changed"/>
+							</Grid>
+							<!-- Shown when Windows is playing on another device: DTS only covers its own endpoint. -->
+							<TextBlock x:Name="SoundOutputHint" Visibility="Collapsed" Margin="0,8,0,0" FontSize="9.5" LineHeight="13"
+								Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+						</StackPanel>
 					</Border>
 					</StackPanel>
 					<!-- Fans -->
