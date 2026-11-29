@@ -27,7 +27,9 @@ Test builds and the final release are tagged from the release branch.
 ## Before a release
 
 Run the leak smoke test against the release candidate, from an elevated PowerShell. It stops any
-running Nitrous first, so run it when the tray is not needed:
+running Nitrous first, so run it when the tray is not needed. This is the last step before tagging -
+test builds are not leak-tested; hand them over straight away so testers get the change sooner. Use
+the release candidate's exe:
 
 ```powershell
 pwsh -NoProfile -File tools/leak-test.ps1 -Exe bin\0.20.0\Nitrous-0.20.0.exe
