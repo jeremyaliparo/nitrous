@@ -25,18 +25,21 @@ internal static class DtsTrueHarmony
 
     private const string AutomaticBase = "APO4-Automatic";
 
-    /// <summary>The preset names as the controller spells them, with the labels Nitrous shows.</summary>
+    /// <summary>
+    /// The preset names as the controller spells them, with the labels DTS:X Ultra and NitroSense
+    /// show. The game presets are the DTS:X content modes Strategy, RPG and Shooter, not "Game n".
+    /// </summary>
     public static readonly (string Key, string Label)[] Presets =
     [
-        ("APO4-Off", "Off"),
+        ("APO4-Automatic", "Automatic"),
         ("APO4-Music", "Music"),
-        ("APO4-Movie", "Movie"),
         ("APO4-Voice", "Voice"),
-        ("APO4-Game1", "Game 1"),
-        ("APO4-Game2", "Game 2"),
-        ("APO4-Game3", "Game 3"),
-        ("APO4-Custom Audio", "Custom"),
-        ("APO4-Automatic", "Automatic")
+        ("APO4-Movie", "Movies"),
+        ("APO4-Game1", "Strategy"),
+        ("APO4-Game2", "RPG"),
+        ("APO4-Game3", "Shooter"),
+        ("APO4-Custom Audio", "Custom Audio"),
+        ("APO4-Off", "Off")
     ];
 
     /// <summary>The endpoint in use: its current preset, the output it is on, and the presets it offers.</summary>
