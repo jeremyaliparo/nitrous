@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.9 - 2026-11-29
+
+### Dashboard
+
+- The Setup tab strip runs one point smaller, so the five categories fit inside the card without the
+  labels touching. The shared strip style keeps its own size, so the Dash and LIGHT strips look the
+  same as before.
+
 ## 0.21.0-test.8 - 2026-11-29
 
 ### Dashboard

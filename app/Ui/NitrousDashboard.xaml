@@ -33,6 +33,7 @@
 			<Setter Property="BorderThickness" Value="1"/>
 			<Setter Property="Cursor" Value="Hand"/>
 			<Setter Property="TabIndex" Value="1"/>
+			<Setter Property="FontSize" Value="11"/>
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="RadioButton">
@@ -60,7 +61,7 @@
                                         VerticalAlignment="Center"/>
 									<TextBlock Text="{TemplateBinding Content}"
                                             Foreground="{TemplateBinding Foreground}"
-                                            FontSize="11"
+                                            FontSize="{TemplateBinding FontSize}"
                                             FontWeight="SemiBold"
                                             VerticalAlignment="Center"/>
 								</StackPanel>
@@ -1099,12 +1100,18 @@
 					</Border>
 					<!-- One category at a time; the same tab strip the LIGHT page uses. -->
 					<Border Grid.Row="1" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3" Margin="0,0,0,10">
+						<Border.Resources>
+							<Style x:Key="SetupTabStyle" TargetType="RadioButton" BasedOn="{StaticResource ActionButtonStyle}">
+								<!-- Five categories in 375 px: one point smaller keeps the labels apart. -->
+								<Setter Property="FontSize" Value="10"/>
+							</Style>
+						</Border.Resources>
 						<UniformGrid Rows="1" Height="32">
-							<RadioButton x:Name="SetupPowerTab" Tag="M7,2V13H10V22L17,10H13L15,2H7Z" TabIndex="0" GroupName="Setup" Content="Power" ToolTip="CPU power limits and battery" IsChecked="True" Style="{StaticResource ActionButtonStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupSystemTab" Tag="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M14,9V11H21V9H14M11,3V9H13V7H21V5H13V3H11Z" TabIndex="1" GroupName="Setup" Content="System" ToolTip="Telemetry, startup, boot logo, Acer services, diagnostics" Style="{StaticResource ActionButtonStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupKeyboardTab" Tag="M19,10H17V8H19M19,13H17V11H19M16,10H14V8H16M16,13H14V11H16M13,10H11V8H13M13,13H11V11H13M8,10H6V8H8M8,13H6V11H8M5,10H3V8H5M5,13H3V11H5M4,17H20V15H4M22,5H2A2,2 0 0,0 0,7V17A2,2 0 0,0 2,19H22A2,2 0 0,0 24,17V7A2,2 0 0,0 22,5Z" TabIndex="2" GroupName="Setup" Content="Keys" ToolTip="Hotkeys, sticky keys, backlight and sound sync" Style="{StaticResource ActionButtonStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupAppearanceTab" Tag="M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z" TabIndex="3" GroupName="Setup" Content="Theme" ToolTip="Accent, background, font and scrollbars" Style="{StaticResource ActionButtonStyle}" Checked="SetupTab_Checked"/>
-						<RadioButton x:Name="SetupSoundTab" Tag="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" TabIndex="4" GroupName="Setup" Content="Sound" ToolTip="Microphone level and lock for each input device" Style="{StaticResource ActionButtonStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupPowerTab" Tag="M7,2V13H10V22L17,10H13L15,2H7Z" TabIndex="0" GroupName="Setup" Content="Power" ToolTip="CPU power limits and battery" IsChecked="True" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupSystemTab" Tag="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M14,9V11H21V9H14M11,3V9H13V7H21V5H13V3H11Z" TabIndex="1" GroupName="Setup" Content="System" ToolTip="Telemetry, startup, boot logo, Acer services, diagnostics" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupKeyboardTab" Tag="M19,10H17V8H19M19,13H17V11H19M16,10H14V8H16M16,13H14V11H16M13,10H11V8H13M13,13H11V11H13M8,10H6V8H8M8,13H6V11H8M5,10H3V8H5M5,13H3V11H5M4,17H20V15H4M22,5H2A2,2 0 0,0 0,7V17A2,2 0 0,0 2,19H22A2,2 0 0,0 24,17V7A2,2 0 0,0 22,5Z" TabIndex="2" GroupName="Setup" Content="Keys" ToolTip="Hotkeys, sticky keys, backlight and sound sync" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupAppearanceTab" Tag="M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z" TabIndex="3" GroupName="Setup" Content="Theme" ToolTip="Accent, background, font and scrollbars" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+						<RadioButton x:Name="SetupSoundTab" Tag="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" TabIndex="4" GroupName="Setup" Content="Sound" ToolTip="Microphone level and lock for each input device" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 						</UniformGrid>
 					</Border>
 
