@@ -161,6 +161,10 @@ internal static class DtsTrueHarmony
             if (!WriteOperatingModeControl(endpoint, AutomaticBase))
                 return (null, "This output does not offer Automatic.");
 
+            // A preset is applied because SetMode reinitialises the APO (the brief gap you hear).
+            // Automatic has no mode object, so nothing reloads; cycle the APO switch to force it.
+            ForceApoReload(endpoint);
+
             var applied = ReadEndpoint(endpoint);
             return applied is { Automatic: true }
                 ? (applied, $"{LabelFor(AutomaticBase)} · {OutputLabel(applied.OutputSuffix)}")
@@ -526,6 +530,40 @@ internal static class DtsTrueHarmony
         [PreserveSig] int OpenPropertyStore(int access, out IntPtr store);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         [PreserveSig] int GetState(out int state);
+    }
+
+    /// <summary>
+    /// Forces the APO to re-read its config for this endpoint by cycling its own enable switch.
+    /// Presets get this for free from SetMode's reinitialisation; Automatic, which has no mode
+    /// object, has to ask for it. The switch is always restored to on.
+    /// </summary>
+    private static void ForceApoReload(IDTSEndpointInfo endpoint)
+    {
+        try
+        {
+            if (endpoint is not IDTSEndpointInfo5 info) return;
+            if (info.GetApoOnOff(out var on) != 0 || on == 0) return;
+
+            var disabled = false;
+            try
+            {
+                if (info.SetApoOnOff(0) == 0)
+                {
+                    disabled = true;
+                    Thread.Sleep(120);
+                }
+            }
+            finally
+            {
+                if (disabled) info.SetApoOnOff(1);
+            }
+
+            Logger.Info("TrueHarmony: APO reloaded for the Automatic mode.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("TrueHarmony: could not force the APO to reload.", ex);
+        }
     }
 
     /// <summary>The endpoint GUID the controller's registry path carries, e.g. "{096836A5-...}".</summary>
