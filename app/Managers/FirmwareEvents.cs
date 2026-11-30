@@ -13,8 +13,8 @@ namespace Nitrous.Managers;
 /// kind and its value. Kind 7 with value 4 or 5 is the Mode key - the AN515 family sends
 /// <c>07 04 01</c> - and switching the mode is left to software, which is why the key does nothing
 /// on such a machine with no Acer app running. Elsewhere the key never reaches here: on the
-/// AN16S-61 it is applied inside the embedded controller and only the mode register moves
-/// (§23.30.2), so this watcher stays idle rather than reporting a press that did not happen.
+/// AN16S-61 a raw HID report (04 85 FF) has been observed even with Acer services stopped;
+/// NitroKeyHook handles that transport independently of this watcher.
 ///
 /// WMI ends the subscription when its service restarts, so it is re-established.
 /// </summary>
