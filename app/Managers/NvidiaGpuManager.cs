@@ -1099,6 +1099,8 @@ public class NvidiaGpuManager : IDisposable
         public string PState { get; set; } = "Unknown";
         public int CurrentCoreClock { get; set; }
         public int CurrentMemoryClock { get; set; }
+        public int MaximumCoreClock { get; set; }
+        public int MaximumMemoryClock { get; set; }
         public double PowerDrawW { get; set; }
         public double MinPowerLimitW { get; set; }
         public double MaxPowerLimitW { get; set; }
@@ -1207,6 +1209,13 @@ public class NvidiaGpuManager : IDisposable
                         telemetry.MaxPowerLimitW = Math.Round(maxLimit / 1000.0, 1);
                         anySuccess = true;
                     }
+
+                    // These are the driver-reported ceilings used to scale the GPU page's
+                    // clock bars. Read them on the existing awake-device telemetry pass only.
+                    if (NativeNvml.DeviceGetMaxClockInfo(_nvmlDeviceHandle, NvmlClockType.Graphics, out var maxCoreClock) == NvmlReturn.Success)
+                        telemetry.MaximumCoreClock = (int)maxCoreClock;
+                    if (NativeNvml.DeviceGetMaxClockInfo(_nvmlDeviceHandle, NvmlClockType.Mem, out var maxMemoryClock) == NvmlReturn.Success)
+                        telemetry.MaximumMemoryClock = (int)maxMemoryClock;
                 }
                 catch (Exception ex)
                 {
@@ -1313,6 +1322,9 @@ public class NvidiaGpuManager : IDisposable
 
         [DllImport(NvmlDll, EntryPoint = "nvmlDeviceGetClockInfo")]
         public static extern NvmlReturn DeviceGetClockInfo(IntPtr device, NvmlClockType type, out uint clock);
+
+        [DllImport(NvmlDll, EntryPoint = "nvmlDeviceGetMaxClockInfo")]
+        public static extern NvmlReturn DeviceGetMaxClockInfo(IntPtr device, NvmlClockType type, out uint clock);
 
         [DllImport(NvmlDll, EntryPoint = "nvmlDeviceGetMemoryInfo")]
         public static extern NvmlReturn DeviceGetMemoryInfo(IntPtr device, out NvmlMemory memory);

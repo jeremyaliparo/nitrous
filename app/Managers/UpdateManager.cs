@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -17,11 +19,14 @@ public static class UpdateManager
 {
     private const string GithubRepo = "jeremyaliparo/nitrous";
     private const string ReleaseAssetName = "Nitrous.exe";
+    private const string ManualUpdateNoticeSetting = "UpdaterLastManualNotice";
 
     public static string CurrentVersion { get; } = GetCurrentVersion();
 
     private static readonly HttpClient SharedClient = new() { Timeout = TimeSpan.FromSeconds(45) };
     private static readonly SemaphoreSlim CheckGate = new(1, 1);
+    private static string? _lastNoticeVersionInProcess;
+    private static DateTime _lastNoticeDateInProcess;
 
     public static Dictionary<string, object?> GetDiagnosticsSnapshot()
     {
@@ -59,7 +64,7 @@ public static class UpdateManager
         catch (Exception ex)
         {
             result["error"] = ex.Message;
-            Logger.Warn("Updater: diagnostics snapshot failed.", ex);
+            Logger.Warn("[updater] Diagnostics snapshot failed.", ex);
         }
 
         return result;
@@ -114,7 +119,7 @@ public static class UpdateManager
             if (!TryParseTag(latestTag, out var latest, out var latestIsPrerelease) ||
                 !TryParseTag(CurrentVersion, out var current, out var currentIsPrerelease))
             {
-                Logger.Warn($"Updater: could not parse versions (current '{CurrentVersion}', latest '{latestTag}').");
+                Logger.Warn($"[updater] Could not parse versions (current '{CurrentVersion}', latest '{latestTag}').");
                 if (!silent)
                     MessageBox.Show($"Could not parse the latest version ('{latestTag}').",
                         "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -133,6 +138,14 @@ public static class UpdateManager
                         "Up to date", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+
+            if (SettingsManager.Get("AllowSelfUpdate", 0) != 1)
+            {
+                ShowCustomizedBuildNotice(latestTag, releaseUrl);
+                return;
+            }
+
+            Logger.Info($"[updater] Self-update is enabled; continuing the existing update flow for {latestTag}.");
 
             if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
             {
@@ -184,7 +197,7 @@ public static class UpdateManager
         }
         catch (Exception ex)
         {
-            Logger.Warn("Updater: update check failed.", ex);
+            Logger.Warn("[updater] Update check failed.", ex);
             if (!silent)
                 MessageBox.Show($"Update check failed: {ex.Message}",
                     "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -236,7 +249,7 @@ public static class UpdateManager
         }
         catch (Exception ex)
         {
-            Logger.Warn($"Updater: could not download the checksum for {tag}.", ex);
+            Logger.Warn($"[updater] Could not download the checksum for {tag}.", ex);
         }
 
         return null;
@@ -252,7 +265,7 @@ public static class UpdateManager
             Directory.CreateDirectory(tempDirectory);
 
             var tempExe = Path.Combine(tempDirectory, ReleaseAssetName);
-            Logger.Info($"Updater: downloading {downloadUrl}.");
+            Logger.Info($"[updater] Downloading {downloadUrl}.");
 
             using (var response = await SharedClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
             {
@@ -290,13 +303,13 @@ public static class UpdateManager
                     }
                     catch (Exception rollbackEx)
                     {
-                        Logger.Error("Updater: rollback failed; the next launch may need a manual reinstall.", rollbackEx);
+                        Logger.Error("[updater] Rollback failed; the next launch may need a manual reinstall.", rollbackEx);
                     }
 
                     throw;
                 }
 
-                Logger.Info($"Updater: installed {expectedHash[..8]}… and started the new process.");
+                Logger.Info($"[updater] Installed {expectedHash[..8]}… and started the new process.");
 
                 try
                 {
@@ -307,14 +320,14 @@ public static class UpdateManager
                     // The replacement is already running. Failing to close the old process is
                     // not an update failure; the new instance waits for the mutex and takes over
                     // once this process exits.
-                    Logger.Warn("Updater: could not close the previous process cleanly.", ex);
+                    Logger.Warn("[updater] Could not close the previous process cleanly.", ex);
                 }
 
                 return;
             }
             catch (Exception ex)
             {
-                Logger.Error("Updater: could not replace the running executable.", ex);
+                Logger.Error("[updater] Could not replace the running executable.", ex);
                 MessageBox.Show(
                     $"Automatic update failed: {ex.Message}\n\nPlease download the latest release manually:\n{releaseUrl}",
                     "Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -322,7 +335,7 @@ public static class UpdateManager
         }
         catch (Exception ex)
         {
-            Logger.Error("Updater: update failed.", ex);
+            Logger.Error("[updater] Update failed.", ex);
             MessageBox.Show($"Update failed: {ex.Message}\n\nYou can download the latest release from:\n{releaseUrl}",
                 "Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -359,7 +372,7 @@ public static class UpdateManager
 
     private static void ShowManualUpdate(bool silent, string tag, string releaseUrl, string reason)
     {
-        Logger.Warn($"Updater: {reason} (release {tag}).");
+        Logger.Warn($"[updater] {reason} (release {tag}).");
 
         if (silent) return;
 
@@ -370,8 +383,57 @@ public static class UpdateManager
         if (result == DialogResult.Yes)
         {
             try { Process.Start(new ProcessStartInfo(releaseUrl) { UseShellExecute = true }); }
-            catch (Exception ex) { Logger.Warn("Updater: could not open the release page.", ex); }
+            catch (Exception ex) { Logger.Warn("[updater] Could not open the release page.", ex); }
         }
+    }
+
+    private static void ShowCustomizedBuildNotice(string tag, string releaseUrl)
+    {
+        if (!TryMarkManualNoticeForToday(tag))
+        {
+            Logger.Info($"[updater] Suppressed the repeated manual-update notice for {tag}; it was already shown today.");
+            return;
+        }
+
+        Logger.Info($"[updater] A newer upstream version ({tag}) is available; self-update is disabled.");
+        var message = "A newer upstream version exists. This is a customised build; update by rebasing." +
+                      $"\n\nLatest upstream version: {tag}\n\nOpen the release page?";
+        if (MessageBox.Show(message, "Manual update available", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information) != DialogResult.Yes)
+            return;
+
+        try { Process.Start(new ProcessStartInfo(releaseUrl) { UseShellExecute = true }); }
+        catch (Exception ex) { Logger.Warn("[updater] Could not open the upstream release page.", ex); }
+    }
+
+    private static bool TryMarkManualNoticeForToday(string tag)
+    {
+        var now = DateTimeOffset.Now;
+        var today = now.LocalDateTime.Date;
+        if (string.Equals(_lastNoticeVersionInProcess, tag, StringComparison.OrdinalIgnoreCase) &&
+            _lastNoticeDateInProcess == today)
+            return false;
+
+        var savedNotice = SettingsManager.Get(ManualUpdateNoticeSetting, string.Empty);
+        var separator = savedNotice.IndexOf('|');
+        if (separator > 0 &&
+            string.Equals(savedNotice[..separator], tag, StringComparison.OrdinalIgnoreCase) &&
+            DateTimeOffset.TryParse(savedNotice[(separator + 1)..], CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var previousNotice) &&
+            previousNotice.LocalDateTime.Date == today)
+        {
+            _lastNoticeVersionInProcess = tag;
+            _lastNoticeDateInProcess = today;
+            return false;
+        }
+
+        _lastNoticeVersionInProcess = tag;
+        _lastNoticeDateInProcess = today;
+        var marker = $"{tag}|{now.ToString("O", CultureInfo.InvariantCulture)}";
+        if (!SettingsManager.TrySave(ManualUpdateNoticeSetting, marker))
+            Logger.Warn($"[updater] Could not persist the daily notice timestamp for {tag}.");
+
+        return true;
     }
 
     /// <summary>
@@ -406,17 +468,85 @@ public static class UpdateManager
             ? value.GetString()
             : null;
 
-    /// <summary>Removes the previous executable left behind by an in-place update.</summary>
+    /// <summary>Removes unused previous executables left by an update or deployment.</summary>
     public static void CleanupOldFiles()
     {
         try
         {
-            var oldExe = Application.ExecutablePath + ".old";
-            if (File.Exists(oldExe)) File.Delete(oldExe);
+            var executable = Application.ExecutablePath;
+            var directory = Path.GetDirectoryName(executable);
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) return;
+
+            var oldName = Path.GetFileName(executable) + ".old";
+            var timestampedPrefix = oldName + "-";
+            var candidates = Directory.EnumerateFiles(directory, oldName + "*")
+                .Where(path =>
+                {
+                    var name = Path.GetFileName(path);
+                    return string.Equals(name, oldName, StringComparison.OrdinalIgnoreCase) ||
+                           name.StartsWith(timestampedPrefix, StringComparison.OrdinalIgnoreCase);
+                })
+                .ToArray();
+            if (candidates.Length == 0) return;
+
+            var candidatePaths = new HashSet<string>(candidates.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+            var inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using var searcher = new ManagementObjectSearcher(
+                    "SELECT ExecutablePath FROM Win32_Process WHERE ExecutablePath IS NOT NULL");
+                using var processes = searcher.Get();
+                foreach (ManagementObject process in processes)
+                {
+                    using (process)
+                    {
+                        if (process["ExecutablePath"] is string path && candidatePaths.Contains(Path.GetFullPath(path)))
+                            inUse.Add(Path.GetFullPath(path));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("[updater] Could not check whether old executables are in use; leaving them in place.", ex);
+                return;
+            }
+
+            foreach (var oldExe in candidates)
+            {
+                var fullPath = Path.GetFullPath(oldExe);
+                if (inUse.Contains(fullPath))
+                {
+                    Logger.Info($"[updater] Keeping old executable because a process is still using it: '{oldExe}'.");
+                    continue;
+                }
+
+                var name = Path.GetFileName(oldExe);
+                if (name.StartsWith(timestampedPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var suffix = name[timestampedPrefix.Length..];
+                    var timestamp = suffix.Length >= 14 ? suffix[..14] : suffix;
+                    if (DateTime.TryParseExact(timestamp, "yyyyMMddHHmmss", CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out var createdAt) &&
+                        DateTime.Now - createdAt < TimeSpan.FromHours(1))
+                    {
+                        Logger.Info($"[updater] Keeping recent rollback executable for one hour: '{oldExe}'.");
+                        continue;
+                    }
+                }
+
+                try
+                {
+                    File.Delete(oldExe);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn($"[updater] Could not remove old executable '{oldExe}'. It will be retried later.", ex);
+                }
+            }
         }
         catch (Exception ex)
         {
-            Logger.Warn("Updater: could not remove the old executable.", ex);
+            Logger.Warn("[updater] Could not scan old executables.", ex);
         }
     }
 }

@@ -829,6 +829,8 @@ public static class DisplayManager
     /// Applies the saved profile to every display the user has configured. A display this build
     /// has no choice for keeps Windows' own mode: attaching a monitor must not change it.
     /// </summary>
+    public static void Apply() => Apply(IsOnAc());
+
     public static void Apply(bool isAcPower)
     {
         Migrate();
@@ -843,22 +845,44 @@ public static class DisplayManager
     }
 
     /// <summary>
-    /// The old setting was Auto/60/Max. Convert it once, so an existing install keeps its choice.
+    /// Converts legacy Auto/60/Max settings to one fixed rate exactly once. Per-display values
+    /// remain authoritative; this global value supplies the migration fallback for old installs.
     /// </summary>
     private static void Migrate()
     {
-        if (SettingsManager.Get("RefreshAcHz", -1) >= 0) return;
+        if (SettingsManager.IsReadOnlyMode) return;
 
         var legacy = SettingsManager.Get("RefreshMode", (int)RefreshMode.Auto);
-        var rate = legacy switch
+
+        if (legacy == (int)RefreshMode.Auto)
+        {
+            var activeId = ProfileManager.GetActiveId();
+            var activeProfileRate = string.IsNullOrWhiteSpace(activeId)
+                ? 0
+                : ProfileManager.Load().FirstOrDefault(profile => profile.Id == activeId)?.RefreshHz ?? 0;
+            var chosen = SettingsManager.Get("RefreshAcHz", -1);
+            var rate = activeProfileRate > 0 ? activeProfileRate : GetCurrentRefreshRate();
+            if (rate <= 0 && chosen > 0) rate = chosen;
+            if (rate <= 0) rate = GetPrimaryMaxRefreshRate();
+
+            SettingsManager.Save("RefreshAcHz", Math.Max(0, rate));
+            SettingsManager.Save("RefreshMode", (int)RefreshMode.Fixed);
+            return;
+        }
+
+        if (SettingsManager.Get("RefreshAcHz", -1) >= 0) return;
+
+        // Earlier builds used 1 for 60 Hz and 2 for the panel maximum.
+        var legacyRate = legacy switch
         {
             1 => 60,
             2 => GetPrimaryMaxRefreshRate(),
-            _ => GetPrimaryMaxRefreshRate()
+            _ => GetCurrentRefreshRate()
         };
+        if (legacyRate <= 0) legacyRate = GetPrimaryMaxRefreshRate();
 
-        SettingsManager.Save("RefreshAcHz", rate);
-        SettingsManager.Save("RefreshMode", legacy == 0 ? (int)RefreshMode.Auto : (int)RefreshMode.Fixed);
+        SettingsManager.Save("RefreshAcHz", Math.Max(0, legacyRate));
+        SettingsManager.Save("RefreshMode", (int)RefreshMode.Fixed);
     }
 
     private static bool IsOnAc() =>

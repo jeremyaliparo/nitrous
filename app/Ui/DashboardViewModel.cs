@@ -25,8 +25,26 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private readonly ActionDebouncer _fanDebouncer = new();
     private readonly NvidiaGpuManager _gpuManager = new();
     private CancellationTokenSource? _pollingCts;
+    private PeriodicTimer? _telemetryTimer;
     private volatile bool _telemetryEnabled = true;
+    private bool _dashboardVisible = true;
     private volatile bool _gpuTelemetryActive;
+    private volatile bool _overviewTelemetryActive = true;
+    private bool _overviewNetworkEnabled = SettingsManager.Get("OverviewNetworkEnabled", 0) == 1;
+    private bool _overviewProcessesEnabled = SettingsManager.Get("OverviewProcessesEnabled", 0) == 1;
+    private bool _overviewProcessesExpanded;
+    private bool _overviewPingEnabled = SettingsManager.Get("OverviewPingEnabled", 0) == 1;
+    private bool _windowAnimationsEnabled = SettingsManager.Get("WindowAnimationsEnabled", 1) == 1;
+    private bool _pauseWhenHidden = SettingsManager.Get("PauseWhenHidden", 1) == 1;
+    private int _dashboardUpdateIntervalSeconds = ReadDashboardUpdateIntervalSeconds();
+    private int _ramGaugePercent = -1;
+    private int _diskGaugePercent = -1;
+    private int _ramGaugeBand;
+    private int _diskGaugeBand;
+    private int _cpuUsageGaugePercent = -1;
+    private int _gpuUsageGaugePercent = -1;
+    private int _cpuUsageGaugeBand;
+    private int _gpuUsageGaugeBand;
     private bool _gpuTempFromDriverLogged;
     private bool _telemetryErrorLogged;
 
@@ -46,7 +64,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan ChartGap = TimeSpan.FromSeconds(12);
 
     private readonly object _historyGate = new();
-    private readonly List<HistorySample> _history = new(HistoryCapacity);
+    private readonly Queue<HistorySample> _history = new(HistoryCapacity);
 
     private int _chartSpanMinutes = 2;
     private bool _showCpuChart = true;
@@ -294,6 +312,27 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         get => _gpuLoadPercent;
         set => SetProperty(ref _gpuLoadPercent, value);
+    }
+
+    private double _gpuCoreClockPercent;
+    public double GpuCoreClockPercent
+    {
+        get => _gpuCoreClockPercent;
+        set => SetProperty(ref _gpuCoreClockPercent, value);
+    }
+
+    private double _gpuMemoryClockPercent;
+    public double GpuMemoryClockPercent
+    {
+        get => _gpuMemoryClockPercent;
+        set => SetProperty(ref _gpuMemoryClockPercent, value);
+    }
+
+    private double _gpuPowerPercent;
+    public double GpuPowerPercent
+    {
+        get => _gpuPowerPercent;
+        set => SetProperty(ref _gpuPowerPercent, value);
     }
 
     private double _gpuVramPercent;
@@ -565,6 +604,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private int _deepTelemetryFailures;
     private bool _isApplyingClocks;
     private bool _disposed;
+    private Task _powerCommandTask = Task.CompletedTask;
+    private Task _fanCommandTask = Task.CompletedTask;
 
     private bool _loadingBoostModes;
     private bool _boostRestoreInProgress;
@@ -589,14 +630,242 @@ public class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _powerPillWattsText, value);
     }
 
+    private string _overviewMemoryText = "Reading memory...";
+    public string OverviewMemoryText
+    {
+        get => _overviewMemoryText;
+        private set => SetProperty(ref _overviewMemoryText, value);
+    }
+
+    private Geometry _ramGaugeLargeGeometry = Geometry.Empty;
+    public Geometry RamGaugeLargeGeometry
+    {
+        get => _ramGaugeLargeGeometry;
+        private set => SetProperty(ref _ramGaugeLargeGeometry, value);
+    }
+
+    private string _ramGaugePercentText = "--%";
+    public string RamGaugePercentText
+    {
+        get => _ramGaugePercentText;
+        private set => SetProperty(ref _ramGaugePercentText, value);
+    }
+
+    public int RamGaugeBand
+    {
+        get => _ramGaugeBand;
+        private set => SetProperty(ref _ramGaugeBand, value);
+    }
+
+    private string _overviewDiskText = "Reading system drive...";
+    public string OverviewDiskText
+    {
+        get => _overviewDiskText;
+        private set => SetProperty(ref _overviewDiskText, value);
+    }
+
+    private Geometry _diskGaugeLargeGeometry = Geometry.Empty;
+    public Geometry DiskGaugeLargeGeometry
+    {
+        get => _diskGaugeLargeGeometry;
+        private set => SetProperty(ref _diskGaugeLargeGeometry, value);
+    }
+
+    private string _diskGaugePercentText = "--%";
+    public string DiskGaugePercentText
+    {
+        get => _diskGaugePercentText;
+        private set => SetProperty(ref _diskGaugePercentText, value);
+    }
+
+    public int DiskGaugeBand
+    {
+        get => _diskGaugeBand;
+        private set => SetProperty(ref _diskGaugeBand, value);
+    }
+
+    private string _overviewBatteryPercentText = "--%";
+    public string OverviewBatteryPercentText
+    {
+        get => _overviewBatteryPercentText;
+        private set => SetProperty(ref _overviewBatteryPercentText, value);
+    }
+
+    private string _overviewBatteryStateText = "Reading power source...";
+    public string OverviewBatteryStateText
+    {
+        get => _overviewBatteryStateText;
+        private set => SetProperty(ref _overviewBatteryStateText, value);
+    }
+
+    private string _overviewNetworkText = "Waiting for counters...";
+    public string OverviewNetworkText
+    {
+        get => _overviewNetworkText;
+        private set => SetProperty(ref _overviewNetworkText, value);
+    }
+
+    private string _overviewNetworkUploadText = string.Empty;
+    public string OverviewNetworkUploadText
+    {
+        get => _overviewNetworkUploadText;
+        private set => SetProperty(ref _overviewNetworkUploadText, value);
+    }
+
+    private string _overviewProcessesText = "Waiting for process list...";
+    public string OverviewProcessesText
+    {
+        get => _overviewProcessesText;
+        private set => SetProperty(ref _overviewProcessesText, value);
+    }
+
+    private string _overviewPingText = "-- ms";
+    public string OverviewPingText
+    {
+        get => _overviewPingText;
+        private set => SetProperty(ref _overviewPingText, value);
+    }
+
+    private Geometry _cpuUsageGaugeGeometry = Geometry.Empty;
+    public Geometry CpuUsageGaugeGeometry
+    {
+        get => _cpuUsageGaugeGeometry;
+        private set => SetProperty(ref _cpuUsageGaugeGeometry, value);
+    }
+
+    private Geometry _gpuUsageGaugeGeometry = Geometry.Empty;
+    public Geometry GpuUsageGaugeGeometry
+    {
+        get => _gpuUsageGaugeGeometry;
+        private set => SetProperty(ref _gpuUsageGaugeGeometry, value);
+    }
+
+    public int CpuUsageGaugeBand
+    {
+        get => _cpuUsageGaugeBand;
+        private set => SetProperty(ref _cpuUsageGaugeBand, value);
+    }
+
+    public int GpuUsageGaugeBand
+    {
+        get => _gpuUsageGaugeBand;
+        private set => SetProperty(ref _gpuUsageGaugeBand, value);
+    }
+
+    public bool OverviewNetworkEnabled
+    {
+        get => Volatile.Read(ref _overviewNetworkEnabled);
+        set
+        {
+            if (Volatile.Read(ref _overviewNetworkEnabled) == value) return;
+            Volatile.Write(ref _overviewNetworkEnabled, value);
+            OnPropertyChanged();
+            SettingsManager.Save("OverviewNetworkEnabled", value ? 1 : 0);
+            OverviewNetworkText = value ? "Sampling interfaces..." : "Disabled";
+            OverviewNetworkUploadText = string.Empty;
+        }
+    }
+
+    public bool OverviewProcessesEnabled
+    {
+        get => Volatile.Read(ref _overviewProcessesEnabled);
+        set
+        {
+            if (Volatile.Read(ref _overviewProcessesEnabled) == value) return;
+            Volatile.Write(ref _overviewProcessesEnabled, value);
+            OnPropertyChanged();
+            SettingsManager.Save("OverviewProcessesEnabled", value ? 1 : 0);
+            OverviewProcessesText = value ? "Sampling processes..." : "Disabled";
+        }
+    }
+
+    public bool OverviewProcessesExpanded
+    {
+        get => Volatile.Read(ref _overviewProcessesExpanded);
+        set
+        {
+            if (Volatile.Read(ref _overviewProcessesExpanded) == value) return;
+            Volatile.Write(ref _overviewProcessesExpanded, value);
+            OnPropertyChanged();
+            if (value && OverviewProcessesEnabled)
+                OverviewProcessesText = "Reading process names...";
+        }
+    }
+
+    public bool OverviewPingEnabled
+    {
+        get => Volatile.Read(ref _overviewPingEnabled);
+        set
+        {
+            if (Volatile.Read(ref _overviewPingEnabled) == value) return;
+            Volatile.Write(ref _overviewPingEnabled, value);
+            OnPropertyChanged();
+            SettingsManager.Save("OverviewPingEnabled", value ? 1 : 0);
+            OverviewPingText = value ? "Checking..." : "-- ms";
+        }
+    }
+
+    public bool WindowAnimationsEnabled
+    {
+        get => _windowAnimationsEnabled;
+        set
+        {
+            if (!SetProperty(ref _windowAnimationsEnabled, value)) return;
+            SettingsManager.Save("WindowAnimationsEnabled", value ? 1 : 0);
+        }
+    }
+
+    public bool PauseWhenHidden
+    {
+        get => _pauseWhenHidden;
+        set
+        {
+            if (!SetProperty(ref _pauseWhenHidden, value)) return;
+            SettingsManager.Save("PauseWhenHidden", value ? 1 : 0);
+            _telemetryEnabled = !_pauseWhenHidden || _dashboardVisible;
+        }
+    }
+
+    public int DashboardUpdateIntervalSeconds => _dashboardUpdateIntervalSeconds;
+
+    public void SetDashboardUpdateIntervalSeconds(int seconds)
+    {
+        if (seconds is not (1 or 2 or 5) || seconds == _dashboardUpdateIntervalSeconds) return;
+
+        _dashboardUpdateIntervalSeconds = seconds;
+        OnPropertyChanged(nameof(DashboardUpdateIntervalSeconds));
+        SettingsManager.Save("DashboardUpdateIntervalSeconds", seconds);
+
+        var timer = Volatile.Read(ref _telemetryTimer);
+        if (timer is null) return;
+        try { timer.Period = TimeSpan.FromSeconds(seconds); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private static int ReadDashboardUpdateIntervalSeconds()
+    {
+        var saved = SettingsManager.Get("DashboardUpdateIntervalSeconds", 1);
+        return saved is 1 or 2 or 5 ? saved : 1;
+    }
+
     private string _cpuTempText = $"-- {TemperatureDisplay.Unit}";
-    public string CpuTempText { get => _cpuTempText; set => SetProperty(ref _cpuTempText, value); }
+    public string CpuTempText
+    {
+        get => _cpuTempText;
+        set { if (SetProperty(ref _cpuTempText, value)) OnPropertyChanged(nameof(CpuMetricCaptionText)); }
+    }
+
+    public string CpuMetricCaptionText => $"{CpuTempText} · {CpuRpmText}";
 
     private string _cpuTempColor = ThemeManager.TextPrimaryHex;
     public string CpuTempColor { get => _cpuTempColor; set => SetProperty(ref _cpuTempColor, value); }
 
     private string _cpuRpmText = "-- RPM";
-    public string CpuRpmText { get => _cpuRpmText; set => SetProperty(ref _cpuRpmText, value); }
+    public string CpuRpmText
+    {
+        get => _cpuRpmText;
+        set { if (SetProperty(ref _cpuRpmText, value)) OnPropertyChanged(nameof(CpuMetricCaptionText)); }
+    }
 
     /// <summary>Short "· 12%" suffix; empty until a second sample exists.</summary>
     private string _cpuUsageText = "";
@@ -620,10 +889,20 @@ public class DashboardViewModel : ObservableObject, IDisposable
     }
 
     private string _gpuTempText = $"-- {TemperatureDisplay.Unit}";
-    public string GpuTempText { get => _gpuTempText; set => SetProperty(ref _gpuTempText, value); }
+    public string GpuTempText
+    {
+        get => _gpuTempText;
+        set { if (SetProperty(ref _gpuTempText, value)) OnPropertyChanged(nameof(GpuMetricCaptionText)); }
+    }
+
+    public string GpuMetricCaptionText => $"{GpuTempText} · {GpuRpmText}";
 
     private string _gpuRpmText = "-- RPM";
-    public string GpuRpmText { get => _gpuRpmText; set => SetProperty(ref _gpuRpmText, value); }
+    public string GpuRpmText
+    {
+        get => _gpuRpmText;
+        set { if (SetProperty(ref _gpuRpmText, value)) OnPropertyChanged(nameof(GpuMetricCaptionText)); }
+    }
 
     private string _gpuTempColor = ThemeManager.TextPrimaryHex;
     public string GpuTempColor { get => _gpuTempColor; set => SetProperty(ref _gpuTempColor, value); }
@@ -1250,7 +1529,6 @@ public class DashboardViewModel : ObservableObject, IDisposable
         // Initialize settings state.
         _chargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
         _autoSwitch = SettingsManager.Get("AutoSwitch", 0) == 1;
-        _refreshAutoSwitch = SettingsManager.Get("RefreshAutoSwitch", 0) == 1;
 
         ActivePowerProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
@@ -1258,7 +1536,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         {
             var isTurbo = AcerWmiManager.IsTurboModeSupported();
             var nvidia = NvidiaTools.Find();
-            var isTaskEnabled = StartupManager.CheckStartupTask();
+            var startupTask = StartupManager.ReadStartupTask();
             var hasClocks = _gpuManager.TryGetClocks(out var core, out var memory, out var clockError);
             if (!hasClocks && !string.IsNullOrEmpty(clockError))
                 Logger.Info($"GPU OC: initial clock read failed: {clockError}");
@@ -1266,13 +1544,15 @@ public class DashboardViewModel : ObservableObject, IDisposable
             System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
             {
                 IsTurboSupported = isTurbo;
+                if (Profiles != null) Profiles.RefreshPowerOptions();
                 SettingsManager.Save("TurboModeSupported", isTurbo ? 1 : 0);
 
                 IsNvidiaToolAvailable = nvidia is not null;
                 if (nvidia is { } vendorTool) NvidiaToolLabel = vendorTool.Label;
 
-                _runOnStartup = isTaskEnabled;
+                _runOnStartup = startupTask.Succeeded && startupTask.IsRegistered;
                 OnPropertyChanged(nameof(RunOnStartup));
+                ApplyStartupTaskStatus(startupTask, Environment.ProcessPath ?? string.Empty, _runOnStartup);
 
                 // Never overwrite the user's saved offsets with 0 just because the GPU was asleep.
                 if (hasClocks)
@@ -1286,85 +1566,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
         OpenNvidiaToolCommand = new RelayCommand(_ => NvidiaTools.Open());
 
         // Setup commands.
-        SetPowerCommand = new RelayCommand(async param =>
-        {
-            try
-            {
-                if (!Enum.TryParse(param?.ToString(), out PowerProfile mode)) return;
-
-                ActivePowerProfile = mode;
-
-                var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
-                               System.Windows.Forms.PowerLineStatus.Online;
-
-                SettingsManager.Save("LastPowerMode", (int)mode);
-                SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
-
-                await AcerWmiManager.SetPowerModeAsync(mode);
-
-            // Both the CPU cap and the GPU thermal policy are stored per profile; applying the mode is
-            // where they are restored.
-            CpuPowerCap.Reassert(mode, modeChanged: true);
-            GpuThermalTarget.Reassert(mode);
-            GpuClockLimit.Reassert(mode);
-
-                // The request lives in settings; show it now rather than on the next sync tick.
-                WhisperModeActive = mode == PowerProfile.Quiet &&
-                                    SettingsManager.Get("WhisperActive", 0) == 1;
-
-                if (ManageCpuPower)
-                    await CpuPowerManager.ApplyProfileLimitsAsync(mode, isOnline);
-
-                await _gpuManager.ApplyPowerProfileOcAsync(mode, allowStockReset: true, source: "profile-click");
-
-                if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
-                {
-                    SetGpuOffsets(c, m);
-                }
-                else
-                {
-                    Logger.Info($"GPU OC: could not read clocks after switching to {mode}: {error}");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn("Power: failed to switch profile.", ex);
-            }
-            finally
-            {
-                AppProfileChangeSignal.Notify();
-            }
-        });
-
-        SetFanCommand = new RelayCommand(async param =>
-        {
-            try
-            {
-                if (!Enum.TryParse(param?.ToString(), out FanProfile mode)) return;
-
-                IsCustomFanEnabled = mode == FanProfile.Medium;
-
-                // Persist the choice before the WMI calls: the dashboard is a separate process
-                // and may be closed while the async hardware write is still in flight.
-                SettingsManager.Save("LastFanMode", mode.ToString());
-                var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
-                               System.Windows.Forms.PowerLineStatus.Online;
-                SettingsManager.Save(isOnline ? "LastAcFanMode" : "LastDcFanMode", mode.ToString());
-
-                if (mode == FanProfile.Medium)
-                    await AcerWmiManager.SetCustomFansAsync(CpuFanSpeed, GpuFanSpeed);
-                else
-                    await AcerWmiManager.SetFansAsync(mode);
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn("Fan: failed to switch mode.", ex);
-            }
-            finally
-            {
-                AppProfileChangeSignal.Notify();
-            }
-        });
+        SetPowerCommand = new RelayCommand(param => _powerCommandTask = ApplyPowerCommandAsync(param));
+        SetFanCommand = new RelayCommand(param => _fanCommandTask = ApplyFanCommandAsync(param));
 
         ApplyGpuClocksCommand = new RelayCommand(async _ => await ApplyGpuTuningAsync("apply"));
 
@@ -1386,10 +1589,101 @@ public class DashboardViewModel : ObservableObject, IDisposable
         DisableAcerServicesCommand = new RelayCommand(async _ => await DisableAcerServicesAsync());
         RestoreAcerServicesCommand = new RelayCommand(async _ => await RestoreAcerServicesAsync());
 
+        Profiles = new ProfilesViewModel(this);
+        SetupWizard = new FirstRunSetupViewModel(this);
         _ = LoadBoostModesAsync();
         _ = RefreshAcerServicesAsync();
 
         StartTelemetryPolling();
+    }
+
+    public ProfilesViewModel Profiles { get; private set; } = null!;
+    public FirstRunSetupViewModel SetupWizard { get; }
+
+    public Task ExecutePowerCommandAsync(object? parameter)
+    {
+        SetPowerCommand.Execute(parameter);
+        return _powerCommandTask;
+    }
+
+    public Task ExecuteFanCommandAsync(object? parameter)
+    {
+        SetFanCommand.Execute(parameter);
+        return _fanCommandTask;
+    }
+
+    private async Task ApplyPowerCommandAsync(object? param)
+    {
+        try
+        {
+            if (!Enum.TryParse(param?.ToString(), out PowerProfile mode)) return;
+
+            ActivePowerProfile = mode;
+
+            var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                           System.Windows.Forms.PowerLineStatus.Online;
+
+            SettingsManager.Save("LastPowerMode", (int)mode);
+            SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
+
+            await AcerWmiManager.SetPowerModeAsync(mode);
+
+            CpuPowerCap.Reassert(mode, modeChanged: true);
+            GpuThermalTarget.Reassert(mode);
+            GpuClockLimit.Reassert(mode);
+
+            WhisperModeActive = mode == PowerProfile.Quiet &&
+                                SettingsManager.Get("WhisperActive", 0) == 1;
+
+            if (ManageCpuPower)
+                await CpuPowerManager.ApplyProfileLimitsAsync(mode, isOnline);
+
+            await _gpuManager.ApplyPowerProfileOcAsync(mode, allowStockReset: true, source: "profile-click");
+
+            if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
+            {
+                SetGpuOffsets(c, m);
+            }
+            else
+            {
+                Logger.Info($"GPU OC: could not read clocks after switching to {mode}: {error}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Power: failed to switch profile.", ex);
+        }
+        finally
+        {
+            AppProfileChangeSignal.Notify();
+        }
+    }
+
+    private async Task ApplyFanCommandAsync(object? param)
+    {
+        try
+        {
+            if (!Enum.TryParse(param?.ToString(), out FanProfile mode)) return;
+
+            IsCustomFanEnabled = mode == FanProfile.Medium;
+            SettingsManager.Save("LastFanMode", mode.ToString());
+            var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                           System.Windows.Forms.PowerLineStatus.Online;
+            SettingsManager.Save(isOnline ? "LastAcFanMode" : "LastDcFanMode", mode.ToString());
+
+            if (mode == FanProfile.Medium)
+                await AcerWmiManager.SetCustomFansAsync(CpuFanSpeed, GpuFanSpeed);
+            else
+                await AcerWmiManager.SetFansAsync(mode);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Fan: failed to switch mode.", ex);
+        }
+        finally
+        {
+            AppProfileChangeSignal.Notify();
+        }
     }
 
     // --- FAN PROPERTIES & LOGIC ---
@@ -1558,17 +1852,6 @@ public class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool _refreshAutoSwitch;
-    public bool RefreshAutoSwitch
-    {
-        get => _refreshAutoSwitch;
-        set
-        {
-            if (SetProperty(ref _refreshAutoSwitch, value))
-                SettingsManager.Save("RefreshAutoSwitch", value ? 1 : 0);
-        }
-    }
-
     private bool _deepGpuTelemetry;
     public bool DeepGpuTelemetry
     {
@@ -1590,6 +1873,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
         GpuLoadText = "-- %";
         GpuLoadColor = ThemeManager.TextMutedHex;
         GpuLoadPercent = 0;
+        GpuCoreClockPercent = 0;
+        GpuMemoryClockPercent = 0;
+        GpuPowerPercent = 0;
         GpuVramShortText = "--";
         GpuVramPercent = 0;
         GpuDeepTempColor = ThemeManager.TextMutedHex;
@@ -1605,22 +1891,155 @@ public class DashboardViewModel : ObservableObject, IDisposable
     }
 
     private bool _runOnStartup;
+    private string _startupTaskStatusText = "Startup task: unknown";
+    private bool _startupTaskStatusIsWarning = true;
+    private bool _isStartupTaskUpdating;
     public bool RunOnStartup
     {
         get => _runOnStartup;
         set
         {
-            if (!SetProperty(ref _runOnStartup, value)) return;
+            if (value == _runOnStartup || _isStartupTaskUpdating) return;
 
-            if (StartupManager.ToggleStartupTask(value, System.Windows.Forms.Application.ExecutablePath))
-                return;
-
-            // Revert without re-entering the setter.
-            _runOnStartup = !value;
+            var previousValue = _runOnStartup;
+            _runOnStartup = value;
             OnPropertyChanged(nameof(RunOnStartup));
-            MessageBox.Show(
-                $"Could not {(value ? "enable" : "disable")} the startup task. See the Nitrous log for details.",
-                "Nitrous", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _ = ApplySystemStartupToggleAsync(value, previousValue);
+        }
+    }
+
+    public string StartupTaskStatusText
+    {
+        get => _startupTaskStatusText;
+        private set => SetProperty(ref _startupTaskStatusText, value);
+    }
+
+    public bool StartupTaskStatusIsWarning
+    {
+        get => _startupTaskStatusIsWarning;
+        private set => SetProperty(ref _startupTaskStatusIsWarning, value);
+    }
+
+    public bool IsStartupTaskUpdating
+    {
+        get => _isStartupTaskUpdating;
+        private set
+        {
+            if (SetProperty(ref _isStartupTaskUpdating, value))
+                OnPropertyChanged(nameof(StartupTaskToggleEnabled));
+        }
+    }
+
+    public bool StartupTaskToggleEnabled => !IsStartupTaskUpdating;
+
+    public async Task<(bool Success, string Error)> ApplyStartupChoiceAsync(
+        bool enabled,
+        bool? rollbackValue = null)
+    {
+        if (IsStartupTaskUpdating)
+            return (false, "The startup task is already being updated.");
+
+        var exePath = Environment.ProcessPath ?? string.Empty;
+        IsStartupTaskUpdating = true;
+        StartupTaskStatusText = "Startup task: updating...";
+        StartupTaskStatusIsWarning = false;
+
+        bool success;
+        try
+        {
+            success = await Task.Run(() => StartupManager.ToggleStartupTask(enabled, exePath));
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("[startup-task] Updating the task failed.", ex);
+            success = false;
+        }
+
+        if (success)
+        {
+            _runOnStartup = enabled;
+            OnPropertyChanged(nameof(RunOnStartup));
+            SettingsManager.Save("SetupStartWithWindows", enabled ? 1 : 0);
+        }
+        else if (rollbackValue is { } previousValue)
+        {
+            _runOnStartup = previousValue;
+            OnPropertyChanged(nameof(RunOnStartup));
+        }
+
+        var readResult = await Task.Run(StartupManager.ReadStartupTask);
+        ApplyStartupTaskStatus(readResult, exePath, enabled);
+        IsStartupTaskUpdating = false;
+
+        var error = success
+            ? string.Empty
+            : $"Could not {(enabled ? "enable" : "disable")} the startup task. See the Nitrous log for details.";
+        return (success, error);
+    }
+
+    public async Task RefreshStartupTaskStatusAsync()
+    {
+        var readResult = await Task.Run(StartupManager.ReadStartupTask);
+        await RunOnUiAsync(() => ApplyStartupTaskStatus(
+            readResult, Environment.ProcessPath ?? string.Empty, _runOnStartup));
+    }
+
+    private async Task ApplySystemStartupToggleAsync(bool enabled, bool previousValue)
+    {
+        var (success, error) = await ApplyStartupChoiceAsync(enabled, previousValue);
+        if (!success)
+        {
+            MessageBox.Show(error, "Nitrous", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ApplyStartupTaskStatus(
+        StartupManager.StartupTaskReadResult result,
+        string runningPath,
+        bool expectedEnabled)
+    {
+        if (!result.Succeeded)
+        {
+            StartupTaskStatusText = "Startup task: unknown";
+            StartupTaskStatusIsWarning = true;
+            return;
+        }
+
+        if (!result.IsRegistered || string.IsNullOrWhiteSpace(result.ExecutablePath))
+        {
+            StartupTaskStatusText = "Startup task: not registered";
+            StartupTaskStatusIsWarning = expectedEnabled;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(runningPath))
+        {
+            StartupTaskStatusText = "Startup task: unknown";
+            StartupTaskStatusIsWarning = true;
+            return;
+        }
+
+        if (string.Equals(result.ExecutablePath, runningPath, StringComparison.OrdinalIgnoreCase))
+        {
+            StartupTaskStatusText = $"Startup task: {result.ExecutablePath} ✓";
+            StartupTaskStatusIsWarning = false;
+            return;
+        }
+
+        StartupTaskStatusText = $"Startup task points elsewhere: {result.ExecutablePath}";
+        StartupTaskStatusIsWarning = true;
+    }
+
+    private bool _showTrayIcon = SettingsManager.Get("ShowTrayIcon", 1) == 1;
+    public bool ShowTrayIcon
+    {
+        get => _showTrayIcon;
+        set
+        {
+            if (!SetProperty(ref _showTrayIcon, value)) return;
+
+            SettingsManager.Save("ShowTrayIcon", value ? 1 : 0);
+            EngineControlSignal.NotifyTrayVisibilityChanged();
         }
     }
 
@@ -1633,11 +2052,79 @@ public class DashboardViewModel : ObservableObject, IDisposable
     public ICommand DisableAcerServicesCommand { get; }
     public ICommand RestoreAcerServicesCommand { get; }
 
-    /// <summary>Pause WMI/NVML polling while the dashboard is hidden or minimized.</summary>
+    /// <summary>Update the existing poller's visibility gate; GPU access still follows its own awake/page guard.</summary>
     public void SetTelemetryEnabled(bool enabled)
     {
-        _telemetryEnabled = enabled;
-        if (enabled) _telemetryErrorLogged = false;
+        _dashboardVisible = enabled;
+        _telemetryEnabled = !_pauseWhenHidden || enabled;
+        if (_telemetryEnabled) _telemetryErrorLogged = false;
+    }
+
+    /// <summary>Overview-only samplers pause when another page is selected.</summary>
+    public void SetOverviewTelemetryActive(bool active) => _overviewTelemetryActive = active;
+
+    internal void ApplyOverviewTelemetry(OverviewTelemetrySnapshot sample, string? pingText)
+    {
+        OverviewMemoryText = sample.MemoryText;
+        OverviewBatteryPercentText = sample.BatteryPercentText;
+        OverviewBatteryStateText = sample.BatteryStateText;
+
+        if (sample.MemoryPercent is { } memoryPercent)
+        {
+            if (_ramGaugePercent < 0 || Math.Abs(memoryPercent - _ramGaugePercent) >= 1)
+            {
+                _ramGaugePercent = memoryPercent;
+                RamGaugeLargeGeometry = OverviewGaugeVisuals.CreateGauge(memoryPercent, 80, 34);
+            }
+
+            RamGaugePercentText = $"{memoryPercent}%";
+            RamGaugeBand = OverviewGaugeVisuals.GaugeBandFor(memoryPercent, RamGaugeBand);
+        }
+
+        if (sample.DiskText != null) OverviewDiskText = sample.DiskText;
+        if (sample.DiskPercent is { } diskPercent)
+        {
+            if (_diskGaugePercent < 0 || Math.Abs(diskPercent - _diskGaugePercent) >= 1)
+            {
+                _diskGaugePercent = diskPercent;
+                DiskGaugeLargeGeometry = OverviewGaugeVisuals.CreateGauge(diskPercent, 80, 34);
+            }
+
+            DiskGaugePercentText = $"{diskPercent}%";
+            DiskGaugeBand = OverviewGaugeVisuals.GaugeBandFor(diskPercent, DiskGaugeBand);
+        }
+
+        if (sample.NetworkText != null)
+        {
+            var uploadMarker = sample.NetworkText.IndexOf("   ↑ ", StringComparison.Ordinal);
+            OverviewNetworkText = uploadMarker >= 0
+                ? sample.NetworkText[..uploadMarker]
+                : sample.NetworkText;
+            OverviewNetworkUploadText = uploadMarker >= 0
+                ? $"↑ {sample.NetworkText[(uploadMarker + 5)..]}"
+                : string.Empty;
+        }
+        if (sample.ProcessesText != null) OverviewProcessesText = sample.ProcessesText;
+        if (pingText != null) OverviewPingText = pingText;
+    }
+
+    private void UpdateUsageGauge(bool gpu, int? usage)
+    {
+        var percent = usage is { } value ? Math.Clamp(value, 0, 100) : -1;
+
+        if (gpu)
+        {
+            if (percent == _gpuUsageGaugePercent) return;
+            _gpuUsageGaugePercent = percent;
+            GpuUsageGaugeBand = OverviewGaugeVisuals.GaugeBandFor(Math.Max(0, percent), GpuUsageGaugeBand);
+            GpuUsageGaugeGeometry = percent < 0 ? Geometry.Empty : OverviewGaugeVisuals.CreateGauge(percent, 80, 34);
+            return;
+        }
+
+        if (percent == _cpuUsageGaugePercent) return;
+        _cpuUsageGaugePercent = percent;
+        CpuUsageGaugeBand = OverviewGaugeVisuals.GaugeBandFor(Math.Max(0, percent), CpuUsageGaugeBand);
+        CpuUsageGaugeGeometry = percent < 0 ? Geometry.Empty : OverviewGaugeVisuals.CreateGauge(percent, 80, 34);
     }
 
     /// <summary>
@@ -1676,6 +2163,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             {
                 _loadingBoostModes = true;
                 BoostModes = snapshot.Options;
+                if (Profiles != null) Profiles.RefreshBoostOptions();
                 IsBoostSupported = snapshot.Options.Count > 0 && snapshot.SchemeGuid != null;
                 BoostAcMode = snapshot.Options.FirstOrDefault(option => option.Value == snapshot.AcValue);
                 BoostDcMode = snapshot.Options.FirstOrDefault(option => option.Value == snapshot.DcValue);
@@ -1717,6 +2205,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
             Logger.Warn("CPU boost: apply command failed.", ex);
             await RunOnUiAsync(() => BoostStatusText = ex.Message);
         }
+    }
+
+    public async Task ApplyBoostModeForProfileAsync(bool isOnline, int value)
+    {
+        _loadingBoostModes = true;
+        if (isOnline)
+            BoostAcMode = BoostModes.FirstOrDefault(option => option.Value == value);
+        else
+            BoostDcMode = BoostModes.FirstOrDefault(option => option.Value == value);
+        _loadingBoostModes = false;
+
+        await ApplyBoostModeAsync(isOnline, value);
     }
 
     private async Task RestoreBoostAsync()
@@ -2158,7 +2658,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
         lock (_historyGate)
         {
-            _history.Add(new HistorySample(
+            if (_history.Count == HistoryCapacity) _history.Dequeue();
+            _history.Enqueue(new HistorySample(
                 DateTime.Now,
                 cpuTemp,
                 Math.Max(0, gpuTemp),
@@ -2169,8 +2670,6 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 Math.Max(0, gpuClock),
                 Math.Max(0, gpuPower),
                 Math.Max(0, gpuPowerLimit)));
-
-            if (_history.Count > HistoryCapacity) _history.RemoveAt(0);
         }
     }
 
@@ -2495,10 +2994,23 @@ public class DashboardViewModel : ObservableObject, IDisposable
         StopTelemetryPolling();
         _pollingCts = new CancellationTokenSource();
         var token = _pollingCts.Token;
+        var overviewSampler = new OverviewTelemetrySampler();
+        long lastHardwareSample = 0;
+        long lastDiskSample = 0;
+        long lastNetworkSample = 0;
+        long lastProcessSample = 0;
+        long lastPingSample = 0;
+        long overviewTraceWindowStart = 0;
+        double overviewTraceMilliseconds = 0;
+        long overviewTraceAllocatedBytes = 0;
+        var overviewTraceSamples = 0;
 
         Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            // Reuse the one dashboard poller. Its configured cadence drives all dashboard updates;
+            // the established hardware and optional-data elapsed gates still apply within each tick.
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(DashboardUpdateIntervalSeconds));
+            Volatile.Write(ref _telemetryTimer, timer);
 
             try
             {
@@ -2506,9 +3018,76 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 {
                     if (!_telemetryEnabled)
                     {
+                        overviewSampler.ResetNetworkBaseline();
+                        lastDiskSample = lastNetworkSample = lastProcessSample = lastPingSample = 0;
                         await timer.WaitForNextTickAsync(token);
                         continue;
                     }
+
+                    var tickTimestamp = Stopwatch.GetTimestamp();
+                    if (_overviewTelemetryActive)
+                    {
+                        var sampleDisk = _overviewTelemetryActive &&
+                                         (lastDiskSample == 0 || Stopwatch.GetElapsedTime(lastDiskSample, tickTimestamp) >= TimeSpan.FromSeconds(30));
+                        var sampleNetwork = OverviewNetworkEnabled &&
+                                            (lastNetworkSample == 0 || Stopwatch.GetElapsedTime(lastNetworkSample, tickTimestamp) >= TimeSpan.FromSeconds(2));
+                        var sampleProcesses = OverviewProcessesEnabled && OverviewProcessesExpanded &&
+                                              (lastProcessSample == 0 || Stopwatch.GetElapsedTime(lastProcessSample, tickTimestamp) >= TimeSpan.FromSeconds(3));
+                        var samplePing = OverviewPingEnabled &&
+                                         (lastPingSample == 0 || Stopwatch.GetElapsedTime(lastPingSample, tickTimestamp) >= TimeSpan.FromSeconds(5));
+
+                        if (sampleDisk) lastDiskSample = tickTimestamp;
+                        if (sampleNetwork) lastNetworkSample = tickTimestamp;
+                        if (sampleProcesses) lastProcessSample = tickTimestamp;
+                        if (samplePing) lastPingSample = tickTimestamp;
+
+                        var overviewSample = overviewSampler.Sample(sampleDisk, sampleNetwork, sampleProcesses, samplePing);
+                        var pingUpdated = overviewSampler.TryTakePingResult(out var pingResult);
+                        if (samplePing) overviewSampler.StartGatewayPing(token);
+                        if (!OverviewNetworkEnabled)
+                        {
+                            lastNetworkSample = 0;
+                            overviewSampler.ResetNetworkBaseline();
+                        }
+                        if (!OverviewProcessesEnabled || !OverviewProcessesExpanded) lastProcessSample = 0;
+                        if (!OverviewPingEnabled) lastPingSample = 0;
+                        _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+                            ApplyOverviewTelemetry(overviewSample, pingUpdated ? pingResult : null),
+                            System.Windows.Threading.DispatcherPriority.Background);
+
+                        if (OverviewTelemetrySampler.TraceEnabled)
+                        {
+                            if (overviewTraceWindowStart == 0) overviewTraceWindowStart = tickTimestamp;
+                            overviewTraceMilliseconds += overviewSample.SampleMilliseconds + overviewSampler.LastPingStartMilliseconds;
+                            overviewTraceAllocatedBytes += overviewSample.AllocatedBytes + overviewSampler.LastPingStartAllocatedBytes;
+                            overviewTraceSamples++;
+
+                            if (Stopwatch.GetElapsedTime(overviewTraceWindowStart, tickTimestamp) >= TimeSpan.FromSeconds(60))
+                            {
+                                Logger.Info($"[overview] samples={overviewTraceSamples} tick_ms=1000 " +
+                                            $"sample_ms_avg={overviewTraceMilliseconds / overviewTraceSamples:0.###} " +
+                                            $"allocated_bytes_avg={overviewTraceAllocatedBytes / overviewTraceSamples:0}");
+                                overviewTraceWindowStart = tickTimestamp;
+                                overviewTraceMilliseconds = 0;
+                                overviewTraceAllocatedBytes = 0;
+                                overviewTraceSamples = 0;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        overviewSampler.ResetNetworkBaseline();
+                        lastDiskSample = lastNetworkSample = lastProcessSample = lastPingSample = 0;
+                    }
+
+                    if (lastHardwareSample != 0 &&
+                        Stopwatch.GetElapsedTime(lastHardwareSample, tickTimestamp) < TimeSpan.FromSeconds(2))
+                    {
+                        await timer.WaitForNextTickAsync(token);
+                        continue;
+                    }
+
+                    lastHardwareSample = tickTimestamp;
 
                     try
                     {
@@ -2603,12 +3182,14 @@ public class DashboardViewModel : ObservableObject, IDisposable
                             CpuTempText = TemperatureDisplay.Reading(telemetry.CpuTemp);
                             CpuRpmText = telemetry.CpuRpm > 0 ? $"{telemetry.CpuRpm} RPM" : "-- RPM";
                             CpuUsageText = cpuUsage is { } usage ? $"{usage}%" : "--%";
+                            UpdateUsageGauge(gpu: false, cpuUsage);
                             CpuTempColor = telemetry.CpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
 
                             var gpuTemp = chartGpuTemp;
                             GpuTempText = TemperatureDisplay.Reading(gpuTemp);
                             GpuRpmText = telemetry.GpuRpm > 0 ? $"{telemetry.GpuRpm} RPM" : "-- RPM";
                             GpuUsageText = smi is { HasData: true } ? $"{smi.GpuLoad}%" : "--%";
+                            UpdateUsageGauge(gpu: true, smi is { HasData: true } ? smi.GpuLoad : null);
                             GpuTempColor = gpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
 
                             UpdateHistoryChart();
@@ -2646,9 +3227,21 @@ public class DashboardViewModel : ObservableObject, IDisposable
                                 GpuPStateText = gpuData.PState;
                                 GpuCoreClockText = $"{gpuData.CurrentCoreClock} MHz";
                                 GpuMemClockText = $"{gpuData.CurrentMemoryClock} MHz";
+                                GpuCoreClockPercent = gpuData.MaximumCoreClock > 0
+                                    ? Math.Clamp(100.0 * gpuData.CurrentCoreClock / gpuData.MaximumCoreClock, 0, 100)
+                                    : 0;
+                                GpuMemoryClockPercent = gpuData.MaximumMemoryClock > 0
+                                    ? Math.Clamp(100.0 * gpuData.CurrentMemoryClock / gpuData.MaximumMemoryClock, 0, 100)
+                                    : 0;
 
                                 GpuPowerValueText = $"{gpuData.PowerDrawW:0.0} W";
-                                GpuPowerLimitText = gpuData.EnforcedPowerLimitW > 0 ? $"/ {gpuData.EnforcedPowerLimitW:0} W" : "";
+                                var powerScale = gpuData.EnforcedPowerLimitW > 0
+                                    ? gpuData.EnforcedPowerLimitW
+                                    : gpuData.MaxPowerLimitW;
+                                GpuPowerLimitText = powerScale > 0 ? $"/ {powerScale:0} W" : "";
+                                GpuPowerPercent = powerScale > 0
+                                    ? Math.Clamp(100.0 * gpuData.PowerDrawW / powerScale, 0, 100)
+                                    : 0;
                                 GpuPowerFooterText = gpuData.EnforcedPowerLimitW > 0
                                     ? gpuData.MaxPowerLimitW > 0
                                         ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
@@ -2661,6 +3254,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
                                 // deliberately does not wake it) or NVML is not reporting yet.
                                 GpuLoadText = "--";
                                 GpuLoadPercent = 0;
+                                GpuCoreClockPercent = 0;
+                                GpuMemoryClockPercent = 0;
+                                GpuPowerPercent = 0;
                                 GpuVramShortText = "--";
                                 GpuVramPercent = 0;
                                 GpuTempMeterText = "--";
@@ -2691,6 +3287,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 }
             }
             catch (OperationCanceledException) { }
+            finally
+            {
+                Interlocked.CompareExchange(ref _telemetryTimer, null, timer);
+            }
         }, token);
     }
 

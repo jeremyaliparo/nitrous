@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Nitrous.Diagnostics;
+using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 
 using Application = System.Windows.Application;
@@ -25,14 +26,28 @@ namespace Nitrous.Ui;
 /// </summary>
 internal static class UiCapture
 {
-    public static int Run(string page, string outputPath, double scale, int settleMs)
+    public static int Run(
+        string page, string outputPath, double scale, int settleMs,
+        int width = 0, int height = 0, string? backdrop = null)
     {
         try
         {
+            SettingsManager.SetReadOnlyMode(true);
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             ThemeManager.Initialise(app);
+            if (!string.IsNullOrWhiteSpace(backdrop))
+            {
+                if (!Enum.TryParse<ThemePalette.BackdropMode>(backdrop, true, out var captureBackdrop)
+                    || !Enum.IsDefined(captureBackdrop))
+                {
+                    Logger.Error($"Capture: unknown backdrop '{backdrop}'. Use Mica, Acrylic, or Solid.");
+                    return 2;
+                }
+
+                ThemeManager.SetBackdrop(app, captureBackdrop);
+            }
 
             var window = new NitrousDashboard
             {
@@ -43,8 +58,9 @@ internal static class UiCapture
                 Topmost = false
             };
 
+            window.SelectPageForCapture(page, width, height);
             window.Show();
-            window.SelectPageForCapture(page);
+            window.UpdateLayout();
 
             // The fan-curve editor is a separate window; render it when asked, after the dashboard
             // has supplied its view model.
@@ -77,6 +93,8 @@ internal static class UiCapture
                     // shot shows the hover state, right before the frame is rendered.
                     if (page.Contains("chart-hover", StringComparison.OrdinalIgnoreCase))
                         window.ShowTemperatureHoverForCapture(0.9);
+                    if (page.Contains("gpu-preview", StringComparison.OrdinalIgnoreCase))
+                        window.ShowGpuMetricsPreviewForCapture();
                     if (page.Contains("gpu-hover", StringComparison.OrdinalIgnoreCase))
                         window.ShowGpuPowerHoverForCapture(0.95);
                     if (page.Contains("gpu-asleep", StringComparison.OrdinalIgnoreCase))

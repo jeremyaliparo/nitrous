@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Nitrous.Helpers;
 using Nitrous.Managers;
@@ -51,10 +50,7 @@ public partial class FanCurveWindow : Window
         {
             ApplyCornerStyle();
             ApplyTemperatureUnit();
-            ApplyThemeGlow();
         };
-
-        ApplyThemeGlow();
 
         SyncRampSelection();
 
@@ -95,24 +91,6 @@ public partial class FanCurveWindow : Window
         TempAxis100.Text = TemperatureDisplay.Short(100);
         TogSnapToGrid.Content =
             $"Snap to Grid (5% / {TemperatureDisplay.Delta(5)}{TemperatureDisplay.Unit})";
-    }
-
-    /// <summary>
-    /// The accent-tinted glows are built here rather than declared in XAML: WPF may freeze a
-    /// Freezable that lives in a resource dictionary, and a frozen effect cannot be recoloured.
-    /// </summary>
-    private void ApplyThemeGlow()
-    {
-        var glow = new DropShadowEffect
-        {
-            Color = ThemeManager.Accent,
-            BlurRadius = 12,
-            ShadowDepth = 2,
-            Opacity = 0.5
-        };
-
-        CurveLine.Effect = glow;
-        NodeTooltip.Effect = glow.Clone();
     }
 
     /// <summary>Marks the ramp option the view model already holds, without writing it back.</summary>

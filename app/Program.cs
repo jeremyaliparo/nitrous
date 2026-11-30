@@ -21,21 +21,33 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        var isUi = args.Any(arg => string.Equals(arg, "--ui", StringComparison.OrdinalIgnoreCase));
+        StartupTrace.Initialize(args, isUi);
+
         // The tray OSD and context menu are WinForms, so opt into per-monitor DPI before
         // any window exists. The manifest declares the same mode; this is a safety net for
         // hosts that ignore the manifest setting.
         try { Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); }
         catch (InvalidOperationException) { }
 
-        var isUi = args.Any(arg => string.Equals(arg, "--ui", StringComparison.OrdinalIgnoreCase));
         Logger.Initialize(isUi ? "dashboard" : "tray");
+        if (isUi) StartupTrace.MarkDashboardMain();
+
+        // This is a signal to the already-running tray engine, not a second engine launch.
+        if (args.Any(arg => string.Equals(arg, "--quit", StringComparison.OrdinalIgnoreCase)))
+        {
+            Nitrous.Helpers.EngineControlSignal.NotifyQuitCommand();
+            Environment.ExitCode = 0;
+            return;
+        }
 
         // Offscreen capture runs before the elevation gate on purpose: rendering the visual tree
         // reads no hardware, so a screenshot should not need an administrator prompt.
         if (TryParseCapture(args) is { } capture)
         {
             Environment.ExitCode = Nitrous.Ui.UiCapture.Run(
-                capture.Page, capture.Output, capture.Scale, capture.SettleMs);
+                capture.Page, capture.Output, capture.Scale, capture.SettleMs,
+                capture.Width, capture.Height, capture.Backdrop);
             return;
         }
 
@@ -72,12 +84,20 @@ static class Program
             Environment.ExitCode = GpuThermalProbe.Read(allowWake);
             return;
         }
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Environment.ExitCode = 1;
             Logger.Error("Unhandled exception.", e.ExceptionObject as Exception);
+        };
 
         Application.ThreadException += (_, e) =>
+        {
+            Environment.ExitCode = 1;
             Logger.Error("WinForms thread exception.", e.Exception);
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.Exception).Throw();
+        };
 
         if (!IsAdministrator())
         {
@@ -160,7 +180,9 @@ static class Program
             }
         }
 
-        Logger.Info("Another Nitrous instance is already running; exiting.");
+        Logger.Info("Another Nitrous instance is already running; requesting its dashboard.");
+        if (!waitForPrevious)
+            Nitrous.Helpers.EngineControlSignal.NotifyShowDashboard();
         mutex.Dispose();
         mutex = null;
         return false;
@@ -181,14 +203,17 @@ static class Program
 
     /// <summary>
     /// Parses the offscreen capture switches: <c>--screenshot &lt;page&gt; [--out &lt;path&gt;]
+    /// [--width &lt;px&gt;] [--height &lt;px&gt;] [--backdrop Mica|Acrylic|Solid]
     /// [--scale &lt;n&gt;] [--settle &lt;ms&gt;]</c>. Returns null when <c>--screenshot</c> is absent, so
     /// every other launch path behaves exactly as before.
     /// </summary>
-    private static (string Page, string Output, double Scale, int SettleMs)? TryParseCapture(string[] args)
+    private static (string Page, string Output, double Scale, int SettleMs, int Width, int Height, string? Backdrop)? TryParseCapture(string[] args)
     {
-        string? page = null, output = null;
+        string? page = null, output = null, backdrop = null;
         var scale = 1.0;
         var settle = 0;
+        var width = 0;
+        var height = 0;
 
         for (var i = 0; i < args.Length - 1; i++)
         {
@@ -206,6 +231,15 @@ static class Program
                 case "--settle":
                     if (int.TryParse(args[++i], out var parsedSettle)) settle = parsedSettle;
                     break;
+                case "--width":
+                    if (int.TryParse(args[++i], out var parsedWidth)) width = parsedWidth;
+                    break;
+                case "--height":
+                    if (int.TryParse(args[++i], out var parsedHeight)) height = parsedHeight;
+                    break;
+                case "--backdrop":
+                    backdrop = args[++i];
+                    break;
             }
         }
 
@@ -214,7 +248,7 @@ static class Program
         output ??= System.IO.Path.Combine(
             System.IO.Path.GetTempPath(), $"nitrous-{page.ToLowerInvariant()}.png");
 
-        return (page, output, scale, settle);
+        return (page, output, scale, settle, width, height, backdrop);
     }
 
     private static void RunDashboard()
@@ -231,24 +265,39 @@ static class Program
             // a process that is only showing 2D UI.
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
-            var app = new System.Windows.Application();
+            var app = new DashboardApplication();
             app.DispatcherUnhandledException += (_, e) =>
             {
+                Environment.ExitCode = 1;
                 Logger.Error("Dashboard thread exception.", e.Exception);
-                e.Handled = true;
+                e.Handled = false;
             };
 
             // Appearance is installed before the window is parsed so no control ever renders
             // with an unresolved brush.
             Nitrous.Ui.Theme.ThemeManager.Initialise(app);
 
-            app.Run(new NitrousDashboard());
+            app.Run();
         }
         finally
         {
             try { dashboardMutex?.ReleaseMutex(); } catch { }
             dashboardMutex?.Dispose();
             dashboardMutex = null;
+        }
+    }
+
+    private sealed class DashboardApplication : System.Windows.Application
+    {
+        protected override void OnStartup(System.Windows.StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            StartupTrace.Mark("App.OnStartup");
+
+            var dashboard = new NitrousDashboard();
+            MainWindow = dashboard;
+            dashboard.Show();
+            StartupTrace.Mark("Show()");
         }
     }
 

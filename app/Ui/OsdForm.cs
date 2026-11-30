@@ -159,6 +159,17 @@ public sealed class OsdForm : Form
     }
 
     /// <summary>
+    /// Displays the active user profile name alongside its underlying power mode.
+    /// </summary>
+    public void ShowUserProfile(Color color, string profileName, PowerProfile powerMode)
+    {
+        var title = string.IsNullOrWhiteSpace(profileName)
+            ? powerMode.ToString().ToUpperInvariant()
+            : profileName.Trim().ToUpperInvariant();
+        ShowStatus(color, $"PROFILE \u00b7 {powerMode.ToString().ToUpperInvariant()}", title);
+    }
+
+    /// <summary>
     /// A one-off status card for hotkeys that are not a power profile (fan mode, lighting sync,
     /// effect). These are rare, so the card is drawn on demand rather than pre-warmed.
     /// </summary>
@@ -179,6 +190,9 @@ public sealed class OsdForm : Form
             var key = $"{caption}|{title}|{color.ToArgb()}|{layout.Size.Width}x{layout.Size.Height}|{layout.Design}";
             if (!_statusCards.TryGetValue(key, out var surface))
             {
+                if (_statusCards.Count >= 16)
+                    TrimStatusCards();
+
                 surface = CardSurface.Create(layout.Size.Width, layout.Size.Height,
                     graphics => RenderCardCore(graphics, layout.Size, color, caption, title, layout.Design));
                 _statusCards[key] = surface;
@@ -193,6 +207,16 @@ public sealed class OsdForm : Form
             _animating = false;
             _frameTimer.Stop();
             _phase = Phase.Idle;
+        }
+    }
+
+    private void TrimStatusCards()
+    {
+        foreach (var pair in _statusCards.ToList())
+        {
+            if (ReferenceEquals(pair.Value, _surface)) continue;
+            pair.Value.Dispose();
+            _statusCards.Remove(pair.Key);
         }
     }
 

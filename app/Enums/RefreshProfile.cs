@@ -1,9 +1,9 @@
 namespace Nitrous.Enums;
 
-/// <summary>How the refresh profile behaves: a fixed rate, or Auto (chosen rate on AC, 60 on battery).</summary>
+/// <summary>Refresh behavior retained for settings migration; new profiles use fixed rates or leave current unchanged.</summary>
 public enum RefreshMode
 {
-    /// <summary>AC: the rate last chosen, DC: 60 Hz.</summary>
+    /// <summary>Legacy mode that is converted to Fixed during settings migration.</summary>
     Auto = 0,
 
     /// <summary>The chosen rate, on AC and on battery.</summary>

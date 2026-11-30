@@ -20,7 +20,8 @@ public enum AppTheme
 {
     Dark,
     Light,
-    System
+    System,
+    DayNight
 }
 
 /// <summary>
@@ -38,8 +39,12 @@ internal static class ThemeManager
     private const string CardKey = "SectionsChoice";
     private const string FontKey = "FontChoice";
     private const string ModeKey = "AppTheme";
+    private const string BackdropKey = "WindowBackdrop";
+    private const string ImportedThemePathKey = "ImportedThemePath";
     private const string LightPrefix = "Light";
     private const string LightDefaultChoice = "#B388FF";
+    private static readonly TimeSpan DayStart = TimeSpan.FromHours(7);
+    private static readonly TimeSpan NightStart = TimeSpan.FromHours(19);
     public const string Auto = "auto";
 
     /// <summary>Stored when the font should be whatever Windows uses for its own UI text.</summary>
@@ -54,17 +59,20 @@ internal static class ThemeManager
     private static ResourceDictionary? _installed;
     private static AppTheme _mode = AppTheme.Dark;
     private static bool _light;
+    private static ThemePalette.BackdropMode _backdrop = ThemePalette.BackdropMode.Mica;
     private static ModeState _dark = new();
     private static ModeState _lightState = new();
     private static Color _accent = ThemePalette.DefaultAccent;
+    private static Color _systemAccent = ThemePalette.DefaultAccent;
     private static ThemePalette.DisplayColors _display = ThemePalette.Display(false);
     private static string _font = AutoFont;
+    private static ThemeFileDocument? _customTheme;
 
     /// <summary>One mode's saved choices. Surface and card belong to the same light/dark family.</summary>
     private sealed class ModeState
     {
         public string Choice = DefaultChoice;
-        public ThemePalette.ThemeSurface Surface = ThemePalette.ThemeSurface.Midnight;
+        public ThemePalette.ThemeSurface Surface = ThemePalette.ThemeSurface.Black;
         public ThemePalette.ThemeCard Card = ThemePalette.ThemeCard.Default;
     }
 
@@ -72,8 +80,8 @@ internal static class ThemeManager
 
     private static readonly (string Name, ThemePalette.ThemeSurface Surface)[] DarkSurfaces =
     [
-        ("Midnight", ThemePalette.ThemeSurface.Midnight),
         ("Black", ThemePalette.ThemeSurface.Black),
+        ("Midnight", ThemePalette.ThemeSurface.Midnight),
         ("Graphite", ThemePalette.ThemeSurface.Graphite),
         ("Slate", ThemePalette.ThemeSurface.Slate),
         ("Navy", ThemePalette.ThemeSurface.Navy)
@@ -118,6 +126,8 @@ internal static class ThemeManager
     /// </summary>
     private static readonly (string Name, string Family)[] FontCandidates =
     [
+        ("Segoe UI Variable Text", "Segoe UI Variable Text"),
+        ("Segoe UI Variable Display", "Segoe UI Variable Display"),
         ("Segoe UI", "Segoe UI"),
         ("Bahnschrift", "Bahnschrift"),
         ("Calibri", "Calibri"),
@@ -145,11 +155,17 @@ internal static class ThemeManager
 
     public static AppTheme Mode => _mode;
 
-    public static bool IsLight => _light;
+    public static bool IsLight => _customTheme?.Colors.Background is Color background
+        ? ThemePalette.Luminance(background) >= 0.18
+        : _light;
 
     public static bool IsSystem => _mode == AppTheme.System;
 
-    public static string Choice => Active.Choice;
+    public static string? ImportedThemeName => _customTheme?.Name;
+
+    public static string Choice => _customTheme?.Colors.Accent is Color importedAccent
+        ? ThemePalette.Hex(importedAccent)
+        : Active.Choice;
 
     public static Color Accent => _accent;
 
@@ -157,10 +173,16 @@ internal static class ThemeManager
 
     public static ThemePalette.ThemeCard Card => Active.Card;
 
+    public static ThemePalette.BackdropMode Backdrop => ThemePalette.BackdropMode.Solid;
+
+    public static bool HighContrastActive => SystemParameters.HighContrast;
+
     public static string FontChoice => _font;
 
     /// <summary>The family the windows inherit. Resolved on every install, never cached.</summary>
     public static FontFamily FontFamily => ResolveFont(_font);
+
+    public static FontFamily DisplayFontFamily => ResolveDisplayFont(_font);
 
     /// <summary>Hex strings for the view-model properties that bind directly to a brush.</summary>
     public static string AccentHex => ThemePalette.Hex(_accent);
@@ -189,7 +211,12 @@ internal static class ThemeManager
         _dark = LoadState(light: false);
         _lightState = LoadState(light: true);
         _font = ReadFont(SettingsManager.Get(FontKey, AutoFont));
+        _backdrop = ReadBackdrop(SettingsManager.Get(BackdropKey, nameof(ThemePalette.BackdropMode.Mica)));
+        _systemAccent = ReadWindowsAccent();
+        _customTheme = ThemeFileManager.LoadStored(SettingsManager.Get(ImportedThemePathKey, string.Empty));
         _light = ResolveLight(_mode);
+        if (_customTheme?.Colors.Background is Color importedBackground)
+            _light = ThemePalette.Luminance(importedBackground) >= 0.18;
         Install(app);
 
         // Diagnostics answer "why don't I see Inter?" without a round trip: it lists what this
@@ -202,18 +229,33 @@ internal static class ThemeManager
         // The user can change the Windows accent while Nitrous is open.
         SystemParameters.StaticPropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(SystemParameters.WindowGlassColor) or "")
-                app.Dispatcher.BeginInvoke(() =>
-                {
-                    if (Active.Choice == Auto)
-                        Install(app);
-                });
+            var highContrastChanged = e.PropertyName == nameof(SystemParameters.HighContrast);
+            var accentMayHaveChanged = e.PropertyName is nameof(SystemParameters.WindowGlassColor) or "";
+            if (!highContrastChanged && !(accentMayHaveChanged && Active.Choice == Auto)) return;
+
+            app.Dispatcher.BeginInvoke(() =>
+            {
+                if (!highContrastChanged && Active.Choice != Auto) return;
+                _systemAccent = ReadWindowsAccent();
+                Install(app);
+                Changed?.Invoke();
+            });
         };
 
         // Windows' light/dark app theme can flip while Nitrous is open. The event arrives on
         // SystemEvents' own thread, so marshal it to the application.
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) =>
         {
+            if (e.Category == Microsoft.Win32.UserPreferenceCategory.Accessibility)
+            {
+                app.Dispatcher.BeginInvoke(() =>
+                {
+                    Install(app);
+                    Changed?.Invoke();
+                });
+                return;
+            }
+
             if (e.Category is not (Microsoft.Win32.UserPreferenceCategory.General
                 or Microsoft.Win32.UserPreferenceCategory.VisualStyle
                 or Microsoft.Win32.UserPreferenceCategory.Color))
@@ -223,6 +265,7 @@ internal static class ThemeManager
 
             app.Dispatcher.BeginInvoke(() =>
             {
+                _systemAccent = ReadWindowsAccent();
                 if (_mode != AppTheme.System) return;
                 var wasLight = _light;
                 _light = ResolveLight(_mode);
@@ -240,6 +283,7 @@ internal static class ThemeManager
         if (app is null)
             return;
 
+        ClearImportedTheme();
         Active.Choice = choice;
         Install(app);
         SaveActive(ChoiceKey, Active.Choice);
@@ -252,6 +296,7 @@ internal static class ThemeManager
         if (app is null)
             return;
 
+        ClearImportedTheme();
         Active.Surface = surface;
         Install(app);
         SaveActive(SurfaceKey, surface.ToString());
@@ -264,9 +309,22 @@ internal static class ThemeManager
         if (app is null)
             return;
 
+        ClearImportedTheme();
         Active.Card = card;
         Install(app);
         SaveActive(CardKey, card.ToString());
+        Changed?.Invoke();
+    }
+
+    /// <summary>Switches the window backdrop without changing the selected color theme.</summary>
+    public static void SetBackdrop(Application? app, ThemePalette.BackdropMode backdrop)
+    {
+        if (app is null)
+            return;
+
+        _backdrop = backdrop;
+        Install(app);
+        SettingsManager.Save(BackdropKey, backdrop.ToString());
         Changed?.Invoke();
     }
 
@@ -288,6 +346,7 @@ internal static class ThemeManager
         if (app is null)
             return;
 
+        ClearImportedTheme();
         _mode = mode;
         _light = ResolveLight(mode);
         Install(app);
@@ -308,6 +367,7 @@ internal static class ThemeManager
         if (app is null)
             return;
 
+        ClearImportedTheme();
         Active.Surface = surface;
         Active.Card = card;
         Active.Choice = choice;
@@ -318,12 +378,67 @@ internal static class ThemeManager
         Changed?.Invoke();
     }
 
+    /// <summary>Refreshes registry-backed theme inputs when the appearance selector is opened.</summary>
+    public static void RefreshForOpen(Application? app)
+    {
+        if (app is null) return;
+
+        var wasLight = _light;
+        if (_customTheme is null)
+            _light = ResolveLight(_mode);
+
+        var previousAccent = _systemAccent;
+        _systemAccent = ReadWindowsAccent();
+        var autoAccentActive = (_customTheme?.Colors.Accent is null) && Active.Choice == Auto;
+        if (_light == wasLight && (!autoAccentActive || _systemAccent == previousAccent)) return;
+
+        Install(app);
+        Changed?.Invoke();
+    }
+
+    public static void SetImportedTheme(Application? app, ThemeFileDocument theme)
+    {
+        if (app is null || string.IsNullOrWhiteSpace(theme.FilePath)) return;
+
+        _customTheme = theme;
+        if (theme.Colors.Background is Color background)
+            _light = ThemePalette.Luminance(background) >= 0.18;
+        else
+            _light = ResolveLight(_mode);
+
+        SettingsManager.Save(ImportedThemePathKey, theme.FilePath);
+        Install(app);
+        Changed?.Invoke();
+    }
+
+    public static ThemeFileDocument CreateExportDocument()
+    {
+        var suffix = IsLight ? "light" : "dark";
+        var colors = new ThemeFileColors
+        {
+            Background = InstalledColor("ThemeBackgroundBrush"),
+            Foreground = InstalledColor("ThemeForegroundBrush"),
+            Secondary = InstalledColor("TextSecondaryBrush"),
+            Tertiary = InstalledColor("TextDimBrush"),
+            Accent = InstalledColor("ThemeAccentBrush"),
+            Link = InstalledColor("LinkBrush"),
+            Warning = InstalledColor("WarningBrush"),
+            Critical = InstalledColor("CriticalBrush"),
+            Success = InstalledColor("ThemeSuccessBrush"),
+            Elevated = InstalledColor("ElevatedBrush")
+        };
+        return new ThemeFileDocument(
+            1, $"nitrous-{suffix}-{Guid.NewGuid():N}",
+            _customTheme?.Name ?? $"Nitrous {suffix}", colors,
+            Description: "Exported from Nitrous.", ClosedNotch: "black");
+    }
+
     private static ModeState LoadState(bool light)
     {
         var prefix = light ? LightPrefix : "";
         var defaultSurface = light
             ? ThemePalette.ThemeSurface.Paper
-            : ThemePalette.ThemeSurface.Midnight;
+            : ThemePalette.ThemeSurface.Black;
 
         return new ModeState
         {
@@ -341,12 +456,24 @@ internal static class ThemeManager
     private static AppTheme ReadMode(string? saved) =>
         Enum.TryParse<AppTheme>(saved, ignoreCase: true, out var mode) ? mode : AppTheme.Dark;
 
+    private static ThemePalette.BackdropMode ReadBackdrop(string? saved) =>
+        Enum.TryParse<ThemePalette.BackdropMode>(saved, ignoreCase: true, out var backdrop)
+            ? backdrop
+            : ThemePalette.BackdropMode.Mica;
+
     private static bool ResolveLight(AppTheme mode) => mode switch
     {
         AppTheme.Light => true,
         AppTheme.Dark => false,
+        AppTheme.DayNight => IsDayNightLight(),
         _ => WindowsUsesLightTheme()
     };
+
+    private static bool IsDayNightLight()
+    {
+        var localTime = DateTime.Now.TimeOfDay;
+        return localTime >= DayStart && localTime < NightStart;
+    }
 
     private static bool WindowsUsesLightTheme()
     {
@@ -389,7 +516,20 @@ internal static class ThemeManager
         if (choice != AutoFont && IsInstalled(choice))
             return new FontFamily(choice);
 
+        if (IsInstalled("Segoe UI Variable Text"))
+            return new FontFamily("Segoe UI Variable Text");
+
         return SystemFonts.MessageFontFamily;
+    }
+
+    private static FontFamily ResolveDisplayFont(string choice)
+    {
+        if (choice != AutoFont && IsInstalled(choice))
+            return new FontFamily(choice);
+
+        return IsInstalled("Segoe UI Variable Display")
+            ? new FontFamily("Segoe UI Variable Display")
+            : ResolveFont(choice);
     }
 
     private static HashSet<string>? _installedFamilies;
@@ -401,7 +541,7 @@ internal static class ThemeManager
 
     private static (string Name, string Family)[] BuildFonts()
     {
-        var list = new List<(string Name, string Family)> { ("Windows default", AutoFont) };
+        var list = new List<(string Name, string Family)> { ("Automatic", AutoFont) };
 
         foreach (var candidate in FontCandidates)
         {
@@ -425,11 +565,11 @@ internal static class ThemeManager
     private static ThemePalette.ThemeSurface ReadSurface(string? saved, bool light)
     {
         if (!Enum.TryParse<ThemePalette.ThemeSurface>(saved, ignoreCase: true, out var surface))
-            return light ? ThemePalette.ThemeSurface.Paper : ThemePalette.ThemeSurface.Midnight;
+            return light ? ThemePalette.ThemeSurface.Paper : ThemePalette.ThemeSurface.Black;
 
         // A stale value from the other family is not shown in this mode's list; fall back.
         if (IsLightSurface(surface) != light)
-            return light ? ThemePalette.ThemeSurface.Paper : ThemePalette.ThemeSurface.Midnight;
+            return light ? ThemePalette.ThemeSurface.Paper : ThemePalette.ThemeSurface.Black;
 
         return surface;
     }
@@ -493,15 +633,33 @@ internal static class ThemeManager
     private static void Install(Application app)
     {
         var state = Active;
-        var requested = Resolve(state.Choice);
+        var requested = _customTheme?.Colors.Accent ?? Resolve(state.Choice);
 
         // Normalises anything unrecognised back to the shipped accent rather than persisting a bad
         // value. Kept in step with Resolve above so the stored choice and the applied accent agree.
         state.Choice = MatchChoice(state.Choice);
-        _display = ThemePalette.Display(_light);
+        var paletteLight = IsLight;
+        _display = ThemePalette.Display(paletteLight);
         _accent = ThemePalette.ClampLuminance(requested, _display.AccentMin, _display.AccentMax);
 
-        var next = ThemePalette.Build(_accent, state.Surface, state.Card, _light);
+        var next = ThemePalette.Build(
+            _accent, state.Surface, state.Card, paletteLight, ThemePalette.BackdropMode.Solid, SystemParameters.HighContrast,
+            _customTheme?.Colors,
+            out var contrastAdjustments);
+        _display = _display with
+        {
+            TextPrimary = PaletteColor(next, "TextPrimaryBrush") ?? _display.TextPrimary,
+            TextMuted = PaletteColor(next, "TextMutedBrush") ?? _display.TextMuted,
+            Danger = PaletteColor(next, "DangerBrush") ?? _display.Danger,
+            Warn = PaletteColor(next, "WarnBrush") ?? _display.Warn,
+            Success = PaletteColor(next, "SuccessBrush") ?? _display.Success
+        };
+        foreach (var adjustment in contrastAdjustments)
+        {
+            Logger.Info($"Theme contrast: {adjustment.Key} {adjustment.From} -> {adjustment.To}; " +
+                $"ratio={adjustment.Ratio:0.00}:1 minimum={adjustment.Minimum:0.0}:1 met={adjustment.Met}.");
+        }
+
         var merged = app.Resources.MergedDictionaries;
 
         if (_installed is not null)
@@ -509,6 +667,7 @@ internal static class ThemeManager
 
         // Inherited by every control in the window, and by the fan-curve window too.
         next["AppFontFamily"] = ResolveFont(_font);
+        next["AppDisplayFontFamily"] = ResolveDisplayFont(_font);
 
         merged.Add(next);
         _installed = next;
@@ -536,13 +695,30 @@ internal static class ThemeManager
         return DefaultChoice;
     }
 
-    /// <summary>
-    /// The Windows accent. <see cref="SystemParameters.WindowGlassColor"/> is the DWM
-    /// colourisation colour, which is what the rest of the shell uses; it also honours
-    /// "automatically pick an accent colour from my background".
-    /// </summary>
-    private static Color WindowsAccent()
+    /// <summary>The registry-backed OS accent is refreshed when Appearance opens or Windows changes it.</summary>
+    private static Color WindowsAccent() => _systemAccent;
+
+    private static Color ReadWindowsAccent()
     {
+        try
+        {
+            var value = Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM", "ColorizationColor", null);
+            var argb = value switch
+            {
+                int signed => unchecked((uint)signed),
+                uint unsigned => unsigned,
+                long signedLong when signedLong is >= 0 and <= uint.MaxValue => (uint)signedLong,
+                _ => 0u
+            };
+            if (argb != 0)
+                return Color.FromRgb((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+        }
+        catch
+        {
+            // Try the live WPF color, then the shipped accent.
+        }
+
         try
         {
             var glass = SystemParameters.WindowGlassColor;
@@ -556,4 +732,18 @@ internal static class ThemeManager
 
         return ThemePalette.DefaultAccent;
     }
+
+    private static void ClearImportedTheme()
+    {
+        if (_customTheme is null) return;
+        _customTheme = null;
+        _light = ResolveLight(_mode);
+        SettingsManager.Save(ImportedThemePathKey, string.Empty);
+    }
+
+    private static Color? InstalledColor(string key) =>
+        _installed is not null && _installed[key] is SolidColorBrush brush ? brush.Color : null;
+
+    private static Color? PaletteColor(ResourceDictionary palette, string key) =>
+        palette[key] is SolidColorBrush brush ? brush.Color : null;
 }

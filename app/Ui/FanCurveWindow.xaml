@@ -15,8 +15,13 @@
         <CornerRadius x:Key="ChipCornerRadius">6</CornerRadius>
         <CornerRadius x:Key="MicroCornerRadius">2</CornerRadius>
 
-        <!-- Tooltip Drop Shadow -->
-        <DropShadowEffect x:Key="CardShadow" Color="#000000" BlurRadius="25" ShadowDepth="10" Opacity="0.6"/>
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="{DynamicResource PopupBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="7,4"/>
+        </Style>
 
         <Style x:Key="TabPillStyle" TargetType="RadioButton">
             <Setter Property="Background" Value="Transparent"/>
@@ -119,7 +124,7 @@
 
     <Grid Background="Transparent" Margin="20">
         <!-- Main Card -->
-        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2" Effect="{StaticResource CardShadow}">
+        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2">
             <Grid Margin="26,24,26,26">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -233,7 +238,7 @@
                             <!-- Canvas -->
                             <Canvas x:Name="GraphCanvas" ClipToBounds="False" MouseMove="GraphCanvas_MouseMove" MouseUp="GraphCanvas_MouseUp" MouseLeave="GraphCanvas_MouseLeave" Background="Transparent">
                                 <Polyline x:Name="CurveLine" Stroke="{DynamicResource FanRampBrush}" StrokeThickness="3" StrokeLineJoin="Round" IsHitTestVisible="False"/>
-                                <Border x:Name="NodeTooltip" Visibility="Hidden" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,4" Panel.ZIndex="999" IsHitTestVisible="False">
+                                <Border x:Name="NodeTooltip" Visibility="Hidden" Background="{DynamicResource PopupBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,4" Panel.ZIndex="999" IsHitTestVisible="False">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
                                         <TextBlock x:Name="TooltipText" Text="68°C · 43%" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" FontWeight="Bold"/>

@@ -14,6 +14,7 @@ using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Managers;
+using Nitrous.Ui.Motion;
 using Nitrous.Ui.Theme;
 
 using Color = System.Windows.Media.Color;
@@ -56,7 +57,12 @@ public partial class NitrousDashboard : Window
     private bool _gpuMuxReading;
     private bool _uiScaleLoading;
     private bool _dashboardOptionsLoading;
+    private bool _resourceUseControlsLoading;
     private bool _appProfilesLoading;
+    private bool _compactNavPreference;
+    private bool _hasPresentedFirstFrame;
+    private int _captureWidth;
+    private int _captureHeight;
     private static readonly AppFanMode[] FanChoices =
         [AppFanMode.Leave, AppFanMode.Auto, AppFanMode.Max, AppFanMode.Custom];
     private List<AppProfileRule> _appRules = new();
@@ -69,7 +75,17 @@ public partial class NitrousDashboard : Window
 
     public NitrousDashboard()
     {
+        StartupTrace.Mark("window constructor");
         InitializeComponent();
+        UpdateAnimationSystemHint(logWhenDisabled: true);
+        MotionAnimator.RegisterButtonMotionHandlers();
+        StartupTrace.Mark("after InitializeComponent");
+
+        var traceEnabled = StartupTrace.Enabled;
+        if (traceEnabled)
+            Loaded += (_, _) => StartupTrace.LogAssembliesBeforeFirstRender();
+        if (traceEnabled || (SettingsManager.Get("WindowAnimationsEnabled", 1) == 1 && SystemParameters.ClientAreaAnimation))
+            ContentRendered += Dashboard_ContentRendered;
 
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
@@ -85,14 +101,42 @@ public partial class NitrousDashboard : Window
         {
             ShowScrollbars = showScrollbars
         };
-        if (DataContext is DashboardViewModel gpuVm) gpuVm.GpuTuningApplied += RefreshGpuThermalTarget;
+        StartupTrace.Mark("after view model");
+        if (DataContext is DashboardViewModel gpuVm)
+        {
+            gpuVm.GpuTuningApplied += RefreshGpuThermalTarget;
+            gpuVm.Profiles.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(ProfilesViewModel.IsEditorOpen) && gpuVm.Profiles.IsEditorOpen)
+                    AnimateModalCard(ProfileEditorMotionCard, "profile-editor");
+            };
+            gpuVm.SetupWizard.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(FirstRunSetupViewModel.IsOpen) && gpuVm.SetupWizard.IsOpen)
+                    AnimateModalCard(SetupWizardMotionCard, "setup-wizard");
+            };
+        }
         ApplyScrollbarMode(showScrollbars);
-        Loaded += (_, _) => ApplyScrollbarMode(SettingsManager.Get("ShowScrollbars", 1) == 1);
-        InitializeAppProfiles();
+        Loaded += (_, _) =>
+        {
+            ApplyScrollbarMode(SettingsManager.Get("ShowScrollbars", 1) == 1);
+            UpdateNavigationLayout();
+        };
 
         _setupTabLoading = true;
         SelectSetupTab(SettingsManager.Get("SetupTab", "Power"));
         _setupTabLoading = false;
+        if (DataContext is DashboardViewModel setupViewModel)
+        {
+            _resourceUseControlsLoading = true;
+            DashboardUpdateIntervalBox.SelectedIndex = setupViewModel.DashboardUpdateIntervalSeconds switch
+            {
+                2 => 1,
+                5 => 2,
+                _ => 0
+            };
+            _resourceUseControlsLoading = false;
+        }
 
         // The tray process owns the global hotkey and writes the active profile to
         // settings. Poll that cross-process state so the dashboard follows hotkey,
@@ -104,8 +148,7 @@ public partial class NitrousDashboard : Window
         _profileSyncTimer.Tick += (_, _) => SyncProfileFromSettings();
         _profileSyncTimer.Start();
 
-        DashVersionText.Text = GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text =
-            $"Nitrous {UpdateManager.CurrentVersion}";
+        SettingsVersionText.Text = $"Version {UpdateManager.CurrentVersion}";
 
         _autoOffRearmTimer.Tick += (_, _) => RearmKeyboardAutoOff();
         _fnBrightnessTimer.Tick += (_, _) => FlushFnBrightness();
@@ -202,6 +245,7 @@ public partial class NitrousDashboard : Window
     {
         if (!IsVisible || WindowState == WindowState.Minimized || DataContext is not DashboardViewModel)
             return;
+        var dashboardVm = (DashboardViewModel)DataContext;
 
         // The tray, a hotkey or another process may have asked for (or released) WhisperMode
         // without changing the mode, fan or refresh. That request is a registry flag, so follow
@@ -219,6 +263,11 @@ public partial class NitrousDashboard : Window
             ? fan
             : FanProfile.Auto;
         var activeRefresh = DisplayManager.GetMode();
+        var activeRefreshHz = DisplayManager.GetCurrentRefreshRate();
+        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                       System.Windows.Forms.PowerLineStatus.Online;
+
+        dashboardVm.Profiles.SyncActive(activeMode, activeFan, activeRefreshHz, isOnline);
 
         SyncLightingFromSettings();
 
@@ -227,7 +276,7 @@ public partial class NitrousDashboard : Window
         if (!modeChanged &&
             activeFan == _lastSyncedFanMode &&
             activeRefresh == _lastSyncedRefreshMode &&
-            DisplayManager.GetCurrentRefreshRate() == _lastSyncedRefreshHz)
+            activeRefreshHz == _lastSyncedRefreshHz)
             return;
 
         RefreshCpuPowerLimits(activeMode);
@@ -333,12 +382,69 @@ public partial class NitrousDashboard : Window
         UpdateLightingInteractivity();
     }
 
-    private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
+    private void DeleteProfile_Click(object sender, RoutedEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left) DragMove();
+        if (DataContext is not DashboardViewModel vm || !vm.Profiles.CanDelete) return;
+
+        _isDialogOpen = true;
+        try
+        {
+            var answer = MessageBox.Show(
+                this,
+                "Delete this profile?",
+                "Delete profile",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (answer == MessageBoxResult.Yes)
+                vm.Profiles.DeleteCommand.Execute(null);
+        }
+        finally
+        {
+            _isDialogOpen = false;
+        }
     }
 
-    private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
+    private void QuitNitrous_Click(object sender, RoutedEventArgs e)
+    {
+        _isDialogOpen = true;
+        try
+        {
+            var answer = MessageBox.Show(
+                this,
+                "Quit Nitrous and safely stop the fan engine? Nitrous will restore the CPU settings it manages.",
+                "Quit Nitrous",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes) return;
+
+            if (!EngineControlSignal.NotifyQuit())
+            {
+                MessageBox.Show(
+                    this,
+                    "The Nitrous tray engine did not respond, so it could not shut down safely.",
+                    "Nitrous is still running",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            Close();
+        }
+        finally
+        {
+            _isDialogOpen = false;
+        }
+    }
+
+    private void RunSetupAgain_Click(object sender, RoutedEventArgs e)
+    {
+        Logger.Info($"[setup] Run setup again clicked (SetupCompleted={SettingsManager.Get("SetupCompleted", 0)}).");
+        if (DataContext is DashboardViewModel vm)
+            vm.SetupWizard.Open();
+        else
+            Logger.Warn("[setup] Run setup again could not open the overlay because the dashboard DataContext is not ready.");
+    }
 
     private int _hoverSampleIndex = -1;
 
@@ -361,24 +467,28 @@ public partial class NitrousDashboard : Window
             return;
         }
 
+        var plotWidth = Math.Max(1, TemperaturePlot.ActualWidth);
+        var chartX = Math.Clamp(x, 0, plotWidth) * 288 / plotWidth;
+
         var low = 0;
         var high = samples.Count - 1;
         while (low < high)
         {
             var mid = (low + high) / 2;
-            if (samples[mid].X < x) low = mid + 1;
+            if (samples[mid].X < chartX) low = mid + 1;
             else high = mid;
         }
 
         var index = low;
-        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
+        if (index > 0 && Math.Abs(samples[index - 1].X - chartX) < Math.Abs(samples[index].X - chartX))
             index--;
 
         if (index == _hoverSampleIndex) return;
         _hoverSampleIndex = index;
 
         var sample = samples[index];
-        var column = Math.Round(sample.X) + 0.5;
+        var plottedX = sample.X / 288 * plotWidth;
+        var column = Math.Round(plottedX) + 0.5;
 
         TemperatureHoverLine.X1 = column;
         TemperatureHoverLine.X2 = column;
@@ -387,7 +497,7 @@ public partial class NitrousDashboard : Window
         var cpu = vm.ShowCpuChart && sample.Cpu > 0;
         if (cpu)
         {
-            Canvas.SetLeft(TemperatureHoverCpuDot, sample.X - 3);
+            Canvas.SetLeft(TemperatureHoverCpuDot, plottedX - 3);
             Canvas.SetTop(TemperatureHoverCpuDot, sample.CpuY - 3);
         }
         TemperatureHoverCpuDot.Visibility = cpu ? Visibility.Visible : Visibility.Collapsed;
@@ -395,7 +505,7 @@ public partial class NitrousDashboard : Window
         var gpu = vm.ShowGpuChart && sample.Gpu > 0;
         if (gpu)
         {
-            Canvas.SetLeft(TemperatureHoverGpuDot, sample.X - 3);
+            Canvas.SetLeft(TemperatureHoverGpuDot, plottedX - 3);
             Canvas.SetTop(TemperatureHoverGpuDot, sample.GpuY - 3);
         }
         TemperatureHoverGpuDot.Visibility = gpu ? Visibility.Visible : Visibility.Collapsed;
@@ -427,7 +537,7 @@ public partial class NitrousDashboard : Window
     internal void ShowTemperatureHoverForCapture(double fraction)
     {
         if (DataContext is DashboardViewModel vm)
-            UpdateTemperatureHover(vm, Math.Clamp(fraction, 0, 1) * 288);
+            UpdateTemperatureHover(vm, Math.Clamp(fraction, 0, 1) * TemperaturePlot.ActualWidth);
     }
 
     private int _gpuHoverSampleIndex = -1;
@@ -447,30 +557,34 @@ public partial class NitrousDashboard : Window
             return;
         }
 
+        var plotWidth = Math.Max(1, GpuPowerPlot.ActualWidth);
+        var chartX = Math.Clamp(x, 0, plotWidth) * 288 / plotWidth;
+
         var low = 0;
         var high = samples.Count - 1;
         while (low < high)
         {
             var mid = (low + high) / 2;
-            if (samples[mid].X < x) low = mid + 1;
+            if (samples[mid].X < chartX) low = mid + 1;
             else high = mid;
         }
 
         var index = low;
-        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
+        if (index > 0 && Math.Abs(samples[index - 1].X - chartX) < Math.Abs(samples[index].X - chartX))
             index--;
 
         if (index == _gpuHoverSampleIndex) return;
         _gpuHoverSampleIndex = index;
 
         var sample = samples[index];
-        var column = Math.Round(sample.X) + 0.5;
+        var plottedX = sample.X / 288 * plotWidth;
+        var column = Math.Round(plottedX) + 0.5;
 
         GpuPowerHoverLine.X1 = column;
         GpuPowerHoverLine.X2 = column;
         GpuPowerHoverLine.Visibility = Visibility.Visible;
 
-        Canvas.SetLeft(GpuPowerHoverDot, sample.X - 3);
+        Canvas.SetLeft(GpuPowerHoverDot, plottedX - 3);
         Canvas.SetTop(GpuPowerHoverDot, sample.Y - 3);
         GpuPowerHoverDot.Visibility = Visibility.Visible;
 
@@ -511,6 +625,66 @@ public partial class NitrousDashboard : Window
         }
     }
 
+    /// <summary>Capture-only representative values for reviewing the redesigned GPU cards.</summary>
+    internal void ShowGpuMetricsPreviewForCapture()
+    {
+        if (DataContext is not DashboardViewModel vm) return;
+
+        vm.GpuAsleep = false;
+        vm.GpuNameText = "GeForce RTX 3050 Laptop GPU";
+        vm.GpuArchText = "Ampere";
+        vm.GpuStateText = "Preview · P8 idle";
+        vm.GpuCoreClockText = "1,545 MHz";
+        vm.GpuMemClockText = "6,001 MHz";
+        vm.GpuCoreClockPercent = 72;
+        vm.GpuMemoryClockPercent = 75;
+        vm.GpuLoadText = "47%";
+        vm.GpuLoadPercent = 47;
+        vm.GpuLoadColor = ThemeManager.TextPrimaryHex;
+        vm.GpuPowerValueText = "52 W";
+        vm.GpuPowerLimitText = "/ 65 W";
+        vm.GpuPowerPercent = 80;
+        vm.GpuPowerFooterText = "65 W enforced · 65 W max";
+        vm.GpuVramShortText = "3.2 / 6.0 GB";
+        vm.GpuVramPercent = 53.3;
+        vm.GpuTempMeterText = $"{TemperatureDisplay.Convert(60)} / {TemperatureDisplay.Convert(87)} {TemperatureDisplay.Unit}";
+        vm.GpuTempPercent = 69;
+        vm.GpuDeepTempColor = ThemeManager.TextPrimaryHex;
+
+        var watts = new[] { 23d, 26, 25, 31, 29, 34, 32, 38, 36, 42, 40, 46, 43, 49, 47, 52 };
+        var points = watts.Select((value, index) =>
+        {
+            var x = index * 288.0 / (watts.Length - 1);
+            var y = 50.0 * (1 - value / 70.0);
+            return new DashboardViewModel.GpuPowerPoint(x, y, DateTime.UtcNow.AddSeconds(-((watts.Length - 1 - index) * 8)), value);
+        }).ToArray();
+
+        var line = new StreamGeometry();
+        using (var context = line.Open())
+        {
+            context.BeginFigure(new System.Windows.Point(points[0].X, points[0].Y), isFilled: false, isClosed: false);
+            context.PolyLineTo(points.Skip(1).Select(point => new System.Windows.Point(point.X, point.Y)).ToArray(), isStroked: true, isSmoothJoin: true);
+        }
+        line.Freeze();
+
+        var area = new StreamGeometry();
+        using (var context = area.Open())
+        {
+            context.BeginFigure(new System.Windows.Point(0, 50), isFilled: true, isClosed: true);
+            context.LineTo(new System.Windows.Point(points[0].X, points[0].Y), isStroked: true, isSmoothJoin: false);
+            context.PolyLineTo(points.Skip(1).Select(point => new System.Windows.Point(point.X, point.Y)).ToArray(), isStroked: true, isSmoothJoin: true);
+            context.LineTo(new System.Windows.Point(288, 50), isStroked: true, isSmoothJoin: false);
+        }
+        area.Freeze();
+
+        vm.GpuPowerLineGeometry = line;
+        vm.GpuPowerAreaGeometry = area;
+        vm.GpuPowerSamples = points;
+        vm.GpuPowerLimitY = 50.0 * (1 - 65.0 / 70.0);
+        vm.HasGpuPowerLimit = true;
+        GpuPreviewBadge.Visibility = Visibility.Visible;
+    }
+
     /// <summary>
     /// Capture-only: the two MUX states. A capture runs without the elevation the WMI read needs, and
     /// a DDS machine hides the card by design, so the layouts are rendered from the same state the
@@ -538,10 +712,13 @@ public partial class NitrousDashboard : Window
     /// "area", "logo" or "dynamic" to open those tabs, so each half of the page can be rendered
     /// without clicking through it. Any page name may end in "-bottom" to render its lower half.
     /// </summary>
-    internal void SelectPageForCapture(string page)
+    internal void SelectPageForCapture(string page, int captureWidth = 0, int captureHeight = 0)
     {
         // Captures are headless; a modal capability question would block the render.
         _captureMode = true;
+        _captureWidth = captureWidth;
+        _captureHeight = captureHeight;
+        if (captureWidth > 0) ApplyCaptureSize(captureWidth, captureHeight);
 
         // The card is hidden on this machine (AMD), so its Intel-only states cannot be reached here
         // without an override. "setup-limits" previews the not-installed state; "setup-limits-card"
@@ -557,7 +734,6 @@ public partial class NitrousDashboard : Window
         {
             _keyboardAvailable = false;
             NavKeyboardBtn.Visibility = Visibility.Collapsed;
-            NavKeyboardColumn.Width = new GridLength(0);
             SetActiveNav(0);
             return;
         }
@@ -565,7 +741,7 @@ public partial class NitrousDashboard : Window
         var bottom = key.EndsWith("-bottom");
         if (bottom) key = key[..^"-bottom".Length];
 
-        if (key.StartsWith("setup"))
+        if (key.StartsWith("setup") && key != "setup-overlay")
         {
             SelectSetupTab(
                 key.Contains("system") ? "System"
@@ -582,13 +758,26 @@ public partial class NitrousDashboard : Window
             _ => 0
         };
 
+        if (key == "setup-overlay") index = 0;
+
         // Any setup-<category> token is the SETUP page; the category decides which tab.
-        if (key.StartsWith("setup")) index = 3;
+        if (key.StartsWith("setup") && key != "setup-overlay") index = 3;
 
         // "lighting-area", "lighting-logo", "lighting-area-dynamic" all open the same page.
         if (key.StartsWith("lighting")) index = 2;
 
         SetActiveNav(index);
+
+        if (DataContext is DashboardViewModel captureViewModel)
+        {
+            if (key != "setup-overlay")
+                captureViewModel.SetupWizard.CloseForCapture();
+
+            if (key == "profile-editor")
+                captureViewModel.Profiles.NewCommand.Execute(null);
+            else if (key == "setup-overlay")
+                captureViewModel.SetupWizard.Open(repairShortcut: false);
+        }
 
         if (key == "gpu-thermal")
         {
@@ -623,6 +812,20 @@ public partial class NitrousDashboard : Window
             }
         }
 
+        if (key == "setup-theme-resources")
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                UpdateLayout();
+                if (SettingsScroller.Content is FrameworkElement content)
+                {
+                    var top = ThemeSupportCards.TransformToAncestor(content)
+                        .Transform(new System.Windows.Point(0, 0)).Y;
+                    SettingsScroller.ScrollToVerticalOffset(Math.Max(0, top - 8));
+                }
+            }));
+        }
+
         if (key.StartsWith("lighting"))
         {
             if (key.Contains("area")) LightingAreaTab.IsChecked = true;
@@ -655,21 +858,61 @@ public partial class NitrousDashboard : Window
         }
     }
 
+    private void ApplyCaptureSize(int requestedWidth, int requestedHeight)
+    {
+        var width = Math.Clamp(requestedWidth, MinBaseWidth, MaxBaseWidth);
+        if (Content is FrameworkElement root)
+            root.LayoutTransform = Transform.Identity;
+
+        Resources["UiScaleTransform"] = Transform.Identity;
+        MinWidth = MinBaseWidth;
+        MaxWidth = MaxBaseWidth;
+        MinHeight = MinBaseHeight;
+        MaxHeight = MaxBaseHeight;
+        Width = width;
+        Height = Math.Clamp(requestedHeight > 0 ? requestedHeight : DefaultBaseHeight, MinBaseHeight, MaxBaseHeight);
+    }
+
     private void SetActiveNav(int index)
-    {        _activeNavIndex = index;
+    {
+        var pageChanged = index != _activeNavIndex;
+        _activeNavIndex = index;
 
         var pages = new UIElement[] { DashPage, GpuPage, KeyboardPage, SettingsPage };
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
 
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
 
+        if (pageChanged && pages[index] is FrameworkElement incomingPage)
+        {
+            var pageTranslation = EnsureTranslation(incomingPage);
+            var pillTranslation = EnsureTranslation(NavSelectionPill);
+            var pillTargetX = GetNavSelectionPillOffset(index);
+            if (buttons[index].ActualWidth > 0)
+                NavSelectionPill.Width = buttons[index].ActualWidth;
+            if (_hasPresentedFirstFrame)
+                MotionAnimator.PageSwitch(incomingPage, pageTranslation, pillTranslation, pillTargetX);
+            else
+            {
+                incomingPage.Opacity = 1;
+                pageTranslation.Y = 0;
+                pillTranslation.X = pillTargetX;
+            }
+
+            if (!IsLoaded || buttons[index].ActualWidth <= 0)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SyncNavSelectionPill));
+        }
+
         ApplyNavColours();
 
         UpdateGpuTelemetryScope();
+        if (DataContext is DashboardViewModel overviewVm)
+            overviewVm.SetOverviewTelemetryActive(index == 0);
 
         // Entering the GPU page should show live values immediately rather than the previous
         // page's last snapshot.
-        if (index == 1 && DataContext is DashboardViewModel vm)
+        if (index == 1 && !_captureMode && DataContext is DashboardViewModel vm)
         {
             vm.RefreshGpuOffsets();
 
@@ -690,6 +933,38 @@ public partial class NitrousDashboard : Window
             Dispatcher.BeginInvoke(new Action(RunLogoCheck), DispatcherPriority.Background);
     }
 
+    private void ProfileTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.DataContext is ProfileChip profile && !profile.IsSelected)
+            MotionAnimator.ProfileSelection(button);
+    }
+
+    private static TranslateTransform EnsureTranslation(FrameworkElement element)
+    {
+        if (element.RenderTransform is TranslateTransform translate)
+            return translate;
+
+        if (element.RenderTransform == Transform.Identity)
+        {
+            translate = new TranslateTransform();
+            element.RenderTransform = translate;
+            return translate;
+        }
+
+        var group = new TransformGroup();
+        group.Children.Add(element.RenderTransform);
+        translate = new TranslateTransform();
+        group.Children.Add(translate);
+        element.RenderTransform = group;
+        return translate;
+    }
+
+    private double GetNavSelectionPillOffset(int index)
+    {
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
+        return buttons[index].TranslatePoint(new System.Windows.Point(0, 0), NavRailContent).X;
+    }
+
     /// <summary>
     /// Separated from <see cref="SetActiveNav"/> so a theme change can repaint the rail without
     /// re-running the page-entry side effects.
@@ -698,6 +973,7 @@ public partial class NitrousDashboard : Window
     {
         var icons = new Shape[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavSetIcon };
         var labels = new TextBlock[] { NavDashText, NavGpuText, NavKeyboardText, NavSetText };
+        var buttons = new Button[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
 
         // Resolved from the palette rather than hard-coded so the rail follows the accent.
         var activeBrush = (Brush)FindResource("AccentBrush");
@@ -708,7 +984,122 @@ public partial class NitrousDashboard : Window
             var brush = i == _activeNavIndex ? activeBrush : inactiveBrush;
             icons[i].Fill = brush;
             labels[i].Foreground = brush;
+            buttons[i].ClearValue(Button.BackgroundProperty);
         }
+    }
+
+    private void Dashboard_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateNavigationLayout();
+        UpdateThemePanelLayout();
+
+        var compactOverview = ActualWidth < 900;
+        OverviewMetricsLayout.ColumnDefinitions[0].Width = compactOverview
+            ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(2, GridUnitType.Star);
+        OverviewMetricsLayout.ColumnDefinitions[1].Width = compactOverview
+            ? new GridLength(0, GridUnitType.Star)
+            : new GridLength(1, GridUnitType.Star);
+        Grid.SetColumn(OverviewNetworkCard, compactOverview ? 0 : 1);
+        Grid.SetColumnSpan(OverviewNetworkCard, compactOverview ? 2 : 1);
+        Grid.SetRow(OverviewNetworkCard, compactOverview ? 1 : 0);
+        OverviewNetworkCard.Margin = compactOverview ? new Thickness(0, 12, 0, 0) : new Thickness(12, 0, 0, 0);
+
+        var compactGpu = ActualWidth < 900;
+        GpuLayout.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        GpuLayout.ColumnDefinitions[1].Width = compactGpu
+            ? new GridLength(0, GridUnitType.Star)
+            : new GridLength(1, GridUnitType.Star);
+        Grid.SetRow(GpuPowerCard, 2);
+        Grid.SetColumn(GpuPowerCard, 0);
+        Grid.SetColumnSpan(GpuStatsCard, 2);
+        Grid.SetColumnSpan(GpuAsleepCard, 2);
+        Grid.SetRow(GpuTuningCard, compactGpu ? 3 : 2);
+        Grid.SetColumn(GpuTuningCard, compactGpu ? 0 : 1);
+        Grid.SetRowSpan(GpuTuningCard, 1);
+        Grid.SetRow(GpuMuxCard, compactGpu ? 4 : 3);
+        Grid.SetColumn(GpuMuxCard, 0);
+        Grid.SetRow(GpuDdsCard, compactGpu ? 4 : 3);
+        Grid.SetColumn(GpuDdsCard, 0);
+        Grid.SetRow(GpuVendorCard, compactGpu ? 5 : 3);
+        Grid.SetColumn(GpuVendorCard, compactGpu ? 0 : 1);
+        GpuTuningCard.Margin = compactGpu ? new Thickness(0, 0, 0, 12) : new Thickness(0, 0, 0, 12);
+
+        var compactControls = ActualWidth < 760;
+        for (var i = 0; i < DashboardControlsGrid.ColumnDefinitions.Count; i++)
+            DashboardControlsGrid.ColumnDefinitions[i].Width =
+                compactControls && i >= 2 ? new GridLength(0, GridUnitType.Star) : new GridLength(1, GridUnitType.Star);
+
+        Grid.SetRow(DisplaySection, compactControls ? 1 : 0);
+        Grid.SetColumn(DisplaySection, compactControls ? 0 : 2);
+        Grid.SetRow(SoundSection, compactControls ? 1 : 0);
+        Grid.SetColumn(SoundSection, compactControls ? 1 : 3);
+    }
+
+    private void UpdateThemePanelLayout()
+    {
+        if (SetupAppearancePanel is null || ThemeSupportCards is null) return;
+
+        var compact = ActualWidth < 900;
+        SetupAppearancePanel.ColumnDefinitions[1].Width = compact
+            ? new GridLength(0, GridUnitType.Star)
+            : new GridLength(1, GridUnitType.Star);
+
+        Grid.SetColumn(AppearanceCard, 0);
+        Grid.SetColumnSpan(AppearanceCard, compact ? 2 : 1);
+        AppearanceCard.Margin = compact ? new Thickness(0, 0, 0, 12) : new Thickness(0, 0, 12, 0);
+
+        Grid.SetRow(ThemeSupportCards, compact ? 2 : 1);
+        Grid.SetColumn(ThemeSupportCards, compact ? 0 : 1);
+        Grid.SetColumnSpan(ThemeSupportCards, compact ? 2 : 1);
+
+        var lowerSectionRow = compact ? 3 : 2;
+        Grid.SetRow(DashboardCardsSectionLabel, lowerSectionRow);
+        Grid.SetRow(DashboardCardsCard, lowerSectionRow + 1);
+        Grid.SetRow(OverlayTraySectionLabel, lowerSectionRow + 2);
+        Grid.SetRow(OverlayTrayCard, lowerSectionRow + 3);
+    }
+
+    private void UpdateNavigationLayout()
+    {
+        if (RailColumn == null) return;
+
+        var compact = ActualWidth < 640 || _compactNavPreference;
+        var topBarNavigation = ActualWidth >= 1020;
+        WindowLayout.RowDefinitions[1].Height = topBarNavigation ? new GridLength(0) : new GridLength(42);
+        Grid.SetRow(NavRail, topBarNavigation ? 0 : 1);
+        RailColumn.Width = new GridLength(0);
+        var visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        NavDashText.Visibility = visibility;
+        NavGpuText.Visibility = visibility;
+        NavKeyboardText.Visibility = visibility;
+        NavSetText.Visibility = visibility;
+
+		var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
+		var icons = new Shape[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavSetIcon };
+        var contents = buttons.Select(button => (StackPanel)button.Content).ToArray();
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            buttons[i].Width = compact ? 44 : double.NaN;
+            buttons[i].Padding = compact ? new Thickness(0) : new Thickness(8, 6, 8, 6);
+            icons[i].Margin = compact ? new Thickness(0) : new Thickness(0, 0, 6, 0);
+            contents[i].HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+            contents[i].Orientation = System.Windows.Controls.Orientation.Horizontal;
+        }
+
+        NavRail.Margin = new Thickness(0);
+        SyncNavSelectionPill();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SyncNavSelectionPill));
+    }
+
+    private void SyncNavSelectionPill()
+    {
+        if (_activeNavIndex is < 0 or >= 4) return;
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
+        var active = buttons[_activeNavIndex];
+        if (active.ActualWidth <= 0) return;
+        NavSelectionPill.Width = active.ActualWidth;
+        EnsureTranslation(NavSelectionPill).X = GetNavSelectionPillOffset(_activeNavIndex);
     }
 
     /// <summary>
@@ -757,29 +1148,34 @@ public partial class NitrousDashboard : Window
     /// </summary>
     private Button CreateCustomSwatch()
     {
+        var spectrum = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(1, 1),
+            GradientStops =
+            {
+                new GradientStop(Color.FromRgb(0xFF, 0x45, 0x3A), 0.0),
+                new GradientStop(Color.FromRgb(0xFF, 0x9F, 0x0A), 0.25),
+                new GradientStop(Color.FromRgb(0x34, 0xC7, 0x59), 0.5),
+                new GradientStop(Color.FromRgb(0x32, 0xAD, 0xE6), 0.75),
+                new GradientStop(Color.FromRgb(0xBF, 0x5A, 0xF5), 1.0)
+            }
+        };
+        spectrum.Freeze();
+
         var inner = new Border
         {
-            Width = 22,
-            Height = 22,
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new System.Windows.Point(0, 0),
-                EndPoint = new System.Windows.Point(1, 1),
-                GradientStops =
-                {
-                    new GradientStop(Color.FromRgb(0xFF, 0x45, 0x3A), 0.0),
-                    new GradientStop(Color.FromRgb(0xFF, 0x9F, 0x0A), 0.25),
-                    new GradientStop(Color.FromRgb(0x34, 0xC7, 0x59), 0.5),
-                    new GradientStop(Color.FromRgb(0x32, 0xAD, 0xE6), 0.75),
-                    new GradientStop(Color.FromRgb(0xBF, 0x5A, 0xF5), 1.0)
-                }
-            }
+            Width = 26,
+            Height = 26,
+            Background = spectrum,
+            BorderThickness = new Thickness(0),
+            BorderBrush = Brushes.Transparent
         };
 
         var ring = new Border
         {
-            Width = 28,
-            Height = 28,
+            Width = 30,
+            Height = 30,
             BorderThickness = new Thickness(2),
             BorderBrush = Brushes.Transparent,
             Child = inner
@@ -787,7 +1183,7 @@ public partial class NitrousDashboard : Window
 
         // Resource references, not captured values: the swatches must follow the Square corners
         // toggle while the window is open, not only when they are created.
-        inner.SetResourceReference(Border.CornerRadiusProperty, "ChipCornerRadius");
+        inner.SetResourceReference(Border.CornerRadiusProperty, "SwatchRingCornerRadius");
         ring.SetResourceReference(Border.CornerRadiusProperty, "SwatchRingCornerRadius");
 
         var button = new Button
@@ -826,11 +1222,13 @@ public partial class NitrousDashboard : Window
     {
         var inner = new Border
         {
-            Width = 22,
-            Height = 22,
+            Width = 26,
+            Height = 26,
             Background = colour is null
                 ? null
-                : new SolidColorBrush(ThemeManager.DisplayAccent(choice))
+                : CreateFrozenSolidBrush(ThemeManager.DisplayAccent(choice)),
+            BorderThickness = new Thickness(0),
+            BorderBrush = Brushes.Transparent
         };
 
         if (colour is null)
@@ -851,14 +1249,14 @@ public partial class NitrousDashboard : Window
 
         var ring = new Border
         {
-            Width = 28,
-            Height = 28,
+            Width = 30,
+            Height = 30,
             BorderThickness = new Thickness(2),
             BorderBrush = Brushes.Transparent,
             Child = inner
         };
 
-        inner.SetResourceReference(Border.CornerRadiusProperty, "ChipCornerRadius");
+        inner.SetResourceReference(Border.CornerRadiusProperty, "SwatchRingCornerRadius");
         ring.SetResourceReference(Border.CornerRadiusProperty, "SwatchRingCornerRadius");
 
         var button = new Button
@@ -906,7 +1304,8 @@ public partial class NitrousDashboard : Window
 
     private void RefreshAppearanceSelection()
     {
-        var selected = (Brush)FindResource("TextPrimaryBrush");
+        var selected = (Brush)FindResource("WindowBgBrush");
+        var whiteRing = (Brush)FindResource("TextPrimaryBrush");
         var choice = ThemeManager.Choice;
 
         // A colour the user picked is stored as its hex, so it matches none of the preset tags; the
@@ -926,6 +1325,16 @@ public partial class NitrousDashboard : Window
                 : string.Equals(tag, choice, StringComparison.OrdinalIgnoreCase);
 
             ring.BorderBrush = active ? selected : Brushes.Transparent;
+            if (ring.Child is Border inner)
+            {
+                var isAuto = string.Equals(tag, ThemeManager.Auto, StringComparison.OrdinalIgnoreCase);
+                inner.BorderBrush = active ? whiteRing
+                    : isAuto ? (Brush)FindResource("BorderSubtleBrush")
+                    : Brushes.Transparent;
+                inner.BorderThickness = active ? new Thickness(2)
+                    : isAuto ? new Thickness(1)
+                    : new Thickness(0);
+            }
         }
 
         _appearanceLoading = true;
@@ -937,20 +1346,25 @@ public partial class NitrousDashboard : Window
             {
                 AppTheme.System => 0,
                 AppTheme.Light => 1,
-                _ => 2
+                AppTheme.Dark => 2,
+                _ => 3
             };
 
             var resolved = ThemeManager.IsLight ? "light" : "dark";
-            ThemeModeHint.Text = ThemeManager.Mode switch
+            ThemeModeHint.Text = ThemeManager.ImportedThemeName is { } importedName
+                ? $"Imported {importedName}. Change a built-in color choice to leave this theme."
+                : ThemeManager.Mode switch
             {
                 AppTheme.System => $"Following Windows: {resolved}. Editing the {resolved} theme.",
                 AppTheme.Light => "Editing the light theme.",
+                AppTheme.DayNight => $"Day / Night uses local time (07:00–19:00). Editing the {resolved} theme.",
                 _ => "Editing the dark theme."
             };
 
             ThemePresetBox.SelectedIndex = IndexOfPreset();
             BackgroundBox.SelectedIndex = IndexOfSurface(ThemeManager.Surface);
             SectionsBox.SelectedIndex = IndexOfCard(ThemeManager.Card);
+            RefreshBackdropSelection();
             FontBox.SelectedIndex = IndexOfFont(ThemeManager.FontChoice);
         }
         finally
@@ -996,7 +1410,8 @@ public partial class NitrousDashboard : Window
         {
             0 => AppTheme.System,
             1 => AppTheme.Light,
-            _ => AppTheme.Dark
+            2 => AppTheme.Dark,
+            _ => AppTheme.DayNight
         };
 
         ThemeManager.SetMode(System.Windows.Application.Current, mode);
@@ -1040,12 +1455,96 @@ public partial class NitrousDashboard : Window
         ThemeManager.SetSections(System.Windows.Application.Current, ThemeManager.Cards[index].Card);
     }
 
+    private void Backdrop_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appearanceLoading || BackdropBox.SelectedIndex < 0 || ThemeManager.HighContrastActive) return;
+
+        ThemeManager.SetBackdrop(
+            System.Windows.Application.Current,
+            (ThemePalette.BackdropMode)BackdropBox.SelectedIndex);
+    }
+
+    private void RefreshBackdropSelection()
+    {
+        if (BackdropBox is null) return;
+
+        var wasLoading = _appearanceLoading;
+        _appearanceLoading = true;
+        try
+        {
+            if (BackdropRow is not null)
+                BackdropRow.Visibility = Visibility.Collapsed;
+            BackdropBox.SelectedIndex = (int)ThemeManager.Backdrop;
+            BackdropBox.IsEnabled = false;
+            BackdropHint.Text = ThemeManager.HighContrastActive
+                ? "Windows high contrast is active; Nitrous uses system colors and a Solid surface."
+                : "Window material is fixed to Solid in this build; any saved material preference is preserved.";
+        }
+        finally
+        {
+            _appearanceLoading = wasLoading;
+        }
+    }
+
     private void Font_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_appearanceLoading || FontBox.SelectedIndex < 0) return;
 
         var index = Math.Min(FontBox.SelectedIndex, ThemeManager.FontFamilies.Length - 1);
         ThemeManager.SetFont(System.Windows.Application.Current, ThemeManager.FontFamilies[index].Family);
+    }
+
+    private void ImportTheme_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import Nitrous theme",
+            Filter = "Nitrous theme (*.json)|*.json|JSON files (*.json)|*.json",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var theme = ThemeFileManager.Import(dialog.FileName);
+            ThemeManager.SetImportedTheme(System.Windows.Application.Current, theme);
+            RefreshAppearanceSelection();
+            ThemeFileStatus.Text = $"Imported {theme.Name}. It is saved in your local Nitrous themes folder.";
+            Logger.Info($"Theme: imported '{theme.Name}' ({theme.Id}).");
+        }
+        catch (Exception ex)
+        {
+            ThemeFileStatus.Text = $"Import failed: {ex.Message}";
+            Logger.Info($"Theme: import failed ({ex.GetType().Name}).");
+        }
+    }
+
+    private void ExportTheme_Click(object sender, RoutedEventArgs e)
+    {
+        var theme = ThemeManager.CreateExportDocument();
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export Nitrous theme",
+            Filter = "Nitrous theme (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = theme.Id + ".json",
+            OverwritePrompt = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            ThemeFileManager.ExportNewFile(dialog.FileName, theme);
+            ThemeFileStatus.Text = $"Exported {theme.Name}. Existing files are never overwritten.";
+            Logger.Info($"Theme: exported '{theme.Name}'.");
+        }
+        catch (Exception ex)
+        {
+            ThemeFileStatus.Text = $"Export failed: {ex.Message}";
+            Logger.Info($"Theme: export failed ({ex.GetType().Name}).");
+        }
     }
 
     /// <summary>
@@ -1109,26 +1608,35 @@ public partial class NitrousDashboard : Window
         Resources["FrameCornerRadius"] = new CornerRadius(radii.Frame);
         Resources["HeroCornerRadius"] = new CornerRadius(radii.Hero);
         Resources["CardCornerRadius"] = new CornerRadius(radii.Card);
+        Resources["BentoCardCornerRadius"] = new CornerRadius(style switch
+        {
+            CornerStyle.Rounded => 24,
+            CornerStyle.Soft => 12,
+            _ => 0
+        });
+        Resources["BentoInnerCornerRadius"] = new CornerRadius(style switch
+        {
+            CornerStyle.Rounded => 16,
+            CornerStyle.Soft => 8,
+            _ => 0
+        });
         Resources["SurfaceCornerRadius"] = new CornerRadius(radii.Surface);
         Resources["ChipCornerRadius"] = new CornerRadius(radii.Chip);
         Resources["MicroCornerRadius"] = new CornerRadius(radii.Micro);
         Resources["SwatchRingCornerRadius"] = new CornerRadius(radii.Ring);
         Resources["NavBarCornerRadius"] = new CornerRadius(0, 0, radii.Nav, radii.Nav);
 
-        NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
-        NavGpuBtn.Tag = "0,0,0,0";
-        NavKeyboardBtn.Tag = "0,0,0,0";
-        NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
+        var navRadius = $"{radii.Nav:0}";
+        NavDashBtn.Tag = navRadius;
+        NavGpuBtn.Tag = navRadius;
+        NavKeyboardBtn.Tag = navRadius;
+        NavSetBtn.Tag = navRadius;
     }
 
     private void ApplyCompactNav(bool compact)
     {
-        var visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        NavDashText.Visibility = visibility;
-        NavGpuText.Visibility = visibility;
-        NavKeyboardText.Visibility = visibility;
-        NavSetText.Visibility = visibility;
-        NavRow.Height = new GridLength(compact ? 42 : 54);
+        _compactNavPreference = compact;
+        UpdateNavigationLayout();
     }
 
     private void ApplyWindowOpacity(int percent)
@@ -1252,14 +1760,13 @@ public partial class NitrousDashboard : Window
             {
                 Width = 22,
                 Height = 22,
-                Background = new SolidColorBrush(
-                    Color.FromRgb(colour.R, colour.G, colour.B)),
+                Background = CreateFrozenSolidBrush(Color.FromRgb(colour.R, colour.G, colour.B)),
                 Child = new TextBlock
                 {
                     Text = name[..1],
                     FontSize = 9,
                     FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(ink.R, ink.G, ink.B)),
+                    Foreground = CreateFrozenSolidBrush(Color.FromRgb(ink.R, ink.G, ink.B)),
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                     VerticalAlignment = System.Windows.VerticalAlignment.Center
                 }
@@ -1703,9 +2210,12 @@ public partial class NitrousDashboard : Window
         try
         {
             var work = SystemParameters.WorkArea;
+            var baseWidth = ReadWindowBaseWidth();
             var baseHeight = ReadWindowBaseHeight();
-            UiScale110Item.IsEnabled = baseHeight * 1.10 <= work.Height - 24;
-            UiScale125Item.IsEnabled = baseHeight * 1.25 <= work.Height - 24;
+            UiScale110Item.IsEnabled = baseWidth * 1.10 <= work.Width - 24 &&
+                                       baseHeight * 1.10 <= work.Height - 24;
+            UiScale125Item.IsEnabled = baseWidth * 1.25 <= work.Width - 24 &&
+                                       baseHeight * 1.25 <= work.Height - 24;
 
             var allowed = new List<int> { 90, 100 };
             if (UiScale110Item.IsEnabled) allowed.Add(110);
@@ -1753,8 +2263,10 @@ public partial class NitrousDashboard : Window
     private void ApplyUiScale(int percent)
     {
         var work = CurrentWorkArea();
+        var baseWidth = ReadWindowBaseWidth();
         var baseHeight = ReadWindowBaseHeight();
-        var maxScale = Math.Min((work.Height - 24) / (double)baseHeight, (work.Width - 24) / 375.0);
+        var maxScale = Math.Min((work.Height - 24) / (double)baseHeight,
+            (work.Width - 24) / (double)baseWidth);
         var scale = percent / 100.0;
 
         if (scale > maxScale)
@@ -1783,9 +2295,9 @@ public partial class NitrousDashboard : Window
             SettingsManager.Save("UiScale", percent);
         }
 
-        MinWidth = Math.Round(375 * scale);
-        MaxWidth = MinWidth;
-        Width = Math.Round(375 * scale);
+        MinWidth = Math.Round(MinBaseWidth * scale);
+        MaxWidth = Math.Max(MinWidth, work.Width - 16);
+        Width = Math.Min(Math.Round(baseWidth * scale), MaxWidth);
         MinHeight = Math.Round(MinBaseHeight * scale);
         MaxHeight = Math.Max(MinHeight, work.Height - 16);
         Height = Math.Min(Math.Round(baseHeight * scale), MaxHeight);
@@ -1797,11 +2309,18 @@ public partial class NitrousDashboard : Window
         ClampWindowToWorkArea();
     }
 
-    private const int MinBaseHeight = 520;
+    private const int MinBaseWidth = 520;
+    private const int DefaultBaseWidth = 1120;
+    private const int MaxBaseWidth = 2000;
+    private const int MinBaseHeight = 480;
+    private const int DefaultBaseHeight = 600;
     private const int MaxBaseHeight = 2000;
 
+    private static int ReadWindowBaseWidth() =>
+        Math.Clamp(SettingsManager.Get("WindowWidth", DefaultBaseWidth), MinBaseWidth, MaxBaseWidth);
+
     private static int ReadWindowBaseHeight() =>
-        Math.Clamp(SettingsManager.Get("WindowHeight", 660), MinBaseHeight, MaxBaseHeight);
+        Math.Clamp(SettingsManager.Get("WindowHeight", DefaultBaseHeight), MinBaseHeight, MaxBaseHeight);
 
     private void WindowResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
     {
@@ -1863,6 +2382,8 @@ public partial class NitrousDashboard : Window
 
     private void OnThemeChanged()
     {
+        RefreshBackdropSelection();
+        if (new WindowInteropHelper(this).Handle != IntPtr.Zero) ApplyGlass();
         ApplyNavColours();
 
         // The accent row shows the clamped accent, so it is rebuilt when the mode or accent moves.
@@ -1882,7 +2403,7 @@ public partial class NitrousDashboard : Window
     {
         if (DataContext is not DashboardViewModel vm) return;
 
-        var visible = Visibility == Visibility.Visible && WindowState != WindowState.Minimized;
+        var visible = !_captureMode && Visibility == Visibility.Visible && WindowState != WindowState.Minimized;
         vm.SetGpuTelemetryActive(visible && _activeNavIndex is 0 or 1);
     }
 
@@ -1909,17 +2430,13 @@ public partial class NitrousDashboard : Window
     {
         var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                        System.Windows.Forms.PowerLineStatus.Online;
-        var powerColor = (Brush)FindResource(isOnline ? "DangerBrush" : "SuccessBrush");
-        var powerText = isOnline ? "AC POWER" : "BATTERY";
-
-        var acGeom = Geometry.Parse("M16,7V3H14V7H10V3H8V7C8,10 9.79,11.4 11,11.83V16H13V11.83C14.21,11.4 16,10 16,7M10,18H14V22H10V18Z");
-        var battGeom = Geometry.Parse("M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z");
+        var powerColor = (Brush)FindResource(isOnline ? "SuccessBrush" : "WarnBrush");
+        var powerText = isOnline ? "AC power ·" : "Battery ·";
 
         DashPowerPillBorder.BorderBrush = powerColor;
-        DashPowerPillIcon.Fill = powerColor;
+        DashPowerPillDot.Fill = powerColor;
         DashPowerPillText.Foreground = powerColor;
         DashPowerPillText.Text = powerText;
-        DashPowerPillIcon.Data = isOnline ? acGeom : battGeom;
 
         var activeMode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
         var activeFan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile f) ? f : FanProfile.Auto;
@@ -1973,6 +2490,7 @@ public partial class NitrousDashboard : Window
         _lastSyncedPowerMode = activeMode;
         _lastSyncedFanMode = activeFan;
         _lastSyncedRefreshMode = activeRefresh;
+        _lastSyncedRefreshHz = DisplayManager.GetCurrentRefreshRate();
 
         // CoolBoost hides in Max, and a mode change can reset it, so show what the firmware holds.
         UpdateCoolBoostVisibility();
@@ -1983,28 +2501,239 @@ public partial class NitrousDashboard : Window
     {
         base.OnSourceInitialized(e);
 
+        ApplyGlass();
+        ApplyTextMode();
+        ApplyWindowTransitionPolicy(
+            SettingsManager.Get("WindowAnimationsEnabled", 1) == 1 && SystemParameters.ClientAreaAnimation);
+
         Topmost = SettingsManager.Get("IsPinned", false);
 
-        var top = SettingsManager.Get("WindowTop", -9999);
-        var left = SettingsManager.Get("WindowLeft", -9999);
-        if (top != -9999 && left != -9999)
+        if (_captureMode && _captureWidth > 0)
         {
-            Top = top;
-            Left = left;
+            ApplyCaptureSize(_captureWidth, _captureHeight);
         }
         else
         {
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        }
+            var width = SettingsManager.Get("WindowWidth", (int)Width);
+            var height = SettingsManager.Get("WindowHeight", (int)Height);
+            if (width >= MinWidth) Width = width;
+            if (height >= MinHeight) Height = height;
 
-        // The saved scale was applied before the window had a handle; re-apply it now that the real
-        // screen and DPI are known, so a 125% choice cannot hang off a shorter display.
-        ApplyUiScale(SettingsManager.Get("UiScale", 100));
+            var top = SettingsManager.Get("WindowTop", -9999);
+            var left = SettingsManager.Get("WindowLeft", -9999);
+            if (top != -9999 && left != -9999)
+            {
+                Top = top;
+                Left = left;
+            }
+            else
+            {
+                WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            // The saved scale was applied before the window had a handle; re-apply it now that the real
+            // screen and DPI are known, so a 125% choice cannot hang off a shorter display.
+            ApplyUiScale(SettingsManager.Get("UiScale", 100));
+        }
 
         // The saved position can belong to a monitor that is no longer connected. Wait until
         // layout has produced a real window rect, then recover if necessary.
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureWindowVisible));
+        if (!_captureMode)
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureWindowVisible));
     }
+
+    private bool ApplyGlass()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            Logger.Info("[glass] DWMWA_USE_IMMERSIVE_DARK_MODE skipped: window handle is unavailable; using opaque root.");
+            return ApplyOpaqueGlassFallback();
+        }
+
+        // Set this before every compatibility/failure path so Windows chooses readable native
+        // caption glyphs even when Nitrous must fall back to an opaque root surface.
+        var dark = ThemeManager.IsLight ? 0 : 1;
+        var darkModeResult = SetDwmAttributeLogged(
+            hwnd, 20, dark, "DWMWA_USE_IMMERSIVE_DARK_MODE");
+        var source = hwnd == IntPtr.Zero ? null : HwndSource.FromHwnd(hwnd);
+        var compositionTarget = source?.CompositionTarget;
+
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("NITROUS_DEBUG_FORCE_GLASS_FAILURE") == "1")
+        {
+            Logger.Info("[glass] Forced DWM failure path; using opaque root.");
+            var originalBackground = compositionTarget?.BackgroundColor;
+            ApplyOpaqueGlassFallback();
+            if (RootSurface.Background is not SolidColorBrush fallback || fallback.Color.A != byte.MaxValue)
+                throw new InvalidOperationException("Forced glass failure did not leave an opaque solid root surface.");
+            if (compositionTarget is not null && originalBackground is { } original &&
+                compositionTarget.BackgroundColor != original)
+                throw new InvalidOperationException("Forced glass failure changed the composition background color.");
+            return false;
+        }
+#endif
+
+        if (Environment.OSVersion.Version.Build < 22621)
+        {
+            Logger.Info($"[glass] Windows build {Environment.OSVersion.Version.Build} is below 22621; using opaque root.");
+            return ApplyOpaqueGlassFallback();
+        }
+
+        if (compositionTarget is null)
+        {
+            Logger.Info("[glass] WPF composition target is unavailable; using opaque root.");
+            return ApplyOpaqueGlassFallback();
+        }
+
+        var mode = ThemeManager.HighContrastActive
+            ? ThemePalette.BackdropMode.Solid
+            : ThemeManager.Backdrop;
+        var corner = 2;
+        var systemBackdrop = mode switch
+        {
+            ThemePalette.BackdropMode.Mica => 2,
+            ThemePalette.BackdropMode.Acrylic => 3,
+            _ => 1
+        };
+        var cornerResult = SetDwmAttributeLogged(hwnd, 33, corner, "DWMWA_WINDOW_CORNER_PREFERENCE");
+        var backdropResult = SetDwmAttributeLogged(hwnd, 38, systemBackdrop, "DWMWA_SYSTEMBACKDROP_TYPE");
+        if (darkModeResult != 0 || cornerResult != 0 || backdropResult != 0)
+        {
+            Logger.Info("[glass] At least one DWM attribute failed; using opaque root.");
+            return ApplyOpaqueGlassFallback();
+        }
+
+        if (systemBackdrop == 1)
+        {
+            // The opaque root paints over DWM's native caption buttons. Keep the Solid material
+            // opaque throughout the content area while leaving the reserved caption strip clear.
+            SolidBodySurface.Visibility = Visibility.Visible;
+            SolidTitleSurface.Visibility = Visibility.Visible;
+            RootSurface.Background = Brushes.Transparent;
+            Logger.Info("[glass] Solid surface keeps the native caption-button strip clear.");
+            return true;
+        }
+
+        SolidBodySurface.Visibility = Visibility.Collapsed;
+        SolidTitleSurface.Visibility = Visibility.Collapsed;
+        RootSurface.SetResourceReference(Border.BackgroundProperty, "GlassWindowBrush");
+        return true;
+    }
+
+    private static int SetDwmAttributeLogged(IntPtr hwnd, int attribute, int value, string name)
+    {
+        try
+        {
+            var result = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+            Logger.Info($"[glass] {name} HRESULT=0x{unchecked((uint)result):X8}, value={value}.");
+            return result;
+        }
+        catch (Exception ex)
+        {
+            var result = Marshal.GetHRForException(ex);
+            Logger.Info($"[glass] {name} HRESULT=0x{unchecked((uint)result):X8}, exception={ex.GetType().Name}.");
+            return result;
+        }
+    }
+
+    private bool ApplyOpaqueGlassFallback()
+    {
+        SolidBodySurface.Visibility = Visibility.Collapsed;
+        SolidTitleSurface.Visibility = Visibility.Collapsed;
+        RootSurface.SetResourceReference(Border.BackgroundProperty, "OpaqueWindowFallbackBrush");
+        return false;
+    }
+
+    private void ApplyTextMode()
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        TextOptions.SetTextFormattingMode(this,
+            scale <= 1.001 ? TextFormattingMode.Display : TextFormattingMode.Ideal);
+    }
+
+    private void Dashboard_ContentRendered(object? sender, EventArgs e)
+    {
+        if (StartupTrace.Enabled) StartupTrace.Mark("ContentRendered");
+        _hasPresentedFirstFrame = true;
+        MotionAnimator.Reveal(DashPageHeaderReveal);
+    }
+
+    private void AnimateModalCard(FrameworkElement element, string name)
+    {
+        // First-run overlays can be visible at launch. Keep the initial frame immediate; motion is
+        // only considered for user-opened panels after WPF has rendered the dashboard once.
+        if (!_hasPresentedFirstFrame)
+        {
+            element.Opacity = 1;
+            if (element.RenderTransform is TranslateTransform initialTransform)
+                initialTransform.Y = 0;
+            return;
+        }
+
+        MotionAnimator.Enter(element, name);
+    }
+
+    private void WindowAnimation_Toggled(object sender, RoutedEventArgs e)
+    {
+        // A user can only change this control after the first frame is on screen. The initial
+        // binding event occurs before the window is loaded and therefore cannot set this flag.
+        if (IsLoaded) _hasPresentedFirstFrame = true;
+        ApplyWindowTransitionPolicy(
+            sender is CheckBox toggle && toggle.IsChecked == true && SystemParameters.ClientAreaAnimation);
+    }
+
+    private void UpdateAnimationSystemHint(bool logWhenDisabled)
+    {
+        if (AnimationSystemHint is null) return;
+
+        var windowsAnimationsEnabled = SystemParameters.ClientAreaAnimation;
+        AnimationSystemHint.Visibility = windowsAnimationsEnabled ? Visibility.Collapsed : Visibility.Visible;
+        if (!windowsAnimationsEnabled && logWhenDisabled)
+            Logger.Info("[motion] disabled");
+    }
+
+    private void DashboardUpdateInterval_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_resourceUseControlsLoading || DataContext is not DashboardViewModel vm) return;
+
+        var seconds = DashboardUpdateIntervalBox.SelectedIndex switch
+        {
+            0 => 1,
+            1 => 2,
+            2 => 5,
+            _ => 0
+        };
+        vm.SetDashboardUpdateIntervalSeconds(seconds);
+    }
+
+    private void ApplyWindowTransitionPolicy(bool animationsEnabled)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        // DWMWA_TRANSITIONS_FORCEDISABLED is BOOL: true suppresses DWM window transitions.
+        var disableTransitions = animationsEnabled ? 0 : 1;
+        try
+        {
+            var result = DwmSetWindowAttribute(hwnd, 3, ref disableTransitions, sizeof(int));
+            if (result != 0)
+                Logger.Info($"Window animation: DWM transition setting failed (HRESULT {result}).");
+        }
+        catch (Exception ex)
+        {
+            Logger.Info($"Window animation: DWM transition setting failed ({ex.GetType().Name}).");
+        }
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        ApplyTextMode();
+    }
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Win32Rect
@@ -2097,7 +2826,7 @@ public partial class NitrousDashboard : Window
 
     private void EnsureWindowVisible()
     {
-        if (WindowState != WindowState.Normal) return;
+        if (_captureMode || WindowState != WindowState.Normal) return;
 
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero || !GetWindowRect(handle, out var rect)) return;
@@ -2157,6 +2886,7 @@ public partial class NitrousDashboard : Window
     private void SetupTab_Checked(object sender, RoutedEventArgs e)
     {
         if (SetupPowerPanel is null) return;
+        UpdateThemePanelLayout();
 
         var power = SetupPowerTab.IsChecked == true;
         var system = SetupSystemTab.IsChecked == true;
@@ -2168,6 +2898,16 @@ public partial class NitrousDashboard : Window
         SetupAppearancePanel.Visibility = !power && !system && !keyboard
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        if (!power && !system && !keyboard && !_setupTabLoading)
+        {
+            ThemeManager.RefreshForOpen(System.Windows.Application.Current);
+            RefreshAppearanceSelection();
+            UpdateAnimationSystemHint(logWhenDisabled: false);
+        }
+
+        if (system && DataContext is DashboardViewModel dashboardViewModel)
+            _ = dashboardViewModel.RefreshStartupTaskStatusAsync();
 
         if (_setupTabLoading) return;
 
@@ -2360,15 +3100,26 @@ public partial class NitrousDashboard : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        var bounds = WindowState == WindowState.Normal && ActualWidth > 0 && ActualHeight > 0
+            ? new Rect(Left, Top, ActualWidth, ActualHeight)
+            : RestoreBounds;
+        var scale = Content is FrameworkElement root && root.LayoutTransform is ScaleTransform transform
+            ? Math.Max(0.1, transform.ScaleX)
+            : 1.0;
         base.OnClosed(e);
         _profileSyncTimer.Stop();
         _fnBrightnessTimer.Stop();
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         StateChanged -= Window_StateChanged;
-        SettingsManager.Save("WindowTop", (int)Top);
-        SettingsManager.Save("WindowLeft", (int)Left);
-        SettingsManager.Save("IsPinned", Topmost);
+        if (!_captureMode)
+        {
+            SettingsManager.Save("WindowTop", (int)bounds.Top);
+            SettingsManager.Save("WindowLeft", (int)bounds.Left);
+            SettingsManager.Save("WindowWidth", Math.Clamp((int)Math.Round(bounds.Width / scale), MinBaseWidth, MaxBaseWidth));
+            SettingsManager.Save("WindowHeight", Math.Clamp((int)Math.Round(bounds.Height / scale), MinBaseHeight, MaxBaseHeight));
+            SettingsManager.Save("IsPinned", Topmost);
+        }
 
         (DataContext as DashboardViewModel)?.Dispose();
     }
@@ -2399,7 +3150,11 @@ public partial class NitrousDashboard : Window
         var targetLeft = currentLeft - _activeCurveWindow.Width - 10;
         if (targetLeft < 0) targetLeft = currentLeft + Width + 10;
 
-        _activeCurveWindow.Left = targetLeft;
+        var workArea = SystemParameters.WorkArea;
+        _activeCurveWindow.Left = Math.Clamp(
+            targetLeft,
+            workArea.Left,
+            Math.Max(workArea.Left, workArea.Right - _activeCurveWindow.Width));
         _activeCurveWindow.Top = currentTop;
 
         _activeCurveWindow.Closed += (s, args) =>
@@ -3154,7 +3909,6 @@ public partial class NitrousDashboard : Window
         if (!_keyboardAvailable)
         {
             NavKeyboardBtn.Visibility = Visibility.Collapsed;
-            NavKeyboardColumn.Width = new GridLength(0);
         }
 
         // SMBIOS says whether the keyboard has one colour or RGB. A single-colour keyboard can
@@ -3475,7 +4229,7 @@ public partial class NitrousDashboard : Window
     private static void PaintColourButton(
         System.Windows.Controls.Button button, KeyboardColor color, string? text = null)
     {
-        button.Background = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
+        button.Background = CreateFrozenSolidBrush(Color.FromRgb(color.R, color.G, color.B));
         var luma = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255.0;
         button.Foreground = luma > 0.55
             ? System.Windows.Media.Brushes.Black
@@ -3488,7 +4242,7 @@ public partial class NitrousDashboard : Window
         var buttons = new[] { Zone1Btn, Zone2Btn, Zone3Btn, Zone4Btn };
         for (var i = 0; i < buttons.Length; i++)
         {
-            buttons[i].Background = new SolidColorBrush(
+            buttons[i].Background = CreateFrozenSolidBrush(
                 Color.FromRgb(_zoneColors[i].R, _zoneColors[i].G, _zoneColors[i].B));
         }
 
@@ -3514,7 +4268,7 @@ public partial class NitrousDashboard : Window
         }
 
         if (uniform)
-            return new SolidColorBrush(Color.FromRgb(first.R, first.G, first.B));
+            return CreateFrozenSolidBrush(Color.FromRgb(first.R, first.G, first.B));
 
         var brush = new LinearGradientBrush
         {
@@ -3530,6 +4284,14 @@ public partial class NitrousDashboard : Window
                 i / (double)(_zoneColors.Length - 1)));
         }
 
+        brush.Freeze();
+        return brush;
+    }
+
+    private static SolidColorBrush CreateFrozenSolidBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
         return brush;
     }
 
@@ -4783,6 +5545,14 @@ public partial class NitrousDashboard : Window
             DisplayManager.SetFixedRate(hz, gdi);
         else
             DisplayManager.SetAuto(gdi);
+
+        var primaryGdi = DisplayManager.GetDisplays().FirstOrDefault(display => display.IsPrimary)?.GdiName;
+        if (string.IsNullOrWhiteSpace(gdi) ||
+            string.Equals(gdi, primaryGdi, StringComparison.OrdinalIgnoreCase))
+        {
+            if (DataContext is DashboardViewModel dashboard)
+                dashboard.Profiles.UpdateActiveRefreshRate(choice.Hz ?? 0);
+        }
 
         RefreshDisplaySummary();
     }

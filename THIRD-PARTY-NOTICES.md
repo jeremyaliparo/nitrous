@@ -1,5 +1,9 @@
 # Third-party notices
 
+## User-provided Themeframework design reference
+
+G supplied `Themeframework.md`, which describes the Crest design system and identifies Crest as GPL-3.0. The reference file is not included in Nitrous. The planned UI work uses only the values and algorithms described in Sections 2, 3, 5, and 9, reimplemented independently in Nitrous. No Crest repository or source code was opened, fetched, or copied.
+
 Nitrous itself is MIT licensed — see [LICENSE](LICENSE). The components below are included in, or
 served alongside, the published build and this site, under their own terms.
 

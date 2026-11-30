@@ -42,7 +42,7 @@ public partial class NitroKeyHook : IDisposable
     private readonly LowLevelKeyboardProc _proc;
     private readonly HidReportWindow? _window;
 
-    public event EventHandler? NitroKeyPressed;
+    public event Action<long>? NitroKeyPressed;
 
     private static readonly FrozenSet<uint> NitroScanCodes = new[] { 117u, 175u, 236u }.ToFrozenSet();
 
@@ -134,14 +134,17 @@ public partial class NitroKeyHook : IDisposable
 
         if (buffer[report + 1] == 0x81 && buffer[report + 2] == 0xFF)
         {
+            var startupT0 = StartupTrace.KeyDetected();
             Logger.Info("Nitro key: pressed (Acer HID report).");
-            Raise();
+            Raise(startupT0);
         }
     }
 
-    private void Raise()
+    private void Raise() => Raise(StartupTrace.KeyDetected());
+
+    private void Raise(long startupT0)
     {
-        try { NitroKeyPressed?.Invoke(this, EventArgs.Empty); }
+        try { NitroKeyPressed?.Invoke(startupT0); }
         catch (Exception ex) { Logger.Warn("Nitro key: handler failed.", ex); }
     }
 

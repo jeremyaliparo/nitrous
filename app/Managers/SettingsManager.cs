@@ -10,9 +10,17 @@ namespace Nitrous.Managers;
 public static class SettingsManager
 {
     private const string RegPath = @"Software\Nitrous";
+    private static volatile bool _readOnlyMode;
+
+    internal static bool IsReadOnlyMode => _readOnlyMode;
+
+    /// <summary>Capture processes may read the user's settings but must not mutate them.</summary>
+    internal static void SetReadOnlyMode(bool enabled) => _readOnlyMode = enabled;
 
     public static bool TrySave(string key, object value)
     {
+        if (_readOnlyMode) return true;
+
         try
         {
             using RegistryKey regKey = Registry.CurrentUser.CreateSubKey(RegPath);
@@ -84,6 +92,8 @@ public static class SettingsManager
 
     public static void Delete(string key)
     {
+        if (_readOnlyMode) return;
+
         try
         {
             using RegistryKey? regKey = Registry.CurrentUser.OpenSubKey(RegPath, writable: true);

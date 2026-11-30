@@ -24,6 +24,7 @@ public class TrayApplication : ApplicationContext
     private readonly SemaphoreSlim _powerGate = new(1, 1);
 
     private readonly CancellationTokenSource _engineCts = new();
+    private Task? _fanEngineTask;
     private int _lastAppliedCpuSpeed = -1;
     private int _lastAppliedGpuSpeed = -1;
     private readonly FanRampState _cpuRamp = new();
@@ -44,6 +45,14 @@ public class TrayApplication : ApplicationContext
     private readonly GlobalHotkeyManager _hotkeys = new();
     private readonly EventWaitHandle _hotkeyChanged = HotkeyChangeSignal.CreateReceiver();
     private readonly EventWaitHandle _appearanceChanged = AppearanceChangeSignal.CreateReceiver();
+    private readonly EventWaitHandle _trayVisibilityChanged = EngineControlSignal.CreateTrayVisibilityReceiver();
+    private readonly EventWaitHandle _showDashboardRequested = EngineControlSignal.CreateShowDashboardReceiver();
+    private readonly EventWaitHandle _quitRequested = EngineControlSignal.CreateQuitReceiver();
+    private readonly EventWaitHandle _quitCommandRequested = EngineControlSignal.CreateQuitCommandReceiver();
+    private RegisteredWaitHandle? _trayVisibilityWait;
+    private RegisteredWaitHandle? _showDashboardWait;
+    private RegisteredWaitHandle? _quitWait;
+    private RegisteredWaitHandle? _quitCommandWait;
 
     /// <summary>The keep-awake value this tray has applied; the engine tick watches for a change.</summary>
     private bool _keepAwakeWanted;
@@ -64,6 +73,8 @@ public class TrayApplication : ApplicationContext
     private readonly Icon _appIcon;
     private Icon? _generatedIcon;
     private string _trayIconKey = "";
+    private readonly List<ToolStripItem> _profileMenuItems = new();
+    private ToolStripSeparator? _profileMenuSeparator;
 
     // App profiles: the rule currently owning the mode and fans, and what to restore afterwards.
     private volatile int _appRuleProfileValue = -1;
@@ -96,7 +107,9 @@ public class TrayApplication : ApplicationContext
     private string _registeredDashboardHotkey = "";
 
     // The updater may call back from a worker thread; marshal cleanup/exit to the tray thread.
-    private void ExitFromAnyThread()
+    private void ExitFromAnyThread() => ExitFromAnyThread(killUiProcesses: false);
+
+    private void ExitFromAnyThread(bool killUiProcesses)
     {
         if (_shuttingDown) return;
 
@@ -105,9 +118,10 @@ public class TrayApplication : ApplicationContext
             if (_uiInvoker.IsDisposed) return;
 
             if (_uiInvoker.InvokeRequired)
-                _uiInvoker.BeginInvoke((Action)(() => ExitCore(killUiProcesses: false)));
+                _uiInvoker.BeginInvoke((Action)(() => ExitCore(
+                    killUiProcesses: killUiProcesses)));
             else
-                ExitCore(killUiProcesses: false);
+                ExitCore(killUiProcesses: killUiProcesses);
         }
         catch (ObjectDisposedException) { }
         catch (InvalidOperationException) { }
@@ -163,6 +177,7 @@ public class TrayApplication : ApplicationContext
     public TrayApplication()
     {
         // Logger is initialized once in Program.Main, which also records the tray/dashboard role.
+        ShortcutManager.RepairIfWanted();
 
         // Force creation of the marshaling handle on the tray/UI thread.
         _ = _uiInvoker.Handle;
@@ -170,19 +185,54 @@ public class TrayApplication : ApplicationContext
         _appIcon = SystemIcons.Shield;
         try { _appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Shield; } catch { }
 
-        trayIcon = new NotifyIcon { Icon = _appIcon, Visible = true, Text = "Nitrous" };
+        trayIcon = new NotifyIcon
+        {
+            Icon = _appIcon,
+            Visible = SettingsManager.Get("ShowTrayIcon", 1) == 1,
+            Text = "Nitrous"
+        };
         trayIcon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowDashboard(); };
+
+        _trayVisibilityWait = ThreadPool.RegisterWaitForSingleObject(
+            _trayVisibilityChanged,
+            (_, _) => RunOnUi(() =>
+            {
+                if (!_shuttingDown)
+                    trayIcon.Visible = SettingsManager.Get("ShowTrayIcon", 1) == 1;
+            }),
+            null, Timeout.Infinite, executeOnlyOnce: false);
+        _showDashboardWait = ThreadPool.RegisterWaitForSingleObject(
+            _showDashboardRequested,
+            (_, _) => RunOnUi(() =>
+            {
+                if (!_shuttingDown)
+                    ShowDashboard();
+            }),
+            null, Timeout.Infinite, executeOnlyOnce: false);
+        _quitWait = ThreadPool.RegisterWaitForSingleObject(
+            _quitRequested,
+            (_, _) => ExitFromAnyThread(),
+            null, Timeout.Infinite, executeOnlyOnce: false);
+        _quitCommandWait = ThreadPool.RegisterWaitForSingleObject(
+            _quitCommandRequested,
+            (_, _) => ExitFromAnyThread(killUiProcesses: true),
+            null, Timeout.Infinite, executeOnlyOnce: false);
 
         BuildContextMenu();
         RefreshTrayIcon();
 
         SystemEvents.PowerModeChanged += OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.SessionEnding += OnSessionEnding;
 
         _ = Task.Run(() => UpdateManager.CheckForUpdatesAsync(true, ExitFromAnyThread));
 
         _nitroHook = new NitroKeyHook();
-        _nitroHook.NitroKeyPressed += (s, e) => ShowDashboard();
+        _nitroHook.NitroKeyPressed += startupT0 =>
+        {
+            StartupTrace.Mark("handler running", startupT0);
+            ShowDashboard(startupT0);
+        };
 
         // The physical Mode key, on the models whose firmware raises an event for it and applies
         // nothing itself. It walks the same cycle as Nitrous' own hotkey.
@@ -237,20 +287,86 @@ public class TrayApplication : ApplicationContext
         KeepAwake.Apply(_keepAwakeWanted);
 
         StartBackgroundEngine();
+
+        if (SettingsManager.Get("SetupCompleted", 0) != 1)
+            ShowDashboard();
     }
 
     private void BuildContextMenu()
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false };
         menu.Items.Add("Open Nitrous", null, (s, e) => ShowDashboard());
+        _profileMenuSeparator = new ToolStripSeparator { Visible = false };
+        menu.Items.Add(_profileMenuSeparator);
         if (NvidiaTools.Find() is { } vendorTool)
             menu.Items.Add($"Open {vendorTool.Label}", null, (s, e) => NvidiaTools.Open());
         menu.Items.Add("Reset Dashboard Position", null, (s, e) => ResetDashboardPosition());
         menu.Items.Add("Check for Updates...", null, async (s, e) => await UpdateManager.CheckForUpdatesAsync(false, ExitFromAnyThread));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Restart", null, Restart);
-        menu.Items.Add("Exit", null, Exit);
+        menu.Items.Add("Hide tray icon", null, (_, _) =>
+        {
+            SettingsManager.Save("ShowTrayIcon", 0);
+            trayIcon.Visible = false;
+        });
+        menu.Opening += (_, _) => RefreshProfileMenuItems(menu);
         trayIcon.ContextMenuStrip = menu;
+    }
+
+    private void RefreshProfileMenuItems(ContextMenuStrip menu)
+    {
+        foreach (var existing in _profileMenuItems)
+        {
+            menu.Items.Remove(existing);
+            existing.Dispose();
+        }
+        _profileMenuItems.Clear();
+
+        var profiles = ProfileManager.Load();
+        if (profiles.Count == 0)
+        {
+            if (_profileMenuSeparator != null)
+                _profileMenuSeparator.Visible = false;
+            return;
+        }
+
+        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+        var currentPower = GetActivePowerProfile(isOnline);
+        var currentFan = GetActiveFan(isOnline);
+        var currentHz = DisplayManager.GetCurrentRefreshRate();
+        var preferredId = ProfileManager.GetActiveId();
+        var activeProfile = profiles.FirstOrDefault(profile =>
+            string.Equals(profile.Id, preferredId, StringComparison.OrdinalIgnoreCase) &&
+            ProfileMatchesCurrentState(profile, currentPower, currentFan, currentHz));
+
+        for (var i = 0; i < profiles.Count; i++)
+        {
+            var profile = profiles[i];
+            var isActive = activeProfile != null && string.Equals(profile.Id, activeProfile.Id, StringComparison.OrdinalIgnoreCase);
+            var item = new ToolStripMenuItem($"{(isActive ? "\u2713 " : "   ")}{profile.Name}");
+            item.Click += (_, _) => _ = ApplyUserProfileFromTrayAsync(profile);
+            menu.Items.Insert(1 + i, item);
+            _profileMenuItems.Add(item);
+        }
+
+        if (_profileMenuSeparator != null)
+            _profileMenuSeparator.Visible = true;
+    }
+
+    private static bool ProfileMatchesCurrentState(UserProfile profile, PowerProfile power, FanProfile fan, int currentHz)
+    {
+        if (profile.PowerMode != (int)power) return false;
+        if (profile.RefreshHz > 0 && profile.RefreshHz != currentHz) return false;
+
+        return profile.FanMode switch
+        {
+            0 => fan == FanProfile.Auto,
+            1 => fan == FanProfile.Max,
+            2 => fan == FanProfile.Medium &&
+                 SettingsManager.Get("IsCurveModeEnabled", 0) != 1 &&
+                 FanSafety.Clamp(SettingsManager.Get("CustomFanSpeedCpu", 70)) == profile.FanPercent,
+            _ => false
+        };
     }
 
     /// <summary>
@@ -352,7 +468,7 @@ public class TrayApplication : ApplicationContext
     private const uint SWP_NOACTIVATE = 0x0010;
     private const uint SWP_SHOWWINDOW = 0x0040;
 
-    private void ShowDashboard()
+    private void ShowDashboard(long startupT0 = 0)
     {
         // The hotkey and the tray menu can fire in quick succession, and the dashboard takes a
         // few hundred milliseconds to create its window. Without this gate, each press during
@@ -375,17 +491,22 @@ public class TrayApplication : ApplicationContext
                     var hWnd = p.MainWindowHandle;
                     if (hWnd != IntPtr.Zero)
                     {
+                        StartupTrace.Mark("dashboard lookup done", startupT0);
                         const int SW_RESTORE = 9;
                         ShowWindow(hWnd, SW_RESTORE);
                         SetForegroundWindow(hWnd);
+                        StartupTrace.Mark("existing dashboard shown", startupT0);
                         return; // Prevent spawning a new instance
                     }
                 }
             }
+
             finally
             {
                 foreach (var p in processes) p.Dispose();
             }
+
+            StartupTrace.Mark("dashboard lookup done", startupT0);
 
             // The dashboard is still starting, so its window does not exist yet. Ignore the
             // extra press instead of starting a second copy.
@@ -405,9 +526,13 @@ public class TrayApplication : ApplicationContext
 
             try
             {
+                var arguments = startupT0 > 0 && StartupTrace.Enabled
+                    ? $"--ui --t0={startupT0.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+                    : "--ui";
                 _dashboardProcess = Process.Start(
-                    new ProcessStartInfo(Application.ExecutablePath, "--ui") { UseShellExecute = true });
+                    new ProcessStartInfo(Application.ExecutablePath, arguments) { UseShellExecute = true });
                 _dashboardLaunchUtc = DateTime.UtcNow;
+                StartupTrace.Mark("Process.Start returned", startupT0);
             }
             catch (Exception ex)
             {
@@ -521,6 +646,26 @@ public class TrayApplication : ApplicationContext
         DisplayManager.Apply(isOnline);
     }
 
+    private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
+    {
+        Logger.Info($"Session ending ({e.Reason}); shutting down Nitrous cleanly.");
+
+        try
+        {
+            if (_uiInvoker.IsDisposed) return;
+
+            if (_uiInvoker.InvokeRequired)
+                _uiInvoker.Invoke((Action)(() => ExitCore(killUiProcesses: false)));
+            else
+                ExitCore(killUiProcesses: false);
+        }
+        catch (ObjectDisposedException) { }
+        catch (InvalidOperationException ex)
+        {
+            Logger.Warn("Shutdown: could not marshal the session-ending cleanup.", ex);
+        }
+    }
+
     private static PowerProfile GetBasePowerProfile(bool isOnline)
     {
         PowerProfile profile;
@@ -591,6 +736,14 @@ public class TrayApplication : ApplicationContext
             if (!isStartup && !force && _wasOnAcPower.HasValue && _wasOnAcPower.Value == isOnline)
                 return;
 
+            var justPlugged = isOnline && (isStartup || _wasOnAcPower == false);
+            var acProfile = justPlugged ? ProfileManager.FindAcProfile() : null;
+            if (acProfile != null)
+            {
+                ProfileManager.SetActiveId(acProfile.Id);
+                ProfileManager.WriteSettings(acProfile, isOnline: true);
+            }
+
             _wasOnAcPower = isOnline;
 
             var profile = GetActivePowerProfile(isOnline);
@@ -630,7 +783,13 @@ public class TrayApplication : ApplicationContext
             else
                 await CpuPowerManager.RestoreOriginalAsync();
 
-            DisplayManager.Apply(isOnline);
+            if (acProfile is { BoostMode: >= 0 })
+                await ProfileManager.ApplyBoostAsync(acProfile, isOnline: true);
+
+            if (acProfile is { RefreshHz: > 0 })
+                DisplayManager.SetFixedRate(acProfile.RefreshHz);
+            else
+                DisplayManager.Apply();
 
             // Charge limit is a hardware latch with no readback: the toggle shows the saved
             // setting, not what the EC holds. Re-assert it on every power event (startup, resume
@@ -1388,6 +1547,76 @@ public class TrayApplication : ApplicationContext
         _ = EvaluateAppProfilesAsync("manual power");
     }
 
+    private async Task ApplyUserProfileFromTrayAsync(UserProfile profile)
+    {
+        if (_shuttingDown) return;
+
+        await _powerGate.WaitAsync();
+        try
+        {
+            if (_shuttingDown) return;
+
+            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            var powerMode = (PowerProfile)profile.PowerMode;
+            if (!Enum.IsDefined(powerMode) || (powerMode == PowerProfile.Turbo && !AcerWmiManager.IsTurboModeSupported()))
+                powerMode = PowerProfile.Performance;
+
+            ProfileManager.SetActiveId(profile.Id);
+            ProfileManager.WriteSettings(profile, isOnline);
+
+            ShowUserProfileOsd(profile.Name, powerMode);
+
+            try
+            {
+                await AcerWmiManager.SetPowerModeAsync(powerMode).ConfigureAwait(false);
+
+                if (profile.FanMode == 2)
+                {
+                    var speed = FanSafety.Clamp(profile.FanPercent);
+                    await AcerWmiManager.SetCustomFansAsync(speed, speed).ConfigureAwait(false);
+                }
+                else
+                {
+                    var fan = profile.FanMode == 1 ? FanProfile.Max : FanProfile.Auto;
+                    await AcerWmiManager.SetFansAsync(fan).ConfigureAwait(false);
+                }
+
+                if (SettingsManager.Get("ManageCpuPower", 0) == 1)
+                    await CpuPowerManager.ApplyProfileLimitsAsync(powerMode, isOnline).ConfigureAwait(false);
+
+                if (profile.BoostMode >= 0)
+                    await ProfileManager.ApplyBoostAsync(profile, isOnline).ConfigureAwait(false);
+
+                if (profile.RefreshHz > 0)
+                    DisplayManager.SetFixedRate(profile.RefreshHz);
+
+                await _gpuManager.ApplyPowerProfileOcAsync(powerMode, allowStockReset: true, source: "tray-profile").ConfigureAwait(false);
+                GpuThermalTarget.Reassert(powerMode);
+                GpuClockLimit.Reassert(powerMode);
+                ResetFanRamp();
+                RunOnUi(RefreshTrayIcon);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Profiles: failed to apply '{profile.Name}' from tray.", ex);
+            }
+        }
+        finally
+        {
+            _powerGate.Release();
+        }
+
+        _ = EvaluateAppProfilesAsync("manual power");
+    }
+
+    private void ShowUserProfileOsd(string profileName, PowerProfile powerMode)
+    {
+        if (_shuttingDown) return;
+
+        var color = ModeColors.For(powerMode);
+        RunOnUi(() => EnsureOsd()?.ShowUserProfile(color, profileName, powerMode));
+    }
+
     private void ShowProfileOsd(PowerProfile profile)
     {
         if (_shuttingDown) return;
@@ -1643,7 +1872,7 @@ public class TrayApplication : ApplicationContext
         });
 
         // Fan curve engine.
-        Task.Run(async () =>
+        _fanEngineTask = Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(FanEngineTick);
             try
@@ -1872,18 +2101,22 @@ public class TrayApplication : ApplicationContext
 
         _shuttingDown = true;
         _engineCts.Cancel();
+        _trayVisibilityWait?.Unregister(null);
+        _showDashboardWait?.Unregister(null);
+        _quitWait?.Unregister(null);
+        _quitCommandWait?.Unregister(null);
         LightingSync.Stop();
         FirmwareEvents.Stop();
         _nitroHook.Dispose();
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.SessionEnding -= OnSessionEnding;
 
         // Close the dashboard before restoring the CPU. The dashboard is a separate process
-        // and could otherwise write its managed CPU values again after our restore. Never do
-        // this for an update: the updater has already started the replacement Nitrous process,
-        // and killing every Nitrous process here would kill it before it can take over.
+        // and could otherwise write its managed CPU values again after our restore. Only target
+        // processes with a window here so the short-lived --quit command process is not killed.
         if (killUiProcesses)
-            KillOtherInstances();
+            KillDashboardProcesses();
 
         // Wait for an in-flight hardware apply so it cannot re-apply CPU limits after the
         // restore below. Then restore the exact original processor state synchronously.
@@ -1904,7 +2137,13 @@ public class TrayApplication : ApplicationContext
             if (gateAcquired) _powerGate.Release();
         }
 
+        if (gateAcquired)
+            RestoreFansToAutoOnShutdown();
+        else
+            Logger.Warn("Shutdown: skipped firmware Auto fan restore because an in-flight hardware apply did not stop.");
+
         trayIcon.Visible = false;
+        SafeDispose(trayIcon.ContextMenuStrip, "tray context menu");
         SafeDispose(trayIcon, "tray icon");
         SafeDispose(_generatedIcon, "generated tray icon");
 
@@ -1917,11 +2156,59 @@ public class TrayApplication : ApplicationContext
         SafeDispose(_hotkeys, "hotkey registration");
         SafeDispose(_hotkeyChanged, "hotkey change event");
         SafeDispose(_appearanceChanged, "appearance change event");
+        SafeDispose(_trayVisibilityChanged, "tray visibility event");
+        SafeDispose(_showDashboardRequested, "dashboard launch event");
+        SafeDispose(_quitRequested, "quit event");
+        SafeDispose(_quitCommandRequested, "command-line quit event");
         SafeDispose(_appProfileChanged, "app profile change event");
         SafeDispose(_processWatcher, "process event watcher");
         SafeDispose(_osd, "on-screen display");
         SafeDispose(_uiInvoker, "UI invoker");
         SafeDispose(_gpuManager, "GPU manager");
+    }
+
+    private void RestoreFansToAutoOnShutdown()
+    {
+        var fanEngineStopped = true;
+        try
+        {
+            if (_fanEngineTask is not null)
+                fanEngineStopped = _fanEngineTask.Wait(TimeSpan.FromSeconds(10));
+        }
+        catch (AggregateException ex)
+        {
+            // A completed faulted fan task cannot issue more commands, so the firmware restore
+            // remains safe to attempt after recording the unexpected task failure.
+            Logger.Warn("Shutdown: fan engine stopped with an error.", ex);
+        }
+
+        if (!fanEngineStopped)
+        {
+            Logger.Warn("Shutdown: fan engine did not stop in time; skipped firmware Auto restore to avoid a later curve write.");
+            return;
+        }
+
+        try
+        {
+            if (!Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile fanMode))
+                return;
+
+            var curveActive = fanMode == FanProfile.Medium &&
+                              SettingsManager.Get("IsCurveModeEnabled", 0) == 1;
+            var fixedSpeedActive = (fanMode is FanProfile.Quiet or FanProfile.Medium) && !curveActive;
+            if (!curveActive && !fixedSpeedActive)
+                return;
+
+            var restored = AcerWmiManager.SetFansAsync(FanProfile.Auto).GetAwaiter().GetResult();
+            if (restored)
+                Logger.Info("Shutdown: returned custom fan control to firmware Auto.");
+            else
+                Logger.Warn("Shutdown: firmware Auto fan restore was rejected.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Shutdown: firmware Auto fan restore failed.", ex);
+        }
     }
 
     /// <summary>
@@ -1969,6 +2256,54 @@ public class TrayApplication : ApplicationContext
         catch { }
     }
 
+    private static void KillDashboardProcesses()
+    {
+        try
+        {
+            using var current = Process.GetCurrentProcess();
+            var processName = current.ProcessName;
+            var currentId = current.Id;
+
+            foreach (var process in Process.GetProcessesByName(processName))
+            {
+                try
+                {
+                    if (process.Id == currentId) continue;
+
+                    process.Refresh();
+                    if (process.MainWindowHandle == IntPtr.Zero)
+                    {
+                        // The dashboard may have been launched just before --quit arrived and
+                        // not yet published its main window. Wait for its GUI queue once, then
+                        // re-check. The command helper has no message loop and is left alone.
+                        try { process.WaitForInputIdle(2000); }
+                        catch (InvalidOperationException) { continue; }
+                        catch (System.ComponentModel.Win32Exception) { continue; }
+
+                        process.Refresh();
+                        if (process.MainWindowHandle == IntPtr.Zero) continue;
+                    }
+
+                    process.Kill();
+                    if (!process.WaitForExit(2000))
+                        Logger.Warn($"Shutdown: dashboard process {process.Id} did not exit within two seconds.");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("Shutdown: could not close a dashboard process cleanly.", ex);
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Shutdown: could not enumerate dashboard processes.", ex);
+        }
+    }
+
     private void Restart(object? sender, EventArgs e)
     {
         try
@@ -1994,12 +2329,11 @@ public class TrayApplication : ApplicationContext
             return;
         }
 
+        Environment.ExitCode = 0;
         Application.Exit();
     }
 
-    private void Exit(object? sender, EventArgs e) => ExitCore(killUiProcesses: true);
-
-    private void ExitCore(bool killUiProcesses)
+    private void ExitCore(bool killUiProcesses, bool closeDashboardProcesses = false)
     {
         try
         {
@@ -2014,6 +2348,7 @@ public class TrayApplication : ApplicationContext
         }
         finally
         {
+            Environment.ExitCode = 0;
             Application.Exit();
         }
     }
