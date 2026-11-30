@@ -43,6 +43,7 @@ public partial class NitroKeyHook : IDisposable
     private readonly HidReportWindow? _window;
 
     public event EventHandler? NitroKeyPressed;
+    public event Action? ModeKeyPressed;
 
     private static readonly FrozenSet<uint> NitroScanCodes = new[] { 117u, 175u, 236u }.ToFrozenSet();
 
@@ -136,6 +137,12 @@ public partial class NitroKeyHook : IDisposable
         {
             Logger.Info("Nitro key: pressed (Acer HID report).");
             Raise();
+        }
+        else if (buffer[report] == 0x04 && buffer[report + 1] == 0x85 && buffer[report + 2] == 0xFF)
+        {
+            Logger.Info("Mode key: pressed (Acer HID report).");
+            try { ModeKeyPressed?.Invoke(); }
+            catch (Exception ex) { Logger.Warn("Mode key: handler failed.", ex); }
         }
     }
 
