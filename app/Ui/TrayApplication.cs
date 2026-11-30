@@ -183,6 +183,7 @@ public class TrayApplication : ApplicationContext
 
         _nitroHook = new NitroKeyHook();
         _nitroHook.NitroKeyPressed += (s, e) => ShowDashboard();
+        _nitroHook.ModeKeyPressed += OnModeKeyPressed;
 
         // The physical Mode key, on the models whose firmware raises an event for it and applies
         // nothing itself. It walks the same cycle as Nitrous' own hotkey.
@@ -1307,22 +1308,25 @@ public class TrayApplication : ApplicationContext
 
     /// <summary>Last Mode-key press, so the firmware's press-and-release pair is one step.</summary>
     private DateTime _lastModeKey;
+    private readonly object _modeKeyGate = new();
 
     /// <summary>
-    /// The physical Mode key. A worker thread raises it, and the cycle is the one the hotkey uses,
+    /// The physical Mode key, raised by WMI or raw HID input. The cycle is the one the hotkey uses,
     /// so the two never disagree about the mode.
     ///
     /// The firmware sends the press and its release (values 4 and 5); a press that arrives within
-    /// 400 ms of the last is the same one. A model whose firmware applies the key itself never
-    /// raises the event, so this cannot double-step where the key already worked.
+    /// 400 ms of the last is treated as the same one, including duplicate HID/WMI notifications.
     /// </summary>
     private void OnModeKeyPressed()
     {
         if (_shuttingDown) return;
 
-        var now = DateTime.UtcNow;
-        if (now - _lastModeKey < TimeSpan.FromMilliseconds(400)) return;
-        _lastModeKey = now;
+        lock (_modeKeyGate)
+        {
+            var now = DateTime.UtcNow;
+            if (now - _lastModeKey < TimeSpan.FromMilliseconds(400)) return;
+            _lastModeKey = now;
+        }
 
         _ = Task.Run(async () =>
         {
@@ -1874,6 +1878,7 @@ public class TrayApplication : ApplicationContext
         _engineCts.Cancel();
         LightingSync.Stop();
         FirmwareEvents.Stop();
+        _nitroHook.ModeKeyPressed -= OnModeKeyPressed;
         _nitroHook.Dispose();
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
