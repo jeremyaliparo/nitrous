@@ -1259,13 +1259,13 @@
           </div>
         </button>
 
-        <button class="nav-btn" id="NavGpuBtn" data-handler="NavGpuBtn_Click" onclick="switchNav(1)">
+        <button class="nav-btn" id="NavSiliconBtn" data-handler="NavGpuBtn_Click" onclick="switchNav(1)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M22,9V7H20V5A2,2 0 0,0 18,3H4A2,2 0 0,0 2,5V19A2,2 0 0,0 4,21H18A2,2 0 0,0 20,19V17H22V15H20V13H22V11H20V9H22M18,19H4V5H18V19"/>
+            <path d="M9,2V4H15V2H17V4H19A2,2 0 0,1 21,6V8H23V10H21V14H23V16H21V18A2,2 0 0,1 19,20H17V22H15V20H9V22H7V20H5A2,2 0 0,1 3,18V16H1V14H3V10H1V8H3V6A2,2 0 0,1 5,4H7V2H9M5,6V18H19V6H5M8,9H16V15H8V9M10,11V13H14V11H10Z"/>
           </svg>
           <div class="nav-text-group">
             <span class="nav-code">02</span>
-            <span class="nav-title">GPU</span>
+            <span class="nav-title">SILICON</span>
           </div>
         </button>
 
@@ -1643,10 +1643,19 @@
         </section>
 
         <!-- ==================================================================
-             PAGE 2: 02 // GPU TUNING (GpuPage)
+             PAGE 2: 02 // SILICON (SiliconPage — GPU & CPU)
              ================================================================== -->
-        <section class="page" id="GpuPage">
-          <div class="bento-2col">
+        <section class="page" id="SiliconPage">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:12px;">
+            <div class="seg-tabs" style="width:280px;">
+              <button class="seg-tab active" id="SiliconGpuTab" onclick="switchSiliconTab('gpu', this)">GPU // Discrete</button>
+              <button class="seg-tab" id="SiliconCpuTab" onclick="switchSiliconTab('cpu', this)">CPU // Processor</button>
+            </div>
+            <span class="mono" style="font-size:10px; color:var(--text-muted);" id="siliconScopeHint">NVML &amp; EC Tuning Scope</span>
+          </div>
+
+          <!-- SILICON SUB-TAB 1: GPU -->
+          <div id="SiliconGpuPanel" class="bento-2col">
             <!-- LEFT COLUMN: DEEP TELEMETRY + POWER PLOT + MUX + VENDOR -->
             <div style="display:flex; flex-direction:column; gap:12px;">
               <div class="chamfer-frame" id="gpuDeepCard">
@@ -1878,6 +1887,144 @@
               </div>
             </div>
           </div>
+
+          <!-- SILICON SUB-TAB 2: CPU -->
+          <div id="SiliconCpuPanel" class="bento-2col hidden">
+            <!-- LEFT COLUMN: CPU TELEMETRY SUMMARY + WINDOWS CPU POWER & BOOST -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame" id="siliconCpuTelemetryCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> PROCESSOR TELEMETRY</span>
+                    <span class="badge optimal" id="siliconCpuBadge" data-binding="CpuTempColor">OPTIMAL</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:10px;">
+                    <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                      <div class="stat-label">PACKAGE TEMP</div>
+                      <div class="mono" id="siliconCpuTemp" data-binding="CpuTempText" style="font-size:18px; font-weight:800; margin-top:2px;">64°C</div>
+                    </div></div>
+                    <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                      <div class="stat-label">UTILIZATION</div>
+                      <div class="mono" id="siliconCpuLoad" data-binding="CpuUsageText" style="font-size:18px; font-weight:800; margin-top:2px;">28%</div>
+                    </div></div>
+                    <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                      <div class="stat-label">CPU FAN</div>
+                      <div class="mono" id="siliconCpuRpm" data-binding="CpuRpmText" style="font-size:16px; font-weight:800; margin-top:4px;">2,450 RPM</div>
+                    </div></div>
+                  </div>
+                  <div class="stat-pair"><span class="stat-label">CORE LOAD</span><span class="stat-val" id="siliconCpuLoadBarText">28%</span></div>
+                  <div class="seg-bar" id="siliconCpuLoadBar"></div>
+                </div>
+              </div>
+
+              <!-- CPU Power & Processor Boost (moved from SETUP -> Power) -->
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER &amp; PROCESSOR BOOST</span>
+                    <input type="checkbox" class="nitro-toggle" id="TogManageCpu" data-binding="ManageCpuPower" checked onchange="toggleManageCpuPower(this.checked)"/>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:8px;">
+                    Adjust Windows CPU power limits and processor boost for the active profile.
+                  </div>
+                  <div id="cpuBoostControls">
+                    <div class="ctrl-row">
+                      <span class="ctrl-title">Plugged in (AC)</span>
+                      <select class="nitro-select" id="BoostAcBox" data-binding="BoostAcMode / BoostModes"><option>Aggressive</option><option>Efficient Aggressive</option><option>Enabled</option><option>Disabled</option></select>
+                    </div>
+                    <div class="ctrl-row">
+                      <span class="ctrl-title">On battery (DC)</span>
+                      <select class="nitro-select" id="BoostDcBox" data-binding="BoostDcMode / BoostModes"><option>Disabled</option><option selected>Efficient Enabled</option><option>Aggressive</option></select>
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px;">
+                    <span class="mono" id="BoostStatusText" data-binding="BoostStatusText" style="font-size:10px; color:var(--text-muted);">Applies to the active Windows power plan.</span>
+                    <button class="btn-tactical" id="btnRestoreBoost" data-command="RestoreBoostCommand" data-binding="IsBoostSupported" onclick="showToast('Original Windows CPU boost values restored.')">RESTORE</button>
+                  </div>
+                </div>
+              </div>
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> PROCESSOR NOTES</span>
+                    <span class="badge">MCHBAR + MSR</span>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--text-muted); line-height:1.7;">
+                    <div><span style="color:var(--accent-hover)">//</span> The mode's request is the ceiling; a saved cap only lowers the register.</div>
+                    <div><span style="color:var(--accent-hover)">//</span> PL2 is interlocked to PL1 &mdash; raising PL1 pushes PL2 with it.</div>
+                    <div><span style="color:var(--accent-hover)">//</span> APPLY writes both; RESET returns to this mode's request.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: INTEL PAWNIO CPU POWER LIMITS (moved from SETUP -> Power) -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame" id="CpuPowerLimitsCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER LIMITS (PAWNIO)</span>
+                    <span class="badge" id="pawnIoBadge">MCHBAR 0x59A0 · MSR 0x610</span>
+                  </div>
+                  <div id="pawnIoMissingGate" class="gate-banner hidden mb-8">
+                    <span>⚠</span>
+                    <span>PawnIO is not installed, so these limits cannot be read. Install PawnIO to unlock PL1/PL2 tuning on Intel systems.</span>
+                  </div>
+                  <div id="pawnIoControls">
+                    <div class="mono" id="CpuPowerLimitsText" data-handler="CpuPowerLimitsText" style="font-size:10.5px; color:var(--text-secondary); margin-bottom:4px;">Performance mode · asks 55 W / 115 W · register 45 W / 115 W</div>
+                    <div id="CpuPowerLimitsCaption" style="font-size:9.5px; color:var(--text-dim); margin-bottom:10px;">
+                      The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). The cap below only lowers the register, never above what this mode asks for; APPLY writes both.
+                    </div>
+                    <div style="border-top:1px solid var(--border-subtle); padding-top:10px; margin-bottom:10px;">
+                      <div class="stat-pair">
+                        <span class="ctrl-title">Sustained Limit (PL1)</span>
+                        <span class="mono" id="CpuPl1Val" data-handler="CpuPowerCapValueText" style="color:var(--accent-hover); font-weight:700;">45 W</span>
+                      </div>
+                      <input type="range" min="10" max="55" value="45" class="nitro-slider" id="CpuPowerCapSlider" data-handler="CpuPowerCapSlider_Changed" oninput="document.getElementById('CpuPl1Val').textContent=this.value+' W'; updateSliderTrack(this)"/>
+                      <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                        <span id="CpuPowerCapFloorText" data-handler="CpuPowerCapFloorText">10 W</span><span id="CpuPowerCapCeilingText" data-handler="CpuPowerCapCeilingText">55 W ceiling</span>
+                      </div>
+                      <div style="font-size:10px; color:var(--text-muted); margin-top:3px;" data-handler="CpuPowerCapHint">Held across mode changes.</div>
+                    </div>
+
+                    <div style="border-top:1px solid var(--border-subtle); padding-top:10px; margin-bottom:12px;">
+                      <div class="stat-pair">
+                        <span class="ctrl-title">Burst Limit (PL2)</span>
+                        <span class="mono" id="CpuPl2Val" data-handler="CpuPowerCapBurstValueText" style="color:var(--accent-hover); font-weight:700;">115 W</span>
+                      </div>
+                      <input type="range" min="10" max="115" value="115" class="nitro-slider" id="CpuPowerCapBurstSlider" data-handler="CpuPowerCapBurstSlider_Changed" oninput="document.getElementById('CpuPl2Val').textContent=this.value+' W'; updateSliderTrack(this)"/>
+                      <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                        <span id="CpuPowerCapBurstFloorText" data-handler="CpuPowerCapBurstFloorText">10 W</span><span id="CpuPowerCapBurstCeilingText" data-handler="CpuPowerCapBurstCeilingText">115 W ceiling</span>
+                      </div>
+                      <div style="font-size:10px; color:var(--text-muted); margin-top:3px;" data-handler="CpuPowerCapBurstHint">Short bursts of extra power.</div>
+                    </div>
+
+                    <div style="border-top:1px solid var(--border-subtle); padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
+                      <span class="mono" id="CpuPowerCapStatus" data-handler="CpuPowerCapStatus" style="font-size:10px; color:var(--text-muted);">Holding 45 W sustained / 115 W burst.</span>
+                      <div style="display:flex; gap:8px;">
+                        <button class="btn-tactical" id="CpuPowerCapResetButton" data-handler="CpuPowerCapReset_Click" onclick="resetCpuPowerCaps()">RESET</button>
+                        <button class="btn-tactical primary" id="CpuPowerCapApplyButton" data-handler="CpuPowerCapApply_Click" onclick="applyCpuPowerCaps()">APPLY</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- AMD Platform Notice (shown only when AMD Nitro is simulated) -->
+              <div class="chamfer-frame hidden" id="CpuAmdLimitsNotice">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER LIMITS</span>
+                    <span class="badge">AMD PLATFORM</span>
+                  </div>
+                  <div class="gate-banner info">
+                    <span>ℹ</span>
+                    <span>Intel MCHBAR 0x59A0 / MSR 0x610 power limits are hidden on AMD Nitro laptops (`PawnIo.HasIntelCpu == false`).</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- ==================================================================
@@ -2072,51 +2219,6 @@
           <!-- SETUP TAB 1: POWER -->
           <div id="SetupPowerPanel" class="bento-2col">
             <div style="display:flex; flex-direction:column; gap:12px;">
-              <!-- CPU Power & Boost -->
-              <div class="chamfer-frame">
-                <div class="chamfer-inner">
-                  <div class="hud-header">
-                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER &amp; BOOST</span>
-                    <input type="checkbox" class="nitro-toggle" id="TogManageCpu" data-binding="ManageCpuPower" checked/>
-                  </div>
-                  <div class="ctrl-row"><span class="ctrl-title">Plugged in (AC)</span>
-                    <select class="nitro-select" data-binding="BoostAcMode / BoostModes"><option>Aggressive</option><option>Efficient Aggressive</option><option>Enabled</option><option>Disabled</option></select>
-                  </div>
-                  <div class="ctrl-row"><span class="ctrl-title">On battery (DC)</span>
-                    <select class="nitro-select" data-binding="BoostDcMode / BoostModes"><option>Disabled</option><option selected>Efficient Enabled</option><option>Aggressive</option></select>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-                    <span class="mono" data-binding="BoostStatusText" style="font-size:10px; color:var(--text-muted);">Applies to the active Windows power plan.</span>
-                    <button class="btn-tactical" data-command="RestoreBoostCommand" onclick="showToast('Original Windows CPU boost values restored.')">RESTORE</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Intel PawnIO CPU Power Limits -->
-              <div class="chamfer-frame" id="CpuPowerLimitsCard">
-                <div class="chamfer-inner">
-                  <div class="hud-header">
-                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER LIMITS (PAWNIO)</span>
-                    <span class="badge" id="pawnIoBadge">MCHBAR 0x59A0 · MSR 0x610</span>
-                  </div>
-                  <div id="pawnIoMissingGate" class="gate-banner hidden mb-8">
-                    <span>⚠</span>
-                    <span>PawnIO driver is not installed on this Intel machine. Limits cannot be read or written.</span>
-                  </div>
-                  <div id="pawnIoControls">
-                    <div class="mono" id="CpuPowerLimitsText" style="font-size:10.5px; color:var(--text-secondary); margin-bottom:8px;">Performance mode · asks 55 W / 115 W · register 45 W / 115 W</div>
-                    <div class="stat-pair"><span class="ctrl-title">Sustained Limit (PL1)</span><span class="mono" id="CpuPl1Val" style="color:var(--accent-hover);">45 W</span></div>
-                    <input type="range" min="10" max="55" value="45" class="nitro-slider" id="CpuPowerCapSlider" oninput="document.getElementById('CpuPl1Val').textContent=this.value+' W'; updateSliderTrack(this)"/>
-                    <div class="stat-pair mt-8"><span class="ctrl-title">Burst Limit (PL2)</span><span class="mono" id="CpuPl2Val" style="color:var(--accent-hover);">115 W</span></div>
-                    <input type="range" min="10" max="115" value="115" class="nitro-slider" id="CpuPowerCapBurstSlider" oninput="document.getElementById('CpuPl2Val').textContent=this.value+' W'; updateSliderTrack(this)"/>
-                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-                      <button class="btn-tactical" data-handler="CpuPowerCapReset_Click" onclick="showToast('PL1/PL2 reset to mode ceiling')">RESET</button>
-                      <button class="btn-tactical primary" data-handler="CpuPowerCapApply_Click" onclick="showToast('PL1/PL2 written to MCHBAR &amp; MSR 0x610')">APPLY</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
               <!-- Battery & USB -->
               <div class="chamfer-frame">
                 <div class="chamfer-inner">
@@ -2141,9 +2243,20 @@
                       <input type="checkbox" class="nitro-toggle" id="TogUsbCharging" checked/>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              <!-- Power Automation -->
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> POWER AUTOMATION</span></div>
                   <div class="ctrl-row">
                     <div><div class="ctrl-title">Auto-Switch Power</div><div class="ctrl-desc">Adapts profile &amp; fans on AC/DC change</div></div>
                     <input type="checkbox" class="nitro-toggle" id="TogAutoSwitch" data-binding="AutoSwitch" checked/>
+                  </div>
+                  <div class="gate-banner info mt-8" style="align-items:center; justify-content:space-between;">
+                    <span>CPU Boost &amp; PL1/PL2 tuning live under <b>02 // SILICON → CPU</b>.</span>
+                    <button class="btn-tactical" style="padding:3px 8px; flex-shrink:0;" onclick="switchNav(1); switchSiliconTab('cpu', document.getElementById('SiliconCpuTab'));">OPEN CPU</button>
                   </div>
                 </div>
               </div>
@@ -2490,6 +2603,14 @@
     gpuMemOffset: 250,
     gpuThermalLimit: 87,
     gpuClockCap: 2700,
+    manageCpuPower: true,
+    boostAc: 'Aggressive',
+    boostDc: 'Efficient Enabled',
+    cpuPl1: 45,
+    cpuPl2: 115,
+    cpuPl1Max: 55,
+    cpuPl2Max: 115,
+    cpuCaps: {},
     curveTab: 'cpu',
     cpuCurve: [[40, 25], [55, 40], [70, 62], [82, 82], [92, 100]],
     gpuCurve: [[40, 20], [55, 35], [70, 58], [80, 78], [88, 100]],
@@ -2503,6 +2624,14 @@
       overdrive: true,
       usb: true
     }
+  };
+
+  // Per-mode MCHBAR request (illustrative). A cap only lowers the register.
+  const CPU_LIMITS = {
+    Quiet: [25, 60],
+    Balanced: [45, 115],
+    Performance: [55, 115],
+    Turbo: [65, 125]
   };
 
   const PRESETS = {
@@ -2611,6 +2740,18 @@
     document.getElementById('CpuRpmText').textContent = p.cpuRpm > 0 ? `${p.cpuRpm.toLocaleString()} RPM` : '-- RPM';
     renderSegmentedBar('cpuLoadBar', p.cpuLoad);
     renderSegmentedBar('cpuRpmBar', Math.round(p.cpuRpm / 5800 * 100), cpuCls === 'hot' ? 'hot' : 'accent');
+
+    // SILICON -> CPU tab telemetry
+    const silCpuTemp = document.getElementById('siliconCpuTemp');
+    silCpuTemp.textContent = fmtTemp(p.cpuTemp);
+    silCpuTemp.style.color = cpuCls === 'hot' ? 'var(--thermal-hot)' : 'var(--text-primary)';
+    document.getElementById('siliconCpuLoad').textContent = `${p.cpuLoad}%`;
+    document.getElementById('siliconCpuRpm').textContent = p.cpuRpm > 0 ? `${p.cpuRpm.toLocaleString()} RPM` : '-- RPM';
+    document.getElementById('siliconCpuLoadBarText').textContent = `${p.cpuLoad}%`;
+    renderSegmentedBar('siliconCpuLoadBar', p.cpuLoad);
+    const silCpuBadge = document.getElementById('siliconCpuBadge');
+    silCpuBadge.className = `badge ${cpuCls}`;
+    silCpuBadge.textContent = cpuCls === 'hot' ? 'THERMAL ALERT' : cpuCls === 'moderate' ? 'ELEVATED' : 'OPTIMAL';
 
     // GPU Hero + GPU Page
     const gpuFrame = document.getElementById('gpuHeroFrame');
@@ -2813,6 +2954,7 @@
     state.preview = key;
     const p = PRESETS[key];
     state.powerMode = p.powerMode;
+    syncCpuToPowerMode(state.powerMode);
     state.fanMode = p.fanMode;
     state.cpuFanPct = p.cpuFan;
     state.gpuFanPct = p.gpuFan;
@@ -2826,10 +2968,153 @@
   }
 
   function switchNav(idx) {
-    const pages = ['DashPage', 'GpuPage', 'KeyboardPage', 'SettingsPage'];
-    const btns = ['NavDashBtn', 'NavGpuBtn', 'NavKeyboardBtn', 'NavSetBtn'];
-    pages.forEach((id, i) => document.getElementById(id).classList.toggle('active', i === idx));
-    btns.forEach((id, i) => document.getElementById(id).classList.toggle('active', i === idx));
+    const pages = ['DashPage', 'SiliconPage', 'KeyboardPage', 'SettingsPage'];
+    const btns = ['NavDashBtn', 'NavSiliconBtn', 'NavKeyboardBtn', 'NavSetBtn'];
+    pages.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', i === idx);
+    });
+    btns.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', i === idx);
+    });
+  }
+
+  function switchSiliconTab(tab, btn) {
+    const cpu = tab === 'cpu';
+    document.getElementById('SiliconGpuPanel').classList.toggle('hidden', cpu);
+    document.getElementById('SiliconCpuPanel').classList.toggle('hidden', !cpu);
+    document.getElementById('SiliconGpuTab').classList.toggle('active', !cpu);
+    document.getElementById('SiliconCpuTab').classList.toggle('active', cpu);
+    document.getElementById('siliconScopeHint').textContent = cpu
+      ? 'Windows Power & MSR Scope'
+      : 'NVML & EC Tuning Scope';
+    if (cpu) updateCpuPowerUi();
+  }
+
+  function updateCpuPowerUi(statusText) {
+    const mode = state.powerMode;
+    const [ceil1, ceil2] = CPU_LIMITS[mode] || CPU_LIMITS.Performance;
+    state.cpuPl1Max = ceil1;
+    state.cpuPl2Max = ceil2;
+
+    const pl1 = Math.min(Math.max(10, state.cpuPl1), ceil1);
+    const pl2 = Math.min(Math.max(pl1, state.cpuPl2), ceil2);
+    state.cpuPl1 = pl1;
+    state.cpuPl2 = pl2;
+
+    const s1 = document.getElementById('CpuPowerCapSlider');
+    const s2 = document.getElementById('CpuPowerCapBurstSlider');
+    s1.min = 10; s1.max = ceil1; s1.value = pl1;
+    s2.min = pl1; s2.max = ceil2; s2.value = pl2;
+
+    document.getElementById('CpuPl1Val').textContent = `${pl1} W`;
+    document.getElementById('CpuPl2Val').textContent = `${pl2} W`;
+    document.getElementById('CpuPowerCapFloorText').textContent = '10 W';
+    document.getElementById('CpuPowerCapCeilingText').textContent = `${ceil1} W ceiling`;
+    document.getElementById('CpuPowerCapBurstFloorText').textContent = `${pl1} W`;
+    document.getElementById('CpuPowerCapBurstCeilingText').textContent = `${ceil2} W ceiling`;
+    document.getElementById('CpuPowerLimitsText').textContent =
+      `${mode} mode \u00b7 asks ${ceil1} W / ${ceil2} W \u00b7 register ${pl1} W / ${pl2} W`;
+    if (statusText) document.getElementById('CpuPowerCapStatus').textContent = statusText;
+
+    updateSliderTrack(s1);
+    updateSliderTrack(s2);
+    syncCpuPowerControls();
+  }
+
+  function syncCpuPowerControls() {
+    const manageOn = state.manageCpuPower;
+    const writable = manageOn && state.caps.pawnIo === 'intel';
+
+    ['BoostAcBox', 'BoostDcBox', 'btnRestoreBoost'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !manageOn;
+    });
+    ['CpuPowerCapSlider', 'CpuPowerCapBurstSlider', 'CpuPowerCapApplyButton', 'CpuPowerCapResetButton'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !writable;
+    });
+    const boost = document.getElementById('cpuBoostControls');
+    if (boost) boost.classList.toggle('dimmed', !manageOn);
+    const limits = document.getElementById('CpuPowerLimitsCard');
+    if (limits) limits.classList.toggle('dimmed', !writable);
+  }
+
+  function toggleManageCpuPower(on) {
+    state.manageCpuPower = on;
+    syncCpuPowerControls();
+    showToast(`CPU power management ${on ? 'enabled' : 'disabled'}`);
+  }
+
+  function applyCpuPowerCaps() {
+    if (!state.manageCpuPower || state.caps.pawnIo !== 'intel') {
+      showToast('CPU power limits are read-only in this state.');
+      return;
+    }
+    const pl1 = parseInt(document.getElementById('CpuPowerCapSlider').value, 10);
+    const pl2 = Math.max(pl1, parseInt(document.getElementById('CpuPowerCapBurstSlider').value, 10));
+    state.cpuPl1 = pl1;
+    state.cpuPl2 = pl2;
+    state.cpuCaps[state.powerMode] = [pl1, pl2];
+    updateCpuPowerUi(`Holding ${pl1} W sustained / ${pl2} W burst.`);
+    showToast(`CPU power limits applied: ${pl1} W / ${pl2} W`);
+  }
+
+  function resetCpuPowerCaps() {
+    const [ceil1, ceil2] = CPU_LIMITS[state.powerMode] || CPU_LIMITS.Performance;
+    delete state.cpuCaps[state.powerMode];
+    state.cpuPl1 = ceil1;
+    state.cpuPl2 = ceil2;
+    updateCpuPowerUi("Following this mode's own limits.");
+    showToast("PL1/PL2 reset to this mode's ceiling");
+  }
+
+  function handleCpuLimitInput() {
+    const s1 = document.getElementById('CpuPowerCapSlider');
+    const s2 = document.getElementById('CpuPowerCapBurstSlider');
+    const pl1 = parseInt(s1.value, 10);
+    let pl2 = parseInt(s2.value, 10);
+    if (pl2 < pl1) { pl2 = pl1; s2.value = pl2; }
+    state.cpuPl1 = pl1;
+    state.cpuPl2 = pl2;
+    s2.min = pl1;
+    document.getElementById('CpuPl1Val').textContent = `${pl1} W`;
+    document.getElementById('CpuPl2Val').textContent = `${pl2} W`;
+    document.getElementById('CpuPowerCapBurstFloorText').textContent = `${pl1} W`;
+    document.getElementById('CpuPowerCapStatus').textContent = `Staged ${pl1} W / ${pl2} W \u2014 APPLY writes both.`;
+    updateSliderTrack(s1);
+    updateSliderTrack(s2);
+  }
+
+  function initCpuPowerControls() {
+    const s1 = document.getElementById('CpuPowerCapSlider');
+    const s2 = document.getElementById('CpuPowerCapBurstSlider');
+    s1.addEventListener('input', handleCpuLimitInput);
+    s2.addEventListener('input', handleCpuLimitInput);
+
+    const boostAc = document.getElementById('BoostAcBox');
+    const boostDc = document.getElementById('BoostDcBox');
+    boostAc.value = state.boostAc;
+    boostDc.value = state.boostDc;
+    boostAc.addEventListener('change', () => {
+      state.boostAc = boostAc.value;
+      document.getElementById('BoostStatusText').textContent =
+        `Plugged in: ${state.boostAc}. Applies to the active Windows plan.`;
+    });
+    boostDc.addEventListener('change', () => {
+      state.boostDc = boostDc.value;
+      document.getElementById('BoostStatusText').textContent =
+        `On battery: ${state.boostDc}. Applies to the active Windows plan.`;
+    });
+    document.getElementById('btnRestoreBoost').addEventListener('click', () => {
+      state.boostAc = 'Aggressive';
+      state.boostDc = 'Efficient Enabled';
+      boostAc.value = state.boostAc;
+      boostDc.value = state.boostDc;
+    });
+
+    updateCpuPowerUi('Holding 45 W sustained / 115 W burst.');
   }
 
   function switchSetupTab(tab, btn) {
@@ -2841,8 +3126,19 @@
 
   function setPowerMode(mode) {
     state.powerMode = mode;
+    syncCpuToPowerMode(mode);
     renderAll();
     showToast(`SetPowerCommand("${mode}") -> EC + limits reasserted`);
+  }
+
+  function syncCpuToPowerMode(mode) {
+    const [ceil1, ceil2] = CPU_LIMITS[mode] || CPU_LIMITS.Performance;
+    const saved = state.cpuCaps[mode];
+    state.cpuPl1 = saved ? saved[0] : ceil1;
+    state.cpuPl2 = saved ? saved[1] : ceil2;
+    updateCpuPowerUi(saved
+      ? `Holding ${state.cpuPl1} W sustained / ${state.cpuPl2} W burst.`
+      : "Following this mode's own limits.");
   }
 
   function setFanMode(mode) {
@@ -3076,6 +3372,8 @@
     document.getElementById('CpuPowerLimitsCard').classList.toggle('hidden', state.caps.pawnIo === 'amd');
     document.getElementById('pawnIoMissingGate').classList.toggle('hidden', state.caps.pawnIo !== 'missing');
     document.getElementById('pawnIoControls').classList.toggle('dimmed', state.caps.pawnIo !== 'intel');
+    document.getElementById('CpuAmdLimitsNotice').classList.toggle('hidden', state.caps.pawnIo !== 'amd');
+    syncCpuPowerControls();
 
     // USB Charging
     document.getElementById('TogUsbCharging').disabled = !state.caps.usb;
@@ -3268,6 +3566,7 @@
   }
 
   // Initial render
+  initCpuPowerControls();
   renderAll();
 </script>
 </body>
