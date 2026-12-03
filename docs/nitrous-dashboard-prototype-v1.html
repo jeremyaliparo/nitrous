@@ -1,0 +1,3573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nitrous // Tactical Telemetry HUD — Reference Prototype</title>
+<style>
+  /* ==========================================================================
+     NITROUS TACTICAL HUD DESIGN SYSTEM TOKENS
+     Reference blueprint for WPF ResourceDictionaries (NitroTokens.xaml / NitroControls.xaml)
+     ========================================================================== */
+  :root {
+    /* Base Surfaces */
+    --bg-window: #0A0B0E;
+    --bg-deep: #0E1015;
+    --bg-card: #111319;
+    --bg-raised: #181B24;
+    --bg-hover: #1E222E;
+    --bg-active: #242836;
+
+    /* Borders & Grid */
+    --border-subtle: #262A36;
+    --border-strong: #353B4D;
+    --grid-line: #1A1D27;
+
+    /* Brand Accent (Nitro Crimson default; dynamically overridden by Theme ThemeManager) */
+    --accent: #E60012;
+    --accent-hover: #FF1E32;
+    --accent-deep: #B8000E;
+    --accent-wash: rgba(230, 0, 18, 0.14);
+    --accent-glow: rgba(230, 0, 18, 0.34);
+
+    /* Thermal & Telemetry Semantic Colors (fixed regardless of user accent) */
+    --thermal-cool: #00E5FF;
+    --thermal-optimal: #10B981;
+    --thermal-moderate: #F59E0B;
+    --thermal-hot: #FF1E32;
+
+    /* Typography */
+    --text-primary: #F4F6FA;
+    --text-strong: #DCE1EC;
+    --text-secondary: #9CA3B4;
+    --text-muted: #6B7280;
+    --text-dim: #4B5563;
+
+    /* Geometry & Chamfer (controlled by CornerStyle: Chamfered/Rounded -> 10px, Soft -> 5px, Square -> 0px) */
+    --cut-lg: 11px;
+    --cut-md: 7px;
+    --cut-sm: 4px;
+
+    --font-ui: 'Bahnschrift', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+    --ui-opacity: 1;
+  }
+
+  [data-theme="light"] {
+    --bg-window: #E8EBF0;
+    --bg-deep: #DFE3EA;
+    --bg-card: #F6F8FB;
+    --bg-raised: #EAEEF5;
+    --bg-hover: #E0E5EE;
+    --bg-active: #D5DCE8;
+    --border-subtle: #C7CEDB;
+    --border-strong: #AEB8C9;
+    --grid-line: #DCE2EC;
+    --text-primary: #111319;
+    --text-strong: #1F2430;
+    --text-secondary: #4B5565;
+    --text-muted: #647084;
+    --text-dim: #8892A4;
+    --accent-wash: rgba(230, 0, 18, 0.09);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(230, 0, 18, 0.08), transparent 45%),
+      radial-gradient(circle at 88% 100%, rgba(0, 229, 255, 0.05), transparent 40%),
+      #050608;
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .mono, .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* ==========================================================================
+     OUTER PROTOTYPE STAGE & WINDOW SHELL
+     ========================================================================== */
+  .stage {
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  .window-shell {
+    width: 100%;
+    max-width: 1260px;
+    height: 100%;
+    max-height: 820px;
+    min-height: 620px;
+    background: var(--bg-window);
+    opacity: var(--ui-opacity);
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255,255,255,0.03) inset;
+    display: grid;
+    grid-template-rows: 54px 1fr 28px;
+    position: relative;
+    clip-path: polygon(
+      0 0, calc(100% - var(--cut-lg)) 0, 100% var(--cut-lg),
+      100% 100%, var(--cut-lg) 100%, 0 calc(100% - var(--cut-lg))
+    );
+  }
+
+  /* Carbon / Tech-Grid background texture */
+  .tech-grid-bg {
+    background-color: var(--bg-window);
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.018) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.018) 1px, transparent 1px),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.008) 0px, rgba(255,255,255,0.008) 1px, transparent 1px, transparent 6px);
+    background-size: 24px 24px, 24px 24px, 12px 12px;
+  }
+
+  /* ==========================================================================
+     CHAMFERED HUD CARD SYSTEM (1px angled border + inner carbon card)
+     ========================================================================== */
+  .chamfer-frame {
+    position: relative;
+    background: var(--border-subtle);
+    padding: 1px;
+    clip-path: polygon(
+      0 0, calc(100% - var(--cut-lg)) 0, 100% var(--cut-lg),
+      100% 100%, var(--cut-lg) 100%, 0 calc(100% - var(--cut-lg))
+    );
+    transition: background-color 0.2s ease, filter 0.2s ease;
+  }
+
+  .chamfer-frame.active-glow {
+    background: var(--accent);
+    filter: drop-shadow(0 0 10px var(--accent-glow));
+  }
+
+  .chamfer-frame.thermal-alert {
+    background: var(--thermal-hot);
+    filter: drop-shadow(0 0 12px rgba(255, 30, 50, 0.35));
+  }
+
+  .chamfer-inner {
+    background: var(--bg-card);
+    height: 100%;
+    width: 100%;
+    padding: 13px 15px;
+    clip-path: polygon(
+      0 0, calc(100% - var(--cut-lg)) 0, 100% var(--cut-lg),
+      100% 100%, var(--cut-lg) 100%, 0 calc(100% - var(--cut-lg))
+    );
+    position: relative;
+  }
+
+  .chamfer-inner::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 34px;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.85;
+  }
+
+  .chamfer-frame.thermal-alert .chamfer-inner::before {
+    background: var(--thermal-hot);
+    width: 56px;
+  }
+
+  .chamfer-sm {
+    background: var(--border-subtle);
+    padding: 1px;
+    clip-path: polygon(
+      0 0, calc(100% - var(--cut-md)) 0, 100% var(--cut-md),
+      100% 100%, var(--cut-md) 100%, 0 calc(100% - var(--cut-md))
+    );
+  }
+
+  .chamfer-sm-inner {
+    background: var(--bg-raised);
+    padding: 8px 10px;
+    clip-path: polygon(
+      0 0, calc(100% - var(--cut-md)) 0, 100% var(--cut-md),
+      100% 100%, var(--cut-md) 100%, 0 calc(100% - var(--cut-md))
+    );
+  }
+
+  /* ==========================================================================
+     TOP TACTICAL HEADER + DISCREET PREVIEW STATE SWITCHER
+     ========================================================================== */
+  .top-bar {
+    background: var(--bg-deep);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 10px;
+    z-index: 20;
+  }
+
+  .brand-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .nitro-emblem {
+    width: 30px;
+    height: 30px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0 14px var(--accent-glow);
+    flex-shrink: 0;
+  }
+
+  .brand-titles {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .brand-kicker {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .brand-main {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .model-name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--text-primary);
+  }
+
+  .version-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--bg-raised);
+    border: 1px solid var(--border-subtle);
+    padding: 1px 6px;
+  }
+
+  /* Discreet Prototype Preview Controls */
+  .proto-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(10, 11, 14, 0.72);
+    border: 1px dashed var(--border-strong);
+    padding: 3px 6px;
+    clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+  }
+
+  .proto-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    padding-right: 4px;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .state-pill {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  }
+
+  .state-pill:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+
+  .state-pill.active {
+    background: var(--accent-wash);
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+
+  .state-pill.active[data-state="idle"] {
+    background: rgba(0, 229, 255, 0.12);
+    border-color: var(--thermal-cool);
+    color: var(--thermal-cool);
+  }
+
+  .state-pill.active[data-state="stress"] {
+    background: rgba(255, 30, 50, 0.18);
+    border-color: var(--thermal-hot);
+    color: #FF6B78;
+  }
+
+  .proto-tool-btn {
+    background: var(--bg-raised);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 3px 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .proto-tool-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+  .proto-tool-btn.active {
+    background: rgba(0, 229, 255, 0.14);
+    border-color: var(--thermal-cool);
+    color: var(--thermal-cool);
+  }
+
+  /* Header Right Hardware Vitals & Window Actions */
+  .header-vitals {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .power-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border: 1px solid var(--thermal-hot);
+    background: rgba(255, 30, 50, 0.12);
+    color: var(--thermal-hot);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+  }
+
+  .power-pill.battery {
+    border-color: var(--thermal-optimal);
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--thermal-optimal);
+  }
+
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    background: var(--bg-raised);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  }
+
+  .icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); background: var(--bg-hover); }
+  .icon-btn.active { color: var(--accent); border-color: var(--accent); background: var(--accent-wash); }
+  .icon-btn.close:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ==========================================================================
+     MAIN BODY: LEFT TACTICAL RAIL + CONTENT VIEWPORT
+     ========================================================================== */
+  .workspace {
+    display: grid;
+    grid-template-columns: 146px 1fr;
+    overflow: hidden;
+    transition: grid-template-columns 0.18s ease;
+  }
+
+  .workspace.compact-nav {
+    grid-template-columns: 64px 1fr;
+  }
+
+  .nav-rail {
+    background: var(--bg-deep);
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 8px;
+    gap: 6px;
+  }
+
+  .nav-btn {
+    position: relative;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s ease;
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  }
+
+  .workspace.compact-nav .nav-btn {
+    justify-content: center;
+    padding: 11px 6px;
+  }
+
+  .workspace.compact-nav .nav-text-group { display: none; }
+
+  .nav-btn:hover {
+    background: var(--bg-raised);
+    color: var(--text-strong);
+    border-color: var(--border-subtle);
+  }
+
+  .nav-btn.active {
+    background: linear-gradient(90deg, var(--accent-wash) 0%, rgba(230,0,18,0.03) 100%);
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+
+  .nav-btn.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .nav-code {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    display: block;
+  }
+
+  .nav-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .nav-spacer { flex: 1; }
+
+  .rail-status-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    padding: 8px;
+    font-size: 10px;
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  }
+
+  .workspace.compact-nav .rail-status-card { display: none; }
+
+  .page-viewport {
+    overflow-y: auto;
+    padding: 14px 16px 18px;
+    position: relative;
+  }
+
+  .page-viewport::-webkit-scrollbar { width: 7px; }
+  .page-viewport::-webkit-scrollbar-track { background: transparent; }
+  .page-viewport::-webkit-scrollbar-thumb { background: var(--border-strong); }
+  .page-viewport::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  .page-viewport.hide-scrollbars::-webkit-scrollbar { width: 0; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ==========================================================================
+     MICRO LABELS, BADGES & TYPOGRAPHY
+     ========================================================================== */
+  .hud-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+
+  .hud-kicker {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hud-kicker .slash { color: var(--accent); font-family: var(--font-mono); }
+
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-raised);
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .badge.cool { border-color: rgba(0,229,255,0.45); color: var(--thermal-cool); background: rgba(0,229,255,0.08); }
+  .badge.optimal { border-color: rgba(16,185,129,0.45); color: var(--thermal-optimal); background: rgba(16,185,129,0.08); }
+  .badge.moderate { border-color: rgba(245,158,11,0.45); color: var(--thermal-moderate); background: rgba(245,158,11,0.1); }
+  .badge.hot { border-color: rgba(255,30,50,0.6); color: var(--thermal-hot); background: rgba(255,30,50,0.14); }
+  .badge.accent { border-color: var(--accent); color: var(--accent-hover); background: var(--accent-wash); }
+
+  /* ==========================================================================
+     BENTO GRIDS
+     ========================================================================== */
+  .bento-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .bento-3col {
+    display: grid;
+    grid-template-columns: 1.05fr 1.15fr 0.95fr;
+    gap: 12px;
+  }
+
+  .mt-12 { margin-top: 12px; }
+  .mt-8 { margin-top: 8px; }
+  .mb-8 { margin-bottom: 8px; }
+
+  /* ==========================================================================
+     HERO TELEMETRY MODULES (RADIAL ARC GAUGE + SEGMENTED METERS)
+     ========================================================================== */
+  .hero-telemetry-grid {
+    display: grid;
+    grid-template-columns: 126px 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .gauge-wrap {
+    position: relative;
+    width: 124px;
+    height: 112px;
+    display: grid;
+    place-items: center;
+  }
+
+  .gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 8px;
+  }
+
+  .gauge-temp {
+    font-family: var(--font-mono);
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .gauge-sub {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .stat-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .stat-pair {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 11px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .stat-val {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+
+  /* Segmented Thermal / Load Bar */
+  .seg-bar {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 2.5px;
+    height: 7px;
+    margin-top: 3px;
+  }
+
+  .seg-cell {
+    background: var(--bg-active);
+    transform: skewX(-18deg);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .seg-cell.lit.cool { background: var(--thermal-cool); }
+  .seg-cell.lit.optimal { background: var(--thermal-optimal); }
+  .seg-cell.lit.moderate { background: var(--thermal-moderate); }
+  .seg-cell.lit.hot { background: var(--thermal-hot); box-shadow: 0 0 6px rgba(255,30,50,0.45); }
+  .seg-cell.lit.accent { background: var(--accent); }
+
+  /* GPU D3 Sleep Shield */
+  .d3-shield {
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.06), rgba(14, 16, 21, 0.92));
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+  }
+
+  .d3-icon {
+    width: 34px;
+    height: 34px;
+    border: 1px solid rgba(0,229,255,0.4);
+    background: rgba(0,229,255,0.08);
+    color: var(--thermal-cool);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 11px;
+  }
+
+  /* ==========================================================================
+     INTERACTIVE SVG CHARTS (TEMPERATURE MATRIX & GPU POWER DRAW)
+     ========================================================================== */
+  .chart-box {
+    background: var(--bg-deep);
+    border: 1px solid var(--border-subtle);
+    padding: 8px 10px 6px;
+    position: relative;
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: 112px;
+    display: block;
+    overflow: visible;
+    cursor: crosshair;
+  }
+
+  .chart-legend-btn {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+  }
+
+  .chart-legend-btn.off { opacity: 0.36; }
+  .chart-legend-btn:hover { border-color: var(--border-strong); }
+
+  .span-group {
+    display: inline-flex;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-subtle);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .span-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    cursor: pointer;
+  }
+
+  .span-btn.active {
+    background: var(--accent-wash);
+    color: var(--accent-hover);
+    box-shadow: 0 0 0 1px var(--accent) inset;
+  }
+
+  .chart-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-secondary);
+    min-height: 18px;
+  }
+
+  /* ==========================================================================
+     INTERACTIVE CONTROLS: MODE CARDS, SEGMENT BUTTONS, TOGGLES, SLIDERS
+     ========================================================================== */
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .mode-card {
+    background: var(--bg-raised);
+    border: 1px solid var(--border-subtle);
+    padding: 9px 6px 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+    transition: all 0.15s ease;
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  }
+
+  .mode-card:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-strong); }
+
+  .mode-card.active {
+    background: var(--accent-wash);
+    border-color: var(--accent);
+    color: var(--text-primary);
+    box-shadow: 0 0 14px var(--accent-glow) inset;
+  }
+
+  .mode-card.active[data-mode="Quiet"] { border-color: #E2E8F0; background: rgba(226,232,240,0.09); box-shadow: none; }
+  .mode-card.active[data-mode="Balanced"] { border-color: var(--thermal-moderate); background: rgba(245,158,11,0.12); box-shadow: 0 0 12px rgba(245,158,11,0.2) inset; }
+  .mode-card.active[data-mode="Performance"] { border-color: var(--accent); background: var(--accent-wash); }
+  .mode-card.active[data-mode="Turbo"] { border-color: #FF1E32; background: rgba(255,30,50,0.18); box-shadow: 0 0 16px rgba(255,30,50,0.3) inset; }
+
+  .mode-card-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .seg-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-subtle);
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .seg-tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .seg-tab:hover { color: var(--text-primary); background: var(--bg-raised); }
+  .seg-tab.active {
+    background: var(--accent-wash);
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+
+  /* Nitro Tactical Toggle Switch */
+  .nitro-toggle {
+    position: relative;
+    width: 42px;
+    height: 20px;
+    appearance: none;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    outline: none;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+    clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  }
+
+  .nitro-toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    background: var(--text-secondary);
+    transition: all 0.18s ease;
+    clip-path: polygon(0 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 3px 100%, 0 calc(100% - 3px));
+  }
+
+  .nitro-toggle:checked {
+    background: var(--accent-wash);
+    border-color: var(--accent);
+    box-shadow: 0 0 10px var(--accent-glow);
+  }
+
+  .nitro-toggle:checked::after {
+    left: 24px;
+    background: var(--accent-hover);
+  }
+
+  .nitro-toggle:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Nitro Tactical Slider */
+  .nitro-slider {
+    width: 100%;
+    height: 16px;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .nitro-slider::-webkit-slider-runnable-track {
+    height: 5px;
+    background: linear-gradient(90deg, var(--accent) var(--pct, 50%), var(--bg-active) var(--pct, 50%));
+    border: 1px solid var(--border-subtle);
+  }
+
+  .nitro-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 16px;
+    margin-top: -6px;
+    background: var(--text-primary);
+    border: 1.5px solid var(--accent);
+    clip-path: polygon(2px 0, 100% 0, 100% calc(100% - 2px), calc(100% - 2px) 100%, 0 100%, 0 2px);
+  }
+
+  .nitro-slider:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Buttons & Inputs */
+  .btn-tactical {
+    background: var(--bg-raised);
+    border: 1px solid var(--border-strong);
+    color: var(--text-strong);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+  }
+
+  .btn-tactical:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+
+  .btn-tactical.primary {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
+    border-color: var(--accent-hover);
+    color: #fff;
+  }
+
+  .btn-tactical.primary:hover:not(:disabled) {
+    filter: brightness(1.12);
+    box-shadow: 0 0 14px var(--accent-glow);
+  }
+
+  .btn-tactical.success {
+    background: var(--thermal-optimal);
+    border-color: var(--thermal-optimal);
+    color: #06130E;
+  }
+
+  .btn-tactical:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .nitro-select, .nitro-input {
+    background: var(--bg-deep);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 11px;
+    padding: 5px 8px;
+    outline: none;
+  }
+
+  .nitro-select:focus, .nitro-input:focus { border-color: var(--accent); }
+  .nitro-select:disabled, .nitro-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .nitro-num-input {
+    width: 54px;
+    text-align: right;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-subtle);
+    color: var(--accent-hover);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 2px 6px;
+  }
+
+  /* Capability-Gated Notice Box */
+  .gate-banner {
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #FCD34D;
+    padding: 7px 10px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .gate-banner.info {
+    background: rgba(0, 229, 255, 0.07);
+    border-color: rgba(0, 229, 255, 0.32);
+    color: #A5F3FC;
+  }
+
+  /* Control Row Helper */
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .ctrl-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .ctrl-title { font-size: 11.5px; font-weight: 700; color: var(--text-primary); }
+  .ctrl-desc { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+
+  /* 4-Zone RGB Visual Keyboard Bar */
+  .kb-zones-visual {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr) 54px;
+    gap: 6px;
+    margin: 8px 0;
+  }
+
+  .zone-tile {
+    height: 44px;
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+    clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+
+  .zone-tile:hover:not(:disabled) { transform: translateY(-1px); border-color: #fff; }
+  .zone-tile:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .zone-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 800;
+    background: rgba(10, 11, 14, 0.78);
+    color: #fff;
+    padding: 1px 6px;
+  }
+
+  /* Swatch Row */
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .swatch-btn {
+    width: 24px;
+    height: 24px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  }
+  .swatch-btn.active { border-color: #fff; box-shadow: 0 0 8px var(--accent-glow); }
+
+  /* ==========================================================================
+     BOTTOM VITALS & RESIZE FOOTER
+     ========================================================================== */
+  .bottom-strip {
+    background: var(--bg-deep);
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  /* ==========================================================================
+     MODALS: FAN CURVE EDITOR, CAPABILITY SIMULATOR, BINDING X-RAY TOOLTIP
+     ========================================================================== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 6, 8, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 20px;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .curve-modal {
+    width: 780px;
+    max-width: 96vw;
+  }
+
+  .sim-drawer {
+    position: absolute;
+    top: 54px;
+    right: 14px;
+    width: 340px;
+    z-index: 50;
+    display: none;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+  }
+
+  .sim-drawer.open { display: block; }
+
+  /* C# Binding X-Ray Mode */
+  body.xray-on [data-binding],
+  body.xray-on [data-command],
+  body.xray-on [data-handler] {
+    outline: 1px dashed rgba(0, 229, 255, 0.55) !important;
+    outline-offset: 1px;
+  }
+
+  #xray-inspector {
+    position: fixed;
+    bottom: 36px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #080B10;
+    border: 1px solid var(--thermal-cool);
+    color: #E2F8FF;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 6px 12px;
+    z-index: 90;
+    display: none;
+    gap: 12px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.85);
+    pointer-events: none;
+  }
+
+  body.xray-on #xray-inspector.visible { display: flex; }
+
+  .hidden { display: none !important; }
+  .dimmed { opacity: 0.4; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="window-shell tech-grid-bg" id="windowShell">
+
+    <!-- ======================================================================
+         TOP TACTICAL HEADER BAR + PREVIEW STATE SWITCHER
+         ====================================================================== -->
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <div class="nitro-emblem" title="Nitrous Tactical Core">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M5 19V5H9.2L15 13.8V5H19V19H14.8L9 10.2V19H5Z" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <span class="brand-kicker">NITROUS // TACTICAL HUD</span>
+          <div class="brand-main">
+            <span class="model-name" id="SystemModelText" data-binding="SystemModelText">The Nitro AN16S-61</span>
+            <span class="version-tag" id="DashVersionText" data-binding="UpdateManager.CurrentVersion">Nitrous 0.20.0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Discreet Prototype Preview State Switcher & Inspector -->
+      <div class="proto-toolbar" title="Prototype inspection controls — not part of final hardware UI">
+        <span class="proto-label">STATE</span>
+        <button class="state-pill" data-state="idle" onclick="setPreviewState('idle')">Idle (dGPU Sleep)</button>
+        <button class="state-pill active" data-state="balanced" onclick="setPreviewState('balanced')">Balanced</button>
+        <button class="state-pill" data-state="stress" onclick="setPreviewState('stress')">Turbo / Stress</button>
+        <button class="proto-tool-btn" id="btnSimToggle" onclick="toggleSimDrawer()" title="Simulate laptop model capabilities (RGB zones, CoolBoost, Intel PL1/PL2, MUX)">SIMULATOR ▾</button>
+        <button class="proto-tool-btn" id="btnXrayToggle" onclick="toggleXray()" title="Highlight C# data-binding &amp; data-command mappings on hover">C# X-RAY</button>
+      </div>
+
+      <!-- Real Hardware Header Vitals -->
+      <div class="header-vitals">
+        <div class="power-pill" id="DashPowerPill" data-binding="DashPowerPillText / PowerPillWattsText"
+             title="Measured battery charge/discharge rate. Windows does not expose the adapter's rated wattage.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" id="DashPowerIcon">
+            <path d="M16,7V3H14V7H10V3H8V7C8,10 9.79,11.4 11,11.83V16H13V11.83C14.21,11.4 16,10 16,7M10,18H14V22H10V18Z"/>
+          </svg>
+          <span id="DashPowerLabel">AC POWER</span>
+          <span class="mono" id="PowerPillWattsText" data-binding="PowerPillWattsText">· 42 W</span>
+        </div>
+
+        <button class="icon-btn" id="BtnKeepAwake" data-handler="KeepAwake_Toggled" onclick="toggleHeaderBtn(this, 'KeepAwake')"
+                title="Keep the laptop and its screen awake">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M2,21H20V19H2M20,8H18V5H20M20,3H4V13A4,4 0 0,0 8,17H16A4,4 0 0,0 20,13V11H22V8H20M18,13A2,2 0 0,1 16,15H8A2,2 0 0,1 6,13V5H18V13Z"/>
+          </svg>
+        </button>
+
+        <button class="icon-btn" id="BtnPinTop" data-binding="Topmost (TwoWay)" onclick="toggleHeaderBtn(this, 'Topmost')"
+                title="Pin to Top">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z"/>
+          </svg>
+        </button>
+
+        <button class="icon-btn close" data-handler="CloseBtn_Click" onclick="showToast('Dashboard closes to tray (tray engine remains active)')"
+                title="Close Dashboard">✕</button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         MODEL CAPABILITY SIMULATOR DRAWER
+         ====================================================================== -->
+    <div class="chamfer-frame sim-drawer" id="simDrawer">
+      <div class="chamfer-inner">
+        <div class="hud-header">
+          <span class="hud-kicker"><span class="slash">//</span> HARDWARE CAPABILITY SIMULATOR</span>
+          <button class="btn-tactical" style="padding:2px 7px;" onclick="toggleSimDrawer()">DONE</button>
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">Keyboard RGB Controller</div><div class="ctrl-desc">Smbios.KeyboardColor / _keyboardAvailable</div></div>
+          <select class="nitro-select" id="simKbMode" onchange="applyCapabilities()">
+            <option value="4zone">4-Zone HID (0x83)</option>
+            <option value="1zone">Single-Colour SMBIOS</option>
+            <option value="acpi">No Controller (ACPI Backlight)</option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">CoolBoost (APGeAction Fn 7)</div><div class="ctrl-desc">AcerWmiManager.CoolBoostSupported</div></div>
+          <input type="checkbox" class="nitro-toggle" id="simCoolBoost" checked onchange="applyCapabilities()" />
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">Intel PawnIO Power Limits</div><div class="ctrl-desc">MCHBAR 0x59A0 &amp; MSR 0x610 PL1/PL2</div></div>
+          <select class="nitro-select" id="simPawnIo" onchange="applyCapabilities()">
+            <option value="intel">Intel + PawnIO Installed</option>
+            <option value="missing">Intel (PawnIO Missing)</option>
+            <option value="amd">AMD Nitro (Card Hidden)</option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">Display MUX Topology</div><div class="ctrl-desc">GpuMuxAvailable vs NvidiaDds</div></div>
+          <select class="nitro-select" id="simMux" onchange="applyCapabilities()">
+            <option value="mux">BIOS MUX (Hybrid/Discrete/Auto)</option>
+            <option value="dds">NVIDIA Advanced Optimus (DDS)</option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">Cover Lid Logo LED</div><div class="ctrl-desc">LogoIsUsable (Device 0x83 probe)</div></div>
+          <input type="checkbox" class="nitro-toggle" id="simLogo" checked onchange="applyCapabilities()" />
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">Turbo Mode &amp; LCD Overdrive</div><div class="ctrl-desc">IsTurboSupported / _lcdOverdriveAvailable</div></div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label style="font-size:10px;"><input type="checkbox" id="simTurbo" checked onchange="applyCapabilities()"> Turbo</label>
+            <label style="font-size:10px;"><input type="checkbox" id="simOverdrive" checked onchange="applyCapabilities()"> OD</label>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <div><div class="ctrl-title">USB Charging While Off</div><div class="ctrl-desc">AcerWmiManager.GetUsbCharging()</div></div>
+          <input type="checkbox" class="nitro-toggle" id="simUsb" checked onchange="applyCapabilities()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         MAIN WORKSPACE: LEFT NAVIGATION RAIL + 4 BENTO PAGES
+         ====================================================================== -->
+    <div class="workspace" id="workspace">
+      <nav class="nav-rail" aria-label="Primary Navigation">
+        <button class="nav-btn active" id="NavDashBtn" data-handler="NavDashBtn_Click" onclick="switchNav(0)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3,3H11V11H3V3M13,3H21V11H13V3M3,13H11V21H3V13M13,13H21V21H13V13Z"/>
+          </svg>
+          <div class="nav-text-group">
+            <span class="nav-code">01</span>
+            <span class="nav-title">HUD</span>
+          </div>
+        </button>
+
+        <button class="nav-btn" id="NavSiliconBtn" data-handler="NavGpuBtn_Click" onclick="switchNav(1)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9,2V4H15V2H17V4H19A2,2 0 0,1 21,6V8H23V10H21V14H23V16H21V18A2,2 0 0,1 19,20H17V22H15V20H9V22H7V20H5A2,2 0 0,1 3,18V16H1V14H3V10H1V8H3V6A2,2 0 0,1 5,4H7V2H9M5,6V18H19V6H5M8,9H16V15H8V9M10,11V13H14V11H10Z"/>
+          </svg>
+          <div class="nav-text-group">
+            <span class="nav-code">02</span>
+            <span class="nav-title">SILICON</span>
+          </div>
+        </button>
+
+        <button class="nav-btn" id="NavKeyboardBtn" data-handler="NavKeyboardBtn_Click" onclick="switchNav(2)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19,10H17V8H19M19,13H17V11H19M16,10H14V8H16M16,13H14V11H16M13,10H11V8H13M13,13H11V11H13M8,10H6V8H8M8,13H6V11H8M5,10H3V8H5M5,13H3V11H5M4,17H20V15H4M22,5H2A2,2 0 0,0 0,7V17A2,2 0 0,0 2,19H22A2,2 0 0,0 24,17V7A2,2 0 0,0 22,5Z"/>
+          </svg>
+          <div class="nav-text-group">
+            <span class="nav-code">03</span>
+            <span class="nav-title">LIGHT</span>
+          </div>
+        </button>
+
+        <button class="nav-btn" id="NavSetBtn" data-handler="NavSetBtn_Click" onclick="switchNav(3)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.98C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.98L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.98Z"/>
+          </svg>
+          <div class="nav-text-group">
+            <span class="nav-code">04</span>
+            <span class="nav-title">SETUP</span>
+          </div>
+        </button>
+
+        <div class="nav-spacer"></div>
+
+        <div class="rail-status-card" title="Live EC &amp; NVML Telemetry Scope">
+          <div class="stat-label" style="font-size:9px;">ACTIVE PROFILE</div>
+          <div class="mono" id="railProfileText" data-binding="ActivePowerProfile" style="font-size:12px; font-weight:800; color:var(--accent-hover); margin-top:2px;">PERFORMANCE</div>
+          <div class="stat-label" style="font-size:9px; margin-top:6px;">FAN MODE</div>
+          <div class="mono" id="railFanText" data-binding="LastFanMode" style="font-size:11px; font-weight:700; color:var(--text-primary); margin-top:1px;">AUTO</div>
+        </div>
+      </nav>
+
+      <main class="page-viewport" id="pageViewport">
+        <!-- ==================================================================
+             PAGE 1: 01 // COMMAND HUD (DashPage)
+             ================================================================== -->
+        <section class="page active" id="DashPage">
+          <!-- ROW 1: HERO CPU & GPU TELEMETRY BENTO MODULES -->
+          <div class="bento-2col">
+            <!-- CPU HERO MODULE -->
+            <div class="chamfer-frame" id="cpuHeroFrame">
+              <div class="chamfer-inner">
+                <div class="hud-header">
+                  <span class="hud-kicker"><span class="slash">//</span> CPU TELEMETRY</span>
+                  <span class="badge optimal" id="cpuThermalBadge" data-binding="CpuTempColor">OPTIMAL</span>
+                </div>
+                <div class="hero-telemetry-grid">
+                  <div class="gauge-wrap" data-binding="CpuTempText">
+                    <svg width="124" height="112" viewBox="0 0 124 112">
+                      <path d="M 22 92 A 46 46 0 1 1 102 92" fill="none" stroke="var(--bg-active)" stroke-width="8" stroke-linecap="butt"/>
+                      <path id="cpuArcFill" d="M 22 92 A 46 46 0 1 1 102 92" fill="none" stroke="var(--thermal-optimal)" stroke-width="8"
+                            stroke-dasharray="216" stroke-dashoffset="90" style="transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease;"/>
+                      <path d="M 30 85 A 36 36 0 1 1 94 85" fill="none" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2 4"/>
+                    </svg>
+                    <div class="gauge-center">
+                      <span class="gauge-temp" id="CpuTempText" data-binding="CpuTempText">64°C</span>
+                      <span class="gauge-sub">CORE PKG</span>
+                    </div>
+                  </div>
+                  <div class="stat-rows">
+                    <div>
+                      <div class="stat-pair">
+                        <span class="stat-label">CPU LOAD</span>
+                        <span class="stat-val" id="CpuUsageText" data-binding="CpuUsageText">28%</span>
+                      </div>
+                      <div class="seg-bar" id="cpuLoadBar"></div>
+                    </div>
+                    <div>
+                      <div class="stat-pair">
+                        <span class="stat-label">CPU FAN SPEED</span>
+                        <span class="stat-val" id="CpuRpmText" data-binding="CpuRpmText">2,450 RPM</span>
+                      </div>
+                      <div class="seg-bar" id="cpuRpmBar"></div>
+                    </div>
+                    <div class="stat-pair" style="padding-top:2px; border-top:1px solid rgba(255,255,255,0.05);">
+                      <span class="stat-label">EC POLLING</span>
+                      <span class="mono" style="font-size:10px; color:var(--text-secondary);">2.0s WMI · LIVE</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- GPU HERO MODULE -->
+            <div class="chamfer-frame" id="gpuHeroFrame">
+              <div class="chamfer-inner">
+                <div class="hud-header">
+                  <span class="hud-kicker"><span class="slash">//</span> <span id="dashGpuName" data-binding="GpuNameText">NVIDIA RTX 4060</span></span>
+                  <div style="display:flex; gap:5px; align-items:center;">
+                    <span class="badge" id="dashGpuArch" data-binding="GpuArchText">ADA</span>
+                    <span class="badge optimal" id="dashGpuState" data-binding="GpuStateText">P0 · AWAKE</span>
+                  </div>
+                </div>
+
+                <!-- Awake Telemetry -->
+                <div class="hero-telemetry-grid" id="dashGpuAwakeView" data-binding="GpuAwake">
+                  <div class="gauge-wrap" data-binding="GpuTempText">
+                    <svg width="124" height="112" viewBox="0 0 124 112">
+                      <path d="M 22 92 A 46 46 0 1 1 102 92" fill="none" stroke="var(--bg-active)" stroke-width="8" stroke-linecap="butt"/>
+                      <path id="gpuArcFill" d="M 22 92 A 46 46 0 1 1 102 92" fill="none" stroke="var(--thermal-cool)" stroke-width="8"
+                            stroke-dasharray="216" stroke-dashoffset="105" style="transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease;"/>
+                      <path d="M 30 85 A 36 36 0 1 1 94 85" fill="none" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="2 4"/>
+                    </svg>
+                    <div class="gauge-center">
+                      <span class="gauge-temp" id="GpuTempText" data-binding="GpuTempText">58°C</span>
+                      <span class="gauge-sub">DGPU CORE</span>
+                    </div>
+                  </div>
+                  <div class="stat-rows">
+                    <div>
+                      <div class="stat-pair">
+                        <span class="stat-label">GPU LOAD</span>
+                        <span class="stat-val" id="dashGpuUsageText" data-binding="GpuUsageText">42%</span>
+                      </div>
+                      <div class="seg-bar" id="dashGpuLoadBar"></div>
+                    </div>
+                    <div>
+                      <div class="stat-pair">
+                        <span class="stat-label">GPU FAN SPEED</span>
+                        <span class="stat-val" id="GpuRpmText" data-binding="GpuRpmText">2,100 RPM</span>
+                      </div>
+                      <div class="seg-bar" id="gpuRpmBar"></div>
+                    </div>
+                    <div class="stat-pair" style="padding-top:2px; border-top:1px solid rgba(255,255,255,0.05);">
+                      <span class="stat-label">CLOCKS</span>
+                      <span class="mono" id="dashGpuClocks" data-binding="GpuCoreClockText / GpuMemClockText" style="font-size:10.5px; color:var(--text-primary);">1845 / 8000 MHz</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- D3 Sleep Shield (Zero-Wake Guarantee) -->
+                <div class="hidden" id="dashGpuSleepView" data-binding="GpuAsleep">
+                  <div class="d3-shield">
+                    <div class="d3-icon">D3</div>
+                    <div>
+                      <div style="font-weight:800; font-size:12px; color:var(--thermal-cool); letter-spacing:0.05em;">DISCRETE GPU ASLEEP (D3 COLD)</div>
+                      <div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px;">
+                        Telemetry resumes when a workload wakes the GPU. Nitrous deliberately skips NVML reads in D3 so battery draw stays minimal.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="stat-pair mt-8" style="padding:0 2px;">
+                    <span class="stat-label">GPU FAN (EC)</span>
+                    <span class="stat-val" id="GpuRpmTextSleep" data-binding="GpuRpmText">0 RPM (IDLE)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 2: LIVE THERMAL & LOAD MATRIX CHART (TemperatureCard) -->
+          <div class="chamfer-frame mt-12" id="TemperatureCard" data-binding="ShowTemperatureCard">
+            <div class="chamfer-inner">
+              <div class="hud-header">
+                <span class="hud-kicker"><span class="slash">//</span> TEMPERATURE HISTORY MATRIX</span>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <button class="chart-legend-btn" id="btnLegendCpu" data-command="ToggleCpuChartCommand" onclick="toggleChartSeries('cpu')" title="Show or hide the CPU line">
+                    <span style="width:7px; height:7px; background:var(--accent); display:inline-block;"></span>
+                    <span class="mono" id="legendCpuVal" data-binding="CpuTempText">CPU 64°C</span>
+                  </button>
+                  <button class="chart-legend-btn" id="btnLegendGpu" data-command="ToggleGpuChartCommand" onclick="toggleChartSeries('gpu')" title="Show or hide the GPU line">
+                    <span style="width:7px; height:7px; background:var(--thermal-cool); display:inline-block;"></span>
+                    <span class="mono" id="legendGpuVal" data-binding="GpuTempText">GPU 58°C</span>
+                  </button>
+                  <div class="span-group" data-binding="ChartSpanMinutes">
+                    <button class="span-btn active" data-binding="ChartSpan2" onclick="setTempSpan(2, this)">2m</button>
+                    <button class="span-btn" data-binding="ChartSpan5" onclick="setTempSpan(5, this)">5m</button>
+                    <button class="span-btn" data-binding="ChartSpan15" onclick="setTempSpan(15, this)">15m</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chart-box">
+                <div style="display:grid; grid-template-columns:36px 1fr; gap:8px; align-items:stretch;">
+                  <div style="display:flex; flex-direction:column; justify-content:space-between; text-align:right; font-family:var(--font-mono); font-size:9.5px; color:var(--text-muted); padding:2px 0;">
+                    <span id="ChartAxisTop" data-binding="ChartAxisTop">95°</span>
+                    <span id="ChartAxisMid" data-binding="ChartAxisMid">65°</span>
+                    <span id="ChartAxisBottom" data-binding="ChartAxisBottom">35°</span>
+                  </div>
+                  <div style="position:relative;">
+                    <svg class="chart-svg" id="TemperaturePlot" viewBox="0 0 600 112" preserveAspectRatio="none"
+                         data-binding="CpuHistoryGeometry / GpuHistoryGeometry / ChartSamples" data-handler="TemperaturePlot_MouseMove">
+                      <line x1="0" y1="1" x2="600" y2="1" stroke="var(--grid-line)" stroke-width="1"/>
+                      <line x1="0" y1="56" x2="600" y2="56" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="4 4"/>
+                      <line x1="0" y1="111" x2="600" y2="111" stroke="var(--grid-line)" stroke-width="1"/>
+                      <path id="tempGpuArea" fill="rgba(0, 229, 255, 0.08)" stroke="none"/>
+                      <path id="tempGpuLine" fill="none" stroke="var(--thermal-cool)" stroke-width="2" stroke-linejoin="round"/>
+                      <path id="tempCpuArea" fill="rgba(230, 0, 18, 0.12)" stroke="none"/>
+                      <path id="tempCpuLine" fill="none" stroke="var(--accent-hover)" stroke-width="2.2" stroke-linejoin="round"/>
+                      <line id="tempHoverLine" x1="0" y1="0" x2="0" y2="112" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+                      <circle id="tempHoverCpuDot" r="4" fill="var(--accent-hover)" stroke="#fff" stroke-width="1" visibility="hidden"/>
+                      <circle id="tempHoverGpuDot" r="4" fill="var(--thermal-cool)" stroke="#fff" stroke-width="1" visibility="hidden"/>
+                    </svg>
+                    <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim); margin-top:3px;">
+                      <span id="ChartTimeLeft" data-binding="ChartTimeLeft">-2m</span>
+                      <span id="ChartTimeMid" data-binding="ChartTimeMid">-1m</span>
+                      <span>now</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="chart-footer">
+                  <div id="TemperatureStats" style="display:flex; gap:14px; flex-wrap:wrap;">
+                    <span id="CpuHistoryStatsText" data-binding="CpuHistoryStatsText">CPU 54–68°C · avg 61°C</span>
+                    <span id="GpuHistoryStatsText" data-binding="GpuHistoryStatsText">GPU 49–61°C · avg 55°C</span>
+                    <span id="AuxHistoryStatsText" data-binding="AuxHistoryStatsText" style="color:var(--text-muted);">Fans 2450/2100 RPM · Load 28/42%</span>
+                  </div>
+                  <span id="TemperatureHoverText" style="color:var(--text-primary); font-weight:700; display:none;"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 3: OPERATING MODE + FAN CONTROL DECK + DISPLAY & AUDIO -->
+          <div class="bento-3col mt-12">
+            <!-- POWER OPERATING MODES -->
+            <div class="chamfer-frame" id="PowerSection" data-binding="ShowPowerCard">
+              <div class="chamfer-inner" style="display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> POWER MODE</span>
+                    <span class="badge accent hidden" id="whisperBadge" data-binding="WhisperModeActive"
+                          title="Nitrous asked the NVIDIA driver for Whisper Mode in Quiet.">WHISPER: ON</span>
+                  </div>
+                  <div class="mode-grid" data-command="SetPowerCommand">
+                    <button class="mode-card" data-mode="Quiet" onclick="setPowerMode('Quiet')">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1,13 L9.4,11.5 A3,3 0 1,1 9.4,14.5 Z M4.93,20.06 A10,10 0 1,1 19.07,20.06 C18.68,20.45 18.05,20.45 17.66,20.06 C17.27,19.67 17.27,19.04 17.66,18.65 A8,8 0 1,0 6.34,18.65 C6.74,19.04 6.74,19.67 6.35,20.06 C5.96,20.45 5.32,20.45 4.93,20.06 Z"/></svg>
+                      <span class="mode-card-label">Quiet</span>
+                    </button>
+                    <button class="mode-card" data-mode="Balanced" onclick="setPowerMode('Balanced')">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12,2 L13.5,10.4 A3,3 0 1,1 10.5,10.4 Z M4.93,20.06 A10,10 0 1,1 19.07,20.06 C18.68,20.45 18.05,20.45 17.66,20.06 C17.27,19.67 17.27,19.04 17.66,18.65 A8,8 0 1,0 6.34,18.65 C6.74,19.04 6.74,19.67 6.35,20.06 C5.96,20.45 5.32,20.45 4.93,20.06 Z"/></svg>
+                      <span class="mode-card-label">Bal</span>
+                    </button>
+                    <button class="mode-card active" data-mode="Performance" onclick="setPowerMode('Performance')">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.78,5.22 L14.9,12.22 A3,3 0 1,1 12.78,10.1 Z M4.93,20.06 A10,10 0 1,1 19.07,20.06 C18.68,20.45 18.05,20.45 17.66,20.06 C17.27,19.67 17.27,19.04 17.66,18.65 A8,8 0 1,0 6.34,18.65 C6.74,19.04 6.74,19.67 6.35,20.06 C5.96,20.45 5.32,20.45 4.93,20.06 Z"/></svg>
+                      <span class="mode-card-label">Perf</span>
+                    </button>
+                    <button class="mode-card" id="BtnPowerTurbo" data-mode="Turbo" data-binding="IsTurboSupported" onclick="setPowerMode('Turbo')">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.78,20.78 L12.78,15.9 A3,3 0 1,1 14.9,13.78 Z M4.93,20.06 A10,10 0 1,1 19.07,20.06 C18.68,20.45 18.05,20.45 17.66,20.06 C17.27,19.67 17.27,19.04 17.66,18.65 A8,8 0 1,0 6.34,18.65 C6.74,19.04 6.74,19.67 6.35,20.06 C5.96,20.45 5.32,20.45 4.93,20.06 Z"/></svg>
+                      <span class="mode-card-label">Turbo</span>
+                    </button>
+                  </div>
+                  <div class="gate-banner info hidden mt-8" id="turboUnsupportedHint">
+                    <span>ℹ</span>
+                    <span>Turbo hidden: AcerGamingFunction WMI did not report Turbo support on this model.</span>
+                  </div>
+                </div>
+                <div class="chamfer-sm mt-8">
+                  <div class="chamfer-sm-inner" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="stat-label">APP PROFILE RULE</span>
+                    <span class="mono" id="dashAppRuleStatus" data-binding="AppProfileActiveText" style="font-size:10px; color:var(--text-secondary);">No app rule active</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- FAN & THERMAL CONTROL DECK -->
+            <div class="chamfer-frame" id="FanSection" data-binding="ShowFansCard">
+              <div class="chamfer-inner">
+                <div class="hud-header">
+                  <span class="hud-kicker"><span class="slash">//</span> FAN &amp; THERMAL DECK</span>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:700; color:var(--text-secondary); cursor:pointer;"
+                           title="Raises the firmware's own fan speeds. Max already runs them flat out.">
+                      <span>COOLBOOST</span>
+                      <input type="checkbox" class="nitro-toggle" id="TogCoolBoost" data-handler="CoolBoost_Toggled" onchange="toggleCoolBoost(this.checked)"/>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="seg-tabs" data-command="SetFanCommand">
+                  <button class="seg-tab active" data-fan="Auto" onclick="setFanMode('Auto')">Auto</button>
+                  <button class="seg-tab" data-fan="Max" onclick="setFanMode('Max')">Max</button>
+                  <button class="seg-tab" data-fan="Medium" onclick="setFanMode('Medium')">Custom</button>
+                </div>
+
+                <div id="coolBoostGateHint" class="gate-banner hidden mt-8">
+                  <span>⚠</span>
+                  <span id="coolBoostGateText">CoolBoost is disabled in Max mode (fans already run flat out).</span>
+                </div>
+
+                <div id="CustomFanSection" data-binding="IsCustomFanEnabled / CustomFanOpacity" style="margin-top:9px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <button class="btn-tactical" id="btnOpenCurve" data-handler="OpenCurveEditor_Click" onclick="openCurveModal()">CURVE EDITOR</button>
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:var(--text-secondary); cursor:pointer;">
+                      <input type="checkbox" id="TogUnifiedFans" data-binding="IsUnifiedFans" checked onchange="setUnifiedFans(this.checked)">
+                      <span>UNIFIED</span>
+                    </label>
+                  </div>
+
+                  <div id="curveActiveHint" class="gate-banner info hidden" style="margin-bottom:6px;">
+                    <span>∿</span>
+                    <span>Curve Override active (<span class="mono" id="curveRampBadge">Balanced</span> ramp-down). Manual sliders locked.</span>
+                  </div>
+
+                  <div style="margin-bottom:6px;">
+                    <div class="stat-pair">
+                      <span class="stat-label">CPU FAN TARGET</span>
+                      <div style="display:flex; align-items:center; gap:3px;">
+                        <input type="number" min="1" max="100" value="55" class="nitro-num-input" id="CpuFanInput" data-binding="CpuFanSpeed" oninput="setFanSlider('cpu', this.value)"/>
+                        <span class="mono" style="font-size:10.5px; color:var(--accent-hover);">%</span>
+                      </div>
+                    </div>
+                    <input type="range" min="1" max="100" value="55" class="nitro-slider" id="CpuFanSlider" data-binding="CpuFanSpeed / IsManualSliderEnabled" oninput="setFanSlider('cpu', this.value)"/>
+                  </div>
+
+                  <div>
+                    <div class="stat-pair">
+                      <span class="stat-label">GPU FAN TARGET</span>
+                      <div style="display:flex; align-items:center; gap:3px;">
+                        <input type="number" min="1" max="100" value="55" class="nitro-num-input" id="GpuFanInput" data-binding="GpuFanSpeed" oninput="setFanSlider('gpu', this.value)"/>
+                        <span class="mono" style="font-size:10.5px; color:var(--accent-hover);">%</span>
+                      </div>
+                    </div>
+                    <input type="range" min="1" max="100" value="55" class="nitro-slider" id="GpuFanSlider" data-binding="GpuFanSpeed / IsManualSliderEnabled" oninput="setFanSlider('gpu', this.value)"/>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- DISPLAY & SOUND QUICK DECK -->
+            <div class="chamfer-frame" id="DisplaySoundCard">
+              <div class="chamfer-inner">
+                <div id="DisplaySection" data-binding="ShowDisplayCard">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> DISPLAY</span>
+                    <span class="mono" id="DisplayCurrentText" data-handler="DisplayCurrentText" style="font-size:10px; color:var(--text-secondary);">2560×1600 · 165 Hz</span>
+                  </div>
+                  <div class="ctrl-row" id="DisplaySelectRow">
+                    <span class="ctrl-title" style="font-size:11px;">Monitor</span>
+                    <select class="nitro-select" id="DisplaySelectBox" data-handler="DisplaySelect_Changed" onchange="updateDisplaySummary()">
+                      <option>Built-in Panel (eDP)</option>
+                      <option>External DP-1 (AOC 240Hz)</option>
+                    </select>
+                  </div>
+                  <div class="ctrl-row">
+                    <span class="ctrl-title" style="font-size:11px;">Refresh Rate</span>
+                    <select class="nitro-select" id="RefreshModeBox" data-handler="RefreshMode_Changed" onchange="updateDisplaySummary()">
+                      <option value="Auto">Auto (AC 165 / DC 60)</option>
+                      <option value="165" selected>165 Hz</option>
+                      <option value="60">60 Hz</option>
+                    </select>
+                  </div>
+                  <div class="ctrl-row" id="LcdOverdriveRow">
+                    <div>
+                      <div class="ctrl-title" style="font-size:11px;">LCD Overdrive</div>
+                      <div class="ctrl-desc" id="LcdOverdriveDesc">Reduces pixel response time</div>
+                    </div>
+                    <input type="checkbox" class="nitro-toggle" id="TogLcdOverdrive" data-handler="LcdOverdrive_Toggled" checked/>
+                  </div>
+                </div>
+
+                <div id="SoundSection" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border-subtle);">
+                  <div class="hud-header" style="margin-bottom:4px;">
+                    <span class="hud-kicker"><span class="slash">//</span> TRUEHARMONY AUDIO</span>
+                    <span class="mono" id="SoundCurrentText" data-handler="SoundCurrentText" style="font-size:10px; color:var(--text-secondary);">Game</span>
+                  </div>
+                  <div class="ctrl-row">
+                    <span class="ctrl-title" style="font-size:11px;">DTS APO4 Preset</span>
+                    <select class="nitro-select" id="SoundPresetBox" data-handler="SoundPreset_Changed" onchange="document.getElementById('SoundCurrentText').textContent=this.value">
+                      <option>Music</option>
+                      <option>Movies</option>
+                      <option selected>Game</option>
+                      <option>Voice</option>
+                      <option>Shooter</option>
+                    </select>
+                  </div>
+                  <div id="SoundOutputHint" style="font-size:9.5px; color:var(--text-muted); margin-top:3px;">
+                    Active endpoint: Realtek(R) Audio Speakers (DTS APO4 ready)
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             PAGE 2: 02 // SILICON (SiliconPage — GPU & CPU)
+             ================================================================== -->
+        <section class="page" id="SiliconPage">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:12px;">
+            <div class="seg-tabs" style="width:280px;">
+              <button class="seg-tab active" id="SiliconGpuTab" onclick="switchSiliconTab('gpu', this)">GPU // Discrete</button>
+              <button class="seg-tab" id="SiliconCpuTab" onclick="switchSiliconTab('cpu', this)">CPU // Processor</button>
+            </div>
+            <span class="mono" style="font-size:10px; color:var(--text-muted);" id="siliconScopeHint">NVML &amp; EC Tuning Scope</span>
+          </div>
+
+          <!-- SILICON SUB-TAB 1: GPU -->
+          <div id="SiliconGpuPanel" class="bento-2col">
+            <!-- LEFT COLUMN: DEEP TELEMETRY + POWER PLOT + MUX + VENDOR -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame" id="gpuDeepCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> <span id="GpuNameText" data-binding="GpuNameText">NVIDIA RTX 4060 Laptop</span></span>
+                    <div style="display:flex; gap:5px;">
+                      <span class="badge" id="GpuArchText" data-binding="GpuArchText">Ada Lovelace</span>
+                      <span class="badge optimal" id="GpuStateText" data-binding="GpuStateText">P0 · awake</span>
+                    </div>
+                  </div>
+
+                  <div id="gpuPageAwakeContent" data-binding="GpuAwake">
+                    <div class="bento-2col" style="margin-bottom:10px;">
+                      <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                        <div class="stat-label">CORE CLOCK</div>
+                        <div class="mono" id="GpuCoreClockText" data-binding="GpuCoreClockText" style="font-size:19px; font-weight:800; margin-top:2px;">1845 MHz</div>
+                      </div></div>
+                      <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                        <div class="stat-label">MEMORY CLOCK</div>
+                        <div class="mono" id="GpuMemClockText" data-binding="GpuMemClockText" style="font-size:19px; font-weight:800; margin-top:2px;">8000 MHz</div>
+                      </div></div>
+                    </div>
+
+                    <div class="hud-header" style="margin-bottom:6px;">
+                      <span class="stat-label">POWER DRAW</span>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <span class="mono" id="gpuPowerHoverReadout" style="font-size:11px; font-weight:800; color:var(--accent-hover);" data-binding="GpuPowerValueText / GpuPowerLimitText">
+                          <span id="GpuPowerValueText">45.2 W</span>
+                          <span id="GpuPowerLimitText" style="color:var(--text-muted); font-size:10px;">/ 115 W</span>
+                        </span>
+                        <div class="span-group" data-binding="GpuChartSpanMinutes">
+                          <button class="span-btn active" data-binding="GpuChartSpan2" onclick="setGpuSpan(2, this)">2m</button>
+                          <button class="span-btn" data-binding="GpuChartSpan5" onclick="setGpuSpan(5, this)">5m</button>
+                          <button class="span-btn" data-binding="GpuChartSpan15" onclick="setGpuSpan(15, this)">15m</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="chart-box">
+                      <svg class="chart-svg" id="GpuPowerPlot" viewBox="0 0 480 90" preserveAspectRatio="none" style="height:86px;"
+                           data-binding="GpuPowerLineGeometry / GpuPowerAreaGeometry / GpuPowerLimitY" data-handler="GpuPowerPlot_MouseMove">
+                        <line x1="0" y1="18" x2="480" y2="18" stroke="var(--text-dim)" stroke-width="1" stroke-dasharray="4 4" id="gpuPowerLimitLine"/>
+                        <path id="gpuPowerArea" fill="rgba(230,0,18,0.14)" stroke="none"/>
+                        <path id="gpuPowerLine" fill="none" stroke="var(--accent-hover)" stroke-width="2"/>
+                        <line id="gpuPowerHoverLine" x1="0" y1="0" x2="0" y2="90" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+                        <circle id="gpuPowerHoverDot" r="4" fill="var(--accent-hover)" stroke="#fff" stroke-width="1" visibility="hidden"/>
+                      </svg>
+                      <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim); margin-top:2px;">
+                        <span id="GpuChartTimeLeft" data-binding="GpuChartTimeLeft">-2m</span>
+                        <span id="GpuChartTimeMid" data-binding="GpuChartTimeMid">-1m</span>
+                        <span>now</span>
+                      </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px;">
+                      <div>
+                        <div class="stat-pair"><span class="stat-label">LOAD</span><span class="stat-val" id="GpuLoadText" data-binding="GpuLoadText">42%</span></div>
+                        <div class="seg-bar" id="gpuPageLoadBar"></div>
+                      </div>
+                      <div>
+                        <div class="stat-pair"><span class="stat-label">VRAM</span><span class="stat-val" id="GpuVramShortText" data-binding="GpuVramShortText">2.4 / 8.0 GB</span></div>
+                        <div class="seg-bar" id="gpuPageVramBar"></div>
+                      </div>
+                      <div>
+                        <div class="stat-pair"><span class="stat-label">TEMP</span><span class="stat-val" id="GpuTempMeterText" data-binding="GpuTempMeterText">58 / 87 °C</span></div>
+                        <div class="seg-bar" id="gpuPageTempBar"></div>
+                      </div>
+                    </div>
+
+                    <div class="mono" style="font-size:10px; color:var(--text-muted); margin-top:9px; display:flex; flex-direction:column; gap:2px;">
+                      <span id="GpuPowerFooterText" data-binding="GpuPowerFooterText">115 W enforced · 140 W max</span>
+                      <span id="GpuLimitSummaryText" data-binding="GpuLimitSummaryText">Thermal target 87°C · No clock cap</span>
+                    </div>
+                  </div>
+
+                  <div class="hidden" id="gpuPageSleepContent" data-binding="GpuAsleep">
+                    <div class="d3-shield">
+                      <div class="d3-icon">D3</div>
+                      <div>
+                        <div style="font-weight:800; font-size:12px; color:var(--thermal-cool);">THE GPU IS ASLEEP IN D3</div>
+                        <div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px;">
+                          Telemetry resumes when it wakes; Nitrous will not wake it. Clocks, power plot, thermal limits and clock caps are paused until active.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- BIOS GPU MUX SWITCH -->
+              <div class="chamfer-frame" id="GpuMuxCard" data-binding="GpuMuxAvailable">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> GPU MODE (BIOS MUX)</span>
+                    <span class="mono" id="GpuMuxCurrentText" data-binding="GpuMuxCurrentText" style="font-size:10px; color:var(--text-secondary);">Stored: Hybrid</span>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:9px;">
+                    Changes which GPU drives the built-in display. Takes effect after a restart.
+                  </div>
+                  <div class="seg-tabs">
+                    <button class="seg-tab active" data-mux="Hybrid" data-binding="GpuMuxHybrid" onclick="selectMux('Hybrid')">Hybrid</button>
+                    <button class="seg-tab" data-mux="Discrete" data-binding="GpuMuxDiscrete" onclick="selectMux('Discrete')">Discrete</button>
+                    <button class="seg-tab" data-mux="Automatic" data-binding="GpuMuxAutomatic / GpuMuxAutomaticAvailable" onclick="selectMux('Automatic')">Automatic</button>
+                  </div>
+                  <div id="GpuMuxHintText" data-binding="GpuMuxHintText" style="font-size:10px; color:var(--text-secondary); margin-top:8px;">
+                    iGPU drives the built-in display on desktop; dGPU renders heavy 3D workloads.
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px;">
+                    <span class="mono" id="GpuMuxStatusText" data-binding="GpuMuxStatusText" style="font-size:10px; color:var(--thermal-optimal);"></span>
+                    <div style="display:flex; gap:6px;">
+                      <button class="btn-tactical" data-handler="GpuMuxApply_Click" data-binding="GpuMuxCanApply" onclick="applyMux()">APPLY</button>
+                      <button class="btn-tactical primary hidden" id="btnMuxRestart" data-handler="GpuMuxRestart_Click" data-binding="GpuMuxRestartPending" onclick="showToast('Windows restart triggered (/r /t 5)')">RESTART NOW</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ADVANCED OPTIMUS (DDS) NOTICE -->
+              <div class="chamfer-frame hidden" id="GpuDdsCard" data-binding="GpuDdsNoticeVisible">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> ADVANCED OPTIMUS (DDS)</span></div>
+                  <div class="gate-banner info">
+                    <span>ℹ</span>
+                    <span>This model switches the display live through NVIDIA Advanced Optimus. Change the display mode in the NVIDIA App; Nitrous does not write the BIOS MUX here.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- VENDOR GPU TOOL -->
+              <div class="chamfer-frame" id="vendorToolCard" data-binding="IsNvidiaToolAvailable">
+                <div class="chamfer-inner" style="display:flex; justify-content:space-between; align-items:center;">
+                  <div>
+                    <div class="ctrl-title" id="NvidiaToolLabel" data-binding="NvidiaToolLabel">NVIDIA App</div>
+                    <div class="ctrl-desc">Driver settings, DLSS overrides and per-app profiles.</div>
+                    <div class="mono" id="NvidiaHotkeyText" data-binding="NvidiaHotkeyText" style="font-size:9.5px; color:var(--accent-hover); margin-top:2px;">Hotkey: Ctrl + Alt + N</div>
+                  </div>
+                  <button class="btn-tactical" data-command="OpenNvidiaToolCommand" onclick="showToast('Launching NVIDIA App...')">OPEN</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: GPU TUNING & LIMITS -->
+            <div class="chamfer-frame">
+              <div class="chamfer-inner">
+                <div class="hud-header">
+                  <span class="hud-kicker"><span class="slash">//</span> GPU TUNING &amp; LIMITS</span>
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-size:10.5px; font-weight:700; cursor:pointer;"
+                         title="When off, Nitrous never writes GPU offsets, the temperature limit or the clock cap.">
+                    <span>MANAGE GPU TUNING</span>
+                    <input type="checkbox" class="nitro-toggle" id="TogManageGpuClocks" data-binding="ManageGpuClocks" checked onchange="toggleManageGpuClocks(this.checked)"/>
+                  </label>
+                </div>
+
+                <div class="chamfer-sm mb-8">
+                  <div class="chamfer-sm-inner" id="GpuClockStatusText" data-binding="GpuClockStatusText" style="font-size:10.5px; color:var(--text-secondary); line-height:1.38;">
+                    Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog.
+                  </div>
+                </div>
+
+                <div id="gpuTuningSliders">
+                  <!-- Core Offset -->
+                  <div style="margin-bottom:12px;">
+                    <div class="stat-pair">
+                      <span class="ctrl-title">Core Clock Offset <span style="color:var(--text-muted); font-size:10px;">(Positive-only)</span></span>
+                      <div style="display:flex; align-items:center; gap:4px;">
+                        <input type="text" class="nitro-num-input" id="GpuCoreInput" data-binding="GpuCoreOffsetText" value="+120" onchange="setGpuOffset('core', this.value)"/>
+                        <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">MHz</span>
+                      </div>
+                    </div>
+                    <input type="range" min="0" max="300" step="5" value="120" class="nitro-slider" id="GpuCoreSlider" data-binding="GpuCoreOffset" oninput="setGpuOffset('core', this.value)"/>
+                    <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                      <span>0 MHz</span><span>+300 MHz</span>
+                    </div>
+                  </div>
+
+                  <!-- Memory Offset -->
+                  <div style="margin-bottom:12px;">
+                    <div class="stat-pair">
+                      <span class="ctrl-title">Memory Clock Offset <span style="color:var(--text-muted); font-size:10px;">(Positive-only)</span></span>
+                      <div style="display:flex; align-items:center; gap:4px;">
+                        <input type="text" class="nitro-num-input" id="GpuMemoryInput" data-binding="GpuMemoryOffsetText" value="+250" onchange="setGpuOffset('mem', this.value)"/>
+                        <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">MHz</span>
+                      </div>
+                    </div>
+                    <input type="range" min="0" max="1000" step="10" value="250" class="nitro-slider" id="GpuMemorySlider" data-binding="GpuMemoryOffset" oninput="setGpuOffset('mem', this.value)"/>
+                    <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                      <span>0 MHz</span><span>+1000 MHz</span>
+                    </div>
+                  </div>
+
+                  <div style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-bottom:12px;">
+                    <div class="stat-pair">
+                      <span class="ctrl-title">Temperature Limit</span>
+                      <span class="mono" id="GpuThermalLimitText" data-binding="GpuThermalLimitText" style="color:var(--accent-hover); font-weight:700;">87°C (default)</span>
+                    </div>
+                    <input type="range" min="75" max="87" step="1" value="87" class="nitro-slider" id="GpuThermalSlider" data-binding="GpuThermalLimit / GpuThermalEditable" oninput="setGpuThermalLimit(this.value)"/>
+                    <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                      <span id="GpuThermalMinLabel" data-binding="GpuThermalMinimumText">75°C</span>
+                      <span id="GpuThermalMaxLabel" data-binding="GpuThermalMaximumText">87°C default</span>
+                    </div>
+                    <div id="GpuThermalHint" data-handler="GpuThermalHint" style="font-size:10px; color:var(--text-muted); margin-top:4px;">
+                      Allowed 75°C–87°C; 87°C is the driver default. Lower runs cooler and quieter at the cost of boost.
+                    </div>
+                  </div>
+
+                  <div style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-bottom:14px;">
+                    <div class="stat-pair">
+                      <span class="ctrl-title">Core Clock Limit</span>
+                      <span class="mono" id="GpuClockLimitText" data-binding="GpuClockLimitText" style="color:var(--accent-hover); font-weight:700;">No cap</span>
+                    </div>
+                    <input type="range" min="210" max="2700" step="100" value="2700" class="nitro-slider" id="GpuClockLimitSlider" data-binding="GpuClockCap / GpuClockEditable" oninput="setGpuClockCap(this.value)"/>
+                    <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                      <span>210 MHz</span><span>no cap</span>
+                    </div>
+                    <div id="GpuClockLimitHint" data-handler="GpuClockLimitHint" style="font-size:10px; color:var(--text-muted); margin-top:4px;">
+                      Up to 2700 MHz. The far right is no cap; drag it left to cap the boost.
+                    </div>
+                  </div>
+                </div>
+
+                <div style="border-top:1px solid var(--border-subtle); padding-top:12px; display:flex; justify-content:space-between; align-items:center;">
+                  <span class="mono" id="gpuProfileTag" data-binding="ActivePowerProfile" style="font-size:10.5px; color:var(--text-secondary);">Profile: Performance</span>
+                  <div style="display:flex; gap:8px;">
+                    <button class="btn-tactical" id="btnGpuReset" data-command="ResetGpuClocksCommand" onclick="applyGpuTuning('reset')">RESET</button>
+                    <button class="btn-tactical primary" id="btnGpuApply" data-command="ApplyGpuClocksCommand" data-binding="ApplyBtnText / ApplyBtnColor" onclick="applyGpuTuning('apply')">APPLY</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SILICON SUB-TAB 2: CPU -->
+          <div id="SiliconCpuPanel" class="bento-2col hidden">
+            <!-- LEFT COLUMN: CPU TELEMETRY SUMMARY + WINDOWS CPU POWER & BOOST -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame" id="siliconCpuTelemetryCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> PROCESSOR TELEMETRY</span>
+                    <span class="badge optimal" id="siliconCpuBadge" data-binding="CpuTempColor">OPTIMAL</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:10px;">
+                    <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                      <div class="stat-label">PACKAGE TEMP</div>
+                      <div class="mono" id="siliconCpuTemp" data-binding="CpuTempText" style="font-size:18px; font-weight:800; margin-top:2px;">64°C</div>
+                    </div></div>
+                    <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                      <div class="stat-label">UTILIZATION</div>
+                      <div class="mono" id="siliconCpuLoad" data-binding="CpuUsageText" style="font-size:18px; font-weight:800; margin-top:2px;">28%</div>
+                    </div></div>
+                    <div class="chamfer-sm"><div class="chamfer-sm-inner">
+                      <div class="stat-label">CPU FAN</div>
+                      <div class="mono" id="siliconCpuRpm" data-binding="CpuRpmText" style="font-size:16px; font-weight:800; margin-top:4px;">2,450 RPM</div>
+                    </div></div>
+                  </div>
+                  <div class="stat-pair"><span class="stat-label">CORE LOAD</span><span class="stat-val" id="siliconCpuLoadBarText">28%</span></div>
+                  <div class="seg-bar" id="siliconCpuLoadBar"></div>
+                </div>
+              </div>
+
+              <!-- CPU Power & Processor Boost (moved from SETUP -> Power) -->
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER &amp; PROCESSOR BOOST</span>
+                    <input type="checkbox" class="nitro-toggle" id="TogManageCpu" data-binding="ManageCpuPower" checked onchange="toggleManageCpuPower(this.checked)"/>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:8px;">
+                    Adjust Windows CPU power limits and processor boost for the active profile.
+                  </div>
+                  <div id="cpuBoostControls">
+                    <div class="ctrl-row">
+                      <span class="ctrl-title">Plugged in (AC)</span>
+                      <select class="nitro-select" id="BoostAcBox" data-binding="BoostAcMode / BoostModes"><option>Aggressive</option><option>Efficient Aggressive</option><option>Enabled</option><option>Disabled</option></select>
+                    </div>
+                    <div class="ctrl-row">
+                      <span class="ctrl-title">On battery (DC)</span>
+                      <select class="nitro-select" id="BoostDcBox" data-binding="BoostDcMode / BoostModes"><option>Disabled</option><option selected>Efficient Enabled</option><option>Aggressive</option></select>
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px;">
+                    <span class="mono" id="BoostStatusText" data-binding="BoostStatusText" style="font-size:10px; color:var(--text-muted);">Applies to the active Windows power plan.</span>
+                    <button class="btn-tactical" id="btnRestoreBoost" data-command="RestoreBoostCommand" data-binding="IsBoostSupported" onclick="showToast('Original Windows CPU boost values restored.')">RESTORE</button>
+                  </div>
+                </div>
+              </div>
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> PROCESSOR NOTES</span>
+                    <span class="badge">MCHBAR + MSR</span>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--text-muted); line-height:1.7;">
+                    <div><span style="color:var(--accent-hover)">//</span> The mode's request is the ceiling; a saved cap only lowers the register.</div>
+                    <div><span style="color:var(--accent-hover)">//</span> PL2 is interlocked to PL1 &mdash; raising PL1 pushes PL2 with it.</div>
+                    <div><span style="color:var(--accent-hover)">//</span> APPLY writes both; RESET returns to this mode's request.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: INTEL PAWNIO CPU POWER LIMITS (moved from SETUP -> Power) -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame" id="CpuPowerLimitsCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER LIMITS (PAWNIO)</span>
+                    <span class="badge" id="pawnIoBadge">MCHBAR 0x59A0 · MSR 0x610</span>
+                  </div>
+                  <div id="pawnIoMissingGate" class="gate-banner hidden mb-8">
+                    <span>⚠</span>
+                    <span>PawnIO is not installed, so these limits cannot be read. Install PawnIO to unlock PL1/PL2 tuning on Intel systems.</span>
+                  </div>
+                  <div id="pawnIoControls">
+                    <div class="mono" id="CpuPowerLimitsText" data-handler="CpuPowerLimitsText" style="font-size:10.5px; color:var(--text-secondary); margin-bottom:4px;">Performance mode · asks 55 W / 115 W · register 45 W / 115 W</div>
+                    <div id="CpuPowerLimitsCaption" style="font-size:9.5px; color:var(--text-dim); margin-bottom:10px;">
+                      The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). The cap below only lowers the register, never above what this mode asks for; APPLY writes both.
+                    </div>
+                    <div style="border-top:1px solid var(--border-subtle); padding-top:10px; margin-bottom:10px;">
+                      <div class="stat-pair">
+                        <span class="ctrl-title">Sustained Limit (PL1)</span>
+                        <span class="mono" id="CpuPl1Val" data-handler="CpuPowerCapValueText" style="color:var(--accent-hover); font-weight:700;">45 W</span>
+                      </div>
+                      <input type="range" min="10" max="55" value="45" class="nitro-slider" id="CpuPowerCapSlider" data-handler="CpuPowerCapSlider_Changed" oninput="document.getElementById('CpuPl1Val').textContent=this.value+' W'; updateSliderTrack(this)"/>
+                      <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                        <span id="CpuPowerCapFloorText" data-handler="CpuPowerCapFloorText">10 W</span><span id="CpuPowerCapCeilingText" data-handler="CpuPowerCapCeilingText">55 W ceiling</span>
+                      </div>
+                      <div style="font-size:10px; color:var(--text-muted); margin-top:3px;" data-handler="CpuPowerCapHint">Held across mode changes.</div>
+                    </div>
+
+                    <div style="border-top:1px solid var(--border-subtle); padding-top:10px; margin-bottom:12px;">
+                      <div class="stat-pair">
+                        <span class="ctrl-title">Burst Limit (PL2)</span>
+                        <span class="mono" id="CpuPl2Val" data-handler="CpuPowerCapBurstValueText" style="color:var(--accent-hover); font-weight:700;">115 W</span>
+                      </div>
+                      <input type="range" min="10" max="115" value="115" class="nitro-slider" id="CpuPowerCapBurstSlider" data-handler="CpuPowerCapBurstSlider_Changed" oninput="document.getElementById('CpuPl2Val').textContent=this.value+' W'; updateSliderTrack(this)"/>
+                      <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:9px; color:var(--text-dim);">
+                        <span id="CpuPowerCapBurstFloorText" data-handler="CpuPowerCapBurstFloorText">10 W</span><span id="CpuPowerCapBurstCeilingText" data-handler="CpuPowerCapBurstCeilingText">115 W ceiling</span>
+                      </div>
+                      <div style="font-size:10px; color:var(--text-muted); margin-top:3px;" data-handler="CpuPowerCapBurstHint">Short bursts of extra power.</div>
+                    </div>
+
+                    <div style="border-top:1px solid var(--border-subtle); padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
+                      <span class="mono" id="CpuPowerCapStatus" data-handler="CpuPowerCapStatus" style="font-size:10px; color:var(--text-muted);">Holding 45 W sustained / 115 W burst.</span>
+                      <div style="display:flex; gap:8px;">
+                        <button class="btn-tactical" id="CpuPowerCapResetButton" data-handler="CpuPowerCapReset_Click" onclick="resetCpuPowerCaps()">RESET</button>
+                        <button class="btn-tactical primary" id="CpuPowerCapApplyButton" data-handler="CpuPowerCapApply_Click" onclick="applyCpuPowerCaps()">APPLY</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- AMD Platform Notice (shown only when AMD Nitro is simulated) -->
+              <div class="chamfer-frame hidden" id="CpuAmdLimitsNotice">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> CPU POWER LIMITS</span>
+                    <span class="badge">AMD PLATFORM</span>
+                  </div>
+                  <div class="gate-banner info">
+                    <span>ℹ</span>
+                    <span>Intel MCHBAR 0x59A0 / MSR 0x610 power limits are hidden on AMD Nitro laptops (`PawnIo.HasIntelCpu == false`).</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             PAGE 3: 03 // RGB & SYNC (KeyboardPage)
+             ================================================================== -->
+        <section class="page" id="KeyboardPage">
+          <div class="bento-2col">
+            <!-- LEFT: GLOBAL vs AREA LIGHTING -->
+            <div class="chamfer-frame">
+              <div class="chamfer-inner">
+                <div class="hud-header">
+                  <span class="hud-kicker"><span class="slash">//</span> LIGHTING CONTROLLER</span>
+                  <span class="mono" id="KeyboardLightingStatus" style="font-size:10px; color:var(--text-muted);">HID 0x83 · Ready</span>
+                </div>
+
+                <div class="seg-tabs mb-8">
+                  <button class="seg-tab active" id="LightingGlobalTab" data-handler="LightingTab_Checked" onclick="switchLightingTab('global')">Global</button>
+                  <button class="seg-tab" id="LightingAreaTab" data-handler="LightingTab_Checked" onclick="switchLightingTab('area')">Area</button>
+                </div>
+
+                <!-- GLOBAL PANEL -->
+                <div id="GlobalPanel">
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:8px;">One effect for the keyboard and the cover logo.</div>
+                  <div class="ctrl-row">
+                    <span class="ctrl-title">Effect</span>
+                    <select class="nitro-select" id="GlobalEffectBox" data-handler="GlobalEffect_Changed">
+                      <option selected>Static</option><option>Breathing</option><option>Neon</option><option>Wave</option><option>Shifting</option><option>Zoom</option>
+                    </select>
+                  </div>
+                  <div class="ctrl-row">
+                    <span class="ctrl-title">Colour</span>
+                    <input type="color" id="GlobalColorBtn" value="#E60012" data-handler="GlobalColor_Click" style="width:86px; height:26px; background:none; border:1px solid var(--border-strong); cursor:pointer;"/>
+                  </div>
+                  <div style="margin-top:8px;">
+                    <div class="stat-pair"><span class="ctrl-title">Brightness</span><span class="mono" id="GlobalBrightnessText" style="color:var(--accent-hover);">100%</span></div>
+                    <input type="range" min="0" max="100" step="5" value="100" class="nitro-slider" id="GlobalBrightness" oninput="document.getElementById('GlobalBrightnessText').textContent=this.value+'%'; updateSliderTrack(this)"/>
+                  </div>
+                  <div style="margin-top:8px;">
+                    <div class="stat-pair"><span class="ctrl-title">Speed</span><span class="mono" id="GlobalSpeedText" style="color:var(--accent-hover);">3</span></div>
+                    <input type="range" min="1" max="5" step="1" value="3" class="nitro-slider" id="GlobalSpeed" oninput="document.getElementById('GlobalSpeedText').textContent=this.value; updateSliderTrack(this)"/>
+                  </div>
+                </div>
+
+                <!-- AREA PANEL -->
+                <div id="AreaPanel" class="hidden">
+                  <div class="seg-tabs mb-8">
+                    <button class="seg-tab active" id="AreaKeyboardTab" data-handler="AreaTab_Checked" onclick="switchAreaDevice('keyboard')">Keyboard</button>
+                    <button class="seg-tab" id="AreaLogoTab" data-handler="AreaTab_Checked" onclick="switchAreaDevice('logo')">Cover logo</button>
+                  </div>
+
+                  <!-- Keyboard Device -->
+                  <div id="AreaKeyboardPanel">
+                    <div class="seg-tabs mb-8">
+                      <button class="seg-tab active" id="KbStaticTab" data-handler="KbMode_Checked" onclick="switchKbStyle('static')">Static</button>
+                      <button class="seg-tab" id="KbDynamicTab" data-handler="KbMode_Checked" onclick="switchKbStyle('dynamic')">Dynamic</button>
+                    </div>
+
+                    <div id="KbStaticPanel">
+                      <!-- 4-Zone Visual Bar -->
+                      <div id="ZoneRow">
+                        <div class="kb-zones-visual">
+                          <button class="zone-tile" id="Zone1Btn" style="background:#E60012;" onclick="pickZoneColor(1)"><span class="zone-label">Z1</span></button>
+                          <button class="zone-tile" id="Zone2Btn" style="background:#FF1E32;" onclick="pickZoneColor(2)"><span class="zone-label">Z2</span></button>
+                          <button class="zone-tile" id="Zone3Btn" style="background:#B8000E;" onclick="pickZoneColor(3)"><span class="zone-label">Z3</span></button>
+                          <button class="zone-tile" id="Zone4Btn" style="background:#E60012;" onclick="pickZoneColor(4)"><span class="zone-label">Z4</span></button>
+                          <button class="zone-tile" id="ZoneAllBtn" style="background:linear-gradient(135deg,#E60012,#181B24);" onclick="pickZoneColor(0)"><span class="zone-label">ALL</span></button>
+                        </div>
+                        <div style="font-size:10px; color:var(--text-muted);">Click any zone tile to cycle or pick its RGB colour.</div>
+                      </div>
+
+                      <!-- Single-Colour Fallback -->
+                      <div id="SingleColourRow" class="hidden">
+                        <div class="ctrl-row">
+                          <span class="ctrl-title">Keyboard Colour</span>
+                          <input type="color" id="KbSingleColorBtn" value="#E60012" style="width:96px; height:26px; background:none; border:1px solid var(--border-strong); cursor:pointer;"/>
+                        </div>
+                        <div class="gate-banner info mt-8">
+                          <span>ℹ</span>
+                          <span>SMBIOS reports single-zone lighting (`KeyboardColor == 1`), so one colour applies to the whole keyboard.</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div id="KbDynamicPanel" class="hidden">
+                      <div class="ctrl-row">
+                        <span class="ctrl-title">Dynamic Effect</span>
+                        <select class="nitro-select" id="KeyboardEffectBox">
+                          <option>Breathing</option><option>Neon</option><option selected>Wave</option><option>Shifting</option><option>Zoom</option><option>Meteor</option><option>Twinkling</option>
+                        </select>
+                      </div>
+                      <div style="margin-top:8px;">
+                        <div class="stat-pair"><span class="ctrl-title">Animation Speed</span><span class="mono" id="KbSpeedText" style="color:var(--accent-hover);">4</span></div>
+                        <input type="range" min="1" max="9" step="1" value="4" class="nitro-slider" id="KbSpeed" oninput="document.getElementById('KbSpeedText').textContent=this.value; updateSliderTrack(this)"/>
+                      </div>
+                    </div>
+
+                    <div style="margin-top:10px;">
+                      <div class="stat-pair"><span class="ctrl-title">Keyboard Brightness</span><span class="mono" id="KeyboardBrightnessText" style="color:var(--accent-hover);">100%</span></div>
+                      <input type="range" min="0" max="100" step="5" value="100" class="nitro-slider" id="KeyboardBrightness" oninput="document.getElementById('KeyboardBrightnessText').textContent=this.value+'%'; updateSliderTrack(this)"/>
+                    </div>
+                  </div>
+
+                  <!-- Cover Logo Device -->
+                  <div id="AreaLogoPanel" class="hidden">
+                    <div id="LogoControlsPanel">
+                      <div class="ctrl-row"><span class="ctrl-title">Lid Logo Effect</span><select class="nitro-select" id="LogoEffectBox"><option selected>Static</option><option>Breathing</option><option>Neon</option></select></div>
+                      <div class="ctrl-row"><span class="ctrl-title">Lid Logo Colour</span><input type="color" id="LogoColorBtn" value="#E60012" style="width:86px; height:26px; background:none; border:1px solid var(--border-strong);"/></div>
+                      <div style="margin-top:8px;"><div class="stat-pair"><span class="ctrl-title">Brightness</span><span class="mono" id="LogoBrightnessText">100%</span></div><input type="range" min="0" max="100" value="100" class="nitro-slider" oninput="document.getElementById('LogoBrightnessText').textContent=this.value+'%'; updateSliderTrack(this)"/></div>
+                      <div style="margin-top:8px;"><div class="stat-pair"><span class="ctrl-title">Speed</span><span class="mono" id="LogoSpeedText">3</span></div><input type="range" min="1" max="5" value="3" class="nitro-slider" oninput="document.getElementById('LogoSpeedText').textContent=this.value; updateSliderTrack(this)"/></div>
+                      <button class="btn-tactical mt-8" data-handler="LogoCheck_Click" onclick="showToast('Testing lid cover logo LED on device 0x83...')">TEST LID LOGO</button>
+                    </div>
+                    <div id="LogoUnavailablePanel" class="hidden">
+                      <div class="gate-banner">
+                        <span>⚠</span>
+                        <span>No separate lid logo was detected on this model. On some models the 'N' only follows the power mode colour.</span>
+                      </div>
+                      <button class="btn-tactical mt-8" onclick="showToast('Re-probing cover logo...')">CHECK AGAIN</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: LIGHTING SYNC ENGINE + MODE FLASH -->
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame" id="syncEngineCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header">
+                    <span class="hud-kicker"><span class="slash">//</span> SYNC ENGINE</span>
+                    <span class="badge">SOFTWARE EFFECT</span>
+                  </div>
+                  <div id="syncCapabilityGate" class="gate-banner hidden mb-8">
+                    <span>⚠</span>
+                    <span>Screen/Sound Sync requires a 4-zone HID keyboard controller. Unavailable on single-zone SMBIOS models.</span>
+                  </div>
+
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Screen Sync</div><div class="ctrl-desc">Follows live screen edge colours</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogScreenSync" data-handler="ScreenSync_Toggled" onchange="toggleSyncOption('screen', this.checked)"/>
+                  </div>
+                  <div id="screenSyncDetails" class="hidden" style="padding:6px 0 8px 10px; border-left:2px solid var(--accent);">
+                    <div class="stat-pair"><span class="ctrl-desc">Screen Saturation</span><span class="mono" id="ScreenSaturationText">100%</span></div>
+                    <input type="range" min="0" max="200" step="5" value="100" class="nitro-slider" oninput="document.getElementById('ScreenSaturationText').textContent=this.value+'%'; updateSliderTrack(this)"/>
+                    <div class="ctrl-row"><span class="ctrl-desc">Pulse with sound</span><input type="checkbox" class="nitro-toggle" id="TogScreenPulse"/></div>
+                    <div class="stat-pair"><span class="ctrl-desc">Silence floor</span><span class="mono" id="ScreenFloorText">0%</span></div>
+                    <input type="range" min="0" max="10" value="0" class="nitro-slider" oninput="document.getElementById('ScreenFloorText').textContent=this.value+'%'; updateSliderTrack(this)"/>
+                  </div>
+
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Sound Sync</div><div class="ctrl-desc">Pulses active preset with system audio</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogSoundSync" data-handler="SoundSync_Toggled" onchange="toggleSyncOption('sound', this.checked)"/>
+                  </div>
+                  <div id="soundSyncDetails" class="hidden" style="padding:6px 0 8px 10px; border-left:2px solid var(--accent);">
+                    <div class="ctrl-row"><span class="ctrl-desc">Sound mode</span><select class="nitro-select"><option>Vibe</option><option>Beat</option><option>Peak</option></select></div>
+                    <div class="stat-pair"><span class="ctrl-desc">Sensitivity</span><span class="mono" id="SoundSensitivityText">4</span></div>
+                    <input type="range" min="1" max="10" value="4" class="nitro-slider" oninput="document.getElementById('SoundSensitivityText').textContent=this.value; updateSliderTrack(this)"/>
+                  </div>
+
+                  <div class="ctrl-row" id="SyncTargetRow">
+                    <span class="ctrl-title">Follow Target</span>
+                    <select class="nitro-select" id="SyncTargetBox"><option>Keyboard &amp; Cover Logo</option><option>Keyboard Only</option></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="ctrl-row">
+                    <div>
+                      <div class="ctrl-title">Power Mode Change Flash</div>
+                      <div class="ctrl-desc">Flashes the keyboard in the power mode's colour when the power profile changes.</div>
+                    </div>
+                    <input type="checkbox" class="nitro-toggle" id="TogBlinkOnMode" data-handler="BlinkOnMode_Toggled" checked/>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             PAGE 4: 04 // SYSTEM & CONFIG (SettingsPage — 4 Sub-Tabs)
+             ================================================================== -->
+        <section class="page" id="SettingsPage">
+          <div class="seg-tabs mb-8" style="max-width:520px;">
+            <button class="seg-tab active" data-sub="power" onclick="switchSetupTab('power', this)">Power</button>
+            <button class="seg-tab" data-sub="system" onclick="switchSetupTab('system', this)">System</button>
+            <button class="seg-tab" data-sub="keys" onclick="switchSetupTab('keys', this)">Keys</button>
+            <button class="seg-tab" data-sub="theme" onclick="switchSetupTab('theme', this)">Theme</button>
+          </div>
+
+          <!-- SETUP TAB 1: POWER -->
+          <div id="SetupPowerPanel" class="bento-2col">
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <!-- Battery & USB -->
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> BATTERY &amp; CHARGING</span></div>
+                  <div class="chamfer-sm mb-8" data-binding="BatteryHealthAvailable / BatteryHealthDetail">
+                    <div class="chamfer-sm-inner">
+                      <div class="stat-label">BATTERY HEALTH</div>
+                      <div class="mono" style="font-size:11px; margin-top:2px;">94% · 53.6 Wh of 57.0 Wh when new · 42 cycles</div>
+                    </div>
+                  </div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">80% Battery Limit</div><div class="ctrl-desc">Extends lifespan by capping max charge</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogCharge" data-binding="ChargeLimit"/>
+                  </div>
+                  <div class="ctrl-row" id="usbChargingRow">
+                    <div>
+                      <div class="ctrl-title">USB Charging While Off</div>
+                      <div class="ctrl-desc" id="usbChargingDesc">Stop charging below battery floor</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <select class="nitro-select" id="UsbChargingFloorBox"><option>10%</option><option>20%</option><option selected>30%</option></select>
+                      <input type="checkbox" class="nitro-toggle" id="TogUsbCharging" checked/>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Power Automation -->
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> POWER AUTOMATION</span></div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Auto-Switch Power</div><div class="ctrl-desc">Adapts profile &amp; fans on AC/DC change</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogAutoSwitch" data-binding="AutoSwitch" checked/>
+                  </div>
+                  <div class="gate-banner info mt-8" style="align-items:center; justify-content:space-between;">
+                    <span>CPU Boost &amp; PL1/PL2 tuning live under <b>02 // SILICON → CPU</b>.</span>
+                    <button class="btn-tactical" style="padding:3px 8px; flex-shrink:0;" onclick="switchNav(1); switchSiliconTab('cpu', document.getElementById('SiliconCpuTab'));">OPEN CPU</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- APP PROFILES -->
+            <div class="chamfer-frame">
+              <div class="chamfer-inner">
+                <div class="hud-header">
+                  <span class="hud-kicker"><span class="slash">//</span> APP PROFILES</span>
+                  <input type="checkbox" class="nitro-toggle" id="TogAppProfiles" data-handler="AppProfiles_Toggled" checked/>
+                </div>
+                <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:10px;">
+                  Automatically switches power mode and fan target while a chosen executable is running; restores previous state on exit.
+                </div>
+                <div class="bento-2col mb-8">
+                  <select class="nitro-select" id="NewAppProfileBox"><option>Quiet</option><option>Balanced</option><option>Performance</option><option selected>Turbo</option></select>
+                  <select class="nitro-select" id="NewAppFanBox"><option>Leave</option><option>Auto</option><option selected>Max</option><option>Custom</option></select>
+                </div>
+                <div style="display:flex; gap:6px; margin-bottom:10px;">
+                  <select class="nitro-select" id="AppRunningBox" style="flex:1;"><option>blender.exe — Blender 4.2</option><option>hl2.exe — Half-Life</option></select>
+                  <button class="btn-tactical" onclick="addAppRule()">ADD</button>
+                  <button class="btn-tactical" onclick="showToast('File dialog: select .exe')">BROWSE</button>
+                </div>
+                <div id="AppProfileList" style="display:flex; flex-direction:column; gap:6px;">
+                  <div class="chamfer-sm"><div class="chamfer-sm-inner" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div><div class="mono" style="font-weight:700; font-size:11px;">cyberpunk2077.exe</div><div class="ctrl-desc">Turbo · Max Fans</div></div>
+                    <div style="display:flex; gap:6px; align-items:center;"><input type="checkbox" class="nitro-toggle" checked/><button class="btn-tactical" style="padding:3px 7px;" onclick="this.closest('.chamfer-sm').remove()">✕</button></div>
+                  </div></div>
+                  <div class="chamfer-sm"><div class="chamfer-sm-inner" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div><div class="mono" style="font-weight:700; font-size:11px;">resolve.exe</div><div class="ctrl-desc">Performance · Custom Fans</div></div>
+                    <div style="display:flex; gap:6px; align-items:center;"><input type="checkbox" class="nitro-toggle" checked/><button class="btn-tactical" style="padding:3px 7px;" onclick="this.closest('.chamfer-sm').remove()">✕</button></div>
+                  </div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SETUP TAB 2: SYSTEM -->
+          <div id="SetupSystemPanel" class="bento-2col hidden">
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> SYSTEM &amp; TELEMETRY</span></div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Deep GPU Telemetry</div><div class="ctrl-desc">Live NVIDIA NVML statistics (skips D3 sleep)</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogGpuTelemetry" data-binding="DeepGpuTelemetry" checked/>
+                  </div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Run on Startup</div><div class="ctrl-desc">Launch Nitrous tray silently at boot</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogStartup" data-binding="RunOnStartup" checked/>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chamfer-frame" id="BootLogoCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> EFI BOOT LOGO</span></div>
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:8px;">
+                    Replaces Acer's splash on the EFI system partition without modifying the BIOS.
+                  </div>
+                  <div style="height:82px; background:#07080B; border:1px solid var(--border-subtle); display:grid; place-items:center; margin-bottom:8px;">
+                    <span class="mono" style="font-size:11px; color:var(--accent-hover); letter-spacing:0.16em;">[ CUSTOM NITRO SPLASH ]</span>
+                  </div>
+                  <div style="display:flex; gap:8px;">
+                    <button class="btn-tactical" style="flex:1;" data-handler="BootLogoChoose_Click" onclick="showToast('Select PNG/BMP for EFI boot logo')">CHOOSE IMAGE</button>
+                    <button class="btn-tactical" style="flex:1;" data-handler="BootLogoRemove_Click" onclick="showToast('Restored default Acer splash')">REMOVE</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> ACER BACKGROUND SERVICES</span></div>
+                  <div class="ctrl-title" data-binding="AcerServicesStatusText">4 Acer service(s) detected</div>
+                  <div class="mono" data-binding="AcerServicesDetailText" style="font-size:10.5px; color:var(--text-muted); margin:4px 0 10px;">4 enabled · 3 running · backup ready</div>
+                  <div style="display:flex; gap:8px;">
+                    <button class="btn-tactical" style="flex:1;" data-command="DisableAcerServicesCommand" data-binding="CanDisableAcerServices" onclick="showToast('Backed up start types &amp; stopped Acer services')">DISABLE ALL</button>
+                    <button class="btn-tactical" style="flex:1;" data-command="RestoreAcerServicesCommand" data-binding="CanRestoreAcerServices" onclick="showToast('Restored Acer services from backup')">RESTORE</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> DIAGNOSTICS &amp; EC PROBE</span></div>
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:10px;">
+                    Export a redacted ZIP with system, hardware, and Nitrous logs. EC Probe records WMI methods &amp; sensor registers read-only.
+                  </div>
+                  <div style="display:flex; gap:8px;">
+                    <button class="btn-tactical primary" data-handler="ExportDiagnostics_Click" onclick="showToast('Exported redacted diagnostics ZIP')">EXPORT ZIP</button>
+                    <button class="btn-tactical" data-handler="EcProbe_Click" onclick="showToast('Read-only EC probe report written')">EC PROBE</button>
+                    <button class="btn-tactical" data-handler="OpenLogFolder_Click" onclick="showToast('Opening %LocalAppData%\\Nitrous\\logs')">OPEN LOGS</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SETUP TAB 3: KEYS -->
+          <div id="SetupKeyboardPanel" class="bento-2col hidden">
+            <div class="chamfer-frame">
+              <div class="chamfer-inner">
+                <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> GLOBAL HOTKEYS</span></div>
+                <div style="font-size:10px; color:var(--text-muted); margin-bottom:6px;">Click a box and press a key combo to bind; ESC clears.</div>
+                <div class="ctrl-row"><span class="ctrl-title">Open Dashboard</span><input class="nitro-input mono" readonly value="Ctrl + Alt + D" onclick="captureHotkey(this)"/></div>
+                <div class="ctrl-row"><span class="ctrl-title">Cycle Power Mode</span><input class="nitro-input mono" readonly value="Ctrl + Alt + P" onclick="captureHotkey(this)"/></div>
+                <div class="ctrl-row"><span class="ctrl-title">Cycle Fan Mode</span><input class="nitro-input mono" readonly value="Ctrl + Alt + F" onclick="captureHotkey(this)"/></div>
+                <div class="ctrl-row"><span class="ctrl-title">Open NVIDIA App</span><input class="nitro-input mono" readonly value="Ctrl + Alt + N" onclick="captureHotkey(this)"/></div>
+                <div class="ctrl-row" id="HkScreenSyncRow"><span class="ctrl-title">Screen Sync</span><input class="nitro-input mono" readonly value="None" onclick="captureHotkey(this)"/></div>
+                <div class="ctrl-row" id="HkSoundSyncRow"><span class="ctrl-title">Sound Sync</span><input class="nitro-input mono" readonly value="None" onclick="captureHotkey(this)"/></div>
+                <div class="ctrl-row" id="HkEffectRow"><span class="ctrl-title">Next Lighting Effect</span><input class="nitro-input mono" readonly value="None" onclick="captureHotkey(this)"/></div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> KEYBOARD BEHAVIOUR</span></div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Sticky Keys</div><div class="ctrl-desc">Windows accessibility modifier lock</div></div>
+                    <input type="checkbox" class="nitro-toggle" id="TogStickyKeys"/>
+                  </div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Backlight Auto-off</div><div class="ctrl-desc">EC idle backlight timeout</div></div>
+                    <select class="nitro-select" id="KeyboardTimeoutBox"><option>30 seconds</option><option selected>1 minute</option><option>5 minutes</option><option>Never</option></select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ACPI Backlight Fallback (shown when no lighting controller) -->
+              <div class="chamfer-frame hidden" id="KeyboardBrightnessCard">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> ACPI BACKLIGHT FALLBACK</span><span class="badge">NO RGB HID</span></div>
+                  <div class="ctrl-row">
+                    <span class="ctrl-title">Backlight Brightness (5 steps)</span>
+                    <select class="nitro-select"><option>Off</option><option>25%</option><option>50%</option><option>75%</option><option selected>100%</option></select>
+                  </div>
+                  <div class="ctrl-row">
+                    <div><div class="ctrl-title">Pulse with sound</div><div class="ctrl-desc">Uses 5 ACPI brightness steps; may cause audio crackle on some models</div></div>
+                    <input type="checkbox" class="nitro-toggle"/>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SETUP TAB 4: THEME & OVERLAY -->
+          <div id="SetupAppearancePanel" class="bento-2col hidden">
+            <div class="chamfer-frame">
+              <div class="chamfer-inner">
+                <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> APPEARANCE &amp; HUD GEOMETRY</span></div>
+                <div class="ctrl-row">
+                  <span class="ctrl-title">Theme Mode</span>
+                  <select class="nitro-select" id="ThemeModeBox" onchange="setThemeMode(this.value)">
+                    <option value="dark" selected>Dark (Obsidian)</option>
+                    <option value="light">Light (Daylight)</option>
+                  </select>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-title">Accent Colour</span>
+                  <div class="swatch-row" id="AccentSwatchRow">
+                    <button class="swatch-btn active" style="background:#E60012;" title="Nitro Crimson" onclick="setAccent('#E60012', '#FF1E32', '#B8000E', this)"></button>
+                    <button class="swatch-btn" style="background:#B388FF;" title="Classic Violet" onclick="setAccent('#B388FF', '#CBB0FF', '#8A5CF5', this)"></button>
+                    <button class="swatch-btn" style="background:#2FD4E6;" title="Ice Cyan" onclick="setAccent('#00B8D4', '#2FD4E6', '#008B9E', this)"></button>
+                    <button class="swatch-btn" style="background:#FF8A3D;" title="Ember" onclick="setAccent('#FF6D1A', '#FF8A3D', '#CC4E00', this)"></button>
+                    <button class="swatch-btn" style="background:#34C759;" title="Emerald" onclick="setAccent('#10B981', '#34C759', '#059669', this)"></button>
+                  </div>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-title">Corners / Bevels</span>
+                  <select class="nitro-select" id="CornerStyleBox" onchange="setCornerStyle(this.value)">
+                    <option value="chamfer" selected>Chamfered HUD (45°)</option>
+                    <option value="soft">Soft Bevel</option>
+                    <option value="square">Square (0px)</option>
+                  </select>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-title">Temperature Unit</span>
+                  <select class="nitro-select" id="TemperatureUnitBox" onchange="setTempUnit(this.value)">
+                    <option value="C" selected>Celsius (°C)</option>
+                    <option value="F">Fahrenheit (°F)</option>
+                  </select>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-title">Compact Navigation Rail</span>
+                  <input type="checkbox" class="nitro-toggle" id="TogCompactNav" onchange="document.getElementById('workspace').classList.toggle('compact-nav', this.checked)"/>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-title">Scrollbars Visible</span>
+                  <input type="checkbox" class="nitro-toggle" id="TogScrollbars" checked onchange="document.getElementById('pageViewport').classList.toggle('hide-scrollbars', !this.checked)"/>
+                </div>
+                <div style="margin-top:6px;">
+                  <div class="stat-pair"><span class="ctrl-title">Window Opacity</span><span class="mono" id="WindowOpacityText">100%</span></div>
+                  <input type="range" min="92" max="100" value="100" class="nitro-slider" oninput="document.documentElement.style.setProperty('--ui-opacity', this.value/100); document.getElementById('WindowOpacityText').textContent=this.value+'%'; updateSliderTrack(this)"/>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> DASHBOARD CARDS VISIBILITY</span></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Temperature graph</span><input type="checkbox" class="nitro-toggle" checked onchange="document.getElementById('TemperatureCard').classList.toggle('hidden', !this.checked)"/></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Power modes</span><input type="checkbox" class="nitro-toggle" checked onchange="document.getElementById('PowerSection').classList.toggle('hidden', !this.checked)"/></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Display &amp; Sound</span><input type="checkbox" class="nitro-toggle" checked onchange="document.getElementById('DisplaySoundCard').classList.toggle('hidden', !this.checked)"/></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Fans deck</span><input type="checkbox" class="nitro-toggle" checked onchange="document.getElementById('FanSection').classList.toggle('hidden', !this.checked)"/></div>
+                </div>
+              </div>
+
+              <div class="chamfer-frame">
+                <div class="chamfer-inner">
+                  <div class="hud-header"><span class="hud-kicker"><span class="slash">//</span> OVERLAY TOAST &amp; TRAY</span></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Toast design</span><select class="nitro-select"><option>Card</option><option>Compact</option><option>Minimal</option><option selected>Nitro</option></select></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Toast position</span><select class="nitro-select"><option selected>Bottom centre</option><option>Top centre</option><option>Bottom right</option><option>Bottom left</option></select></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Toast duration &amp; size</span><div style="display:flex; gap:6px;"><select class="nitro-select"><option selected>2s</option><option>3s</option></select><select class="nitro-select"><option selected>100%</option><option>110%</option></select></div></div>
+                  <div class="ctrl-row"><span class="ctrl-title">Tray icon style</span><select class="nitro-select"><option selected>Logo</option><option>Mode colour</option><option>CPU temperature</option></select></div>
+                  <div class="ctrl-row">
+                    <span class="ctrl-title">Mode toast colours</span>
+                    <div style="display:flex; gap:5px; align-items:center;">
+                      <span class="badge" style="background:#fff; color:#111;">Q</span>
+                      <span class="badge" style="background:#FF9F0A; color:#111;">B</span>
+                      <span class="badge" style="background:#E01E37; color:#fff;">P</span>
+                      <span class="badge" style="background:#B388FF; color:#111;">T</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ======================================================================
+         BOTTOM VITALS STRIP
+         ====================================================================== -->
+    <footer class="bottom-strip">
+      <span>NITROUS REFERENCE PROTOTYPE // WPF + MVVM PARITY</span>
+      <span id="statusToast" style="color:var(--thermal-cool);">Ready · Hover controls in C# X-RAY mode to inspect bindings</span>
+      <span data-handler="WindowResizeThumb_DragDelta">⇳ RESIZE GRIP</span>
+    </footer>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     MODAL: INTERACTIVE FAN CURVE EDITOR (FanCurveWindow)
+     ========================================================================== -->
+<div class="modal-backdrop" id="curveModal">
+  <div class="chamfer-frame curve-modal">
+    <div class="chamfer-inner">
+      <div class="hud-header">
+        <span class="hud-kicker"><span class="slash">//</span> CUSTOM FAN CURVE EDITOR (<span id="curveProfileTitle">PERFORMANCE</span>)</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="seg-tabs" style="width:140px;">
+            <button class="seg-tab active" id="TabCpu" onclick="switchCurveTab('cpu')">CPU</button>
+            <button class="seg-tab" id="TabGpu" onclick="switchCurveTab('gpu')">GPU</button>
+          </div>
+          <button class="icon-btn close" onclick="closeCurveModal()">✕</button>
+        </div>
+      </div>
+
+      <div class="chart-box" style="padding:14px 16px;">
+        <svg id="curveSvg" viewBox="0 0 640 240" style="width:100%; height:235px; display:block; overflow:visible; cursor:crosshair;">
+          <!-- Horizontal Grid -->
+          <line x1="36" y1="12" x2="624" y2="12" stroke="var(--grid-line)"/><text x="28" y="15" text-anchor="end" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">100%</text>
+          <line x1="36" y1="64" x2="624" y2="64" stroke="var(--grid-line)"/><text x="28" y="67" text-anchor="end" fill="var(--text-dim)" font-size="10" font-family="var(--font-mono)">75%</text>
+          <line x1="36" y1="116" x2="624" y2="116" stroke="var(--grid-line)"/><text x="28" y="119" text-anchor="end" fill="var(--text-dim)" font-size="10" font-family="var(--font-mono)">50%</text>
+          <line x1="36" y1="168" x2="624" y2="168" stroke="var(--grid-line)"/><text x="28" y="171" text-anchor="end" fill="var(--text-dim)" font-size="10" font-family="var(--font-mono)">25%</text>
+          <line x1="36" y1="216" x2="624" y2="216" stroke="var(--border-subtle)"/><text x="28" y="219" text-anchor="end" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">1%</text>
+          <!-- Vertical Temp Labels -->
+          <g id="curveXLabels" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)" text-anchor="middle"></g>
+          <defs>
+            <linearGradient id="fanRampGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00E5FF"/>
+              <stop offset="45%" stop-color="#F59E0B"/>
+              <stop offset="100%" stop-color="#FF1E32"/>
+            </linearGradient>
+          </defs>
+          <polyline id="CurveLine" fill="none" stroke="url(#fanRampGrad)" stroke-width="3" stroke-linejoin="round"/>
+          <g id="curveHandles"></g>
+        </svg>
+        <div class="mono" id="curveNodeTooltip" style="font-size:11px; color:var(--accent-hover); margin-top:4px; min-height:16px;">
+          Drag any waypoint node to adjust temperature/fan % thresholds.
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" class="nitro-toggle" id="TogEnableCurve" data-binding="IsCurveModeEnabled"/>
+            <span>Enable Curve Override</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--text-secondary); cursor:pointer;">
+            <input type="checkbox" id="TogSnapToGrid" checked/>
+            <span id="snapLabel">Snap to Grid (5% / 5°C)</span>
+          </label>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:6px;" data-binding="FanRampDown">
+          <span class="stat-label" style="margin-right:4px;">RAMP DOWN</span>
+          <button class="span-btn" onclick="setRampDown('Off', this)">Off</button>
+          <button class="span-btn" onclick="setRampDown('Gentle', this)">Gentle</button>
+          <button class="span-btn active" onclick="setRampDown('Balanced', this)">Balanced</button>
+          <button class="span-btn" onclick="setRampDown('Fast', this)">Fast</button>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+        <button class="btn-tactical" data-handler="ResetBtn_Click" onclick="resetCurvePoints()">Reset to Defaults</button>
+        <button class="btn-tactical primary" data-handler="SaveBtn_Click" onclick="saveCurveModal()">SAVE &amp; APPLY</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- C# X-RAY INSPECTOR FLOATING BAR -->
+<div id="xray-inspector"></div>
+
+<script>
+  /* ==========================================================================
+     PROTOTYPE STATE ENGINE & SIMULATION DATA
+     ========================================================================== */
+  const state = {
+    preview: 'balanced',
+    tempUnit: 'C',
+    powerMode: 'Performance',
+    fanMode: 'Auto',
+    coolBoost: false,
+    unifiedFans: true,
+    cpuFanPct: 55,
+    gpuFanPct: 55,
+    curveEnabled: false,
+    rampDown: 'Balanced',
+    showCpuChart: true,
+    showGpuChart: true,
+    tempSpan: 2,
+    gpuSpan: 2,
+    muxMode: 'Hybrid',
+    manageGpuClocks: true,
+    gpuCoreOffset: 120,
+    gpuMemOffset: 250,
+    gpuThermalLimit: 87,
+    gpuClockCap: 2700,
+    manageCpuPower: true,
+    boostAc: 'Aggressive',
+    boostDc: 'Efficient Enabled',
+    cpuPl1: 45,
+    cpuPl2: 115,
+    cpuPl1Max: 55,
+    cpuPl2Max: 115,
+    cpuCaps: {},
+    curveTab: 'cpu',
+    cpuCurve: [[40, 25], [55, 40], [70, 62], [82, 82], [92, 100]],
+    gpuCurve: [[40, 20], [55, 35], [70, 58], [80, 78], [88, 100]],
+    caps: {
+      kb: '4zone',
+      coolBoost: true,
+      pawnIo: 'intel',
+      mux: 'mux',
+      logo: true,
+      turbo: true,
+      overdrive: true,
+      usb: true
+    }
+  };
+
+  // Per-mode MCHBAR request (illustrative). A cap only lowers the register.
+  const CPU_LIMITS = {
+    Quiet: [25, 60],
+    Balanced: [45, 115],
+    Performance: [55, 115],
+    Turbo: [65, 125]
+  };
+
+  const PRESETS = {
+    idle: {
+      ac: false, pillText: 'BATTERY', watts: '· 14 W',
+      cpuTemp: 44, cpuLoad: 7, cpuRpm: 1850,
+      gpuAsleep: true, gpuTemp: 0, gpuLoad: 0, gpuRpm: 0, gpuVram: '0.0 / 8.0 GB', gpuVramPct: 0,
+      gpuCore: 0, gpuMem: 0, gpuPower: 0, gpuPowerLim: 115, gpuPState: 'D3',
+      powerMode: 'Quiet', whisper: true, fanMode: 'Auto', cpuFan: 30, gpuFan: 30,
+      cpuHist: [46,45,45,44,44,43,44,45,44,44,43,44],
+      gpuHist: [42,41,40,null,null,null,null,null,null,null,null,null],
+      pwrHist: [18,12,0,0,0,0,0,0,0,0,0,0]
+    },
+    balanced: {
+      ac: true, pillText: 'AC POWER', watts: '· 42 W',
+      cpuTemp: 64, cpuLoad: 28, cpuRpm: 2450,
+      gpuAsleep: false, gpuTemp: 58, gpuLoad: 42, gpuRpm: 2100, gpuVram: '2.4 / 8.0 GB', gpuVramPct: 30,
+      gpuCore: 1845, gpuMem: 8000, gpuPower: 45.2, gpuPowerLim: 115, gpuPState: 'P0 · awake',
+      powerMode: 'Performance', whisper: false, fanMode: 'Auto', cpuFan: 55, gpuFan: 55,
+      cpuHist: [56,59,62,61,65,67,63,62,64,66,65,64],
+      gpuHist: [50,53,55,54,58,60,57,56,58,59,58,58],
+      pwrHist: [34,38,44,41,48,52,44,42,45,47,46,45.2]
+    },
+    stress: {
+      ac: true, pillText: 'AC POWER', watts: '· 165 W',
+      cpuTemp: 89, cpuLoad: 86, cpuRpm: 5400,
+      gpuAsleep: false, gpuTemp: 84, gpuLoad: 98, gpuRpm: 5200, gpuVram: '7.1 / 8.0 GB', gpuVramPct: 89,
+      gpuCore: 2520, gpuMem: 8250, gpuPower: 113.8, gpuPowerLim: 115, gpuPState: 'P0 · awake',
+      powerMode: 'Turbo', whisper: false, fanMode: 'Max', cpuFan: 100, gpuFan: 100,
+      cpuHist: [74,79,83,85,87,88,90,89,91,88,89,89],
+      gpuHist: [66,72,76,79,81,82,83,84,84,83,84,84],
+      pwrHist: [72,88,96,104,110,113,115,112,114,115,114,113.8]
+    }
+  };
+
+  function fmtTemp(c, withUnit = true) {
+    if (!c || c <= 0) return withUnit ? `-- °${state.tempUnit}` : '--';
+    const v = state.tempUnit === 'F' ? Math.round(c * 9 / 5 + 32) : Math.round(c);
+    return withUnit ? `${v}°${state.tempUnit}` : `${v}°`;
+  }
+
+  function thermalClass(c, loadPct) {
+    if ((c >= 85) || (loadPct >= 85)) return 'hot';
+    if ((c >= 65) || (loadPct >= 50)) return 'moderate';
+    return c <= 58 ? 'cool' : 'optimal';
+  }
+
+  function thermalColorVar(cls) {
+    return cls === 'hot' ? 'var(--thermal-hot)'
+      : cls === 'moderate' ? 'var(--thermal-moderate)'
+      : cls === 'cool' ? 'var(--thermal-cool)' : 'var(--thermal-optimal)';
+  }
+
+  function renderSegmentedBar(elId, pct, clsOverride) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const total = 16;
+    const lit = Math.round(Math.max(0, Math.min(100, pct)) / 100 * total);
+    const cls = clsOverride || (pct >= 85 ? 'hot' : pct >= 55 ? 'moderate' : pct >= 25 ? 'optimal' : 'cool');
+    el.innerHTML = Array.from({ length: total }, (_, i) =>
+      `<span class="seg-cell ${i < lit ? 'lit ' + cls : ''}"></span>`
+    ).join('');
+  }
+
+  function buildPolyline(vals, min, max, w, h, padY = 6) {
+    let d = '', area = '', firstX = null, lastX = null;
+    const step = w / (vals.length - 1);
+    vals.forEach((v, i) => {
+      if (v == null || v <= 0) return;
+      const x = +(i * step).toFixed(1);
+      const y = +(padY + (1 - Math.max(0, Math.min(1, (v - min) / (max - min)))) * (h - padY * 2)).toFixed(1);
+      if (d === '') { d = `M ${x} ${y}`; firstX = x; area = `M ${x} ${h} L ${x} ${y}`; }
+      else { d += ` L ${x} ${y}`; area += ` L ${x} ${y}`; }
+      lastX = x;
+    });
+    if (area && lastX != null) area += ` L ${lastX} ${h} Z`;
+    return { d, area };
+  }
+
+  function renderAll() {
+    const p = PRESETS[state.preview];
+    const cpuCls = thermalClass(p.cpuTemp, p.cpuLoad);
+    const gpuCls = p.gpuAsleep ? 'cool' : thermalClass(p.gpuTemp, p.gpuLoad);
+
+    // Header power pill
+    const pill = document.getElementById('DashPowerPill');
+    pill.classList.toggle('battery', !p.ac);
+    document.getElementById('DashPowerLabel').textContent = p.pillText;
+    document.getElementById('PowerPillWattsText').textContent = p.watts;
+
+    // CPU Hero
+    const cpuFrame = document.getElementById('cpuHeroFrame');
+    cpuFrame.classList.toggle('thermal-alert', cpuCls === 'hot');
+    const cpuBadge = document.getElementById('cpuThermalBadge');
+    cpuBadge.className = `badge ${cpuCls}`;
+    cpuBadge.textContent = cpuCls === 'hot' ? 'THERMAL ALERT' : cpuCls === 'moderate' ? 'ELEVATED' : 'OPTIMAL';
+
+    const cpuTempEl = document.getElementById('CpuTempText');
+    cpuTempEl.textContent = fmtTemp(p.cpuTemp);
+    cpuTempEl.style.color = cpuCls === 'hot' ? 'var(--thermal-hot)' : 'var(--text-primary)';
+    const cpuArc = document.getElementById('cpuArcFill');
+    cpuArc.style.stroke = thermalColorVar(cpuCls);
+    cpuArc.style.strokeDashoffset = 216 - Math.round((Math.min(100, Math.max(20, p.cpuTemp)) - 20) / 80 * 216);
+
+    document.getElementById('CpuUsageText').textContent = `${p.cpuLoad}%`;
+    document.getElementById('CpuRpmText').textContent = p.cpuRpm > 0 ? `${p.cpuRpm.toLocaleString()} RPM` : '-- RPM';
+    renderSegmentedBar('cpuLoadBar', p.cpuLoad);
+    renderSegmentedBar('cpuRpmBar', Math.round(p.cpuRpm / 5800 * 100), cpuCls === 'hot' ? 'hot' : 'accent');
+
+    // SILICON -> CPU tab telemetry
+    const silCpuTemp = document.getElementById('siliconCpuTemp');
+    silCpuTemp.textContent = fmtTemp(p.cpuTemp);
+    silCpuTemp.style.color = cpuCls === 'hot' ? 'var(--thermal-hot)' : 'var(--text-primary)';
+    document.getElementById('siliconCpuLoad').textContent = `${p.cpuLoad}%`;
+    document.getElementById('siliconCpuRpm').textContent = p.cpuRpm > 0 ? `${p.cpuRpm.toLocaleString()} RPM` : '-- RPM';
+    document.getElementById('siliconCpuLoadBarText').textContent = `${p.cpuLoad}%`;
+    renderSegmentedBar('siliconCpuLoadBar', p.cpuLoad);
+    const silCpuBadge = document.getElementById('siliconCpuBadge');
+    silCpuBadge.className = `badge ${cpuCls}`;
+    silCpuBadge.textContent = cpuCls === 'hot' ? 'THERMAL ALERT' : cpuCls === 'moderate' ? 'ELEVATED' : 'OPTIMAL';
+
+    // GPU Hero + GPU Page
+    const gpuFrame = document.getElementById('gpuHeroFrame');
+    gpuFrame.classList.toggle('thermal-alert', !p.gpuAsleep && gpuCls === 'hot');
+    document.getElementById('dashGpuAwakeView').classList.toggle('hidden', p.gpuAsleep);
+    document.getElementById('dashGpuSleepView').classList.toggle('hidden', !p.gpuAsleep);
+    document.getElementById('gpuPageAwakeContent').classList.toggle('hidden', p.gpuAsleep);
+    document.getElementById('gpuPageSleepContent').classList.toggle('hidden', !p.gpuAsleep);
+
+    const dashGpuState = document.getElementById('dashGpuState');
+    const gpuStateText = document.getElementById('GpuStateText');
+    if (p.gpuAsleep) {
+      dashGpuState.className = 'badge cool';
+      dashGpuState.textContent = 'ASLEEP · D3';
+      gpuStateText.className = 'badge cool';
+      gpuStateText.textContent = 'Asleep · D3';
+      document.getElementById('GpuRpmTextSleep').textContent = '0 RPM (D3 IDLE)';
+    } else {
+      dashGpuState.className = `badge ${gpuCls === 'hot' ? 'hot' : 'optimal'}`;
+      dashGpuState.textContent = 'P0 · AWAKE';
+      gpuStateText.className = `badge ${gpuCls === 'hot' ? 'hot' : 'optimal'}`;
+      gpuStateText.textContent = 'P0 · awake';
+
+      const gpuTempEl = document.getElementById('GpuTempText');
+      gpuTempEl.textContent = fmtTemp(p.gpuTemp);
+      gpuTempEl.style.color = gpuCls === 'hot' ? 'var(--thermal-hot)' : 'var(--text-primary)';
+      const gpuArc = document.getElementById('gpuArcFill');
+      gpuArc.style.stroke = thermalColorVar(gpuCls);
+      gpuArc.style.strokeDashoffset = 216 - Math.round((Math.min(100, Math.max(20, p.gpuTemp)) - 20) / 80 * 216);
+
+      document.getElementById('dashGpuUsageText').textContent = `${p.gpuLoad}%`;
+      document.getElementById('GpuRpmText').textContent = `${p.gpuRpm.toLocaleString()} RPM`;
+      document.getElementById('dashGpuClocks').textContent = `${p.gpuCore} / ${p.gpuMem} MHz`;
+      renderSegmentedBar('dashGpuLoadBar', p.gpuLoad);
+      renderSegmentedBar('gpuRpmBar', Math.round(p.gpuRpm / 5800 * 100), gpuCls === 'hot' ? 'hot' : 'accent');
+
+      document.getElementById('GpuCoreClockText').textContent = `${p.gpuCore} MHz`;
+      document.getElementById('GpuMemClockText').textContent = `${p.gpuMem} MHz`;
+      document.getElementById('GpuPowerValueText').textContent = `${p.gpuPower.toFixed(1)} W`;
+      document.getElementById('GpuPowerLimitText').textContent = `/ ${p.gpuPowerLim} W`;
+      document.getElementById('GpuLoadText').textContent = `${p.gpuLoad}%`;
+      document.getElementById('GpuVramShortText').textContent = p.gpuVram;
+      document.getElementById('GpuTempMeterText').textContent = `${fmtTemp(p.gpuTemp, false)} / ${fmtTemp(state.gpuThermalLimit)}`;
+      renderSegmentedBar('gpuPageLoadBar', p.gpuLoad);
+      renderSegmentedBar('gpuPageVramBar', p.gpuVramPct, 'cool');
+      renderSegmentedBar('gpuPageTempBar', Math.round(p.gpuTemp / state.gpuThermalLimit * 100), gpuCls);
+    }
+
+    // Charts
+    renderTempChart(p);
+    renderGpuPowerChart(p);
+
+    // Power & Fan controls sync
+    document.querySelectorAll('.mode-card').forEach(btn =>
+      btn.classList.toggle('active', btn.dataset.mode === state.powerMode)
+    );
+    document.getElementById('railProfileText').textContent = state.powerMode.toUpperCase();
+    document.getElementById('gpuProfileTag').textContent = `Profile: ${state.powerMode}`;
+    document.getElementById('curveProfileTitle').textContent = state.powerMode.toUpperCase();
+    document.getElementById('whisperBadge').classList.toggle('hidden', !(state.powerMode === 'Quiet' && p.whisper));
+
+    document.querySelectorAll('[data-fan]').forEach(btn =>
+      btn.classList.toggle('active', btn.dataset.fan === state.fanMode)
+    );
+    document.getElementById('railFanText').textContent = state.fanMode === 'Medium' ? (state.curveEnabled ? 'CUSTOM CURVE' : 'CUSTOM') : state.fanMode.toUpperCase();
+
+    const customActive = state.fanMode === 'Medium';
+    const customSec = document.getElementById('CustomFanSection');
+    customSec.style.opacity = customActive ? '1' : '0.45';
+    const manualEnabled = customActive && !state.curveEnabled;
+    ['CpuFanSlider', 'GpuFanSlider', 'CpuFanInput', 'GpuFanInput', 'TogUnifiedFans'].forEach(id => {
+      document.getElementById(id).disabled = !manualEnabled;
+    });
+    document.getElementById('btnOpenCurve').disabled = !customActive;
+    document.getElementById('curveActiveHint').classList.toggle('hidden', !(customActive && state.curveEnabled));
+    document.getElementById('curveRampBadge').textContent = state.rampDown;
+
+    // CoolBoost gating in Max mode
+    const cbGate = document.getElementById('coolBoostGateHint');
+    const togCb = document.getElementById('TogCoolBoost');
+    if (!state.caps.coolBoost) {
+      togCb.disabled = true;
+      cbGate.classList.remove('hidden');
+      document.getElementById('coolBoostGateText').textContent = 'Unavailable: APGeAction function 7 did not report CoolBoost support on this model.';
+    } else if (state.fanMode === 'Max') {
+      togCb.disabled = true;
+      cbGate.classList.remove('hidden');
+      document.getElementById('coolBoostGateText').textContent = 'CoolBoost hidden/disabled in Max mode (fans already run flat out).';
+    } else {
+      togCb.disabled = false;
+      cbGate.classList.add('hidden');
+    }
+
+    // Sliders track visuals
+    document.querySelectorAll('.nitro-slider').forEach(updateSliderTrack);
+    updateGpuLimitSummary();
+    if (document.getElementById('curveModal').classList.contains('open')) drawCurveSvg();
+  }
+
+  function renderTempChart(p) {
+    const vals = [...p.cpuHist, ...p.gpuHist.filter(v => v != null)];
+    const yMin = Math.max(20, Math.floor((Math.min(...vals) - 6) / 5) * 5);
+    const yMax = Math.min(105, Math.ceil((Math.max(...vals) + 6) / 5) * 5);
+
+    document.getElementById('ChartAxisTop').textContent = fmtTemp(yMax, false);
+    document.getElementById('ChartAxisMid').textContent = fmtTemp(Math.round((yMin + yMax) / 2), false);
+    document.getElementById('ChartAxisBottom').textContent = fmtTemp(yMin, false);
+    document.getElementById('legendCpuVal').textContent = `CPU ${fmtTemp(p.cpuTemp)}`;
+    document.getElementById('legendGpuVal').textContent = `GPU ${p.gpuAsleep ? '--' : fmtTemp(p.gpuTemp)}`;
+
+    const cpuPath = buildPolyline(p.cpuHist, yMin, yMax, 600, 112);
+    const gpuPath = buildPolyline(p.gpuHist, yMin, yMax, 600, 112);
+    document.getElementById('tempCpuLine').setAttribute('d', state.showCpuChart ? cpuPath.d : '');
+    document.getElementById('tempCpuArea').setAttribute('d', state.showCpuChart ? cpuPath.area : '');
+    document.getElementById('tempGpuLine').setAttribute('d', state.showGpuChart ? gpuPath.d : '');
+    document.getElementById('tempGpuArea').setAttribute('d', state.showGpuChart ? gpuPath.area : '');
+
+    const cMin = Math.min(...p.cpuHist), cMax = Math.max(...p.cpuHist);
+    const cAvg = Math.round(p.cpuHist.reduce((a, b) => a + b, 0) / p.cpuHist.length);
+    document.getElementById('CpuHistoryStatsText').textContent = `CPU ${fmtTemp(cMin, false)}–${fmtTemp(cMax, false)} · avg ${fmtTemp(cAvg)}`;
+
+    const gValid = p.gpuHist.filter(Boolean);
+    document.getElementById('GpuHistoryStatsText').textContent = gValid.length
+      ? `GPU ${fmtTemp(Math.min(...gValid), false)}–${fmtTemp(Math.max(...gValid), false)} · avg ${fmtTemp(Math.round(gValid.reduce((a,b)=>a+b,0)/gValid.length))}`
+      : 'GPU -- (D3 Asleep)';
+    document.getElementById('AuxHistoryStatsText').textContent = `Fans ${p.cpuRpm}/${p.gpuRpm} RPM · Load ${p.cpuLoad}/${p.gpuLoad}%`;
+  }
+
+  function renderGpuPowerChart(p) {
+    const pwr = buildPolyline(p.pwrHist, 0, 130, 480, 90, 6);
+    document.getElementById('gpuPowerLine').setAttribute('d', pwr.d);
+    document.getElementById('gpuPowerArea').setAttribute('d', pwr.area);
+  }
+
+  /* Chart Crosshair Hover Handlers */
+  (function wireChartHover() {
+    const svg = document.getElementById('TemperaturePlot');
+    svg.addEventListener('mousemove', e => {
+      const rect = svg.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const p = PRESETS[state.preview];
+      const idx = Math.round(frac * (p.cpuHist.length - 1));
+      const x = (idx / (p.cpuHist.length - 1)) * 600;
+
+      const vals = [...p.cpuHist, ...p.gpuHist.filter(v => v != null)];
+      const yMin = Math.max(20, Math.floor((Math.min(...vals) - 6) / 5) * 5);
+      const yMax = Math.min(105, Math.ceil((Math.max(...vals) + 6) / 5) * 5);
+      const toY = v => 6 + (1 - Math.max(0, Math.min(1, (v - yMin) / (yMax - yMin)))) * 100;
+
+      const line = document.getElementById('tempHoverLine');
+      line.setAttribute('x1', x); line.setAttribute('x2', x); line.setAttribute('visibility', 'visible');
+
+      const cDot = document.getElementById('tempHoverCpuDot');
+      if (state.showCpuChart) { cDot.setAttribute('cx', x); cDot.setAttribute('cy', toY(p.cpuHist[idx])); cDot.setAttribute('visibility', 'visible'); }
+      else cDot.setAttribute('visibility', 'hidden');
+
+      const gDot = document.getElementById('tempHoverGpuDot');
+      if (state.showGpuChart && p.gpuHist[idx]) { gDot.setAttribute('cx', x); gDot.setAttribute('cy', toY(p.gpuHist[idx])); gDot.setAttribute('visibility', 'visible'); }
+      else gDot.setAttribute('visibility', 'hidden');
+
+      const sec = Math.round((1 - idx / (p.cpuHist.length - 1)) * state.tempSpan * 60);
+      const when = sec < 60 ? `-${sec} s` : `-${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+      document.getElementById('TemperatureStats').style.display = 'none';
+      const ht = document.getElementById('TemperatureHoverText');
+      ht.style.display = 'inline';
+      ht.textContent = `${when} · CPU ${fmtTemp(p.cpuHist[idx])}` + (p.gpuHist[idx] ? ` · GPU ${fmtTemp(p.gpuHist[idx])}` : ' · GPU Asleep');
+    });
+    svg.addEventListener('mouseleave', () => {
+      ['tempHoverLine','tempHoverCpuDot','tempHoverGpuDot'].forEach(id => document.getElementById(id).setAttribute('visibility','hidden'));
+      document.getElementById('TemperatureHoverText').style.display = 'none';
+      document.getElementById('TemperatureStats').style.display = 'flex';
+    });
+
+    const gSvg = document.getElementById('GpuPowerPlot');
+    gSvg.addEventListener('mousemove', e => {
+      const rect = gSvg.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const p = PRESETS[state.preview];
+      const idx = Math.round(frac * (p.pwrHist.length - 1));
+      const x = (idx / (p.pwrHist.length - 1)) * 480;
+      const y = 6 + (1 - Math.max(0, Math.min(1, p.pwrHist[idx] / 130))) * 78;
+      const l = document.getElementById('gpuPowerHoverLine');
+      const d = document.getElementById('gpuPowerHoverDot');
+      l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('visibility', 'visible');
+      d.setAttribute('cx', x); d.setAttribute('cy', y); d.setAttribute('visibility', 'visible');
+      const sec = Math.round((1 - idx / (p.pwrHist.length - 1)) * state.gpuSpan * 60);
+      document.getElementById('GpuPowerValueText').textContent = `-${sec}s · ${p.pwrHist[idx].toFixed(1)} W`;
+    });
+    gSvg.addEventListener('mouseleave', () => {
+      document.getElementById('gpuPowerHoverLine').setAttribute('visibility', 'hidden');
+      document.getElementById('gpuPowerHoverDot').setAttribute('visibility', 'hidden');
+      document.getElementById('GpuPowerValueText').textContent = `${PRESETS[state.preview].gpuPower.toFixed(1)} W`;
+    });
+  })();
+
+  /* ==========================================================================
+     INTERACTIVE ACTIONS
+     ========================================================================== */
+  function setPreviewState(key) {
+    state.preview = key;
+    const p = PRESETS[key];
+    state.powerMode = p.powerMode;
+    syncCpuToPowerMode(state.powerMode);
+    state.fanMode = p.fanMode;
+    state.cpuFanPct = p.cpuFan;
+    state.gpuFanPct = p.gpuFan;
+    document.getElementById('CpuFanSlider').value = p.cpuFan;
+    document.getElementById('GpuFanSlider').value = p.gpuFan;
+    document.getElementById('CpuFanInput').value = p.cpuFan;
+    document.getElementById('GpuFanInput').value = p.gpuFan;
+    document.querySelectorAll('.state-pill').forEach(b => b.classList.toggle('active', b.dataset.state === key));
+    renderAll();
+    showToast(`Preview state: ${key.toUpperCase()}`);
+  }
+
+  function switchNav(idx) {
+    const pages = ['DashPage', 'SiliconPage', 'KeyboardPage', 'SettingsPage'];
+    const btns = ['NavDashBtn', 'NavSiliconBtn', 'NavKeyboardBtn', 'NavSetBtn'];
+    pages.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', i === idx);
+    });
+    btns.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', i === idx);
+    });
+  }
+
+  function switchSiliconTab(tab, btn) {
+    const cpu = tab === 'cpu';
+    document.getElementById('SiliconGpuPanel').classList.toggle('hidden', cpu);
+    document.getElementById('SiliconCpuPanel').classList.toggle('hidden', !cpu);
+    document.getElementById('SiliconGpuTab').classList.toggle('active', !cpu);
+    document.getElementById('SiliconCpuTab').classList.toggle('active', cpu);
+    document.getElementById('siliconScopeHint').textContent = cpu
+      ? 'Windows Power & MSR Scope'
+      : 'NVML & EC Tuning Scope';
+    if (cpu) updateCpuPowerUi();
+  }
+
+  function updateCpuPowerUi(statusText) {
+    const mode = state.powerMode;
+    const [ceil1, ceil2] = CPU_LIMITS[mode] || CPU_LIMITS.Performance;
+    state.cpuPl1Max = ceil1;
+    state.cpuPl2Max = ceil2;
+
+    const pl1 = Math.min(Math.max(10, state.cpuPl1), ceil1);
+    const pl2 = Math.min(Math.max(pl1, state.cpuPl2), ceil2);
+    state.cpuPl1 = pl1;
+    state.cpuPl2 = pl2;
+
+    const s1 = document.getElementById('CpuPowerCapSlider');
+    const s2 = document.getElementById('CpuPowerCapBurstSlider');
+    s1.min = 10; s1.max = ceil1; s1.value = pl1;
+    s2.min = pl1; s2.max = ceil2; s2.value = pl2;
+
+    document.getElementById('CpuPl1Val').textContent = `${pl1} W`;
+    document.getElementById('CpuPl2Val').textContent = `${pl2} W`;
+    document.getElementById('CpuPowerCapFloorText').textContent = '10 W';
+    document.getElementById('CpuPowerCapCeilingText').textContent = `${ceil1} W ceiling`;
+    document.getElementById('CpuPowerCapBurstFloorText').textContent = `${pl1} W`;
+    document.getElementById('CpuPowerCapBurstCeilingText').textContent = `${ceil2} W ceiling`;
+    document.getElementById('CpuPowerLimitsText').textContent =
+      `${mode} mode \u00b7 asks ${ceil1} W / ${ceil2} W \u00b7 register ${pl1} W / ${pl2} W`;
+    if (statusText) document.getElementById('CpuPowerCapStatus').textContent = statusText;
+
+    updateSliderTrack(s1);
+    updateSliderTrack(s2);
+    syncCpuPowerControls();
+  }
+
+  function syncCpuPowerControls() {
+    const manageOn = state.manageCpuPower;
+    const writable = manageOn && state.caps.pawnIo === 'intel';
+
+    ['BoostAcBox', 'BoostDcBox', 'btnRestoreBoost'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !manageOn;
+    });
+    ['CpuPowerCapSlider', 'CpuPowerCapBurstSlider', 'CpuPowerCapApplyButton', 'CpuPowerCapResetButton'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !writable;
+    });
+    const boost = document.getElementById('cpuBoostControls');
+    if (boost) boost.classList.toggle('dimmed', !manageOn);
+    const limits = document.getElementById('CpuPowerLimitsCard');
+    if (limits) limits.classList.toggle('dimmed', !writable);
+  }
+
+  function toggleManageCpuPower(on) {
+    state.manageCpuPower = on;
+    syncCpuPowerControls();
+    showToast(`CPU power management ${on ? 'enabled' : 'disabled'}`);
+  }
+
+  function applyCpuPowerCaps() {
+    if (!state.manageCpuPower || state.caps.pawnIo !== 'intel') {
+      showToast('CPU power limits are read-only in this state.');
+      return;
+    }
+    const pl1 = parseInt(document.getElementById('CpuPowerCapSlider').value, 10);
+    const pl2 = Math.max(pl1, parseInt(document.getElementById('CpuPowerCapBurstSlider').value, 10));
+    state.cpuPl1 = pl1;
+    state.cpuPl2 = pl2;
+    state.cpuCaps[state.powerMode] = [pl1, pl2];
+    updateCpuPowerUi(`Holding ${pl1} W sustained / ${pl2} W burst.`);
+    showToast(`CPU power limits applied: ${pl1} W / ${pl2} W`);
+  }
+
+  function resetCpuPowerCaps() {
+    const [ceil1, ceil2] = CPU_LIMITS[state.powerMode] || CPU_LIMITS.Performance;
+    delete state.cpuCaps[state.powerMode];
+    state.cpuPl1 = ceil1;
+    state.cpuPl2 = ceil2;
+    updateCpuPowerUi("Following this mode's own limits.");
+    showToast("PL1/PL2 reset to this mode's ceiling");
+  }
+
+  function handleCpuLimitInput() {
+    const s1 = document.getElementById('CpuPowerCapSlider');
+    const s2 = document.getElementById('CpuPowerCapBurstSlider');
+    const pl1 = parseInt(s1.value, 10);
+    let pl2 = parseInt(s2.value, 10);
+    if (pl2 < pl1) { pl2 = pl1; s2.value = pl2; }
+    state.cpuPl1 = pl1;
+    state.cpuPl2 = pl2;
+    s2.min = pl1;
+    document.getElementById('CpuPl1Val').textContent = `${pl1} W`;
+    document.getElementById('CpuPl2Val').textContent = `${pl2} W`;
+    document.getElementById('CpuPowerCapBurstFloorText').textContent = `${pl1} W`;
+    document.getElementById('CpuPowerCapStatus').textContent = `Staged ${pl1} W / ${pl2} W \u2014 APPLY writes both.`;
+    updateSliderTrack(s1);
+    updateSliderTrack(s2);
+  }
+
+  function initCpuPowerControls() {
+    const s1 = document.getElementById('CpuPowerCapSlider');
+    const s2 = document.getElementById('CpuPowerCapBurstSlider');
+    s1.addEventListener('input', handleCpuLimitInput);
+    s2.addEventListener('input', handleCpuLimitInput);
+
+    const boostAc = document.getElementById('BoostAcBox');
+    const boostDc = document.getElementById('BoostDcBox');
+    boostAc.value = state.boostAc;
+    boostDc.value = state.boostDc;
+    boostAc.addEventListener('change', () => {
+      state.boostAc = boostAc.value;
+      document.getElementById('BoostStatusText').textContent =
+        `Plugged in: ${state.boostAc}. Applies to the active Windows plan.`;
+    });
+    boostDc.addEventListener('change', () => {
+      state.boostDc = boostDc.value;
+      document.getElementById('BoostStatusText').textContent =
+        `On battery: ${state.boostDc}. Applies to the active Windows plan.`;
+    });
+    document.getElementById('btnRestoreBoost').addEventListener('click', () => {
+      state.boostAc = 'Aggressive';
+      state.boostDc = 'Efficient Enabled';
+      boostAc.value = state.boostAc;
+      boostDc.value = state.boostDc;
+    });
+
+    updateCpuPowerUi('Holding 45 W sustained / 115 W burst.');
+  }
+
+  function switchSetupTab(tab, btn) {
+    btn.parentElement.querySelectorAll('.seg-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const map = { power: 'SetupPowerPanel', system: 'SetupSystemPanel', keys: 'SetupKeyboardPanel', theme: 'SetupAppearancePanel' };
+    Object.entries(map).forEach(([k, id]) => document.getElementById(id).classList.toggle('hidden', k !== tab));
+  }
+
+  function setPowerMode(mode) {
+    state.powerMode = mode;
+    syncCpuToPowerMode(mode);
+    renderAll();
+    showToast(`SetPowerCommand("${mode}") -> EC + limits reasserted`);
+  }
+
+  function syncCpuToPowerMode(mode) {
+    const [ceil1, ceil2] = CPU_LIMITS[mode] || CPU_LIMITS.Performance;
+    const saved = state.cpuCaps[mode];
+    state.cpuPl1 = saved ? saved[0] : ceil1;
+    state.cpuPl2 = saved ? saved[1] : ceil2;
+    updateCpuPowerUi(saved
+      ? `Holding ${state.cpuPl1} W sustained / ${state.cpuPl2} W burst.`
+      : "Following this mode's own limits.");
+  }
+
+  function setFanMode(mode) {
+    state.fanMode = mode;
+    renderAll();
+    showToast(`SetFanCommand("${mode}")`);
+  }
+
+  function toggleCoolBoost(on) {
+    state.coolBoost = on;
+    showToast(`CoolBoost ${on ? 'Enabled' : 'Disabled'}`);
+  }
+
+  function setUnifiedFans(on) {
+    state.unifiedFans = on;
+    if (on) {
+      state.gpuFanPct = state.cpuFanPct;
+      document.getElementById('GpuFanSlider').value = state.gpuFanPct;
+      document.getElementById('GpuFanInput').value = state.gpuFanPct;
+    }
+    renderAll();
+  }
+
+  function setFanSlider(which, val) {
+    const v = Math.max(1, Math.min(100, parseInt(val || 1, 10)));
+    if (which === 'cpu' || state.unifiedFans) {
+      state.cpuFanPct = v;
+      document.getElementById('CpuFanSlider').value = v;
+      document.getElementById('CpuFanInput').value = v;
+    }
+    if (which === 'gpu' || state.unifiedFans) {
+      state.gpuFanPct = v;
+      document.getElementById('GpuFanSlider').value = v;
+      document.getElementById('GpuFanInput').value = v;
+    }
+    document.querySelectorAll('.nitro-slider').forEach(updateSliderTrack);
+  }
+
+  function toggleChartSeries(series) {
+    if (series === 'cpu') state.showCpuChart = !state.showCpuChart;
+    else state.showGpuChart = !state.showGpuChart;
+    document.getElementById('btnLegendCpu').classList.toggle('off', !state.showCpuChart);
+    document.getElementById('btnLegendGpu').classList.toggle('off', !state.showGpuChart);
+    renderTempChart(PRESETS[state.preview]);
+  }
+
+  function setTempSpan(mins, btn) {
+    state.tempSpan = mins;
+    btn.parentElement.querySelectorAll('.span-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('ChartTimeLeft').textContent = `-${mins}m`;
+    document.getElementById('ChartTimeMid').textContent = mins === 5 ? '-2:30' : `-${mins/2}m`;
+  }
+
+  function setGpuSpan(mins, btn) {
+    state.gpuSpan = mins;
+    btn.parentElement.querySelectorAll('.span-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('GpuChartTimeLeft').textContent = `-${mins}m`;
+    document.getElementById('GpuChartTimeMid').textContent = mins === 5 ? '-2:30' : `-${mins/2}m`;
+  }
+
+  function updateDisplaySummary() {
+    const hz = document.getElementById('RefreshModeBox').value;
+    document.getElementById('DisplayCurrentText').textContent = `2560×1600 · ${hz === 'Auto' ? '165 Hz (Auto)' : hz + ' Hz'}`;
+  }
+
+  function selectMux(mode) {
+    state.muxMode = mode;
+    document.querySelectorAll('[data-mux]').forEach(b => b.classList.toggle('active', b.dataset.mux === mode));
+    const hints = {
+      Hybrid: 'iGPU drives the built-in display on desktop; dGPU renders heavy 3D workloads.',
+      Discrete: 'Routes the built-in panel directly to the NVIDIA dGPU for maximum frame pacing.',
+      Automatic: 'Firmware lets NVIDIA Advanced Optimus switch the display path dynamically.'
+    };
+    document.getElementById('GpuMuxHintText').textContent = hints[mode];
+  }
+
+  function applyMux() {
+    document.getElementById('GpuMuxCurrentText').textContent = `Stored: ${state.muxMode}`;
+    document.getElementById('GpuMuxStatusText').textContent = `Stored ${state.muxMode}. Restart to apply.`;
+    document.getElementById('btnMuxRestart').classList.remove('hidden');
+  }
+
+  function toggleManageGpuClocks(on) {
+    state.manageGpuClocks = on;
+    const box = document.getElementById('gpuTuningSliders');
+    box.classList.toggle('dimmed', !on);
+    document.getElementById('btnGpuReset').disabled = !on;
+    document.getElementById('btnGpuApply').disabled = !on;
+    document.getElementById('GpuClockStatusText').textContent = on
+      ? 'Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog.'
+      : 'Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written.';
+  }
+
+  function setGpuOffset(which, raw) {
+    const clean = parseInt(String(raw).replace('+', ''), 10) || 0;
+    if (which === 'core') {
+      state.gpuCoreOffset = Math.max(0, Math.min(300, clean));
+      document.getElementById('GpuCoreSlider').value = state.gpuCoreOffset;
+      document.getElementById('GpuCoreInput').value = state.gpuCoreOffset > 0 ? `+${state.gpuCoreOffset}` : '0';
+    } else {
+      state.gpuMemOffset = Math.max(0, Math.min(1000, clean));
+      document.getElementById('GpuMemorySlider').value = state.gpuMemOffset;
+      document.getElementById('GpuMemoryInput').value = state.gpuMemOffset > 0 ? `+${state.gpuMemOffset}` : '0';
+    }
+    updateSliderTrack(document.getElementById(which === 'core' ? 'GpuCoreSlider' : 'GpuMemorySlider'));
+  }
+
+  function setGpuThermalLimit(v) {
+    state.gpuThermalLimit = parseInt(v, 10);
+    document.getElementById('GpuThermalLimitText').textContent = state.gpuThermalLimit >= 87
+      ? `${fmtTemp(87)} (default)` : fmtTemp(state.gpuThermalLimit);
+    updateSliderTrack(document.getElementById('GpuThermalSlider'));
+  }
+
+  function setGpuClockCap(v) {
+    state.gpuClockCap = parseInt(v, 10);
+    document.getElementById('GpuClockLimitText').textContent = state.gpuClockCap >= 2700
+      ? 'No cap' : `${state.gpuClockCap} MHz`;
+    updateSliderTrack(document.getElementById('GpuClockLimitSlider'));
+  }
+
+  function updateGpuLimitSummary() {
+    const th = fmtTemp(state.gpuThermalLimit);
+    const cap = state.gpuClockCap >= 2700 ? 'No clock cap' : `Clock cap ${state.gpuClockCap} MHz`;
+    document.getElementById('GpuLimitSummaryText').textContent = `Thermal target ${th} · ${cap}`;
+  }
+
+  function applyGpuTuning(kind) {
+    if (kind === 'reset') {
+      setGpuOffset('core', 0); setGpuOffset('mem', 0);
+      document.getElementById('GpuThermalSlider').value = 87; setGpuThermalLimit(87);
+      document.getElementById('GpuClockLimitSlider').value = 2700; setGpuClockCap(2700);
+    }
+    const btn = document.getElementById('btnGpuApply');
+    btn.textContent = kind === 'reset' ? 'RESET!' : 'APPLIED!';
+    btn.classList.remove('primary'); btn.classList.add('success');
+    updateGpuLimitSummary();
+    setTimeout(() => { btn.textContent = 'APPLY'; btn.classList.remove('success'); btn.classList.add('primary'); }, 1800);
+  }
+
+  /* RGB & Sync Interactions */
+  function switchLightingTab(tab) {
+    document.getElementById('LightingGlobalTab').classList.toggle('active', tab === 'global');
+    document.getElementById('LightingAreaTab').classList.toggle('active', tab === 'area');
+    document.getElementById('GlobalPanel').classList.toggle('hidden', tab !== 'global');
+    document.getElementById('AreaPanel').classList.toggle('hidden', tab !== 'area');
+  }
+
+  function switchAreaDevice(dev) {
+    document.getElementById('AreaKeyboardTab').classList.toggle('active', dev === 'keyboard');
+    document.getElementById('AreaLogoTab').classList.toggle('active', dev === 'logo');
+    document.getElementById('AreaKeyboardPanel').classList.toggle('hidden', dev !== 'keyboard');
+    document.getElementById('AreaLogoPanel').classList.toggle('hidden', dev !== 'logo');
+  }
+
+  function switchKbStyle(style) {
+    document.getElementById('KbStaticTab').classList.toggle('active', style === 'static');
+    document.getElementById('KbDynamicTab').classList.toggle('active', style === 'dynamic');
+    document.getElementById('KbStaticPanel').classList.toggle('hidden', style !== 'static');
+    document.getElementById('KbDynamicPanel').classList.toggle('hidden', style !== 'dynamic');
+  }
+
+  const paletteCycle = ['#E60012', '#00E5FF', '#B388FF', '#FF9F0A', '#10B981', '#FFFFFF'];
+  let zoneIdx = [0, 0, 0, 0];
+  function pickZoneColor(z) {
+    if (z === 0) {
+      const next = (zoneIdx[0] + 1) % paletteCycle.length;
+      zoneIdx = [next, next, next, next];
+      [1,2,3,4].forEach(i => document.getElementById(`Zone${i}Btn`).style.background = paletteCycle[next]);
+    } else {
+      zoneIdx[z - 1] = (zoneIdx[z - 1] + 1) % paletteCycle.length;
+      document.getElementById(`Zone${z}Btn`).style.background = paletteCycle[zoneIdx[z - 1]];
+    }
+  }
+
+  function toggleSyncOption(which, on) {
+    if (which === 'screen') {
+      document.getElementById('screenSyncDetails').classList.toggle('hidden', !on);
+      if (on) { document.getElementById('TogSoundSync').checked = false; document.getElementById('soundSyncDetails').classList.add('hidden'); }
+    } else {
+      document.getElementById('soundSyncDetails').classList.toggle('hidden', !on);
+      if (on) { document.getElementById('TogScreenSync').checked = false; document.getElementById('screenSyncDetails').classList.add('hidden'); }
+    }
+  }
+
+  /* Capability Simulator */
+  function toggleSimDrawer() {
+    document.getElementById('simDrawer').classList.toggle('open');
+    document.getElementById('btnSimToggle').classList.toggle('active', document.getElementById('simDrawer').classList.contains('open'));
+  }
+
+  function applyCapabilities() {
+    state.caps.kb = document.getElementById('simKbMode').value;
+    state.caps.coolBoost = document.getElementById('simCoolBoost').checked;
+    state.caps.pawnIo = document.getElementById('simPawnIo').value;
+    state.caps.mux = document.getElementById('simMux').value;
+    state.caps.logo = document.getElementById('simLogo').checked;
+    state.caps.turbo = document.getElementById('simTurbo').checked;
+    state.caps.overdrive = document.getElementById('simOverdrive').checked;
+    state.caps.usb = document.getElementById('simUsb').checked;
+
+    // Turbo & LCD Overdrive
+    document.getElementById('BtnPowerTurbo').classList.toggle('hidden', !state.caps.turbo);
+    document.getElementById('turboUnsupportedHint').classList.toggle('hidden', state.caps.turbo);
+    document.getElementById('LcdOverdriveRow').classList.toggle('hidden', !state.caps.overdrive);
+
+    // GPU MUX vs DDS
+    document.getElementById('GpuMuxCard').classList.toggle('hidden', state.caps.mux !== 'mux');
+    document.getElementById('GpuDdsCard').classList.toggle('hidden', state.caps.mux !== 'dds');
+
+    // RGB Keyboard vs Single-Zone vs ACPI Backlight
+    const hasRgb = state.caps.kb !== 'acpi';
+    document.getElementById('NavKeyboardBtn').classList.toggle('hidden', !hasRgb);
+    document.getElementById('KeyboardBrightnessCard').classList.toggle('hidden', hasRgb);
+    document.getElementById('ZoneRow').classList.toggle('hidden', state.caps.kb !== '4zone');
+    document.getElementById('SingleColourRow').classList.toggle('hidden', state.caps.kb !== '1zone');
+    document.getElementById('syncCapabilityGate').classList.toggle('hidden', state.caps.kb === '4zone');
+    document.getElementById('TogScreenSync').disabled = state.caps.kb !== '4zone';
+    document.getElementById('TogSoundSync').disabled = state.caps.kb !== '4zone';
+    document.getElementById('HkScreenSyncRow').classList.toggle('hidden', !hasRgb);
+    document.getElementById('HkSoundSyncRow').classList.toggle('hidden', !hasRgb);
+    document.getElementById('HkEffectRow').classList.toggle('hidden', !hasRgb);
+
+    // Cover Lid Logo
+    document.getElementById('LogoControlsPanel').classList.toggle('hidden', !state.caps.logo);
+    document.getElementById('LogoUnavailablePanel').classList.toggle('hidden', state.caps.logo);
+
+    // Intel PawnIO PL1/PL2
+    document.getElementById('CpuPowerLimitsCard').classList.toggle('hidden', state.caps.pawnIo === 'amd');
+    document.getElementById('pawnIoMissingGate').classList.toggle('hidden', state.caps.pawnIo !== 'missing');
+    document.getElementById('pawnIoControls').classList.toggle('dimmed', state.caps.pawnIo !== 'intel');
+    document.getElementById('CpuAmdLimitsNotice').classList.toggle('hidden', state.caps.pawnIo !== 'amd');
+    syncCpuPowerControls();
+
+    // USB Charging
+    document.getElementById('TogUsbCharging').disabled = !state.caps.usb;
+    document.getElementById('UsbChargingFloorBox').disabled = !state.caps.usb;
+    document.getElementById('usbChargingDesc').textContent = state.caps.usb
+      ? 'Stop charging below battery floor'
+      : 'Unavailable: Firmware did not expose USB charging control';
+
+    renderAll();
+  }
+
+  /* Appearance & Theme Controls */
+  function setThemeMode(mode) {
+    document.documentElement.dataset.theme = mode === 'light' ? 'light' : '';
+  }
+
+  function setAccent(a, hover, deep, btn) {
+    document.documentElement.style.setProperty('--accent', a);
+    document.documentElement.style.setProperty('--accent-hover', hover);
+    document.documentElement.style.setProperty('--accent-deep', deep);
+    document.documentElement.style.setProperty('--accent-wash', a + '24');
+    document.documentElement.style.setProperty('--accent-glow', a + '55');
+    document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAll();
+  }
+
+  function setCornerStyle(style) {
+    const map = { chamfer: ['11px', '7px', '4px'], soft: ['5px', '4px', '2px'], square: ['0px', '0px', '0px'] };
+    const [lg, md, sm] = map[style];
+    document.documentElement.style.setProperty('--cut-lg', lg);
+    document.documentElement.style.setProperty('--cut-md', md);
+    document.documentElement.style.setProperty('--cut-sm', sm);
+  }
+
+  function setTempUnit(unit) {
+    state.tempUnit = unit;
+    document.getElementById('snapLabel').textContent = unit === 'F' ? 'Snap to Grid (5% / 9°F)' : 'Snap to Grid (5% / 5°C)';
+    renderAll();
+  }
+
+  /* Fan Curve Modal + Draggable SVG Waypoints */
+  let draggingNode = -1;
+  function openCurveModal() {
+    document.getElementById('TogEnableCurve').checked = state.curveEnabled;
+    document.getElementById('curveModal').classList.add('open');
+    drawCurveSvg();
+  }
+  function closeCurveModal() { document.getElementById('curveModal').classList.remove('open'); }
+  function switchCurveTab(tab) {
+    state.curveTab = tab;
+    document.getElementById('TabCpu').classList.toggle('active', tab === 'cpu');
+    document.getElementById('TabGpu').classList.toggle('active', tab === 'gpu');
+    drawCurveSvg();
+  }
+  function setRampDown(val, btn) {
+    state.rampDown = val;
+    btn.parentElement.querySelectorAll('.span-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  function resetCurvePoints() {
+    if (state.curveTab === 'cpu') state.cpuCurve = [[40,25],[55,40],[70,62],[82,82],[92,100]];
+    else state.gpuCurve = [[40,20],[55,35],[70,58],[80,78],[88,100]];
+    drawCurveSvg();
+  }
+  function saveCurveModal() {
+    state.curveEnabled = document.getElementById('TogEnableCurve').checked;
+    closeCurveModal();
+    renderAll();
+    showToast(`Saved ${state.powerMode} fan curves (${state.curveEnabled ? 'Curve Override ON' : 'Manual Sliders'})`);
+  }
+
+  function drawCurveSvg() {
+    const pts = state.curveTab === 'cpu' ? state.cpuCurve : state.gpuCurve;
+    const xMin = 36, xMax = 624, yTop = 12, yBot = 216;
+    const toX = t => xMin + ((t - 30) / 70) * (xMax - xMin);
+    const toY = s => yBot - ((s - 1) / 99) * (yBot - yTop);
+
+    // X axis labels
+    const xl = document.getElementById('curveXLabels');
+    xl.innerHTML = [30, 45, 60, 75, 90, 100].map(t =>
+      `<text x="${toX(t)}" y="234">${fmtTemp(t)}</text>`
+    ).join('');
+
+    const polyPts = [[xMin, toY(pts[0][1])], ...pts.map(([t, s]) => [toX(t), toY(s)]), [xMax, toY(pts[pts.length - 1][1])]];
+    document.getElementById('CurveLine').setAttribute('points', polyPts.map(p => p.join(',')).join(' '));
+
+    const g = document.getElementById('curveHandles');
+    g.innerHTML = '';
+    pts.forEach(([t, s], i) => {
+      const cx = toX(t), cy = toY(s);
+      const outer = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      outer.setAttribute('cx', cx); outer.setAttribute('cy', cy); outer.setAttribute('r', 9);
+      outer.setAttribute('fill', '#0E1015'); outer.setAttribute('stroke', 'var(--accent-hover)'); outer.setAttribute('stroke-width', '2.5');
+      outer.style.cursor = 'grab';
+      outer.addEventListener('mousedown', e => { draggingNode = i; e.preventDefault(); });
+
+      const inner = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      inner.setAttribute('cx', cx); inner.setAttribute('cy', cy); inner.setAttribute('r', 3.5);
+      inner.setAttribute('fill', 'var(--accent-hover)'); inner.style.pointerEvents = 'none';
+
+      g.appendChild(outer); g.appendChild(inner);
+    });
+  }
+
+  (function wireCurveDrag() {
+    const svg = document.getElementById('curveSvg');
+    svg.addEventListener('mousemove', e => {
+      if (draggingNode < 0) return;
+      const rect = svg.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * 640;
+      const sy = ((e.clientY - rect.top) / rect.height) * 240;
+      let t = 30 + ((sx - 36) / (624 - 36)) * 70;
+      let s = 1 + ((216 - sy) / (216 - 12)) * 99;
+      const snap = document.getElementById('TogSnapToGrid').checked;
+      if (snap) { t = Math.round(t / 5) * 5; s = Math.max(1, Math.round(s / 5) * 5); }
+      const pts = state.curveTab === 'cpu' ? state.cpuCurve : state.gpuCurve;
+      const gap = snap ? 5 : 2;
+      const minT = draggingNode > 0 ? pts[draggingNode - 1][0] + gap : 30;
+      const maxT = draggingNode < pts.length - 1 ? pts[draggingNode + 1][0] - gap : 100;
+      t = Math.max(minT, Math.min(maxT, Math.round(t)));
+      s = Math.max(1, Math.min(100, Math.round(s)));
+      pts[draggingNode] = [t, s];
+      document.getElementById('curveNodeTooltip').textContent = `Waypoint #${draggingNode + 1}: ${fmtTemp(t)} -> ${s}% fan speed`;
+      drawCurveSvg();
+    });
+    window.addEventListener('mouseup', () => { draggingNode = -1; });
+  })();
+
+  /* Helpers & X-Ray Inspector */
+  function updateSliderTrack(slider) {
+    const min = parseFloat(slider.min || 0), max = parseFloat(slider.max || 100), val = parseFloat(slider.value || 0);
+    const pct = ((val - min) / (max - min || 1)) * 100;
+    slider.style.setProperty('--pct', pct + '%');
+  }
+
+  function toggleHeaderBtn(btn, label) {
+    btn.classList.toggle('active');
+    showToast(`${label}: ${btn.classList.contains('active') ? 'ON' : 'OFF'}`);
+  }
+
+  function addAppRule() {
+    const exe = document.getElementById('AppRunningBox').value.split(' ')[0];
+    const prof = document.getElementById('NewAppProfileBox').value;
+    const fan = document.getElementById('NewAppFanBox').value;
+    const row = document.createElement('div');
+    row.className = 'chamfer-sm';
+    row.innerHTML = `<div class="chamfer-sm-inner" style="display:flex; justify-content:space-between; align-items:center;">
+      <div><div class="mono" style="font-weight:700; font-size:11px;">${exe}</div><div class="ctrl-desc">${prof} · ${fan} Fans</div></div>
+      <div style="display:flex; gap:6px; align-items:center;"><input type="checkbox" class="nitro-toggle" checked/><button class="btn-tactical" style="padding:3px 7px;" onclick="this.closest('.chamfer-sm').remove()">✕</button></div>
+    </div>`;
+    document.getElementById('AppProfileList').appendChild(row);
+  }
+
+  function captureHotkey(input) {
+    input.value = 'Press keys...';
+    const handler = e => {
+      e.preventDefault();
+      if (e.key === 'Escape') { input.value = 'None'; }
+      else if (!['Control','Shift','Alt','Meta'].includes(e.key)) {
+        const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+        input.value = [...mods, e.key.toUpperCase()].join(' + ');
+      } else return;
+      window.removeEventListener('keydown', handler);
+    };
+    window.addEventListener('keydown', handler);
+  }
+
+  function toggleXray() {
+    const on = document.body.classList.toggle('xray-on');
+    document.getElementById('btnXrayToggle').classList.toggle('active', on);
+    if (!on) document.getElementById('xray-inspector').classList.remove('visible');
+  }
+
+  document.addEventListener('mouseover', e => {
+    if (!document.body.classList.contains('xray-on')) return;
+    const el = e.target.closest('[data-binding],[data-command],[data-handler]');
+    const bar = document.getElementById('xray-inspector');
+    if (!el) { bar.classList.remove('visible'); return; }
+    const parts = [];
+    if (el.dataset.binding) parts.push(`<span><b>Binding:</b> ${el.dataset.binding}</span>`);
+    if (el.dataset.command) parts.push(`<span><b>Command:</b> ${el.dataset.command}</span>`);
+    if (el.dataset.handler) parts.push(`<span><b>Handler:</b> ${el.dataset.handler}</span>`);
+    bar.innerHTML = parts.join('');
+    bar.classList.add('visible');
+  });
+
+  function showToast(msg) {
+    document.getElementById('statusToast').textContent = msg;
+  }
+
+  // Initial render
+  initCpuPowerControls();
+  renderAll();
+</script>
+</body>
+</html>
