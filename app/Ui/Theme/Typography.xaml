@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Nitrous.Ui.Controls">
+
+    <!--
+        The v2 blueprint's type scale (docs/nitrous-dashboard-prototype-v2.html). Sizes are the
+        CSS pixel sizes, which are device-independent pixels here; tracking is the CSS
+        letter-spacing in em and needs TrackedTextBlock, since TextBlock cannot space glyphs.
+
+        Labels use the tracked control; anything that shows a live value must stay a plain
+        TextBlock - the tracked control draws glyphs and exposes no text to automation or copy.
+    -->
+
+    <Style x:Key="PageTitle" TargetType="controls:TrackedTextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Tracking" Value="0.20"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+
+    <Style x:Key="CardTitle" TargetType="controls:TrackedTextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+        <Setter Property="FontSize" Value="9.5"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Tracking" Value="0.18"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+    </Style>
+
+    <Style x:Key="Eyebrow" TargetType="controls:TrackedTextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+        <Setter Property="FontSize" Value="8"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Tracking" Value="0.24"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+
+    <Style x:Key="UnitLabel" TargetType="controls:TrackedTextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+        <Setter Property="FontSize" Value="7.5"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Tracking" Value="0.16"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+    </Style>
+
+    <Style x:Key="RailLabel" TargetType="controls:TrackedTextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+        <Setter Property="FontSize" Value="8"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Tracking" Value="0.12"/>
+    </Style>
+
+    <!-- Numerals: tabular so a live readout does not jitter as digits change. -->
+    <Style x:Key="Num" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource NumFontFamily}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+    </Style>
+
+    <Style x:Key="NumBig" TargetType="TextBlock" BasedOn="{StaticResource Num}">
+        <Setter Property="FontSize" Value="28"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+
+    <Style x:Key="NumSmall" TargetType="TextBlock" BasedOn="{StaticResource Num}">
+        <Setter Property="FontSize" Value="9"/>
+    </Style>
+</ResourceDictionary>

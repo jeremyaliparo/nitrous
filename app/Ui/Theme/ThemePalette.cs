@@ -44,8 +44,8 @@ internal static class ThemePalette
     // Fixed chrome for the shipped dark theme. The light palette builds its own.
     public static readonly Color WindowBg = Parse("#121214");
     public static readonly Color PanelDeep = Parse("#141416");
-    public static readonly Color TextMuted = Parse("#888890");
-    public static readonly Color TextPrimary = Parse("#FFFFFF");
+    public static readonly Color TextMuted = Parse("#8A90A2");
+    public static readonly Color TextPrimary = Parse("#F2F4F8");
 
     /// <summary>
     /// The window background. Presets rather than a colour picker: the text, border and hover
@@ -134,7 +134,49 @@ internal static class ThemePalette
         Color Toggle,
         Color Divider);
 
-    /// <summary>The text and status colours for a mode. Accent limits are in WCAG luminance.</summary>
+    /// <summary>
+    /// The v2 blueprint's structural colours: the shell, recessed wells, hairlines and card
+    /// gradient. Kept apart from <see cref="ChromeColors"/> because the blueprint derives these
+    /// from two inputs only (the window and the card), so a preset can still shift the whole set.
+    /// </summary>
+    private readonly record struct CanvasColors(
+        Color Bg0,
+        Color Bg1,
+        Color Bg2,
+        Color Bg3,
+        Color Chrome,
+        Color Chrome2,
+        Color Well,
+        Color Line,
+        Color Line2,
+        Color Track,
+        Color Keycap,
+        Color KeycapEdge,
+        Color CardTop,
+        Color CardMid,
+        Color CardBottom);
+
+    // The blueprint's base, straight from its :root block.
+    private static readonly Color V2DarkWindow = Parse("#111319");
+    private static readonly Color V2DarkCard = Parse("#15181F");
+    private static readonly Color V2LightWindow = Parse("#EFF1F6");
+    private static readonly Color V2LightCard = Parse("#FFFFFF");
+
+    // What the shipped palette calls Midnight (dark) and Paper (light), so a preset can offset
+    // from the blueprint's base and keep its own tint.
+    private static readonly Color DarkWindowBase = Parse("#121214");
+    private static readonly Color DarkCardBase = Parse("#1C1C1F");
+    private static readonly Color LightWindowBase = Parse("#F2F2F5");
+    private static readonly Color LightCardBase = Parse("#FFFFFF");
+
+    /// <summary>
+    /// The text and status colours for a mode. Accent limits are in WCAG luminance.
+    ///
+    /// The dark status colours and the lower accent floor come from the v2 blueprint: its crimson
+    /// (#E60012) sits at 0.168 luminance, so a 0.22 floor would repaint it a lighter red than the
+    /// design. Accent labels therefore sit just under 4.5:1 - the design's own trade, kept so the
+    /// port matches. Light mode keeps its darker status colours because red on white needs them.
+    /// </summary>
     public static DisplayColors Display(bool light) => light
         ? new DisplayColors(
             Parse("#16161A"), Parse("#2C2C33"), Parse("#3C3C45"), Parse("#5A5A64"),
@@ -142,8 +184,8 @@ internal static class ThemePalette
             Parse("#1B7F3A"), Parse("#C2182E"), Parse("#66000000"), 0.08, 0.18)
         : new DisplayColors(
             TextPrimary, Parse("#E0E0E0"), Parse("#C8C8D0"), Parse("#A0A0A8"),
-            TextMuted, Parse("#6E6E76"), Parse("#FF453A"), Parse("#FF9F0A"),
-            Parse("#34C759"), Parse("#FF5C7A"), Parse("#99000000"), 0.22, 0.70);
+            TextMuted, Parse("#5A6072"), Parse("#FF1E32"), Parse("#F59E0B"),
+            Parse("#10B981"), Parse("#FF5C7A"), Parse("#99000000"), 0.16, 0.70);
 
     private static ChromeColors Chrome(ThemeSurface surface) => surface switch
     {
@@ -234,6 +276,150 @@ internal static class ThemePalette
         };
     }
 
+    /// <summary>
+    /// The blueprint's structure, derived from the active window and card so every surface and
+    /// section preset still works. Midnight and Paper reproduce the blueprint's hexes exactly;
+    /// any other preset applies the same offsets to its own tint.
+    /// </summary>
+    private static CanvasColors Canvas(Color window, Color card, bool light)
+    {
+        var windowBase = light ? V2LightWindow : V2DarkWindow;
+        var cardBase = light ? V2LightCard : V2DarkCard;
+
+        // Presets are offsets from the blueprint's base, bounded: the Black surface is 18 levels
+        // below Midnight, and an unbounded offset collapses the shell to one flat black (bg0,
+        // chrome, well and track all clamp to 0). The bound keeps every layer distinguishable
+        // while Midnight and Paper still reproduce the blueprint's hexes exactly.
+        var windowDelta = ClampDelta(Delta(window, light ? LightWindowBase : DarkWindowBase));
+        var cardDelta = ClampDelta(Delta(card, light ? LightCardBase : DarkCardBase));
+
+        Color W(int r, int g, int b) => Offset(windowBase, windowDelta, r, g, b);
+        Color C(int r, int g, int b) => Offset(cardBase, cardDelta, r, g, b);
+
+        return light
+            ? new CanvasColors(
+                W(-6, -6, -5), W(0, 0, 0), C(0, 0, 0), C(-9, -8, -5),
+                W(8, 7, 5), W(12, 10, 7), W(-2, -2, -1),
+                C(-41, -36, -25), C(-62, -55, -39), C(-34, -29, -19),
+                C(-23, -20, -12), C(-54, -47, -32),
+                C(0, 0, 0), C(-5, -4, -2), C(-11, -9, -5))
+            : new CanvasColors(
+                W(-8, -9, -12), W(0, 0, 0), C(2, 2, 4), C(8, 9, 17),
+                W(-6, -6, -7), W(-5, -5, -5), W(-4, -4, -4),
+                C(16, 17, 23), C(29, 32, 41), C(13, 14, 20),
+                C(5, 6, 9), C(21, 24, 33),
+                C(5, 6, 9), C(0, 0, 0), C(-3, -4, -6));
+    }
+
+    private static (int R, int G, int B) Delta(Color a, Color b) =>
+        (a.R - b.R, a.G - b.G, a.B - b.B);
+
+    private static (int R, int G, int B) ClampDelta((int R, int G, int B) delta) =>
+        (Math.Clamp(delta.R, -MaxDelta, MaxDelta),
+         Math.Clamp(delta.G, -MaxDelta, MaxDelta),
+         Math.Clamp(delta.B, -MaxDelta, MaxDelta));
+
+    private const int MaxDelta = 12;
+
+    private static Color Offset(Color basis, (int R, int G, int B) delta, int r, int g, int b) =>
+        Color.FromRgb(
+            (byte)Math.Clamp(basis.R + delta.R + r, 0, 255),
+            (byte)Math.Clamp(basis.G + delta.G + g, 0, 255),
+            (byte)Math.Clamp(basis.B + delta.B + b, 0, 255));
+
+    /// <summary>The card interior gradient: CSS 158deg, i.e. down and slightly to the left.</summary>
+    private static LinearGradientBrush CardGradient(CanvasColors canvas)
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0.3125, 0.0365),
+            EndPoint = new Point(0.6875, 0.9635)
+        };
+
+        brush.GradientStops.Add(new GradientStop(canvas.CardTop, 0));
+        brush.GradientStops.Add(new GradientStop(canvas.CardMid, 0.46));
+        brush.GradientStops.Add(new GradientStop(canvas.CardBottom, 1));
+        return brush;
+    }
+
+    /// <summary>
+    /// The GPU chart series. Cyan is the blueprint's series colour and is kept unless the accent is
+    /// close to it; then the first candidate that clears a 40-degree hue gap wins, so the two
+    /// series are never the same colour.
+    /// </summary>
+    private static Color SeriesGpu(Color accent)
+    {
+        var accentHue = ToHsl(accent).H * 360;
+
+        Color? farthest = null;
+        var farthestGap = -1.0;
+
+        foreach (var candidate in SeriesCandidates)
+        {
+            var gap = Math.Abs((ToHsl(candidate).H * 360) - accentHue);
+            gap = Math.Min(gap, 360 - gap);
+
+            if (gap >= MinSeriesHueGap)
+                return candidate;
+
+            if (gap > farthestGap)
+            {
+                farthestGap = gap;
+                farthest = candidate;
+            }
+        }
+
+        return farthest ?? SeriesCandidates[0];
+    }
+
+    /// <summary>Degrees of hue that keep two series readable as different colours.</summary>
+    private const double MinSeriesHueGap = 40;
+
+    private static readonly Color[] SeriesCandidates =
+        [Parse("#00E5FF"), Parse("#B388FF"), Parse("#F59E0B"), Parse("#10B981")];
+
+    /// <summary>
+    /// Guards the derivation: the blueprint's own window and card must reproduce the hexes in its
+    /// :root block exactly. Checked once at startup so a tweaked offset cannot silently move the
+    /// design. Returns the first mismatch, or null when everything matches.
+    /// </summary>
+    public static string? BlueprintDrift()
+    {
+        var dark = Canvas(DarkWindowBase, DarkCardBase, light: false);
+        var light = Canvas(LightWindowBase, LightCardBase, light: true);
+
+        (string Name, Color Actual, string Expected)[] expected =
+        [
+            ("dark bg1", dark.Bg1, "#111319"),
+            ("dark bg0", dark.Bg0, "#090A0D"),
+            ("dark bg2", dark.Bg2, "#171A23"),
+            ("dark bg3", dark.Bg3, "#1D2130"),
+            ("dark chrome", dark.Chrome, "#0B0D12"),
+            ("dark chrome2", dark.Chrome2, "#0C0E14"),
+            ("dark well", dark.Well, "#0D0F15"),
+            ("dark line", dark.Line, "#252936"),
+            ("dark line2", dark.Line2, "#323848"),
+            ("dark track", dark.Track, "#222633"),
+            ("dark keycap", dark.Keycap, "#1A1E28"),
+            ("dark keycap edge", dark.KeycapEdge, "#2A3040"),
+            ("dark card top", dark.CardTop, "#1A1E28"),
+            ("dark card bottom", dark.CardBottom, "#121419"),
+            ("light bg1", light.Bg1, "#EFF1F6"),
+            ("light bg0", light.Bg0, "#E9EBF1"),
+            ("light line2", light.Line2, "#C1C8D8"),
+            ("light card bottom", light.CardBottom, "#F4F6FA")
+        ];
+
+        foreach (var (name, actual, expectedHex) in expected)
+        {
+            var hex = Hex(actual);
+            if (!string.Equals(hex, expectedHex, StringComparison.OrdinalIgnoreCase))
+                return $"{name} is {hex}, blueprint says {expectedHex}";
+        }
+
+        return null;
+    }
+
     private static Color Lift(Color colour, int amount) => Color.FromRgb(
         (byte)Math.Min(255, colour.R + amount),
         (byte)Math.Min(255, colour.G + amount),
@@ -253,6 +439,7 @@ internal static class ThemePalette
         var display = Display(light);
         var accent = ClampLuminance(requestedAccent, display.AccentMin, display.AccentMax);
         var chrome = WithCard(light ? ChromeLight(surface) : Chrome(surface), card, light);
+        var canvas = Canvas(chrome.Window, chrome.Card, light);
 
         // The deeper accent is used as text (hotkey box) and as a fill, so it has to stay legible
         // on the card surface as well.
@@ -287,6 +474,23 @@ internal static class ThemePalette
         Add(d, "ToggleTrackBrush", chrome.Toggle);
         Add(d, "DividerBrush", chrome.Divider);
 
+        // --- v2 structure -------------------------------------------------------------------
+        // The blueprint's shell and card system. The older keys above stay until the last page
+        // is ported; new markup uses these.
+        Add(d, "Bg0Brush", canvas.Bg0);
+        Add(d, "Bg1Brush", canvas.Bg1);
+        Add(d, "Bg2Brush", canvas.Bg2);
+        Add(d, "Bg3Brush", canvas.Bg3);
+        Add(d, "ChromeBrush", canvas.Chrome);
+        Add(d, "Chrome2Brush", canvas.Chrome2);
+        Add(d, "WellBrush", canvas.Well);
+        Add(d, "LineBrush", canvas.Line);
+        Add(d, "Line2Brush", canvas.Line2);
+        Add(d, "TrackBrush", canvas.Track);
+        Add(d, "KeycapBrush", canvas.Keycap);
+        Add(d, "KeycapEdgeBrush", canvas.KeycapEdge);
+        d["CardGradBrush"] = CardGradient(canvas);
+
         // --- text ---------------------------------------------------------------------------
         Add(d, "TextPrimaryBrush", display.TextPrimary);
         Add(d, "TextStrongBrush", display.TextStrong);
@@ -300,13 +504,16 @@ internal static class ThemePalette
         Add(d, "AccentHoverBrush", accentHover);
         Add(d, "AccentDeepBrush", accentDeep);
         Add(d, "AccentWashBrush", accentWash);
-        Add(d, "OnAccentBrush", Colors.White);
+        Add(d, "AccentSoftBrush", Color.FromArgb(41, accent.R, accent.G, accent.B));
+        Add(d, "OnAccentBrush", Luminance(accent) > 0.55 ? Parse("#0A0B0E") : Colors.White);
 
         // --- fixed status -------------------------------------------------------------------
         Add(d, "DangerBrush", display.Danger);
         Add(d, "WarnBrush", display.Warn);
         Add(d, "SuccessBrush", display.Success);
         Add(d, "HotBrush", hot);
+        Add(d, "CyanBrush", Parse("#00E5FF"));
+        Add(d, "SeriesGpuBrush", SeriesGpu(accent));
         Add(d, "ScrimBrush", display.Scrim);
 
         // --- fan curve ramp -----------------------------------------------------------------

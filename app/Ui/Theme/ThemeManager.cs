@@ -42,6 +42,11 @@ internal static class ThemeManager
     private const string LightDefaultChoice = "#B388FF";
     public const string Auto = "auto";
 
+    /// <summary>Bahnschrift and Cascadia Mono are the blueprint's two faces.</summary>
+    private const string BlueprintUiFont = "Bahnschrift";
+    private const string BlueprintNumFont = "Cascadia Mono";
+    private const string NumFallback = "Consolas";
+
     /// <summary>Stored when the font should be whatever Windows uses for its own UI text.</summary>
     public const string AutoFont = "auto";
 
@@ -198,6 +203,10 @@ internal static class ThemeManager
                     $"{FontFamilies.Length - 1} of {FontCandidates.Length} candidate families installed.");
         Logger.Info($"Theme: mode {_mode} resolved to {(_light ? "light" : "dark")}; " +
                     $"accent {ThemePalette.Hex(_accent)}.");
+
+        var drift = ThemePalette.BlueprintDrift();
+        if (drift is not null)
+            Logger.Warn($"Theme: the blueprint tokens drifted - {drift}.");
 
         // The user can change the Windows accent while Nitrous is open.
         SystemParameters.StaticPropertyChanged += (_, e) =>
@@ -492,6 +501,8 @@ internal static class ThemeManager
 
     private static void Install(Application app)
     {
+        InstallStatic(app);
+
         var state = Active;
         var requested = Resolve(state.Choice);
 
@@ -510,9 +521,87 @@ internal static class ThemeManager
         // Inherited by every control in the window, and by the fan-curve window too.
         next["AppFontFamily"] = ResolveFont(_font);
 
+        // The v2 shell's two faces. Numeral readouts are Cascadia Mono; labels are Bahnschrift
+        // unless the user has chosen a font explicitly.
+        next["UiFontFamily"] = new FontFamily(UiFace());
+        next["NumFontFamily"] = new FontFamily(NumFace());
+        next["ChamferCutSize"] = CornerStyles.Cut(CornerStyles.Current);
+
         merged.Add(next);
         _installed = next;
+        Validate(next);
     }
+
+    /// <summary>
+    /// The dictionary keys the v2 pages bind to. A rename or a dropped token would otherwise show
+    /// up as a silently transparent control, so a missing key is reported once per install.
+    /// </summary>
+    private static readonly string[] RequiredKeys =
+    [
+        "Bg0Brush", "Bg1Brush", "Bg2Brush", "Bg3Brush", "ChromeBrush", "Chrome2Brush",
+        "WellBrush", "LineBrush", "Line2Brush", "TrackBrush", "KeycapBrush", "KeycapEdgeBrush",
+        "CardGradBrush", "AccentSoftBrush", "SeriesGpuBrush", "CyanBrush", "ChamferCutSize",
+        "UiFontFamily", "NumFontFamily"
+    ];
+
+    private static void Validate(ResourceDictionary palette)
+    {
+        foreach (var key in RequiredKeys)
+        {
+            if (!palette.Contains(key))
+                Logger.Warn($"Theme: palette is missing '{key}'.");
+        }
+    }
+
+    private static bool _staticInstalled;
+
+    /// <summary>
+    /// The dictionaries that do not change with the palette: the icon sprite and the type scale.
+    /// Installed once into application resources so any window can use them by key.
+    /// </summary>
+    private static void InstallStatic(Application app)
+    {
+        if (_staticInstalled)
+            return;
+
+        foreach (var part in new[] { "Icons", "Typography" })
+        {
+            try
+            {
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri($"/Nitrous;component/Ui/Theme/{part}.xaml", UriKind.Relative)
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Theme: the {part} dictionary failed to load.", ex);
+            }
+        }
+
+        var icons = app.Resources.MergedDictionaries
+            .SelectMany(dictionary => dictionary.Keys.Cast<object>())
+            .Count(key => key is string name && name.StartsWith("Icon", StringComparison.Ordinal));
+
+        Logger.Info($"Theme: {icons} icons installed from the blueprint sprite.");
+        _staticInstalled = true;
+    }
+
+    /// <summary>
+    /// The shell's label face. An explicit font choice wins; otherwise the blueprint's Bahnschrift,
+    /// which ships with Windows 10 1709 and later.
+    /// </summary>
+    private static string UiFace() =>
+        _font != AutoFont && IsInstalled(_font) ? _font
+        : IsInstalled(BlueprintUiFont) ? BlueprintUiFont
+        : ResolveFont(AutoFont).Source;
+
+    /// <summary>Numerals: the blueprint's Cascadia Mono, with Consolas as the Windows fallback.</summary>
+    private static string NumFace() =>
+        IsInstalled(BlueprintNumFont) ? BlueprintNumFont
+        : IsInstalled(NumFallback) ? NumFallback
+        : UiFace();
+
 
     private static string MatchChoice(string choice)
     {

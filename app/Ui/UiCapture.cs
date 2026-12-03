@@ -34,25 +34,13 @@ internal static class UiCapture
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             ThemeManager.Initialise(app);
 
-            var window = new NitrousDashboard
-            {
-                WindowStartupLocation = WindowStartupLocation.Manual,
-                Left = -32000,
-                Top = -32000,
-                ShowActivated = false,
-                Topmost = false
-            };
-
-            window.Show();
-            window.SelectPageForCapture(page);
-
-            // The fan-curve editor is a separate window; render it when asked, after the dashboard
-            // has supplied its view model.
-            Window target = window;
+            NitrousDashboard? window = null;
             FanCurveWindow? curve = null;
-            if (page.StartsWith("curve", StringComparison.OrdinalIgnoreCase))
+            Window target;
+
+            if (page.StartsWith("swatches", StringComparison.OrdinalIgnoreCase))
             {
-                curve = new FanCurveWindow((DashboardViewModel)window.DataContext)
+                var swatches = new SwatchWindow
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -32000,
@@ -60,8 +48,40 @@ internal static class UiCapture
                     ShowActivated = false,
                     Topmost = false
                 };
-                curve.Show();
-                target = curve;
+
+                swatches.Show();
+                target = swatches;
+            }
+            else
+            {
+                window = new NitrousDashboard
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -32000,
+                    Top = -32000,
+                    ShowActivated = false,
+                    Topmost = false
+                };
+
+                window.Show();
+                window.SelectPageForCapture(page);
+                target = window;
+
+                // The fan-curve editor is a separate window; render it when asked, after the
+                // dashboard has supplied its view model.
+                if (page.StartsWith("curve", StringComparison.OrdinalIgnoreCase))
+                {
+                    curve = new FanCurveWindow((DashboardViewModel)window.DataContext)
+                    {
+                        WindowStartupLocation = WindowStartupLocation.Manual,
+                        Left = -32000,
+                        Top = -32000,
+                        ShowActivated = false,
+                        Topmost = false
+                    };
+                    curve.Show();
+                    target = curve;
+                }
             }
 
             var wait = settleMs > 0 ? settleMs : DefaultSettleFor(page);
@@ -76,15 +96,15 @@ internal static class UiCapture
                     // A capture has no mouse: place the temperature readout on the newest tenth so the
                     // shot shows the hover state, right before the frame is rendered.
                     if (page.Contains("chart-hover", StringComparison.OrdinalIgnoreCase))
-                        window.ShowTemperatureHoverForCapture(0.9);
+                        window?.ShowTemperatureHoverForCapture(0.9);
                     if (page.Contains("gpu-hover", StringComparison.OrdinalIgnoreCase))
-                        window.ShowGpuPowerHoverForCapture(0.95);
+                        window?.ShowGpuPowerHoverForCapture(0.95);
                     if (page.Contains("gpu-asleep", StringComparison.OrdinalIgnoreCase))
-                        window.ShowGpuAsleepForCapture();
+                        window?.ShowGpuAsleepForCapture();
                     if (page.Contains("gpu-mux-preview", StringComparison.OrdinalIgnoreCase))
-                        window.ShowGpuMuxPreviewForCapture(dds: false);
+                        window?.ShowGpuMuxPreviewForCapture(dds: false);
                     if (page.Contains("gpu-dds-preview", StringComparison.OrdinalIgnoreCase))
-                        window.ShowGpuMuxPreviewForCapture(dds: true);
+                        window?.ShowGpuMuxPreviewForCapture(dds: true);
 
                     Save(target, outputPath, scale);
                 }
@@ -117,6 +137,7 @@ internal static class UiCapture
     private static int DefaultSettleFor(string page)
     {
         var key = page.ToLowerInvariant();
+        if (key.StartsWith("swatches")) return 600;
         if (key.StartsWith("gpu")) return 10000;
         if (key.StartsWith("lighting") || key is "kb" or "keyboard") return 4000;
         return 3500;

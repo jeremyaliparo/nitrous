@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.11 - 2026-12-04
+
+### Under the hood
+
+- **First step of the dashboard redesign.** The theme now publishes the new design's colour tokens,
+  its 30-icon sprite and its type scale: Bahnschrift labels, Cascadia Mono numerals and real letter
+  spacing instead of the earlier thin-space trick. No page has moved yet - they are ported one at a
+  time from the next build, so the dashboard looks the same apart from the two notes below.
+- Status reds, ambers and greens now use the design's exact values, and body text is a little softer
+  than pure white. The shipped accent, backgrounds and layout are unchanged.
+
 ## 0.21.0-test.10 - 2026-11-30
 
 ### Dashboard

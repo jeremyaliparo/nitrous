@@ -1,0 +1,112 @@
+<Window x:Class="Nitrous.Ui.SwatchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
+        Title="Nitrous tokens"
+        Width="1180" Height="1160"
+        Background="{DynamicResource Bg1Brush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <!--
+        A development view of what the theme actually publishes: every structural token with the
+        hex it resolved to, the type scale, and the whole icon sprite. Rendered offscreen by the
+        screenshot capture ("swatches"), so a phase can be checked against the blueprint without
+        opening the dashboard. A missing token or an unparsable icon shows up here as MISSING.
+    -->
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,24,28,24">
+        <StackPanel>
+            <controls:TrackedTextBlock Style="{StaticResource PageTitle}" Text="NITROUS · DESIGN TOKENS"/>
+
+            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="STRUCTURE" Margin="0,22,0,8"/>
+            <ItemsControl x:Name="TokenList">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="148" Margin="0,0,8,8" Padding="6"
+                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                Background="{DynamicResource Bg2Brush}">
+                            <StackPanel>
+                                <Border Height="44" BorderThickness="1" Background="{Binding Brush}"
+                                        BorderBrush="{DynamicResource Line2Brush}"/>
+                                <TextBlock Text="{Binding Key}" Style="{StaticResource NumSmall}" Margin="0,6,0,1"/>
+                                <TextBlock Text="{Binding Hex}" FontSize="9"
+                                           FontFamily="{DynamicResource NumFontFamily}"
+                                           Foreground="{DynamicResource TextDimBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="TYPE" Margin="0,18,0,10"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="PageTitle 15 / .20" Style="{StaticResource NumSmall}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center"/>
+                <controls:TrackedTextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource PageTitle}" Text="THERMAL HISTORY"/>
+
+                <TextBlock Grid.Row="1" Text="CardTitle 9.5 / .18" Style="{StaticResource NumSmall}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                <controls:TrackedTextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource CardTitle}" Text="POWER PROFILE" Margin="0,10,0,0"/>
+
+                <TextBlock Grid.Row="2" Text="Eyebrow 8 / .24" Style="{StaticResource NumSmall}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                <controls:TrackedTextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Eyebrow}" Text="LIMITS &amp; AUTOMATION" Margin="0,10,0,0"/>
+
+                <TextBlock Grid.Row="3" Text="UnitLabel 7.5 / .16" Style="{StaticResource NumSmall}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                <controls:TrackedTextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource UnitLabel}" Text="GUARD 85 °C" Margin="0,10,0,0"/>
+
+                <TextBlock Grid.Row="4" Text="NumBig 28" Style="{StaticResource NumSmall}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,0">
+                    <TextBlock Text="58" Style="{StaticResource NumBig}"/>
+                    <TextBlock Text=" °C" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" Margin="2,0,0,3"/>
+                    <TextBlock Text="   3.24 GHz   47 %   1 850 RPM" Style="{StaticResource Num}" VerticalAlignment="Bottom" Margin="18,0,0,4"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="5" Text="Tracking 0 → .30" Style="{StaticResource NumSmall}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                <StackPanel Grid.Row="5" Grid.Column="1" Margin="0,10,0,0">
+                    <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Tracking="0" Text="PROCESSOR 0"/>
+                    <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Tracking="0.12" Text="PROCESSOR .12" Margin="0,4,0,0"/>
+                    <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Tracking="0.24" Text="PROCESSOR .24" Margin="0,4,0,0"/>
+                    <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Tracking="0.30" Text="PROCESSOR .30" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+
+            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ICONS" Margin="0,22,0,10"/>
+            <ItemsControl x:Name="IconList">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Width="86" Margin="0,0,4,10">
+                            <Path Data="{Binding Data}" Fill="{DynamicResource TextPrimaryBrush}"
+                                  Stretch="Uniform" Width="22" Height="22" HorizontalAlignment="Left"/>
+                            <TextBlock Text="{Binding Key}" Style="{StaticResource NumSmall}"
+                                       Foreground="{DynamicResource TextDimBrush}" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
