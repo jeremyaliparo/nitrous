@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.40 - 2026-12-04
+
+### Compact dashboard
+
+- **The SETUP categories match the desktop's icons**, and Sound now sits before Theme, so the two
+  modes list the same five categories in the same order with the same glyphs: power, chip, key,
+  speaker, screen.
+
+### Desktop dashboard
+
+- **The Sound category takes the compact card's speaker glyph**, which reads better at this size
+  than the plainer one it had.
 ## 0.21.0-test.39 - 2026-12-04
 
 ### Desktop dashboard
