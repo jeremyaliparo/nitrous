@@ -19,18 +19,18 @@ internal static class CornerStyles
     {
         get
         {
-            var saved = SettingsManager.Get("CornerStyle", "");
+            var saved = SettingsProfile.Get("CornerStyle", "");
             if (Enum.TryParse<CornerStyle>(saved, ignoreCase: true, out var style))
                 return style;
 
             // 0.17.0-test.3 and earlier stored the binary toggle.
-            return SettingsManager.Get("SquareCorners", 0) == 1
+            return SettingsProfile.Get("SquareCorners", 0) == 1
                 ? CornerStyle.Square
                 : CornerStyle.Rounded;
         }
     }
 
-    public static void Save(CornerStyle style) => SettingsManager.Save("CornerStyle", style.ToString());
+    public static void Save(CornerStyle style) => SettingsProfile.Save("CornerStyle", style.ToString());
 
     public static CornerRadii Radii(CornerStyle style) => style switch
     {

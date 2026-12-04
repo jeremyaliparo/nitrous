@@ -190,10 +190,10 @@ internal static class ThemeManager
     /// <summary>Loads the saved choices and installs the palette. Safe to call twice.</summary>
     public static void Initialise(Application app)
     {
-        _mode = ReadMode(SettingsManager.Get(ModeKey, nameof(AppTheme.Dark)));
+        _mode = ReadMode(SettingsProfile.Get(ModeKey, nameof(AppTheme.Dark)));
         _dark = LoadState(light: false);
         _lightState = LoadState(light: true);
-        _font = ReadFont(SettingsManager.Get(FontKey, AutoFont));
+        _font = ReadFont(SettingsProfile.Get(FontKey, AutoFont));
         _light = ResolveLight(_mode);
         Install(app);
 
@@ -287,7 +287,7 @@ internal static class ThemeManager
 
         _font = ReadFont(family);
         Install(app);
-        SettingsManager.Save(FontKey, _font);
+        SettingsProfile.Save(FontKey, _font);
         Changed?.Invoke();
     }
 
@@ -300,7 +300,7 @@ internal static class ThemeManager
         _mode = mode;
         _light = ResolveLight(mode);
         Install(app);
-        SettingsManager.Save(ModeKey, mode.ToString());
+        SettingsProfile.Save(ModeKey, mode.ToString());
         Changed?.Invoke();
     }
 
@@ -336,16 +336,16 @@ internal static class ThemeManager
 
         return new ModeState
         {
-            Choice = SettingsManager.Get(prefix + ChoiceKey, light ? LightDefaultChoice : DefaultChoice),
+            Choice = SettingsProfile.Get(prefix + ChoiceKey, light ? LightDefaultChoice : DefaultChoice),
             Surface = ReadSurface(
-                SettingsManager.Get(prefix + SurfaceKey, defaultSurface.ToString()), light),
-            Card = ReadCard(SettingsManager.Get(prefix + CardKey, nameof(ThemePalette.ThemeCard.Default)), light)
+                SettingsProfile.Get(prefix + SurfaceKey, defaultSurface.ToString()), light),
+            Card = ReadCard(SettingsProfile.Get(prefix + CardKey, nameof(ThemePalette.ThemeCard.Default)), light)
         };
     }
 
     /// <summary>Writes to the keys of the resolved mode, so System edits the theme you can see.</summary>
     private static void SaveActive(string key, string value) =>
-        SettingsManager.Save((_light ? LightPrefix : "") + key, value);
+        SettingsProfile.Save((_light ? LightPrefix : "") + key, value);
 
     private static AppTheme ReadMode(string? saved) =>
         Enum.TryParse<AppTheme>(saved, ignoreCase: true, out var mode) ? mode : AppTheme.Dark;

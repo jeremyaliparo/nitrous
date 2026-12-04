@@ -11,7 +11,7 @@ internal static class TemperatureDisplay
     public const int Celsius = 0;
     public const int Fahrenheit = 1;
 
-    public static bool UseFahrenheit => SettingsManager.Get("TemperatureUnit", Celsius) == Fahrenheit;
+    public static bool UseFahrenheit => SettingsProfile.Get("TemperatureUnit", Celsius) == Fahrenheit;
 
     public static string Unit => UseFahrenheit ? "\u00b0F" : "\u00b0C";
 

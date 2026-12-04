@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.30 - 2026-12-04
+
+### Desktop dashboard
+
+- **Every Theme setting is per mode now.** Accent, background, sections, font, dark/light mode, UI
+  scale, opacity, corners, temperature unit, scrollbar visibility and the four card switches are
+  stored separately for the desktop window and the compact card, so changing one leaves the other
+  alone. The desktop starts from the shipped defaults; an existing install keeps its choices on the
+  compact card, where they were made.
 ## 0.21.0-test.29 - 2026-12-04
 
 ### Desktop dashboard

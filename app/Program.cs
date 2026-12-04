@@ -243,6 +243,9 @@ static class Program
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
             var app = new System.Windows.Application();
+
+            // Each dashboard carries its own appearance; the compact card keeps the unprefixed keys.
+            Nitrous.Managers.SettingsProfile.Use(desktop ? "Desktop" : string.Empty);
             app.DispatcherUnhandledException += (_, e) =>
             {
                 Logger.Error("Dashboard thread exception.", e.Exception);

@@ -134,8 +134,8 @@ public partial class DesktopDashboard : Window
         InitializeStickyKeys();
         InitializeUsbCharging();
         RefreshBootLogo();
-        ApplyDesktopScale(SettingsManager.Get("UiScale", 100));
-        Opacity = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100) / 100.0;
+        ApplyDesktopScale(SettingsProfile.Get("UiScale", 100));
+        Opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100) / 100.0;
         ApplyDashCardVisibility();
 
         _keepAwakeLoading = true;
@@ -1148,19 +1148,19 @@ public partial class DesktopDashboard : Window
 
             ThemeCornersBox.SelectedIndex = (int)CornerStyles.Current;
             ThemeUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
-            TogThemeScrollbars.IsChecked = SettingsManager.Get("ShowScrollbars", 1) == 1;
+            TogThemeScrollbars.IsChecked = SettingsProfile.Get("ShowScrollbars", 1) == 1;
 
-            var scale = SettingsManager.Get("UiScale", 100);
+            var scale = SettingsProfile.Get("UiScale", 100);
             ThemeScaleBox.SelectedIndex = scale switch { 90 => 0, 110 => 2, 125 => 3, _ => 1 };
 
-            var opacity = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100);
+            var opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
 
-            TogCardTemperature.IsChecked = SettingsManager.Get("ShowTemperatureCard", 1) == 1;
-            TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
-            TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
-            TogCardFans.IsChecked = SettingsManager.Get("ShowFansCard", 1) == 1;
+            TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
+            TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
+            TogCardDisplay.IsChecked = SettingsProfile.Get("ShowDisplayCard", 1) == 1;
+            TogCardFans.IsChecked = SettingsProfile.Get("ShowFansCard", 1) == 1;
 
             UpdateWindowSizeText();
         }
@@ -1291,7 +1291,7 @@ public partial class DesktopDashboard : Window
     private void ThemeScrollbars_Changed(object sender, RoutedEventArgs e)
     {
         if (_themeLoading) return;
-        SettingsManager.Save("ShowScrollbars", TogThemeScrollbars.IsChecked == true ? 1 : 0);
+        SettingsProfile.Save("ShowScrollbars", TogThemeScrollbars.IsChecked == true ? 1 : 0);
     }
 
     /// <summary>The UI scale multiplies the whole surface; the window layout is divided by it.</summary>
@@ -1300,7 +1300,7 @@ public partial class DesktopDashboard : Window
         if (_themeLoading || ThemeScaleBox.SelectedIndex < 0) return;
 
         var percent = ThemeScaleBox.SelectedIndex switch { 0 => 90, 2 => 110, 3 => 125, _ => 100 };
-        SettingsManager.Save("UiScale", percent);
+        SettingsProfile.Save("UiScale", percent);
         ApplyDesktopScale(percent);
     }
 
@@ -1317,17 +1317,17 @@ public partial class DesktopDashboard : Window
         var percent = (int)Math.Round(e.NewValue);
         ThemeOpacityText.Text = $"{percent}%";
         Opacity = percent / 100.0;
-        SettingsManager.Save("WindowOpacity", percent);
+        SettingsProfile.Save("WindowOpacity", percent);
     }
 
     private void ThemeCards_Changed(object sender, RoutedEventArgs e)
     {
         if (_themeLoading) return;
 
-        SettingsManager.Save("ShowTemperatureCard", TogCardTemperature.IsChecked == true ? 1 : 0);
-        SettingsManager.Save("ShowPowerCard", TogCardPower.IsChecked == true ? 1 : 0);
-        SettingsManager.Save("ShowDisplayCard", TogCardDisplay.IsChecked == true ? 1 : 0);
-        SettingsManager.Save("ShowFansCard", TogCardFans.IsChecked == true ? 1 : 0);
+        SettingsProfile.Save("ShowTemperatureCard", TogCardTemperature.IsChecked == true ? 1 : 0);
+        SettingsProfile.Save("ShowPowerCard", TogCardPower.IsChecked == true ? 1 : 0);
+        SettingsProfile.Save("ShowDisplayCard", TogCardDisplay.IsChecked == true ? 1 : 0);
+        SettingsProfile.Save("ShowFansCard", TogCardFans.IsChecked == true ? 1 : 0);
 
         ApplyDashCardVisibility();
     }
@@ -1336,10 +1336,10 @@ public partial class DesktopDashboard : Window
     {
         if (TemperatureCard is null) return;
 
-        TemperatureCard.Visibility = SettingsManager.Get("ShowTemperatureCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
-        PowerSection.Visibility = SettingsManager.Get("ShowPowerCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
-        DisplayCard.Visibility = SettingsManager.Get("ShowDisplayCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
-        FanSection.Visibility = SettingsManager.Get("ShowFansCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        TemperatureCard.Visibility = SettingsProfile.Get("ShowTemperatureCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PowerSection.Visibility = SettingsProfile.Get("ShowPowerCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        DisplayCard.Visibility = SettingsProfile.Get("ShowDisplayCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        FanSection.Visibility = SettingsProfile.Get("ShowFansCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateWindowSizeText()
