@@ -103,7 +103,6 @@ public sealed class RadialArcGauge : FrameworkElement
         set => SetValue(SweepAngleProperty, value);
     }
 
-    private double _renderedScale = -1;
     private Point _center;
     private double _radius;
     private Geometry? _track;
@@ -120,11 +119,10 @@ public sealed class RadialArcGauge : FrameworkElement
         _center = new Point(RenderSize.Width / 2, RenderSize.Height / 2);
         _radius = 58 * scale;
 
-        if (Math.Abs(scale - _renderedScale) > 0.0001)
-        {
-            _renderedScale = scale;
-            _track = Arc(_center, _radius, StartAngle, SweepAngle);
-        }
+        // Built every render: the track depends on the centre as well as the radius, and a cached
+        // geometry keyed on the scale alone drew the old centre when only the width changed (a card
+        // growing from 118 to 600 wide left a second ring at a quarter of the card).
+        _track = Arc(_center, _radius, StartAngle, SweepAngle);
 
         var stroke = 7 * scale;
 

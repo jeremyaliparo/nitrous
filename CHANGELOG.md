@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.25 - 2026-12-04
+
+### Desktop dashboard
+
+- **The title bar works again when the window is restored.** Removing the caption in the previous
+  build also stopped the buttons receiving clicks once the window was un-maximised; they are
+  hit-testable in the caption area again while a caption exists.
+- **The page width cap is gone.** Pages fill the space between the rail and the window edge with a
+  little more padding (24 px instead of 16); the 1660 px cap made the side margins enormous on a wide
+  screen, and it also pushed the SETUP category rail off to the right.
+- **The gauge no longer draws a second ring.** The track arc was cached against the radius alone, so
+  a card that grew wider without growing taller kept the old centre; it is built per render now.
 ## 0.21.0-test.24 - 2026-12-04
 
 ### Desktop dashboard

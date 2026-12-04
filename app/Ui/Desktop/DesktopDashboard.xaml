@@ -100,7 +100,7 @@
 				           MaxWidth="360" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
 				           Foreground="{DynamicResource TextMutedBrush}" FontSize="11"/>
 				<StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
-				           >
+				            WindowChrome.IsHitTestVisibleInChrome="True">
 					<controls:ChamferedBorder x:Name="DashPowerPillBorder" Height="22" CutSize="5" Padding="8,0"
 					                          Margin="0,0,12,0" BorderBrush="{DynamicResource DangerBrush}"
 					                          ToolTip="Measured battery charge/discharge rate. Windows does not expose the adapter's rated wattage.">
@@ -229,7 +229,8 @@
 
 				<!-- The pages share one host. Capped and centred: the blueprint is a 1280 px design and
 				     cards stretched across a 2560 px screen stop reading as the design. -->
-				<Grid Grid.Column="1" MaxWidth="1660" HorizontalAlignment="Center">
+				<!-- The pages share one host and fill the space between the rail and the window edge. -->
+				<Grid Grid.Column="1">
 			<ScrollViewer x:Name="DashPage" Visibility="Visible"
 			              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
 			              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
@@ -237,7 +238,7 @@
 					<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
 				</ScrollViewer.Resources>
 
-				<Grid Margin="16,10,16,12">
+				<Grid Margin="24,12,24,14">
 					<Grid.RowDefinitions>
 						<RowDefinition Height="Auto"/>
 						<RowDefinition Height="Auto"/>
@@ -970,7 +971,7 @@
 						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
 					</ScrollViewer.Resources>
 
-					<Grid Margin="16,10,16,12">
+					<Grid Margin="24,12,24,14">
 						<Grid.RowDefinitions>
 							<RowDefinition Height="Auto"/>
 							<RowDefinition Height="Auto"/>
@@ -1750,7 +1751,7 @@
 						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
 					</ScrollViewer.Resources>
 
-					<Grid Margin="16,10,16,12">
+					<Grid Margin="24,12,24,14">
 						<Grid.RowDefinitions>
 							<RowDefinition Height="Auto"/>
 							<RowDefinition Height="Auto"/>
@@ -2164,7 +2165,7 @@
 					</Grid>
 				</ScrollViewer>
 
-				<Grid x:Name="SetupPage" Visibility="Collapsed" Margin="16,10,16,12">
+				<Grid x:Name="SetupPage" Visibility="Collapsed" Margin="24,12,24,14">
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="186"/>
 						<ColumnDefinition Width="10"/>
