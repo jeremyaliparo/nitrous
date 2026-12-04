@@ -118,6 +118,9 @@ public partial class NitrousDashboard : Window
         InitializeTrueHarmony();
         InitializeMicrophone();
 
+        // This window is the compact mode, so the tray opens the card again next time.
+        DashboardModes.Set(false);
+
         _keepAwakeLoading = true;
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
         _keepAwakeLoading = false;
@@ -972,11 +975,28 @@ public partial class NitrousDashboard : Window
             BackgroundBox.SelectedIndex = IndexOfSurface(ThemeManager.Surface);
             SectionsBox.SelectedIndex = IndexOfCard(ThemeManager.Card);
             FontBox.SelectedIndex = IndexOfFont(ThemeManager.FontChoice);
+            DashboardModeBox.SelectedIndex = DashboardModes.IsDesktop ? 1 : 0;
         }
         finally
         {
             _appearanceLoading = false;
         }
+    }
+
+    /// <summary>
+    /// Hands over to the desktop window. The two dashboards are separate processes, so this one
+    /// starts the other and closes; the tray keeps running either way.
+    /// </summary>
+    private void DashboardMode_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appearanceLoading) return;
+
+        var desktop = DashboardModeBox.SelectedIndex == 1;
+        if (desktop == DashboardModes.IsDesktop) return;
+
+        DashboardModes.Set(desktop);
+        DashboardModes.Open(desktop);
+        Close();
     }
 
     /// <summary>Rebuilds the mode-specific preset, background and section lists.</summary>

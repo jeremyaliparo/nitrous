@@ -138,6 +138,9 @@ public partial class DesktopDashboard : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // This window is the desktop mode, so the tray opens it again next time.
+        DashboardModes.Set(true);
+
         TitleVersionText.Text = UpdateManager.CurrentVersion;
         InitializeStickyKeys();
         InitializeUsbCharging();
@@ -149,7 +152,9 @@ public partial class DesktopDashboard : Window
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
         _keepAwakeLoading = false;
 
-        Topmost = SettingsManager.Get("IsPinned", false);
+        // The pin is per mode: the compact card keeps its own IsPinned, so pinning this window does
+        // not pin the card (and vice versa).
+        Topmost = SettingsManager.Get("DesktopIsPinned", false);
         RestoreWindow();
 
         // The desktop dashboard opens full screen unless the user left it restored, in which case
@@ -249,6 +254,23 @@ public partial class DesktopDashboard : Window
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
 
+    /// <summary>This window's own pin, so the card and the desktop can be pinned apart.</summary>
+    private void Pin_Toggled(object sender, RoutedEventArgs e) =>
+        SettingsManager.Save("DesktopIsPinned", Topmost ? 1 : 0);
+
+    private void DashboardMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        var desktop = DashDesktopTab.IsChecked == true;
+        if (desktop == DashboardModes.IsDesktop) return;
+
+        DashboardModes.Set(desktop);
+        DashboardModes.Open(desktop);
+
+        // The other window is a separate process; this one hands over and leaves.
+        Close();
+    }
     private void TrayButton_Click(object sender, RoutedEventArgs e) => Close();
 
     private void RestoreWindow()
@@ -423,6 +445,9 @@ public partial class DesktopDashboard : Window
 
         var powerColor = (Brush)FindResource(online ? "DangerBrush" : "SuccessBrush");
         DashPowerPillBorder.BorderBrush = powerColor;
+        // The wash is the pill's own background, not an inner rectangle: with the padding outside
+        // the child, an inner rectangle leaves the ends of the chip unfilled.
+        DashPowerPillBorder.Background = (Brush)FindResource(online ? "DangerSoftBrush" : "SuccessSoftBrush");
         DashPowerPillIcon.Fill = powerColor;
         DashPowerPillText.Foreground = powerColor;
         DashPowerPillText.Text = online ? "AC POWER" : "BATTERY";
@@ -839,8 +864,13 @@ public partial class DesktopDashboard : Window
     /// <summary>Fills the SILICON page's one-shot values: PawnIO state and the live chart size.</summary>
     private void OnSiliconShown()
     {
-        PawnIoTag.Text = PawnIo.IsInstalled ? "PAWNIO READY" : "PAWNIO MISSING";
-        PawnIoTag.Foreground = (Brush)FindResource(PawnIo.IsInstalled ? "SuccessBrush" : "WarnBrush");
+        // The service key outlives an uninstall, so "installed" proves nothing; the badge reports
+        // what the driver actually answers, and on a non-Intel package it does not apply at all.
+        PawnIoBadge.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+
+        var pawnIo = PawnIo.Answers;
+        PawnIoTag.Text = pawnIo ? "PAWNIO READY" : "PAWNIO OFF";
+        PawnIoTag.Foreground = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
 
         if (Vm is { } vm)
             vm.SetGpuPowerChartSize(GpuPowerPlot.ActualWidth, GpuPowerPlot.ActualHeight);
@@ -1145,6 +1175,9 @@ public partial class DesktopDashboard : Window
             ThemeLightTab.IsChecked = ThemeManager.Mode == AppTheme.Light;
             ThemeSystemTab.IsChecked = ThemeManager.Mode == AppTheme.System;
 
+            DashDesktopTab.IsChecked = DashboardModes.IsDesktop;
+            DashCompactTab.IsChecked = !DashboardModes.IsDesktop;
+
             var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
             ThemePresetBox.ItemsSource = presets.Select(p => p.Name).ToList();
 
@@ -1244,6 +1277,82 @@ public partial class DesktopDashboard : Window
 
             AccentSwatches.Children.Add(swatch);
         }
+
+        // A fixed spectrum rather than the current choice: this swatch opens a picker.
+        var custom = new Border
+        {
+            Width = 26,
+            Height = 22,
+            Margin = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            BorderThickness = new Thickness(1),
+            BorderBrush = (Brush)FindResource("Line2Brush"),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 1),
+                GradientStops =
+                {
+                    new GradientStop(Color.FromRgb(0xFF, 0x45, 0x3A), 0.0),
+                    new GradientStop(Color.FromRgb(0xFF, 0x9F, 0x0A), 0.25),
+                    new GradientStop(Color.FromRgb(0x34, 0xC7, 0x59), 0.5),
+                    new GradientStop(Color.FromRgb(0x32, 0xAD, 0xE6), 0.75),
+                    new GradientStop(Color.FromRgb(0xBF, 0x5A, 0xF5), 1.0)
+                }
+            },
+            ToolTip = "Pick any colour"
+        };
+
+        custom.MouseLeftButtonUp += (_, _) =>
+        {
+            using var dialog = new System.Windows.Forms.ColorDialog
+            {
+                FullOpen = true,
+                Color = System.Drawing.Color.FromArgb(ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B)
+            };
+
+            var remembered = LoadCustomColours();
+            if (remembered.Length > 0) dialog.CustomColors = remembered;
+
+            try
+            {
+                if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+                var chosen = Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B);
+                ThemeManager.Set(Application.Current, ThemePalette.Hex(chosen));
+                BuildAccentSwatches();
+            }
+            finally
+            {
+                RememberCustomColours(dialog);
+            }
+        };
+
+        AccentSwatches.Children.Add(custom);
+    }
+
+    /// <summary>The colour dialog's recent slots, shared with the compact page under one key.</summary>
+    private const string CustomColoursKey = "ColorCustoms";
+
+    private static int[] LoadCustomColours()
+    {
+        var saved = SettingsManager.Get(CustomColoursKey, string.Empty);
+        var values = new List<int>();
+
+        foreach (var part in saved.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (int.TryParse(part, System.Globalization.NumberStyles.HexNumber, null, out var value))
+                values.Add(value);
+        }
+
+        return values.ToArray();
+    }
+
+    private static void RememberCustomColours(System.Windows.Forms.ColorDialog dialog)
+    {
+        var colours = dialog.CustomColors ?? [];
+        SettingsManager.Save(CustomColoursKey, string.Join(",",
+            colours.Take(16).Select(value => value.ToString("X8"))));
     }
 
     private void ThemeMode_Checked(object sender, RoutedEventArgs e)

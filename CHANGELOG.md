@@ -3,6 +3,28 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.38 - 2026-12-04
+
+### Desktop dashboard
+
+- **The page indicator in the rail is visible again.** The 2 px bar was drawn under the selected
+  pill, whose translucent fill dimmed it to a dark teal; it now draws over it.
+- **The AC POWER chip is filled edge to edge.** The wash was an inner rectangle inside the chip's
+  padding, so both ends of the chip showed no background.
+- **The app-profile card has its gap** instead of sitting flush against Applied Behaviour.
+- **The PawnIO badge tells the truth.** It was reading the service key, which an uninstall leaves
+  behind: on a machine without an Intel package there is nothing for the driver to do, so the badge
+  is hidden, and on Intel it says READY only when the driver actually answers.
+- **The accent row has the custom colour picker**, with the same recent colours as the compact page.
+- **The dashboard mode is chosen in Theme** (Compact / Desktop). Switching closes this window and
+  opens the other, and the tray's separate "Open Desktop Dashboard" entry is gone - "Open Nitrous"
+  opens whichever mode ran last.
+- **Pin on top is per mode** and now persists: the card and the desktop window pin apart.
+
+### SILICON
+
+- **Manage CPU power also gates Processor Boost.** Off now disables the boost dropdowns along with
+  PL1/PL2, so the switch means what it says: Nitrous writes nothing in the CPU power domain.
 ## 0.21.0-test.37 - 2026-12-04
 
 ### Desktop dashboard

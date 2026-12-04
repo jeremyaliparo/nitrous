@@ -66,9 +66,14 @@ internal static class PawnIo
         }
     }
 
+    /// <summary>
+    /// Whether the driver answers, not merely whether it is registered. An uninstalled or stopped
+    /// PawnIO leaves its service key behind, so an open is the only honest check.
+    /// </summary>
+    public static bool Answers => IsInstalled && HasIntelCpu && Msr.EnsureOpen();
+
     /// <summary>MSR_PKG_POWER_LIMIT and anything else the IntelMSR module allows.</summary>
     public static ulong? ReadMsr(uint register) => Execute(Msr, "ioctl_read_msr", 1, register);
-
     /// <summary>Writes an MSR. Only <see cref="CpuPowerCap"/> calls this.</summary>
     public static bool WriteMsr(uint register, ulong value) =>
         Execute(Msr, "ioctl_write_msr", 0, register, value) is not null;

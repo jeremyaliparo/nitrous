@@ -522,6 +522,7 @@ internal static class ThemePalette
         Add(d, "CyanBrush", Parse("#00E5FF"));
         Add(d, "SeriesGpuBrush", SeriesGpu(accent));
         Add(d, "DangerSoftBrush", Color.FromArgb(20, display.Danger.R, display.Danger.G, display.Danger.B));
+        Add(d, "SuccessSoftBrush", Color.FromArgb(20, display.Success.R, display.Success.G, display.Success.B));
         Add(d, "ScrimBrush", display.Scrim);
 
         // --- fan curve ramp -----------------------------------------------------------------

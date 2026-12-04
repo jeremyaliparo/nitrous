@@ -1283,6 +1283,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         set
         {
             if (!SetProperty(ref _manageCpuPower, value)) return;
+            OnPropertyChanged(nameof(IsBoostEditable));
 
             SettingsManager.Save("ManageCpuPower", value ? 1 : 0);
             var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
@@ -1350,8 +1351,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
     public bool IsBoostSupported
     {
         get => _isBoostSupported;
-        private set => SetProperty(ref _isBoostSupported, value);
+        private set
+        {
+            if (SetProperty(ref _isBoostSupported, value))
+                OnPropertyChanged(nameof(IsBoostEditable));
+        }
     }
+
+    /// <summary>
+    /// Boost belongs to the CPU power domain, so it is only editable while Nitrous is allowed to
+    /// manage that domain. Off leaves the Windows values alone and greys the dropdowns.
+    /// </summary>
+    public bool IsBoostEditable => IsBoostSupported && ManageCpuPower;
 
     public string BoostStatusText
     {

@@ -1696,6 +1696,19 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
+											<TextBlock Text="Dashboard" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"
+											           ToolTip="Which dashboard the tray opens. Switching closes this one and opens the other."/>
+											<ComboBox Grid.Column="1" x:Name="DashboardModeBox" Width="130" Style="{StaticResource CompactComboBoxStyle}"
+											          SelectionChanged="DashboardMode_Changed">
+												<ComboBoxItem Content="Compact"/>
+												<ComboBoxItem Content="Desktop"/>
+											</ComboBox>
+										</Grid>
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
 											<TextBlock Text="Preset" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="Sets the accent, background and sections together. Editing any of them switches to Custom."/>
 											<ComboBox Grid.Column="1" x:Name="ThemePresetBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="ThemePreset_Changed"/>
 										</Grid>
