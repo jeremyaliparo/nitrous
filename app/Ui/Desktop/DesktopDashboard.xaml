@@ -2211,7 +2211,7 @@
 						</StackPanel>
 					</Border>
 
-					<ScrollViewer Grid.Column="1" Margin="24,12,24,14" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+					<ScrollViewer x:Name="SetupScroller" Grid.Column="1" Margin="24,12,24,14" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
 					              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
 						<ScrollViewer.Resources>
 							<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>

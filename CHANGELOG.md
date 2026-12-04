@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.43 - 2026-12-04
+
+### Desktop dashboard
+
+- **Show scrollbars works in desktop mode.** The switch saved the preference and nothing on this
+  window read it - only the compact page applied it to its own scrollers. It now sets each desktop
+  page and the SETUP category scroller to Auto or Hidden; hidden still leaves the wheel, the
+  keyboard and touch panning scrolling the page.
 ## 0.21.0-test.42 - 2026-12-04
 
 ### Performance

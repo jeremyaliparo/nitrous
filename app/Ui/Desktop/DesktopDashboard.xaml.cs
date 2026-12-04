@@ -157,6 +157,7 @@ public partial class DesktopDashboard : Window
         InitializeUsbCharging();
         RefreshBootLogo();
         ApplyDesktopScale(SettingsProfile.Get("UiScale", 100));
+        ApplyScrollbarMode(SettingsProfile.Get("ShowScrollbars", 1) == 1);
         ApplyDashCardVisibility();
 
         _keepAwakeLoading = true;
@@ -1584,7 +1585,24 @@ public partial class DesktopDashboard : Window
     private void ThemeScrollbars_Changed(object sender, RoutedEventArgs e)
     {
         if (_themeLoading) return;
-        SettingsProfile.Save("ShowScrollbars", TogThemeScrollbars.IsChecked == true ? 1 : 0);
+
+        var show = TogThemeScrollbars.IsChecked == true;
+        SettingsProfile.Save("ShowScrollbars", show ? 1 : 0);
+        ApplyScrollbarMode(show);
+    }
+
+    /// <summary>
+    /// Hidden only takes the bar away: the wheel, the keyboard and touch panning still scroll the
+    /// page. The SETUP rail lives outside its scroller, so the categories keep their own.
+    /// </summary>
+    private void ApplyScrollbarMode(bool show)
+    {
+        var mode = show ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
+
+        DashPage.VerticalScrollBarVisibility = mode;
+        SiliconPage.VerticalScrollBarVisibility = mode;
+        LightPage.VerticalScrollBarVisibility = mode;
+        SetupScroller.VerticalScrollBarVisibility = mode;
     }
 
     /// <summary>The UI scale multiplies the whole surface; the window layout is divided by it.</summary>
