@@ -33,6 +33,7 @@ public partial class DesktopDashboard : Window
 {
     private readonly DisplaySection _display;
     private readonly SoundSection _sound;
+    private readonly CpuPowerLimitsSection _cpuLimits;
     private readonly DispatcherTimer _tick;
 
     private int _page;
@@ -54,6 +55,21 @@ public partial class DesktopDashboard : Window
         _display = new DisplaySection(DisplaySelectBox, RefreshModeBox, DisplaySelectRow, DisplayCurrentText);
         _sound = new SoundSection(SoundPresetBox, SoundCurrentText, SoundOutputHint,
             shown => SoundCardHost.Visibility = shown ? Visibility.Visible : Visibility.Collapsed);
+        _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
+            CpuPowerLimitsCard,
+            CpuPowerCapSlider,
+            CpuPowerCapBurstSlider,
+            CpuPowerCapValueText,
+            CpuPowerCapBurstValueText,
+            CpuPowerCapFloorText,
+            CpuPowerCapBurstFloorText,
+            CpuPowerCapCeilingText,
+            CpuPowerCapBurstCeilingText,
+            CpuPowerLimitsText,
+            CpuPowerCapStatus,
+            CpuPowerLimitsCaption,
+            CpuPowerCapApplyButton,
+            CpuPowerCapResetButton), showWhenUnsupported: true);
 
         _tick = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -64,6 +80,9 @@ public partial class DesktopDashboard : Window
             RefreshProfileState();
             UpdateStatusBar();
             RefreshDashStatus();
+
+            // Keyed on mode and power source, so this only re-reads when one of them changes.
+            if (Vm is { } profileVm) _cpuLimits.Refresh(profileVm.ActivePowerProfile);
         };
         _tick.Start();
 
@@ -737,7 +756,22 @@ public partial class DesktopDashboard : Window
 
         LoadGpuLimits();
         RefreshGpuMux();
+
+        _cpuLimits.Prepare(Vm?.ActivePowerProfile ?? PowerProfile.Performance);
+        _cpuLimits.Refresh(Vm?.ActivePowerProfile ?? PowerProfile.Performance);
     }
+
+    private void CpuPowerCapSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits.OnSustainedChanged();
+
+    private void CpuPowerCapBurstSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits.OnBurstChanged();
+
+    private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e) =>
+        await _cpuLimits.ApplyAsync();
+
+    private async void CpuPowerCapReset_Click(object sender, RoutedEventArgs e) =>
+        await _cpuLimits.ResetAsync();
 
     /// <summary>
     /// Reads the GPU's thermal and clock ranges so the tuning sliders describe a real interval.

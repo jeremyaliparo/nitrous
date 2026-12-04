@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.17 - 2026-12-04
+
+### Desktop dashboard
+
+- **CPU power limits are on the SILICON page.** Sustained (PL1) and burst (PL2) as staged sliders
+  with this mode's ceiling, the register line, Apply and Reset - the same protocol the compact Setup
+  page uses, including PL2 never sitting below PL1 and a cap never raising the register.
+- On a machine without an Intel CPU the card no longer disappears: it says why, and that the
+  registers (MCHBAR 0x59A0, MSR 0x610) are Intel-only. The same notice covers a missing PawnIO.
 ## 0.21.0-test.16 - 2026-12-04
 
 ### Desktop dashboard

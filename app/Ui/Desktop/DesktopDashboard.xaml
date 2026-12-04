@@ -1146,15 +1146,77 @@
 
 										<Border Height="1" Margin="0,8,0,8" Background="{DynamicResource LineBrush}"/>
 
-										<TextBlock FontSize="9" TextWrapping="Wrap" LineHeight="13"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="Power limits (PL1 / PL2) are read and written on the compact dashboard's Setup page. This page does not write them yet."/>
+										<!-- Power limits: staged here, written by Apply. On a machine without an
+										     Intel CPU the card stays and says so. -->
+										<Border x:Name="CpuPowerLimitsCard">
+											<StackPanel>
+												<controls:TrackedTextBlock Text="POWER LIMITS" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+												                           FontFamily="{DynamicResource UiFontFamily}"
+												                           Foreground="{DynamicResource TextMutedBrush}"/>
+
+												<Grid Margin="0,8,0,0">
+													<TextBlock Text="Sustained limit (PL1)" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock x:Name="CpuPowerCapValueText" Text="-" HorizontalAlignment="Right"
+													           FontSize="10" FontWeight="SemiBold"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapSlider" Style="{StaticResource DiamondSlider}"
+												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
+												        ValueChanged="CpuPowerCapSlider_Changed"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock x:Name="CpuPowerCapFloorText" FontSize="8"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock x:Name="CpuPowerCapCeilingText" FontSize="8" HorizontalAlignment="Right"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+												</Grid>
+
+												<Grid Margin="0,8,0,0">
+													<TextBlock Text="Burst limit (PL2)" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock x:Name="CpuPowerCapBurstValueText" Text="-" HorizontalAlignment="Right"
+													           FontSize="10" FontWeight="SemiBold"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource DiamondSlider}"
+												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
+												        ValueChanged="CpuPowerCapBurstSlider_Changed"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock x:Name="CpuPowerCapBurstFloorText" FontSize="8"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock x:Name="CpuPowerCapBurstCeilingText" FontSize="8" HorizontalAlignment="Right"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+												</Grid>
+
+												<TextBlock x:Name="CpuPowerCapStatus" Text="" Margin="0,7,0,0" FontSize="9.5"
+												           TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock x:Name="CpuPowerLimitsText" Text="" Margin="0,4,0,0" FontSize="9.5"
+												           TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+
+												<Grid Margin="0,8,0,0">
+													<Button x:Name="CpuPowerCapResetButton" Content="Reset" Style="{StaticResource SmallButton}"
+													        HorizontalAlignment="Right" Margin="0,0,6,0"
+													        Click="CpuPowerCapReset_Click"/>
+													<Button x:Name="CpuPowerCapApplyButton" Content="Apply" Style="{StaticResource AccentButton}"
+													        Height="22" Padding="10,0" FontSize="8" HorizontalAlignment="Right"
+													        Click="CpuPowerCapApply_Click"/>
+												</Grid>
+											</StackPanel>
+										</Border>
 
 										<Border Height="1" Margin="0,8,0,8" Background="{DynamicResource LineBrush}"/>
 
-										<TextBlock FontSize="9" TextWrapping="Wrap" LineHeight="13"
+										<TextBlock x:Name="CpuPowerLimitsCaption" FontSize="9" TextWrapping="Wrap" LineHeight="13"
 										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). A cap only lowers the register, never above what the mode asks for."/>
+										           Text="The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). A cap only lowers the register, never above what the mode asks for; Apply writes both."/>
 									</StackPanel>
 								</controls:ChamferedBorder>
 
