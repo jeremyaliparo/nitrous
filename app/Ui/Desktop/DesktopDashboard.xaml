@@ -2310,18 +2310,175 @@
 							</StackPanel>
 
 							<!-- ===================================================== SYSTEM -->
+							<!-- ===================================================== SYSTEM -->
 							<StackPanel x:Name="SetupSystemPanel" Visibility="Collapsed">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
 									<StackPanel>
 										<Grid>
 											<StackPanel Orientation="Horizontal">
 												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="SYSTEM"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="TELEMETRY"/>
 											</StackPanel>
 										</Grid>
-										<TextBlock Text="Startup, boot logo, Acer services and diagnostics arrive in the next build."
-										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Deep GPU telemetry" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Reads clocks, load, VRAM and power through the NVIDIA driver. Off leaves the EC's temperature and fan speed only."
+												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          IsChecked="{Binding DeepGpuTelemetry, Mode=TwoWay}"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Run on startup" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Starts Nitrous in the tray when you sign in." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          IsChecked="{Binding RunOnStartup, Mode=TwoWay}"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="BOOT LOGO"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock Text="Shown at power-on" Style="{StaticResource TagText}"/>
+											</Border>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="Auto"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+
+											<Border Width="164" Height="92" Background="{DynamicResource WellBrush}"
+											        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+												<Image x:Name="BootLogoPreview" Stretch="Uniform" Margin="6"
+												       RenderOptions.BitmapScalingMode="HighQuality"/>
+											</Border>
+
+											<StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+												<TextBlock x:Name="BootLogoStatus" FontSize="9.5" TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+												<StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+													<Button x:Name="BootLogoChooseButton" Content="Choose picture" Style="{StaticResource SmallButton}"
+													        Click="BootLogoChoose_Click"/>
+													<Button x:Name="BootLogoRemoveButton" Content="Remove" Style="{StaticResource SmallButton}"
+													        Margin="6,0,0,0" Click="BootLogoRemove_Click" IsEnabled="False"/>
+												</StackPanel>
+											</StackPanel>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ACER SERVICES"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Text="{Binding AcerServicesStatusText}" Margin="0,10,0,0" FontSize="10.5" FontWeight="Bold"
+										           TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
+										<TextBlock Text="{Binding AcerServicesDetailText}" Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap"
+										           LineHeight="14" Foreground="{DynamicResource TextDimBrush}"/>
+
+										<StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+											<Button Content="Disable" Style="{StaticResource SmallButton}"
+											        Command="{Binding DisableAcerServicesCommand}"
+											        IsEnabled="{Binding CanDisableAcerServices}"
+											        ToolTip="Stops Acer's services and tasks; Nitrous does the same work."/>
+											<Button Content="Restore" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+											        Command="{Binding RestoreAcerServicesCommand}"
+											        IsEnabled="{Binding CanRestoreAcerServices}"
+											        ToolTip="Puts Acer's services back as they were."/>
+										</StackPanel>
+
+										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="Disabling is reversible at any time from this page."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="DIAGNOSTICS"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Text="A bundle of the log, system inventory and the Acer firmware answers, zipped next to the log folder."
+										           Margin="0,10,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"/>
+
+										<StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+											<Button x:Name="ExportDiagnosticsButton" Content="Export diagnostics"
+											        Style="{StaticResource SmallButton}" Click="ExportDiagnostics_Click"/>
+											<Button x:Name="EcProbeButton" Content="EC probe" Style="{StaticResource SmallButton}"
+											        Margin="6,0,0,0" Click="EcProbe_Click"/>
+											<Button Content="Open logs" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+											        Click="OpenLogFolder_Click"/>
+										</StackPanel>
+
+										<TextBlock x:Name="DiagnosticsStatus" Text="" Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
 										           Foreground="{DynamicResource TextMutedBrush}"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="WHAT LEAVES THE MACHINE"/>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="16"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+
+											<StackPanel Grid.Column="0">
+												<TextBlock Text="Nothing, unless you ask" FontSize="10" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextDimBrush}"
+												           Text="No telemetry, no analytics, no network calls. The update check only runs when you press it."/>
+											</StackPanel>
+
+											<StackPanel Grid.Column="2">
+												<TextBlock Text="What an export contains" FontSize="10" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextDimBrush}"
+												           Text="The log, the model and firmware identifiers, the battery and EC answers. Review the zip before sharing it."/>
+											</StackPanel>
+										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>
 							</StackPanel>

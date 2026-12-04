@@ -131,6 +131,7 @@ public partial class DesktopDashboard : Window
         TitleVersionText.Text = UpdateManager.CurrentVersion;
         InitializeStickyKeys();
         InitializeUsbCharging();
+        RefreshBootLogo();
 
         _keepAwakeLoading = true;
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
@@ -916,6 +917,185 @@ public partial class DesktopDashboard : Window
             vm.GpuClockMinimum = 0;
             vm.GpuClockMaximum = 0;
             vm.GpuClockCap = 0;
+        }
+    }
+
+    // --- setup: system ------------------------------------------------------------------------
+
+    private bool _isDiagnosticsExporting;
+    private bool _isEcProbing;
+
+    private void RefreshBootLogo()
+    {
+        var current = BootLogo.Read();
+        BootLogoPreview.Source = current?.Data is { } data ? LoadLogoImage(data) : null;
+        BootLogoRemoveButton.IsEnabled = current is not null;
+        BootLogoStatus.Text = current is null
+            ? "Acer's splash is showing. A change appears at the next power-on."
+            : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.";
+    }
+
+    private static System.Windows.Media.Imaging.BitmapImage? LoadLogoImage(byte[] data)
+    {
+        try
+        {
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.StreamSource = new System.IO.MemoryStream(data);
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or System.IO.IOException)
+        {
+            return null;
+        }
+    }
+
+    private void BootLogoChoose_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a boot logo",
+            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        var path = dialog.FileName;
+        BootLogoChooseButton.IsEnabled = false;
+        BootLogoStatus.Text = "Writing the picture to the EFI partition...";
+
+        _ = Task.Run(() =>
+        {
+            var written = BootLogo.Apply(path, out var error);
+            try
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    BootLogoChooseButton.IsEnabled = true;
+                    if (!written)
+                    {
+                        BootLogoStatus.Text = error;
+                        return;
+                    }
+
+                    RefreshBootLogo();
+                    BootLogoStatus.Text = "Written. Restart to see it at power-on.";
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+    }
+
+    private void BootLogoRemove_Click(object sender, RoutedEventArgs e)
+    {
+        BootLogoRemoveButton.IsEnabled = false;
+        BootLogoStatus.Text = "Removing the picture...";
+
+        _ = Task.Run(() =>
+        {
+            var restored = BootLogo.Restore(out var error);
+            try
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    BootLogoRemoveButton.IsEnabled = true;
+                    if (!restored)
+                    {
+                        BootLogoStatus.Text = error;
+                        return;
+                    }
+
+                    RefreshBootLogo();
+                    BootLogoStatus.Text = "Acer's logo is back. Restart to see it.";
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+    }
+
+    private async void ExportDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isDiagnosticsExporting) return;
+
+        _isDiagnosticsExporting = true;
+        ExportDiagnosticsButton.IsEnabled = false;
+        DiagnosticsStatus.Text = "Collecting diagnostics...";
+
+        try
+        {
+            var progress = new Progress<string>(message => DiagnosticsStatus.Text = message);
+            var result = Vm is { } vm
+                ? await DiagnosticsCollector.ExportAsync(vm.GetGpuDiagnosticsAsync, progress)
+                : await DiagnosticsCollector.ExportAsync(progress: progress);
+
+            DiagnosticsStatus.Text = result.ErrorCount == 0
+                ? "Diagnostics exported."
+                : $"Diagnostics exported with {result.ErrorCount} section error(s); see errors.txt.";
+
+            DiagnosticsCollector.OpenInExplorer(result.ZipPath);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Diagnostics: export failed.", ex);
+            DiagnosticsStatus.Text = "Export failed. See the log for details.";
+        }
+        finally
+        {
+            _isDiagnosticsExporting = false;
+            ExportDiagnosticsButton.IsEnabled = true;
+        }
+    }
+
+    private async void EcProbe_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isEcProbing) return;
+
+        _isEcProbing = true;
+        EcProbeButton.IsEnabled = false;
+        DiagnosticsStatus.Text = "Reading Acer firmware interface...";
+
+        try
+        {
+            var result = await EcProbe.RunAsync();
+
+            DiagnosticsStatus.Text = result.ErrorCount == 0
+                ? "EC probe written."
+                : $"EC probe written with {result.ErrorCount} section error(s); see the report.";
+
+            DiagnosticsCollector.OpenInExplorer(result.SummaryPath);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("EC probe: failed.", ex);
+            DiagnosticsStatus.Text = "EC probe failed. See the log for details.";
+        }
+        finally
+        {
+            _isEcProbing = false;
+            EcProbeButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(Logger.LogDirectory);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Logger.LogDirectory)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Diagnostics: could not open the log folder.", ex);
         }
     }
 

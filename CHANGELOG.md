@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.28 - 2026-12-04
+
+### Desktop dashboard
+
+- **SETUP -> System.** Deep GPU telemetry and Run on startup, the boot-logo picture with Choose and
+  Remove (and its preview), Acer's services with their status and the reversible Disable/Restore, the
+  diagnostics bundle, the EC probe and the log folder, and a plain statement of what leaves the
+  machine and what an export contains.
 ## 0.21.0-test.27 - 2026-12-04
 
 ### Desktop dashboard
