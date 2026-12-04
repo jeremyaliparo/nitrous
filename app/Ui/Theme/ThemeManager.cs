@@ -565,7 +565,7 @@ internal static class ThemeManager
         if (_staticInstalled)
             return;
 
-        foreach (var part in new[] { "Icons", "Typography", "Controls" })
+        foreach (var part in new[] { "Icons", "Typography", "Controls", "Desktop" })
         {
             try
             {

@@ -1,0 +1,761 @@
+<UserControl x:Class="Nitrous.Ui.Desktop.Pages.SiliconPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
+             Visibility="Collapsed"
+             UseLayoutRounding="True" SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display"
+             FontFamily="{DynamicResource AppFontFamily}">
+				<ScrollViewer x:Name="Scroller"
+				              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+				              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
+					<ScrollViewer.Resources>
+						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
+					</ScrollViewer.Resources>
+
+					<Grid Margin="24,12,24,14">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="Auto"/>
+						</Grid.RowDefinitions>
+
+						<!-- Page head -->
+						<Grid Grid.Row="0" Margin="0,0,0,4">
+							<StackPanel>
+								<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="SILICON" Margin="0,0,0,6"/>
+								<StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+									<controls:TrackedTextBlock Style="{StaticResource PageTitle}" Text="PROCESSOR + GRAPHICS"/>
+									<TextBlock Text="/ tuning" FontSize="10" Margin="8,0,0,2" VerticalAlignment="Bottom"
+									           Foreground="{DynamicResource TextDimBrush}"/>
+								</StackPanel>
+							</StackPanel>
+							<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+								<Border Height="18" Padding="6,0" Background="{DynamicResource AccentSoftBrush}"
+								        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+									<TextBlock Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
+									           Foreground="{DynamicResource AccentBrush}"/>
+								</Border>
+								<Border Height="18" Padding="6,0" Margin="5,0,0,0"
+								        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+								        BorderThickness="1">
+									<TextBlock Text="2 s poll" Style="{StaticResource TagText}"/>
+								</Border>
+							</StackPanel>
+						</Grid>
+
+						<!-- Anchor chips -->
+						<Grid Grid.Row="1" Margin="0,4,0,10">
+							<StackPanel Orientation="Horizontal">
+								<!-- Informational, not controls: the page shows both halves at once. -->
+								<StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+									<Path Data="{StaticResource IconCpu}" Fill="{DynamicResource TextDimBrush}"
+									      Stretch="Uniform" Width="12" Height="12" Margin="0,0,7,0"/>
+									<controls:TrackedTextBlock Text="PROCESSOR" Tracking="0.14" FontSize="9" FontWeight="Bold"
+									                           FontFamily="{DynamicResource UiFontFamily}"
+									                           Foreground="{DynamicResource TextMutedBrush}"/>
+								</StackPanel>
+								<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+									<Path Data="{StaticResource IconGpu}" Fill="{DynamicResource TextDimBrush}"
+									      Stretch="Uniform" Width="12" Height="12" Margin="0,0,7,0"/>
+									<controls:TrackedTextBlock Text="GRAPHICS" Tracking="0.14" FontSize="9" FontWeight="Bold"
+									                           FontFamily="{DynamicResource UiFontFamily}"
+									                           Foreground="{DynamicResource TextMutedBrush}"/>
+								</StackPanel>
+							</StackPanel>
+							<TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="9"
+							           Foreground="{DynamicResource TextDimBrush}"
+							           Text="Windows limits are written through PawnIO; GPU clocks only when management is on."/>
+						</Grid>
+
+						<Grid Grid.Row="2">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="5*"/>
+								<ColumnDefinition Width="10"/>
+								<ColumnDefinition Width="7*"/>
+							</Grid.ColumnDefinitions>
+
+							<!-- ===================================================== CPU COLUMN -->
+							<StackPanel x:Name="SiliconCpuColumn" Grid.Column="0">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PROCESSOR"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock VerticalAlignment="Center" Text="{Binding CpuUsageText}" Style="{StaticResource NumSmall}"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+											</Border>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="132"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+
+											<Grid Width="132" Height="132">
+												<controls:RadialArcGauge Value="{Binding CpuArcPercent}"
+												                         TrackBrush="{DynamicResource TrackBrush}"
+												                         TickBrush="{DynamicResource Line2Brush}"
+												                         ValueBrush="{DynamicResource CyanBrush}"
+												                         InnerBrush="{DynamicResource LineBrush}"/>
+												<StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+													<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+														<TextBlock Text="{Binding CpuTempValueText}" Style="{StaticResource NumBig}"
+														           Foreground="{Binding CpuTempColor}"/>
+														<TextBlock Text="{Binding TemperatureUnitText}" FontSize="13" Margin="2,0,0,3"
+														           VerticalAlignment="Bottom" Foreground="{DynamicResource TextMutedBrush}"/>
+													</StackPanel>
+													<controls:TrackedTextBlock Style="{StaticResource UnitLabel}" Text="PACKAGE"
+													                           HorizontalAlignment="Center" Margin="0,6,0,0"/>
+												</StackPanel>
+											</Grid>
+
+											<StackPanel Grid.Column="1" Margin="14,8,0,0">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Fan" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding CpuRpmText}" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Grid Margin="0,4,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Warns above" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="85 °C" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Grid Margin="0,4,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Profile" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Grid Margin="0,4,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Boost" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding BoostAcMode.Name}" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           TextTrimming="CharacterEllipsis" MaxWidth="120"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+											</StackPanel>
+										</Grid>
+
+										<controls:SparklineControl Height="28" Margin="0,4,0,0"
+										                           Points="{Binding CpuSpark}"
+										                           Minimum="{Binding CpuSparkMin}"
+										                           Maximum="{Binding CpuSparkMax}"
+										                           Stroke="{DynamicResource AccentBrush}"/>
+
+										<TextBlock Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="Temperature only - the dashboard exposes no CPU clock or package power."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<!-- CPU power -->
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="CPU POWER"/>
+											</StackPanel>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+												<controls:TrackedTextBlock Text="MANAGE CPU POWER" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+												                           FontFamily="{DynamicResource UiFontFamily}"
+												                           Foreground="{DynamicResource TextMutedBrush}"
+												                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+												<CheckBox Style="{StaticResource ToggleSwitch}"
+												          IsChecked="{Binding ManageCpuPower, Mode=TwoWay}"/>
+											</StackPanel>
+										</Grid>
+
+										<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PROCESSOR BOOST"
+										                           Margin="0,8,0,4" Foreground="{DynamicResource TextDimBrush}"/>
+
+										<Grid>
+											<TextBlock Text="Plugged in" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox Width="150" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}"
+											          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
+											          SelectedItem="{Binding BoostAcMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+											          IsEnabled="{Binding IsBoostEditable}"/>
+										</Grid>
+										<Grid Margin="0,5,0,0">
+											<TextBlock Text="On battery" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox Width="150" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}"
+											          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
+											          SelectedItem="{Binding BoostDcMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+											          IsEnabled="{Binding IsBoostEditable}"/>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<TextBlock Text="{Binding BoostStatusText}" FontSize="9" TextWrapping="Wrap"
+											           VerticalAlignment="Center" MaxWidth="300" HorizontalAlignment="Left"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+											<Button Content="Restore" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+											        Command="{Binding RestoreBoostCommand}" IsEnabled="{Binding IsBoostSupported}"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,8,0,8" Background="{DynamicResource LineBrush}"/>
+
+										<!-- Power limits: staged here, written by Apply. On a machine without an
+										     Intel CPU the card stays and says so. -->
+										<Border x:Name="CpuPowerLimitsCard">
+											<StackPanel>
+												<controls:TrackedTextBlock Text="POWER LIMITS" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+												                           FontFamily="{DynamicResource UiFontFamily}"
+												                           Foreground="{DynamicResource TextMutedBrush}"/>
+
+												<Grid Margin="0,8,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Sustained limit (PL1)" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapValueText" Text="-" HorizontalAlignment="Right"
+													           FontSize="10" FontWeight="SemiBold"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapSlider" Style="{StaticResource DiamondSlider}"
+												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
+												        ValueChanged="CpuPowerCapSlider_Changed"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapFloorText" FontSize="8"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapCeilingText" FontSize="8" HorizontalAlignment="Right"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+												</Grid>
+
+												<Grid Margin="0,8,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Burst limit (PL2)" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstValueText" Text="-" HorizontalAlignment="Right"
+													           FontSize="10" FontWeight="SemiBold"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource DiamondSlider}"
+												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
+												        ValueChanged="CpuPowerCapBurstSlider_Changed"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstFloorText" FontSize="8"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstCeilingText" FontSize="8" HorizontalAlignment="Right"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+												</Grid>
+
+												<TextBlock x:Name="CpuPowerCapStatus" Text="" Margin="0,7,0,0" FontSize="9.5"
+												           TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock x:Name="CpuPowerLimitsText" Text="" Margin="0,4,0,0" FontSize="9.5"
+												           TextWrapping="Wrap" LineHeight="14"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+
+												<Grid Margin="0,8,0,0">
+													<Button x:Name="CpuPowerCapResetButton" Content="Reset" Style="{StaticResource SmallButton}"
+													        HorizontalAlignment="Right" Margin="0,0,6,0"
+													        Click="CpuPowerCapReset_Click"/>
+													<Button x:Name="CpuPowerCapApplyButton" Content="Apply" Style="{StaticResource AccentButton}"
+													        Height="22" Padding="10,0" FontSize="8" HorizontalAlignment="Right"
+													        Click="CpuPowerCapApply_Click"/>
+												</Grid>
+											</StackPanel>
+										</Border>
+
+										<Border Height="1" Margin="0,8,0,8" Background="{DynamicResource LineBrush}"/>
+
+										<TextBlock x:Name="CpuPowerLimitsCaption" FontSize="9" TextWrapping="Wrap" LineHeight="13"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). A cap only lowers the register, never above what the mode asks for; Apply writes both."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<!-- Discipline -->
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="DISCIPLINE"/>
+											</StackPanel>
+											<Border x:Name="PawnIoBadge" HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock VerticalAlignment="Center" x:Name="PawnIoTag" Text="PawnIO" Style="{StaticResource NumSmall}"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+											</Border>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
+											         HorizontalAlignment="Left"/>
+											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextMutedBrush}"
+											           Text="Per-profile caps persist; switching mode re-reads this profile's request."/>
+										</Grid>
+										<Grid Margin="0,4,0,0">
+											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
+											         HorizontalAlignment="Left"/>
+											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextMutedBrush}"
+											           Text="PL2 can never sit below PL1 - raising PL1 pushes PL2 with it."/>
+										</Grid>
+										<Grid Margin="0,4,0,0">
+											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
+											         HorizontalAlignment="Left"/>
+											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextMutedBrush}"
+											           Text="Turning management off restores the original Windows limits first."/>
+										</Grid>
+
+										<Border Margin="0,9,0,0" Padding="10,8" BorderThickness="1"
+										        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource CyanBrush}">
+											<StackPanel Orientation="Horizontal">
+												<Path Data="{StaticResource IconShield}" Fill="{DynamicResource CyanBrush}" Stretch="Uniform"
+												      Width="13" Height="13" Margin="0,1,8,0" VerticalAlignment="Top"/>
+												<TextBlock FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextMutedBrush}"
+												           Text="Read-only telemetry unless a switch is on. No speculative writes, and the dGPU is never woken for a reading."/>
+											</StackPanel>
+										</Border>
+									</StackPanel>
+								</controls:ChamferedBorder>
+							</StackPanel>
+
+							<!-- ===================================================== GPU COLUMN -->
+							<StackPanel x:Name="SiliconGpuColumn" Grid.Column="2">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="GRAPHICS"/>
+											</StackPanel>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+												<Border Height="18" Padding="6,0" Background="{DynamicResource WellBrush}"
+												        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuArchText}" Style="{StaticResource NumSmall}"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+												</Border>
+												<Border Height="18" Padding="6,0" Margin="5,0,0,0" Background="{DynamicResource WellBrush}"
+												        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuStateText}" Style="{StaticResource NumSmall}"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+												</Border>
+											</StackPanel>
+										</Grid>
+
+										<StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+											<Path Data="{StaticResource IconGpu}" Fill="{DynamicResource AccentBrush}" Stretch="Uniform"
+											      Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center"/>
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="{Binding GpuNameText}" FontSize="12" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+												<TextBlock Text="{Binding GpuStateText}" FontSize="9" Margin="0,2,0,0"
+												           FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+										</StackPanel>
+
+										<Grid Margin="0,10,0,2">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0">
+												<controls:TrackedTextBlock Text="CORE CLOCK" Tracking="0.14" FontSize="8" FontWeight="Bold"
+												                           FontFamily="{DynamicResource UiFontFamily}"
+												                           Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock Text="{Binding GpuCoreClockText}" Margin="0,3,0,0" FontSize="17" FontWeight="SemiBold"
+												           FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											</StackPanel>
+											<StackPanel Grid.Column="1">
+												<controls:TrackedTextBlock Text="MEMORY CLOCK" Tracking="0.14" FontSize="8" FontWeight="Bold"
+												                           FontFamily="{DynamicResource UiFontFamily}"
+												                           Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock Text="{Binding GpuMemClockText}" Margin="0,3,0,0" FontSize="17" FontWeight="SemiBold"
+												           FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,6,0,4">
+											<TextBlock Text="Power draw" FontSize="8.5" FontWeight="Bold" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+												<TextBlock Text="{Binding GpuPowerValueText}" FontSize="13" FontWeight="SemiBold"
+												           FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource AccentBrush}"/>
+												<TextBlock Text="{Binding GpuPowerLimitText}" FontSize="9" Margin="4,0,0,2"
+												           VerticalAlignment="Bottom"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+													<RadioButton Content="2m" GroupName="GpuSpan" Style="{StaticResource ChartSpanStyle}"
+													             IsChecked="{Binding GpuChartSpan2, Mode=TwoWay}" Margin="0"/>
+													<RadioButton Content="5m" GroupName="GpuSpan" Style="{StaticResource ChartSpanStyle}"
+													             IsChecked="{Binding GpuChartSpan5, Mode=TwoWay}"/>
+													<RadioButton Content="15m" GroupName="GpuSpan" Style="{StaticResource ChartSpanStyle}"
+													             IsChecked="{Binding GpuChartSpan15, Mode=TwoWay}"/>
+												</StackPanel>
+											</StackPanel>
+										</Grid>
+
+										<Grid x:Name="GpuPowerPlot" Height="112" Background="Transparent"
+										      SizeChanged="GpuPowerPlot_SizeChanged"
+										      MouseMove="GpuPowerPlot_MouseMove" MouseLeave="GpuPowerPlot_MouseLeave">
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="0.5" Y2="0.5"
+											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="56" Y2="56"
+											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="111.5" Y2="111.5"
+											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
+											<Path Data="{Binding GpuPowerAreaGeometry}" Fill="{DynamicResource AccentBrush}" Opacity="0.12"
+											      Stretch="None" IsHitTestVisible="False"/>
+											<Path Data="{Binding GpuPowerLineGeometry}" Stroke="{DynamicResource AccentBrush}"
+											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False"/>
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="{Binding GpuPowerLimitY}"
+											      Y2="{Binding GpuPowerLimitY}" Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1"
+											      StrokeDashArray="3 3" IsHitTestVisible="False"
+											      Visibility="{Binding HasGpuPowerLimit, Converter={StaticResource BoolToVis}}"/>
+											<Canvas IsHitTestVisible="False">
+												<Line x:Name="GpuPowerHoverLine" Y1="0"
+												      Y2="{Binding ActualHeight, ElementName=GpuPowerPlot}"
+												      Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1"
+												      StrokeDashArray="2 2" Visibility="Collapsed"/>
+												<Ellipse x:Name="GpuPowerHoverDot" Width="6" Height="6"
+												         Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+												<Border x:Name="GpuPowerHoverChip" Visibility="Collapsed"
+												        Background="{DynamicResource Bg2Brush}" BorderBrush="{DynamicResource AccentBrush}"
+												        BorderThickness="1" Padding="4,1" Opacity="0.95">
+													<TextBlock VerticalAlignment="Center" x:Name="GpuPowerHoverText" Foreground="{DynamicResource TextPrimaryBrush}"
+													           FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
+												</Border>
+											</Canvas>
+										</Grid>
+
+										<Grid Margin="0,2,0,0">
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuChartTimeLeft}" FontSize="8"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left" Margin="0,1,0,0"/>
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuChartTimeMid}" FontSize="8"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+											<TextBlock VerticalAlignment="Center" Text="now" FontSize="8" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right" Margin="0,1,0,0"/>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="10"/>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="10"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+
+											<StackPanel Grid.Column="0">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Load" FontSize="8" FontWeight="Bold"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuLoadText}" HorizontalAlignment="Right" FontSize="9"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<controls:SegmentedMeter Height="6" SegmentCount="14" Margin="0,4,0,0"
+												                         Value="{Binding GpuLoadPercent}"
+												                         ActiveBrush="{DynamicResource AccentBrush}"
+												                         TrackBrush="{DynamicResource TrackBrush}"/>
+											</StackPanel>
+
+											<StackPanel Grid.Column="2">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="VRAM" FontSize="8" FontWeight="Bold"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuVramShortText}" HorizontalAlignment="Right" FontSize="9"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<controls:SegmentedMeter Height="6" SegmentCount="14" Margin="0,4,0,0"
+												                         Value="{Binding GpuVramPercent}"
+												                         ActiveBrush="{DynamicResource AccentBrush}"
+												                         TrackBrush="{DynamicResource TrackBrush}"/>
+											</StackPanel>
+
+											<StackPanel Grid.Column="4">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Temp" FontSize="8" FontWeight="Bold"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuTempMeterText}" HorizontalAlignment="Right" FontSize="9"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<controls:SegmentedMeter Height="6" SegmentCount="14" Margin="0,4,0,0"
+												                         Value="{Binding GpuTempPercent}"
+												                         ActiveBrush="{DynamicResource AccentBrush}"
+												                         TrackBrush="{DynamicResource TrackBrush}"/>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuPowerFooterText}" FontSize="9"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left"/>
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuLimitSummaryText}" FontSize="9"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right"/>
+										</Grid>
+
+										<Border Margin="0,9,0,0" Padding="10,8" BorderThickness="1"
+										        Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}"
+										        Visibility="{Binding GpuAsleep, Converter={StaticResource BoolToVis}}">
+											<StackPanel Orientation="Horizontal">
+												<Path Data="{StaticResource IconInfo}" Fill="{DynamicResource WarnBrush}" Stretch="Uniform"
+												      Width="13" Height="13" Margin="0,1,8,0" VerticalAlignment="Top"/>
+												<TextBlock FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextMutedBrush}"
+												           Text="The GPU is asleep in D3. Telemetry resumes when it wakes; Nitrous will not wake it."/>
+											</StackPanel>
+										</Border>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<!-- GPU tuning -->
+								<controls:ChamferedBorder x:Name="GpuTuningCard" Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="GPU TUNING"/>
+											</StackPanel>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+												<controls:TrackedTextBlock Text="MANAGE GPU TUNING" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+												                           FontFamily="{DynamicResource UiFontFamily}"
+												                           Foreground="{DynamicResource TextMutedBrush}"
+												                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+												<CheckBox Style="{StaticResource ToggleSwitch}"
+												          IsChecked="{Binding ManageGpuClocks, Mode=TwoWay}"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Text="{Binding GpuClockStatusText}" Margin="0,8,0,8" FontSize="9" TextWrapping="Wrap"
+										           Foreground="{DynamicResource TextDimBrush}"/>
+
+										<Grid>
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="14"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+
+											<StackPanel Grid.Column="0">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Core clock offset" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuCoreOffsetText}" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
+												        IsSnapToTickEnabled="True" TickFrequency="5" Margin="0,2,0,0"
+												        Value="{Binding GpuCoreOffset, Mode=TwoWay}"
+												        IsEnabled="{Binding ManageGpuClocks}"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="+300 MHz" FontSize="8" HorizontalAlignment="Right"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+												</Grid>
+											</StackPanel>
+
+											<StackPanel Grid.Column="2">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Memory clock offset" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuMemoryOffsetText}" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
+												        IsSnapToTickEnabled="True" TickFrequency="10" Margin="0,2,0,0"
+												        Value="{Binding GpuMemoryOffset, Mode=TwoWay}"
+												        IsEnabled="{Binding ManageGpuClocks}"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="+1000 MHz" FontSize="8" HorizontalAlignment="Right"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+												</Grid>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="14"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+
+											<StackPanel Grid.Column="0">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Temperature limit" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalLimitText}" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider Style="{StaticResource DiamondSlider}"
+												        Minimum="{Binding GpuThermalMinimum}" Maximum="{Binding GpuThermalMaximum}"
+												        IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,2,0,0"
+												        Value="{Binding GpuThermalLimit, Mode=TwoWay}"
+												        IsEnabled="{Binding GpuThermalEditable}"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalMinimumText}" FontSize="8"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalMaximumText}" FontSize="8" HorizontalAlignment="Right"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+												</Grid>
+											</StackPanel>
+
+											<StackPanel Grid.Column="2">
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Core clock limit" FontSize="10"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockCap, StringFormat={}{0} MHz}" HorizontalAlignment="Right"
+													           FontSize="10" FontWeight="SemiBold"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider Style="{StaticResource DiamondSlider}"
+												        Minimum="{Binding GpuClockMinimum}" Maximum="{Binding GpuClockMaximum}"
+												        IsSnapToTickEnabled="True" TickFrequency="100" Margin="0,2,0,0"
+												        Value="{Binding GpuClockCap, Mode=TwoWay}"
+												        IsEnabled="{Binding GpuClockEditable}"/>
+												<Grid Margin="0,1,0,0">
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockMinimum, StringFormat={}{0} MHz}" FontSize="8"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="no cap" FontSize="8" HorizontalAlignment="Right"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+												</Grid>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="{Binding ActivePowerProfile, StringFormat=Profile: {0}}" FontSize="9"
+											           VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+												<Button Content="Reset" Style="{StaticResource SmallButton}"
+												        Command="{Binding ResetGpuClocksCommand}"/>
+												<Button Content="{Binding ApplyBtnText}" Style="{StaticResource AccentButton}"
+												        Height="22" Padding="8,0" FontSize="8" Margin="6,0,0,0"
+												        Command="{Binding ApplyGpuClocksCommand}"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="One Apply writes all four: both offsets, the thermal target and the clock cap."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<!-- GPU mode (MUX) -->
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6" Padding="10,8"
+								                          Visibility="{Binding GpuMuxAvailable, Converter={StaticResource BoolToVis}}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="GPU MODE (MUX)"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock VerticalAlignment="Center" Text="{Binding GpuMuxCurrentText}" Style="{StaticResource NumSmall}"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+											</Border>
+										</Grid>
+
+										<TextBlock Margin="0,8,0,8" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+										           Foreground="{DynamicResource TextMutedBrush}"
+										           Text="Changes which GPU drives the built-in display. Takes effect after a restart."/>
+
+										<Border HorizontalAlignment="Left" Style="{StaticResource SegmentedBar}">
+											<StackPanel Orientation="Horizontal">
+												<RadioButton Content="Hybrid" GroupName="GpuMux" Margin="0"
+												             Style="{StaticResource SegmentOption}"
+												             IsChecked="{Binding GpuMuxHybrid, Mode=TwoWay}"/>
+												<RadioButton Content="Discrete" GroupName="GpuMux" Margin="2,0,0,0"
+												             Style="{StaticResource SegmentOption}"
+												             IsChecked="{Binding GpuMuxDiscrete, Mode=TwoWay}"/>
+												<RadioButton Content="Automatic" GroupName="GpuMux" Margin="2,0,0,0"
+												             Style="{StaticResource SegmentOption}"
+												             Visibility="{Binding GpuMuxAutomaticAvailable, Converter={StaticResource BoolToVis}}"
+												             IsChecked="{Binding GpuMuxAutomatic, Mode=TwoWay}"/>
+											</StackPanel>
+										</Border>
+
+										<TextBlock Text="{Binding GpuMuxHintText}" Margin="0,8,0,0" FontSize="9.5" TextWrapping="Wrap"
+										           LineHeight="14" Foreground="{DynamicResource TextDimBrush}"/>
+										<TextBlock Text="{Binding GpuMuxStatusText}" Margin="0,2,0,0" FontSize="9.5" TextWrapping="Wrap"
+										           LineHeight="14" Foreground="{DynamicResource TextMutedBrush}"/>
+
+										<Grid Margin="0,8,0,0">
+											<Button Content="Restart now" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+											        Click="GpuMuxRestart_Click"
+											        Visibility="{Binding GpuMuxRestartPending, Converter={StaticResource BoolToVis}}"/>
+											<Button x:Name="GpuMuxApplyButton" Content="Apply" Style="{StaticResource AccentButton}"
+											        Height="22" Padding="10,0" FontSize="8" HorizontalAlignment="Right"
+											        Click="GpuMuxApply_Click" IsEnabled="{Binding GpuMuxCanApply}"
+											        ToolTip="Store this mode in the firmware; it applies at the next restart."/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<!-- Advanced Optimus -->
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6" Padding="10,8"
+								                          Visibility="{Binding GpuDdsNoticeVisible, Converter={StaticResource BoolToVis}}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ADVANCED OPTIMUS"/>
+											</StackPanel>
+										</Grid>
+										<TextBlock Margin="0,8,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+										           Foreground="{DynamicResource TextMutedBrush}"
+										           Text="This model switches the display live through NVIDIA Advanced Optimus. Change the display mode in the NVIDIA app; Nitrous does not write the BIOS MUX here."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<!-- Vendor software -->
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6" Padding="10,8"
+								                          Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
+									<Grid>
+										<StackPanel VerticalAlignment="Center">
+											<TextBlock Text="{Binding NvidiaToolLabel}" FontSize="10.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="{Binding NvidiaHotkeyText}" FontSize="9" Margin="0,3,0,0"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+										</StackPanel>
+										<Button Content="Open" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+										        VerticalAlignment="Center" Command="{Binding OpenNvidiaToolCommand}"/>
+									</Grid>
+								</controls:ChamferedBorder>
+							</StackPanel>
+						</Grid>
+					</Grid>
+				</ScrollViewer>
+</UserControl>

@@ -1,0 +1,429 @@
+<UserControl x:Class="Nitrous.Ui.Desktop.Pages.LightPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
+             Visibility="Collapsed"
+             UseLayoutRounding="True" SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display"
+             FontFamily="{DynamicResource AppFontFamily}">
+				<ScrollViewer x:Name="Scroller"
+				              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+				              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
+					<ScrollViewer.Resources>
+						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
+					</ScrollViewer.Resources>
+
+					<Grid Margin="24,12,24,14">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="Auto"/>
+						</Grid.RowDefinitions>
+
+						<!-- Page head -->
+						<Grid Grid.Row="0" Margin="0,0,0,4">
+							<StackPanel>
+								<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="LIGHTING" Margin="0,0,0,6"/>
+								<StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+									<controls:TrackedTextBlock Style="{StaticResource PageTitle}" Text="LIGHT"/>
+									<TextBlock Text="/ four zones + lid" FontSize="10" Margin="8,0,0,2" VerticalAlignment="Bottom"
+									           Foreground="{DynamicResource TextDimBrush}"/>
+								</StackPanel>
+							</StackPanel>
+							<Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Height="18" Padding="6,0"
+							        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+							        BorderThickness="1">
+								<TextBlock x:Name="LightStatusTag" Text="Controller ready" Style="{StaticResource TagText}"/>
+							</Border>
+						</Grid>
+
+						<Grid Grid.Row="1" Margin="0,8,-6,0">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="*"/>
+							</Grid.ColumnDefinitions>
+							<Grid.RowDefinitions>
+								<RowDefinition Height="Auto"/>
+								<RowDefinition Height="Auto"/>
+							</Grid.RowDefinitions>
+
+							<!-- Preview -->
+							<controls:ChamferedBorder Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="7"
+							                          Style="{StaticResource DashPanel}" Margin="0,0,6,6">
+								<StackPanel>
+									<Grid>
+										<StackPanel Orientation="Horizontal">
+											<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+											<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PREVIEW"/>
+										</StackPanel>
+										<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+											<Border Height="18" Padding="6,0" Background="{DynamicResource WellBrush}"
+											        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+												<TextBlock VerticalAlignment="Center" x:Name="LightEffectTag" Text="Static" Style="{StaticResource NumSmall}"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+											</Border>
+											<Border Height="18" Padding="6,0" Margin="5,0,0,0" Background="{DynamicResource WellBrush}"
+											        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+												<TextBlock VerticalAlignment="Center" x:Name="LightBrightnessTag" Text="100%" Style="{StaticResource NumSmall}"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+											</Border>
+										</StackPanel>
+									</Grid>
+
+									<controls:KeyboardPreviewControl x:Name="KeyboardPreview" Height="196" Margin="0,10,0,0"/>
+
+
+									<Grid Margin="0,8,0,0">
+										<StackPanel Orientation="Horizontal">
+											<Border x:Name="Zone1Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
+											<TextBlock Text="Z1" FontSize="8" Margin="0,0,10,0" Foreground="{DynamicResource TextDimBrush}"
+											           FontFamily="{DynamicResource NumFontFamily}"/>
+											<Border x:Name="Zone2Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
+											<TextBlock Text="Z2" FontSize="8" Margin="0,0,10,0" Foreground="{DynamicResource TextDimBrush}"
+											           FontFamily="{DynamicResource NumFontFamily}"/>
+											<Border x:Name="Zone3Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
+											<TextBlock Text="Z3" FontSize="8" Margin="0,0,10,0" Foreground="{DynamicResource TextDimBrush}"
+											           FontFamily="{DynamicResource NumFontFamily}"/>
+											<Border x:Name="Zone4Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
+											<TextBlock Text="Z4" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+											           FontFamily="{DynamicResource NumFontFamily}"/>
+										</StackPanel>
+										<TextBlock VerticalAlignment="Center" Text="The tray keeps the lighting running while this window is closed." FontSize="9"
+										           HorizontalAlignment="Right" Foreground="{DynamicResource TextDimBrush}"/>
+									</Grid>
+								</StackPanel>
+							</controls:ChamferedBorder>
+
+							<!-- Preset -->
+							<controls:ChamferedBorder Grid.Row="0" Grid.Column="7" Grid.ColumnSpan="5"
+							                          Style="{StaticResource DashPanel}" Margin="0,0,6,6">
+								<StackPanel>
+									<Grid>
+										<StackPanel Orientation="Horizontal">
+											<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+											<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PRESET"/>
+										</StackPanel>
+										<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+										        BorderThickness="1">
+											<TextBlock VerticalAlignment="Center" Text="Firmware" Style="{StaticResource NumSmall}"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+										</Border>
+									</Grid>
+
+									<Border HorizontalAlignment="Left" Style="{StaticResource SegmentedBar}" Margin="0,8,0,0">
+										<StackPanel Orientation="Horizontal">
+											<RadioButton x:Name="LightGlobalTab" Content="Global" GroupName="LightTab" Margin="0"
+											             Style="{StaticResource SegmentOption}" IsChecked="True"
+											             Checked="LightTab_Checked"/>
+											<RadioButton x:Name="LightAreaTab" Content="Area" GroupName="LightTab" Margin="2,0,0,0"
+											             Style="{StaticResource SegmentOption}"
+											             Checked="LightTab_Checked"/>
+										</StackPanel>
+									</Border>
+
+									<!-- Global -->
+									<StackPanel x:Name="LightGlobalPanel" Margin="0,10,0,0">
+										<TextBlock Text="One effect for the keyboard and the cover logo." FontSize="9"
+										           Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,8"/>
+
+										<Grid>
+											<TextBlock Text="Effect" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="GlobalEffectBox" Width="150" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="GlobalEffect_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Colour" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<Button x:Name="GlobalColourButton" Width="74" Height="22" HorizontalAlignment="Right"
+											        Style="{StaticResource ChipButton}" Click="GlobalColour_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<TextBlock VerticalAlignment="Center" Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="GlobalBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+										</Grid>
+										<Slider x:Name="GlobalBrightnessSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
+										        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        ValueChanged="GlobalBrightness_Changed"/>
+										<Grid Margin="0,8,0,0">
+											<TextBlock VerticalAlignment="Center" Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="GlobalSpeedText" Text="3" HorizontalAlignment="Right" FontSize="10"
+											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+										</Grid>
+										<Slider x:Name="GlobalSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="5"
+										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        ValueChanged="GlobalSpeed_Changed"/>
+										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
+										           Text="Colour applies to Static only; Breathing and Neon cycle their own palette."/>
+									</StackPanel>
+
+									<!-- Area -->
+									<StackPanel x:Name="LightAreaPanel" Margin="0,10,0,0" Visibility="Collapsed">
+										<Border HorizontalAlignment="Stretch" Style="{StaticResource SegmentedBar}">
+											<UniformGrid Columns="2">
+												<RadioButton x:Name="AreaKeyboardTab" Content="Keyboard" GroupName="LightDevice" Margin="0"
+												             Style="{StaticResource SegmentOption}" IsChecked="True"
+												             Checked="LightDevice_Checked"/>
+												<RadioButton x:Name="AreaLogoTab" Content="Cover logo" GroupName="LightDevice" Margin="2,0,0,0"
+												             Style="{StaticResource SegmentOption}"
+												             Checked="LightDevice_Checked"/>
+											</UniformGrid>
+										</Border>
+
+										<!-- Keyboard: static zones -->
+										<StackPanel x:Name="AreaKeyboardPanel" Margin="0,10,0,0">
+											<Border HorizontalAlignment="Stretch" Style="{StaticResource SegmentedBar}">
+												<UniformGrid Columns="2">
+													<RadioButton x:Name="KbStaticTab" Content="Static" GroupName="KbMode" Margin="0"
+													             Style="{StaticResource SegmentOption}" IsChecked="True"
+													             Checked="KbMode_Checked"/>
+													<RadioButton x:Name="KbDynamicTab" Content="Dynamic" GroupName="KbMode" Margin="2,0,0,0"
+													             Style="{StaticResource SegmentOption}"
+													             Checked="KbMode_Checked"/>
+												</UniformGrid>
+											</Border>
+
+											<StackPanel x:Name="KbStaticPanel" Margin="0,10,0,0">
+												<UniformGrid Columns="5">
+													<Button x:Name="Zone1Btn" Content="Z1" Height="34" Margin="0,0,5,0" Tag="0"
+													        Style="{StaticResource ChipButton}" Click="Zone_Click"/>
+													<Button x:Name="Zone2Btn" Content="Z2" Height="34" Margin="0,0,5,0" Tag="1"
+													        Style="{StaticResource ChipButton}" Click="Zone_Click"/>
+													<Button x:Name="Zone3Btn" Content="Z3" Height="34" Margin="0,0,5,0" Tag="2"
+													        Style="{StaticResource ChipButton}" Click="Zone_Click"/>
+													<Button x:Name="Zone4Btn" Content="Z4" Height="34" Margin="0,0,5,0" Tag="3"
+													        Style="{StaticResource ChipButton}" Click="Zone_Click"/>
+													<Button x:Name="ZoneAllBtn" Content="ALL" Height="34" Tag="9"
+													        Style="{StaticResource ChipButton}" Click="Zone_Click"/>
+												</UniformGrid>
+												<TextBlock x:Name="ZoneHint" Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"
+												           Text="This keyboard reports four zones, so each takes its own colour."/>
+											</StackPanel>
+
+											<StackPanel x:Name="KbDynamicPanel" Margin="0,10,0,0" Visibility="Collapsed">
+												<Grid>
+													<TextBlock Text="Effect" FontSize="10" VerticalAlignment="Center"
+													           Foreground="{DynamicResource TextMutedBrush}"/>
+													<ComboBox x:Name="KbEffectBox" Width="150" HorizontalAlignment="Right"
+													          Style="{StaticResource DarkComboBox}" SelectionChanged="KbEffect_Changed"/>
+												</Grid>
+												<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"
+												           Text="Static is not an animation and has its own panel."/>
+											</StackPanel>
+
+											<Grid Margin="0,10,0,0">
+												<TextBlock VerticalAlignment="Center" Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock VerticalAlignment="Center" x:Name="KbBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+												           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+											</Grid>
+											<Slider x:Name="KbBrightnessSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
+											        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+											        ValueChanged="KbBrightness_Changed"/>
+
+											<StackPanel x:Name="KbSpeedPanel">
+												<Grid Margin="0,8,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="KbSpeedText" Text="4" HorizontalAlignment="Right" FontSize="10"
+													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider x:Name="KbSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="9"
+												        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+												        ValueChanged="KbSpeed_Changed"/>
+											</StackPanel>
+										</StackPanel>
+
+										<!-- Keyboard: lid -->
+										<StackPanel x:Name="AreaLogoPanel" Margin="0,10,0,0" Visibility="Collapsed">
+											<Grid>
+												<TextBlock Text="Effect" FontSize="10" VerticalAlignment="Center"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+												<ComboBox x:Name="LogoEffectBox" Width="150" HorizontalAlignment="Right"
+												          Style="{StaticResource DarkComboBox}" SelectionChanged="LogoEffect_Changed"/>
+											</Grid>
+											<Grid Margin="0,6,0,0">
+												<TextBlock Text="Colour" FontSize="10" VerticalAlignment="Center"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+												<Button x:Name="LogoColourButton" Width="74" Height="22" HorizontalAlignment="Right"
+												        Style="{StaticResource ChipButton}" Click="LogoColour_Click"/>
+											</Grid>
+											<Grid Margin="0,8,0,0">
+												<TextBlock VerticalAlignment="Center" Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock VerticalAlignment="Center" x:Name="LogoBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+												           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+											</Grid>
+											<Slider x:Name="LogoBrightnessSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
+											        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+											        ValueChanged="LogoBrightness_Changed"/>
+											<Grid Margin="0,8,0,0">
+												<TextBlock VerticalAlignment="Center" Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock VerticalAlignment="Center" x:Name="LogoSpeedText" Text="3" HorizontalAlignment="Right" FontSize="10"
+												           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+											</Grid>
+											<Slider x:Name="LogoSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="5"
+											        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+											        ValueChanged="LogoSpeed_Changed"/>
+											<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextDimBrush}"
+											           Text="Breathing and Neon cycle their own colours, so the picker is not used for them."/>
+
+											<Border x:Name="LogoUnavailablePanel" Visibility="Collapsed" Margin="0,8,0,0" Padding="10,8"
+											        BorderThickness="1" Background="{DynamicResource WellBrush}"
+											        BorderBrush="{DynamicResource LineBrush}">
+												<TextBlock VerticalAlignment="Center" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextMutedBrush}"
+												           Text="This model does not report a separately addressable lid logo, so these controls are hidden."/>
+											</Border>
+										</StackPanel>
+
+										<TextBlock x:Name="LightingStatusText" Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
+										           Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
+									</StackPanel>
+								</StackPanel>
+							</controls:ChamferedBorder>
+
+							<!-- Sync -->
+							<controls:ChamferedBorder Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="8"
+							                          Style="{StaticResource DashPanel}" Margin="0,0,6,0">
+								<StackPanel>
+									<Grid>
+										<StackPanel Orientation="Horizontal">
+											<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+											<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="SYNC"/>
+										</StackPanel>
+										<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+										        BorderThickness="1">
+											<TextBlock VerticalAlignment="Center" Text="Software effect" Style="{StaticResource NumSmall}"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+										</Border>
+									</Grid>
+
+									<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+									           Foreground="{DynamicResource TextDimBrush}"
+									           Text="Follow the screen or the system audio. The tray keeps rendering while this window is closed, and brightness is the cap."/>
+
+									<Grid Margin="0,10,0,0">
+										<StackPanel VerticalAlignment="Center">
+											<TextBlock Text="Screen sync" FontSize="10.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="Follows the screen's colours." FontSize="9" Margin="0,2,0,0"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+										</StackPanel>
+										<CheckBox x:Name="TogScreenSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+										          Style="{StaticResource ToggleSwitch}" Checked="Sync_Toggled" Unchecked="Sync_Toggled"/>
+									</Grid>
+
+									<StackPanel x:Name="SaturationPanel" Margin="0,6,0,0" Visibility="Collapsed">
+										<Grid>
+											<TextBlock VerticalAlignment="Center" Text="Screen saturation" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="SaturationText" Text="100%" HorizontalAlignment="Right" FontSize="9.5"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+										</Grid>
+										<Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
+										        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        ValueChanged="Saturation_Changed"/>
+
+										<!-- Screen sync's own sub-option: the screen supplies the colour, the audio
+										     only moves the brightness. It is not the sound-sync source. -->
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Pulse with sound" FontSize="10" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Brightness follows the system audio; the screen supplies the colour."
+												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox x:Name="TogScreenPulse" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="ScreenPulse_Toggled" Unchecked="ScreenPulse_Toggled"/>
+										</Grid>
+									</StackPanel>
+
+									<Grid Margin="0,10,0,0">
+										<StackPanel VerticalAlignment="Center">
+											<TextBlock Text="Sound sync" FontSize="10.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="Follows the system audio: the preset's effect runs, brightness follows the sound."
+											           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+										</StackPanel>
+										<CheckBox x:Name="TogSoundSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+										          Style="{StaticResource ToggleSwitch}" Checked="SoundSync_Toggled" Unchecked="SoundSync_Toggled"/>
+									</Grid>
+
+									<StackPanel x:Name="SoundPanel" Margin="0,6,0,0" Visibility="Collapsed">
+										<Grid>
+											<TextBlock VerticalAlignment="Center" Text="Silence floor" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="FloorText" Text="0%" HorizontalAlignment="Right" FontSize="9.5"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+										</Grid>
+										<Slider x:Name="FloorSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="10"
+										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        ValueChanged="Floor_Changed"/>
+										<Grid Margin="0,8,0,0">
+											<TextBlock VerticalAlignment="Center" Text="Sensitivity" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="SensitivityText" Text="4" HorizontalAlignment="Right" FontSize="9.5"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+										</Grid>
+										<Slider x:Name="SensitivitySlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="10"
+										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        ValueChanged="Sensitivity_Changed"/>
+									</StackPanel>
+
+									<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
+									           Foreground="{DynamicResource TextDimBrush}"
+									           Text="Screen sync and sound sync are mutually exclusive."/>
+								</StackPanel>
+							</controls:ChamferedBorder>
+
+							<!-- Mode flash -->
+							<controls:ChamferedBorder Grid.Row="1" Grid.Column="8" Grid.ColumnSpan="4"
+							                          Style="{StaticResource DashPanel}" Margin="0,0,6,0">
+								<StackPanel>
+									<Grid>
+										<StackPanel Orientation="Horizontal">
+											<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+											<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="MODE FLASH"/>
+										</StackPanel>
+									</Grid>
+
+									<Grid Margin="0,10,0,0">
+										<StackPanel VerticalAlignment="Center">
+											<TextBlock Text="Flash on mode change" FontSize="10.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="The keyboard flashes the new profile's colour for a moment." FontSize="9"
+											           Margin="0,2,0,0" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+										</StackPanel>
+										<CheckBox x:Name="TogBlinkOnMode" HorizontalAlignment="Right" VerticalAlignment="Center"
+										          Style="{StaticResource ToggleSwitch}" Checked="Blink_Changed" Unchecked="Blink_Changed"/>
+									</Grid>
+								</StackPanel>
+							</controls:ChamferedBorder>
+						</Grid>
+					</Grid>
+				</ScrollViewer>
+</UserControl>

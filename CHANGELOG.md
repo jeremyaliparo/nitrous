@@ -3,6 +3,25 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.51 - 2026-12-04
+
+### Performance
+
+- **SILICON, LIGHT and SETUP are built the first time they are opened**, not with the window.
+  The dashboard now parses only the shell and DASH at launch; the other three pages cost 7, 7 and
+  11 ms when first navigated to, and until then they are not parsed, bound or laid out at all.
+  Launch measures 618 ms against 620 ms before, so page parsing was a small share of the burst -
+  it is removed from the startup path all the same.
+
+### Fixed
+
+- The screenshot presets for the Lighting page (Area, keyboard/logo, screen sync) now open that
+  preset. They were applied before the page had loaded, and the load then reset them to the saved
+  one.
+
+- SETUP > Power no longer appends a duplicate copy of the USB-charging floor list every time the
+  category is opened (a regression from the test.48 startup deferral).
+
 ## 0.21.0-test.50 - 2026-12-04
 
 ### Performance
@@ -13,6 +32,7 @@ published from the matching section of this file.
   the cost. Gauges, sparklines and meters build what they draw again, which is the simpler code.
   The change that did measure well stays: small temperature moves get short transitions instead of
   half a second of 60 fps geometry (test.47, 1.9 s -> 0.44 s per 20 s).
+
 ## 0.21.0-test.49 - 2026-12-04
 
 ### Performance

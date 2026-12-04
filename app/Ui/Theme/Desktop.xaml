@@ -1,0 +1,57 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Nitrous.Ui.Controls">
+
+    <!-- Shared by the shell and by the SILICON, LIGHT and SETUP pages. Application resources, so a
+         page built later resolves them while it is parsed. -->
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+    <Style x:Key="ChartLegendStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderThickness" Value="0"/>             <Setter Property="Padding" Value="0"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="ChartSpanStyle" TargetType="RadioButton">             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>             <Setter Property="FontSize" Value="9"/>             <Setter Property="FontWeight" Value="SemiBold"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Margin" Value="7,0,0,0"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="RadioButton">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>             <Style.Triggers>                 <Trigger Property="IsChecked" Value="True">                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                 </Trigger>             </Style.Triggers>         </Style>                  <!-- SETUP category rail: an icon, a label, and an accent pill when chosen. -->
+            <Style x:Key="SetupNavStyle" TargetType="RadioButton">
+                <Setter Property="Height" Value="34"/>
+                <Setter Property="Margin" Value="0,0,0,2"/>
+                <Setter Property="FontSize" Value="10.5"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="8,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{TemplateBinding Tag}" Fill="{TemplateBinding Foreground}" Stretch="Uniform"
+                                          Width="13" Height="13" Margin="0,0,8,0"/>
+                                    <ContentPresenter VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource WellBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+<!-- The blueprint's card: 1 px line border, card gradient inside, 10 px chamfer. -->         <Style x:Key="DashPanel" TargetType="controls:ChamferedBorder">
+            <Setter Property="CutSize" Value="{DynamicResource ChamferCutSize}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardGradBrush}"/>
+            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <!-- The prototype's .panel:hover lifts the 1 px edge; the fill lifts a shade with it. -->
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource TextDimBrush}"/>
+                    <Setter Property="Background" Value="{DynamicResource CardHoverGradBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+</ResourceDictionary>
