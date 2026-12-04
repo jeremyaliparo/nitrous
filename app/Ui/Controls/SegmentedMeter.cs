@@ -96,82 +96,36 @@ public sealed class SegmentedMeter : FrameworkElement
         if (segment <= 0.5)
             return;
 
-        EnsureSegments(count, width, height, gap, segment);
-
         // Same rounding as the design: the lit run is proportional to the value, and a meter at
         // 100% is completely filled.
         var lit = (int)Math.Round(Math.Clamp(Value, 0, 100) / 100.0 * count);
 
-        if (TrackBrush is { } track && _trackGeometry is not null)
-            dc.DrawGeometry(track, null, _trackGeometry);
+        var on = new StreamGeometry();
+        var off = new StreamGeometry();
 
-        if (ActiveBrush is { } activeBrush && lit > 0 && _litGeometries is { } litRun)
-            dc.DrawGeometry(activeBrush, null, litRun[Math.Min(lit, litRun.Length - 1)]);
-    }
-
-    private Geometry? _trackGeometry;
-    private Geometry?[]? _litGeometries;
-    private int _segmentCount = -1;
-    private double _segmentWidth = -1;
-    private double _segmentHeight = -1;
-    private double _segmentGap = -1;
-    private double _segmentSlant = -1;
-
-    /// <summary>
-    /// One frozen geometry per segment, plus the groups for "all" and for each lit count. They only
-    /// depend on the size, so a value change - which is every sample - is a lookup, and scrolling
-    /// or resizing rebuilds at most once.
-    /// </summary>
-    private void EnsureSegments(int count, double width, double height, double gap, double segment)
-    {
-        if (_litGeometries is not null && count == _segmentCount &&
-            Math.Abs(width - _segmentWidth) < 0.01 && Math.Abs(height - _segmentHeight) < 0.01 &&
-            Math.Abs(gap - _segmentGap) < 0.01 && Math.Abs(Slant - _segmentSlant) < 0.01)
+        using (var active = on.Open())
+        using (var inactive = off.Open())
         {
-            return;
-        }
-
-        _segmentCount = count;
-        _segmentWidth = width;
-        _segmentHeight = height;
-        _segmentGap = gap;
-        _segmentSlant = Slant;
-
-        var slant = Math.Min(Slant, segment);
-        var segments = new Geometry[count];
-
-        for (var index = 0; index < count; index++)
-        {
-            var x = index * (segment + gap);
-            var geometry = new StreamGeometry();
-            using (var context = geometry.Open())
+            for (var index = 0; index < count; index++)
             {
-                context.BeginFigure(new Point(x, 0), isFilled: true, isClosed: true);
-                context.LineTo(new Point(x + segment, 0), true, false);
-                context.LineTo(new Point(x + segment - slant, height), true, false);
-                context.LineTo(new Point(x, height), true, false);
+                var x = index * (segment + gap);
+                var target = index < lit ? active : inactive;
+                var slant = Math.Min(Slant, segment);
+
+                target.BeginFigure(new Point(x, 0), isFilled: true, isClosed: true);
+                target.LineTo(new Point(x + segment, 0), true, false);
+                target.LineTo(new Point(x + segment - slant, height), true, false);
+                target.LineTo(new Point(x, height), true, false);
             }
-
-            geometry.Freeze();
-            segments[index] = geometry;
         }
 
-        var all = new GeometryGroup();
-        foreach (var geometry in segments)
-            all.Children.Add(geometry);
-        all.Freeze();
-        _trackGeometry = all;
+        on.Freeze();
+        off.Freeze();
 
-        var litRun = new Geometry?[count + 1];
-        for (var lit = 1; lit <= count; lit++)
-        {
-            var group = new GeometryGroup();
-            for (var index = 0; index < lit; index++)
-                group.Children.Add(segments[index]);
-            group.Freeze();
-            litRun[lit] = group;
-        }
+        if (TrackBrush is { } track)
+            dc.DrawGeometry(track, null, off);
 
-        _litGeometries = litRun;
+        if (ActiveBrush is { } activeBrush)
+            dc.DrawGeometry(activeBrush, null, on);
     }
 }

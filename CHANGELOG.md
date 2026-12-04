@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.50 - 2026-12-04
+
+### Performance
+
+- **The test.49 render caches are removed again.** They were measured A/B against test.48 on this
+  machine: 0.86 s of CPU per 20 s against 0.79 s, both inside the run-to-run spread, and no gain
+  even across the gauge animations they were meant to help - the allocations they saved were never
+  the cost. Gauges, sparklines and meters build what they draw again, which is the simpler code.
+  The change that did measure well stays: small temperature moves get short transitions instead of
+  half a second of 60 fps geometry (test.47, 1.9 s -> 0.44 s per 20 s).
 ## 0.21.0-test.49 - 2026-12-04
 
 ### Performance

@@ -140,13 +140,8 @@ public sealed class SparklineControl : FrameworkElement
         }
 
         if (Stroke is { } stroke)
-            dc.DrawGeometry(null, RenderCache.Solid(ref _pen, ref _penBrush, ref _penWidth, stroke, Math.Max(0.5, StrokeThickness)), line);
+            dc.DrawGeometry(null, new Pen(stroke, Math.Max(0.5, StrokeThickness)), line);
     }
-
-    // The pen only changes with the brush or the thickness; the geometry has to follow the values.
-    private Pen? _pen;
-    private Brush? _penBrush;
-    private double _penWidth = -1;
 
     private static double Clamp(double value, double bottom, double span) =>
         Math.Clamp((value - bottom) / span, 0, 1);
