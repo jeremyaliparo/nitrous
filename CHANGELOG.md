@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.21 - 2026-12-04
+
+### Desktop dashboard
+
+- The LIGHT page now opens on the preset that is actually on the keyboard (the last applied source,
+  Global or Area) instead of always Global, so the preview reflects the live state on first open.
 ## 0.21.0-test.20 - 2026-12-04
 
 ### Desktop dashboard

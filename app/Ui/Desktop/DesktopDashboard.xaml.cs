@@ -931,6 +931,13 @@ public partial class DesktopDashboard : Window
             TogBlinkOnMode.IsChecked = _light.BlinkOnMode;
             TogScreenPulse.IsChecked = _light.ScreenPulse;
 
+            // Open on the preset that is actually on the keyboard: the last applied source. A page
+            // that always opens on Global shows an unlit preview while an Area preset is running.
+            var appliedSource = SettingsManager.Get("KbLightingSource", "Global");
+            var areaApplied = string.Equals(appliedSource, "Area", StringComparison.OrdinalIgnoreCase);
+            LightGlobalTab.IsChecked = !areaApplied;
+            LightAreaTab.IsChecked = areaApplied;
+
             // Static and Dynamic are saved: the next launch re-applies that choice.
             var style = SettingsManager.Get("KbStyle", "Static");
             KbStaticTab.IsChecked = style != "Dynamic";
