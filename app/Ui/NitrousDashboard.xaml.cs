@@ -103,11 +103,12 @@ public partial class NitrousDashboard : Window
         _profileSyncTimer.Tick += (_, _) =>
         {
             UpdateStatusBar();
+            UpdateDashStatus();
             SyncProfileFromSettings();
         };
         _profileSyncTimer.Start();
 
-        DashVersionText.Text = GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text =
+        GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text =
             $"Nitrous {UpdateManager.CurrentVersion}";
         TitleVersionText.Text = UpdateManager.CurrentVersion;
 
@@ -705,6 +706,18 @@ public partial class NitrousDashboard : Window
             // would wake a sleeping GPU, so it is only read once the page that needs it is shown.
             RefreshGpuThermalTarget();
             RefreshGpuMux();
+        }
+
+        // The DASH rows include one MSR read, so they are refreshed on entry.
+        if (index == 0)
+        {
+            UpdateDashStatus();
+            RefreshCpuPowerCapText();
+
+            // The GPU thermal target is a driver read that can wake a sleeping dGPU, so it is only
+            // asked for while the card can show a real number.
+            if (DataContext is DashboardViewModel dashVm && dashVm.GpuAwake && dashVm.GpuThermalTargetNow == 0)
+                RefreshGpuThermalTarget();
         }
 
         // The LIGHT page is where the Fn hint belongs; read the EC only when it is shown.
@@ -1789,6 +1802,9 @@ public partial class NitrousDashboard : Window
         if (AppProfileActiveText.Text != text)
             AppProfileActiveText.Text = text;
 
+        if (DashAppRuleText is not null && DashAppRuleText.Text != text)
+            DashAppRuleText.Text = text;
+
         AppProfileActiveText.Foreground = (Brush)FindResource(
             string.IsNullOrWhiteSpace(active) ? "TextDimBrush" : "AccentBrush");
 
@@ -1993,6 +2009,25 @@ public partial class NitrousDashboard : Window
     private void NavKeyboardBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(2);
     private void NavSetBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(3);
 
+    /// <summary>The DASH card's quick jumps into the pages that own the controls.</summary>
+    private void GotoSilicon_Click(object sender, RoutedEventArgs e) => SetActiveNav(1);
+
+    private void GotoBattery_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveNav(3);
+        SelectSetupTab("Power");
+    }
+
+    /// <summary>
+    /// The plot is fluid, so the view model re-authors the geometry at the size the card gives it.
+    /// Without this the line would stay at the old compact 288 x 50 and sit in the corner.
+    /// </summary>
+    private void TemperaturePlot_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is DashboardViewModel vm)
+            vm.SetThermalChartSize(e.NewSize.Width, e.NewSize.Height);
+    }
+
     private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         UpdateStatusBar();
@@ -2082,6 +2117,9 @@ public partial class NitrousDashboard : Window
         // CoolBoost hides in Max, and a mode change can reset it, so show what the firmware holds.
         UpdateCoolBoostVisibility();
         if (_coolBoostAvailable && profileChanged) RefreshCoolBoost();
+
+        UpdateDashStatus();
+        RefreshCpuPowerCapText();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -4685,6 +4723,64 @@ public partial class NitrousDashboard : Window
             : Visibility.Collapsed;
     }
 
+    /// <summary>
+    /// Fills the DASH page's read-only rows from values Nitrous already holds. Runs on the same
+    /// half-second tick as the profile sync, so a change made by the tray or by SETUP shows on the
+    /// dashboard without reopening the window.
+    /// </summary>
+    private void UpdateDashStatus()
+    {
+        if (DashFanModeTag is null || DataContext is not DashboardViewModel vm) return;
+
+        var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)
+            ? parsed
+            : FanProfile.Auto;
+
+        var custom = fan == FanProfile.Medium;
+        DashFanModeTag.Text = custom ? "CUSTOM" : fan.ToString().ToUpperInvariant();
+        DashCpuFanDuty.Text = custom ? $"{vm.CpuFanSpeed}%" : DashFanModeTag.Text;
+        DashGpuFanDuty.Text = custom ? $"{vm.GpuFanSpeed}%" : DashFanModeTag.Text;
+
+        DashCoolBoostText.Text = _coolBoostAvailable
+            ? (TogCoolBoost.IsChecked == true ? "On" : "Off")
+            : "Not on this model";
+
+        DashRampText.Text = vm.FanRampDown;
+        DashCurveText.Text = vm.IsCurveModeEnabled ? "On" : "Off";
+
+        DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : "Off";
+        DashAutoChargeText.Text = DashChargeLimitText.Text;
+        DashAutoSwitchText.Text = vm.AutoSwitch ? "On" : "Off";
+
+        DashGpuThermalText.Text = vm.GpuThermalTargetNow > 0
+            ? $"{TemperatureDisplay.Convert(vm.GpuThermalTargetNow)} {TemperatureDisplay.Unit}"
+            : "Not set";
+
+        DashGpuClockCapText.Text = vm.GpuClockCapNow > 0 ? $"{vm.GpuClockCapNow} MHz" : "No cap";
+    }
+
+    /// <summary>
+    /// PL1 and PL2 live in an MSR, so they are read when the page is entered rather than on every
+    /// tick. Reading is a cheap MSR read, but not one to do twice a second for a caption.
+    /// </summary>
+    private void RefreshCpuPowerCapText()
+    {
+        if (DashCpuPowerText is null) return;
+
+        try
+        {
+            var limits = CpuPowerCap.Applied();
+            DashCpuPowerText.Text = limits is { } applied
+                ? $"{applied.Pl1} / {applied.Pl2} W"
+                : "Not managed";
+        }
+        catch (Exception ex)
+        {
+            DashCpuPowerText.Text = "--";
+            Logger.Warn("DASH: could not read the applied CPU power limits.", ex);
+        }
+    }
+
     private void CoolBoost_Toggled(object sender, RoutedEventArgs e)
     {
         if (!_coolBoostAvailable || _coolBoostLoading) return;
@@ -4814,10 +4910,17 @@ public partial class NitrousDashboard : Window
         return last;
     }
 
-    private sealed record RefreshChoice(string Label, int? Hz);
+    private sealed record RefreshChoice(string Label, int? Hz)
+    {
+        // The ComboBox shows the item through its selection box, which renders ToString when
+        // DisplayMemberPath is the only thing set.
+        public override string ToString() => Label;
+    }
 
     private sealed record DisplayChoice(string Label, DisplayManager.DisplayTarget Target)
     {
+        public override string ToString() => Label;
+
         public string GdiName => Target.GdiName;
     }
 
@@ -4961,7 +5064,10 @@ public partial class NitrousDashboard : Window
         _lastSyncedRefreshHz = displays.FirstOrDefault(d => d.IsPrimary)?.CurrentHz ?? display.CurrentHz;
     }
 
-    private sealed record SoundChoice(string Label, string Key);
+    private sealed record SoundChoice(string Label, string Key)
+    {
+        public override string ToString() => Label;
+    }
 
     private bool _soundLoading;
     private DtsTrueHarmony.State? _soundState;

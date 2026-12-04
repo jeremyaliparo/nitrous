@@ -42,6 +42,14 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private const double ChartWidth = 288;
     private const double ChartHeight = 50;
 
+    // The thermal plot is authored at the size the card gives it, so the line stays 1 px however
+    // wide the window is. Set by the page on layout; the defaults are the old compact size.
+    private static double _thermalWidth = ChartWidth;
+    private static double _thermalHeight = ChartHeight;
+
+    /// <summary>Fan RPM that fills the airflow meter, the blueprint's scale. The RPM is shown too.</summary>
+    private const double FanMeterFullRpm = 4400;
+
     /// <summary>A gap this long is the dashboard having been hidden, not a slow poll.</summary>
     private static readonly TimeSpan ChartGap = TimeSpan.FromSeconds(12);
 
@@ -328,6 +336,146 @@ public class DashboardViewModel : ObservableObject, IDisposable
     /// property because the age ticks between polls.
     /// </summary>
     public DateTime LastSampleAt { get; private set; }
+
+    // --- dashboard gauges, sparks and airflow ------------------------------------------------
+    // Values the DASH page derives from the poll: the arc is the temperature itself (0-100 on the
+    // design's scale), the meters are RPM against the blueprint's 4,400 scale, and the sparks are
+    // the last 42 published samples with a one-degree margin so the line is not flat against the
+    // top or bottom of its box.
+
+    private double _cpuArcPercent;
+    public double CpuArcPercent
+    {
+        get => _cpuArcPercent;
+        set => SetProperty(ref _cpuArcPercent, value);
+    }
+
+    /// <summary>The gauge's number without its unit, so the page can size the two separately.</summary>
+    private string _cpuTempValueText = "--";
+    public string CpuTempValueText
+    {
+        get => _cpuTempValueText;
+        set => SetProperty(ref _cpuTempValueText, value);
+    }
+
+    private string _gpuTempValueText = "--";
+    public string GpuTempValueText
+    {
+        get => _gpuTempValueText;
+        set => SetProperty(ref _gpuTempValueText, value);
+    }
+
+    private string _temperatureUnitText = TemperatureDisplay.Unit;
+    public string TemperatureUnitText
+    {
+        get => _temperatureUnitText;
+        set => SetProperty(ref _temperatureUnitText, value);
+    }
+
+    private double _gpuArcPercent;
+    public double GpuArcPercent
+    {
+        get => _gpuArcPercent;
+        set => SetProperty(ref _gpuArcPercent, value);
+    }
+
+    private double _cpuFanPercent;
+    public double CpuFanPercent
+    {
+        get => _cpuFanPercent;
+        set => SetProperty(ref _cpuFanPercent, value);
+    }
+
+    private double _gpuFanPercent;
+    public double GpuFanPercent
+    {
+        get => _gpuFanPercent;
+        set => SetProperty(ref _gpuFanPercent, value);
+    }
+
+    private IList<double> _cpuSpark = Array.Empty<double>();
+    public IList<double> CpuSpark
+    {
+        get => _cpuSpark;
+        set => SetProperty(ref _cpuSpark, value);
+    }
+
+    private IList<double> _gpuSpark = Array.Empty<double>();
+    public IList<double> GpuSpark
+    {
+        get => _gpuSpark;
+        set => SetProperty(ref _gpuSpark, value);
+    }
+
+    private double _cpuSparkMin;
+    public double CpuSparkMin
+    {
+        get => _cpuSparkMin;
+        set => SetProperty(ref _cpuSparkMin, value);
+    }
+
+    private double _cpuSparkMax = 100;
+    public double CpuSparkMax
+    {
+        get => _cpuSparkMax;
+        set => SetProperty(ref _cpuSparkMax, value);
+    }
+
+    private double _gpuSparkMin;
+    public double GpuSparkMin
+    {
+        get => _gpuSparkMin;
+        set => SetProperty(ref _gpuSparkMin, value);
+    }
+
+    private double _gpuSparkMax = 100;
+    public double GpuSparkMax
+    {
+        get => _gpuSparkMax;
+        set => SetProperty(ref _gpuSparkMax, value);
+    }
+
+    /// <summary>
+    /// Authors the thermal plot at the size the card gives it. Called from the page's SizeChanged,
+    /// so the geometry is redrawn at 1:1 and the hover readout's pixel maths stays honest.
+    /// </summary>
+    public void SetThermalChartSize(double width, double height)
+    {
+        width = Math.Max(1, Math.Round(width));
+        height = Math.Max(1, Math.Round(height));
+
+        if (Math.Abs(width - _thermalWidth) < 0.5 && Math.Abs(height - _thermalHeight) < 0.5)
+            return;
+
+        _thermalWidth = width;
+        _thermalHeight = height;
+        UpdateHistoryChart();
+    }
+
+    private static double FanPercent(int rpm) =>
+        rpm <= 0 ? 0 : Math.Clamp(rpm / FanMeterFullRpm * 100, 0, 100);
+
+    private void UpdateSparks(List<HistorySample> visible)
+    {
+        var start = Math.Max(0, visible.Count - 42);
+
+        var cpu = new List<double>(visible.Count - start);
+        var gpu = new List<double>(visible.Count - start);
+
+        for (var index = start; index < visible.Count; index++)
+        {
+            if (visible[index].Cpu > 0) cpu.Add(visible[index].Cpu);
+            if (visible[index].Gpu > 0) gpu.Add(visible[index].Gpu);
+        }
+
+        CpuSpark = cpu;
+        CpuSparkMin = cpu.Count == 0 ? 0 : cpu.Min() - 1;
+        CpuSparkMax = cpu.Count == 0 ? 100 : cpu.Max() + 1;
+
+        GpuSpark = gpu;
+        GpuSparkMin = gpu.Count == 0 ? 0 : gpu.Min() - 1;
+        GpuSparkMax = gpu.Count == 0 ? 100 : gpu.Max() + 1;
+    }
 
     private string _gpuStateText = "Asleep";
     public string GpuStateText
@@ -1500,6 +1648,14 @@ public class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _batteryHealthDetail, value);
     }
 
+    /// <summary>"92% · 63 cycles", for the cards that only have one line.</summary>
+    private string _batteryHealthShort = "";
+    public string BatteryHealthShort
+    {
+        get => _batteryHealthShort;
+        set => SetProperty(ref _batteryHealthShort, value);
+    }
+
     /// <summary>Read once on open: design and full-charge capacity do not change while running.</summary>
     public async Task LoadBatteryHealthAsync()
     {
@@ -1511,9 +1667,13 @@ public class DashboardViewModel : ObservableObject, IDisposable
                      $"{health.DesignCapacityMwh / 1000.0:0.0} Wh when new" +
                      (health.CycleCount is { } cycles ? $" \u00b7 {cycles} cycles" : "");
 
+        var brief = $"{health.Percent}%" +
+                    (health.CycleCount is { } count ? $" \u00b7 {count} cycles" : "");
+
         await RunOnUiAsync(() =>
         {
             BatteryHealthDetail = detail;
+            BatteryHealthShort = brief;
             BatteryHealthAvailable = true;
         });
     }
@@ -2205,24 +2365,25 @@ public class DashboardViewModel : ObservableObject, IDisposable
                     visible.Add(sample);
 
             (yMin, yMax) = ChooseRange(visible, showCpu, showGpu);
-            cpuGeometry = BuildLine(visible, begin, span, yMin, yMax, cpu: true);
-            gpuGeometry = BuildLine(visible, begin, span, yMin, yMax, cpu: false);
+            cpuGeometry = BuildLine(visible, begin, span, yMin, yMax, cpu: true, _thermalWidth, _thermalHeight);
+            gpuGeometry = BuildLine(visible, begin, span, yMin, yMax, cpu: false, _thermalWidth, _thermalHeight);
         }
 
         var samples = new List<ChartSample>(visible.Count);
         foreach (var sample in visible)
         {
-            var x = ChartX(sample.At, begin, span);
+            var x = ChartX(sample.At, begin, span, _thermalWidth);
             samples.Add(new ChartSample(
                 x,
-                sample.Cpu > 0 ? ChartY(sample.Cpu, yMin, yMax) : double.NaN,
-                sample.Gpu > 0 ? ChartY(sample.Gpu, yMin, yMax) : double.NaN,
+                sample.Cpu > 0 ? ChartY(sample.Cpu, yMin, yMax, _thermalHeight) : double.NaN,
+                sample.Gpu > 0 ? ChartY(sample.Gpu, yMin, yMax, _thermalHeight) : double.NaN,
                 sample.At, sample.Cpu, sample.Gpu));
         }
 
         CpuHistoryGeometry = cpuGeometry;
         GpuHistoryGeometry = gpuGeometry;
         ChartSamples = samples;
+        UpdateSparks(visible);
 
         ChartAxisTop = TemperatureDisplay.Axis(yMax);
         ChartAxisMid = TemperatureDisplay.Axis((int)Math.Round((yMin + yMax) / 2.0));
@@ -2396,18 +2557,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
         return (lo, hi);
     }
 
-    private static double ChartX(DateTime at, DateTime begin, TimeSpan span) =>
-        Math.Clamp((at - begin).TotalSeconds / span.TotalSeconds, 0, 1) * ChartWidth;
+    private static double ChartX(DateTime at, DateTime begin, TimeSpan span, double width = ChartWidth) =>
+        Math.Clamp((at - begin).TotalSeconds / span.TotalSeconds, 0, 1) * width;
 
-    private static double ChartY(int value, int yMin, int yMax) =>
-        Math.Clamp((yMax - value) / (double)(yMax - yMin), 0, 1) * ChartHeight;
+    private static double ChartY(int value, int yMin, int yMax, double height = ChartHeight) =>
+        Math.Clamp((yMax - value) / (double)(yMax - yMin), 0, 1) * height;
 
     /// <summary>
     /// One figure per run of samples. A gap longer than <see cref="ChartGap"/> starts a new figure, so
     /// a window during which the dashboard was hidden is a hole rather than a straight line.
     /// </summary>
     private static Geometry BuildLine(List<HistorySample> samples, DateTime begin, TimeSpan span,
-        int yMin, int yMax, bool cpu)
+        int yMin, int yMax, bool cpu, double width, double height)
     {
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
@@ -2427,8 +2588,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (open && sample.At - previous > ChartGap) open = false;
 
                 var point = new System.Windows.Point(
-                    ChartX(sample.At, begin, span),
-                    ChartY(value, yMin, yMax));
+                    ChartX(sample.At, begin, span, width),
+                    ChartY(value, yMin, yMax, height));
 
                 if (open)
                     context.LineTo(point, isStroked: true, isSmoothJoin: false);
@@ -2611,12 +2772,21 @@ public class DashboardViewModel : ObservableObject, IDisposable
                             CpuRpmText = telemetry.CpuRpm > 0 ? $"{telemetry.CpuRpm} RPM" : "-- RPM";
                             CpuUsageText = cpuUsage is { } usage ? $"{usage}%" : "--%";
                             CpuTempColor = telemetry.CpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
+                            CpuArcPercent = Math.Clamp(telemetry.CpuTemp, 0, 100);
+                            CpuTempValueText = telemetry.CpuTemp > 0
+                                ? TemperatureDisplay.Convert(telemetry.CpuTemp).ToString()
+                                : "--";
+                            TemperatureUnitText = TemperatureDisplay.Unit;
+                            CpuFanPercent = FanPercent(telemetry.CpuRpm);
 
                             var gpuTemp = chartGpuTemp;
                             GpuTempText = TemperatureDisplay.Reading(gpuTemp);
                             GpuRpmText = telemetry.GpuRpm > 0 ? $"{telemetry.GpuRpm} RPM" : "-- RPM";
                             GpuUsageText = smi is { HasData: true } ? $"{smi.GpuLoad}%" : "--%";
                             GpuTempColor = gpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
+                            GpuArcPercent = Math.Clamp(gpuTemp, 0, 100);
+                            GpuTempValueText = gpuTemp > 0 ? TemperatureDisplay.Convert(gpuTemp).ToString() : "--";
+                            GpuFanPercent = FanPercent(telemetry.GpuRpm);
 
                             UpdateHistoryChart();
 

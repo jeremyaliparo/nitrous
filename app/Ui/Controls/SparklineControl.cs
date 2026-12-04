@@ -29,6 +29,11 @@ public sealed class SparklineControl : FrameworkElement
         nameof(Maximum), typeof(double), typeof(SparklineControl),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>The bottom of the scale. Zero means the bottom of the box.</summary>
+    public static readonly DependencyProperty MinimumProperty = DependencyProperty.Register(
+        nameof(Minimum), typeof(double), typeof(SparklineControl),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
         nameof(Stroke), typeof(Brush), typeof(SparklineControl),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -51,6 +56,12 @@ public sealed class SparklineControl : FrameworkElement
     {
         get => (double)GetValue(MaximumProperty);
         set => SetValue(MaximumProperty, value);
+    }
+
+    public double Minimum
+    {
+        get => (double)GetValue(MinimumProperty);
+        set => SetValue(MinimumProperty, value);
     }
 
     public Brush? Stroke
@@ -80,7 +91,10 @@ public sealed class SparklineControl : FrameworkElement
             return;
 
         var top = Maximum > 0 ? Maximum : Max(points);
-        if (top <= 0)
+        var bottom = Math.Min(Minimum, top - 0.001);
+        var span = top - bottom;
+
+        if (span <= 0)
             return;
 
         var width = RenderSize.Width;
@@ -92,14 +106,14 @@ public sealed class SparklineControl : FrameworkElement
         using (var context = line.Open())
         {
             context.BeginFigure(
-                new Point(0, baseline - (Clamp(points[0], top) * height)),
+                new Point(0, baseline - (Clamp(points[0], bottom, span) * height)),
                 isFilled: false,
                 isClosed: false);
 
             for (var index = 1; index < points.Count; index++)
             {
                 context.LineTo(
-                    new Point(index * step, baseline - (Clamp(points[index], top) * height)),
+                    new Point(index * step, baseline - (Clamp(points[index], bottom, span) * height)),
                     isStroked: true,
                     isSmoothJoin: false);
             }
@@ -113,10 +127,10 @@ public sealed class SparklineControl : FrameworkElement
             using (var context = area.Open())
             {
                 context.BeginFigure(new Point(0, baseline), isFilled: true, isClosed: true);
-                context.LineTo(new Point(0, baseline - (Clamp(points[0], top) * height)), true, false);
+                context.LineTo(new Point(0, baseline - (Clamp(points[0], bottom, span) * height)), true, false);
 
                 for (var index = 1; index < points.Count; index++)
-                    context.LineTo(new Point(index * step, baseline - (Clamp(points[index], top) * height)), true, false);
+                    context.LineTo(new Point(index * step, baseline - (Clamp(points[index], bottom, span) * height)), true, false);
 
                 context.LineTo(new Point(width, baseline), true, false);
             }
@@ -129,7 +143,8 @@ public sealed class SparklineControl : FrameworkElement
             dc.DrawGeometry(null, new Pen(stroke, Math.Max(0.5, StrokeThickness)), line);
     }
 
-    private static double Clamp(double value, double top) => Math.Clamp(value / top, 0, 1);
+    private static double Clamp(double value, double bottom, double span) =>
+        Math.Clamp((value - bottom) / span, 0, 1);
 
     private static double Max(IList<double> points)
     {

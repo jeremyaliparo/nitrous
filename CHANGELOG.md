@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.14 - 2026-12-04
+
+### Dashboard
+
+- **The DASH page is the blueprint.** Processor and graphics gauges with their tracked captions, the
+  segmented airflow meters, the 2x2 firmware-coloured power tiles, the thermal history with legend
+  toggles, span selector and hover readout, then Display, TrueHarmony, Limits & automation and Fan
+  control - on the 12-column grid. The four card visibility toggles still work.
+- The thermal chart is now drawn at the card's real size, so the line is 1 px at any window width,
+  and the fan ramp dropdown is surfaced for the first time.
+- GPU thermal reads "Not set" while the dGPU is asleep; it fills the first time the card is shown
+  with the GPU awake.
 ## 0.21.0-test.13 - 2026-12-04
 
 ### Dashboard
