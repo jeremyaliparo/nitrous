@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.27 - 2026-12-04
+
+### Desktop dashboard
+
+- **The version is no longer in the navigation rail.** It clipped at 76 px wide and added nothing -
+  the title bar already carries it.
+- **The window state is remembered.** Maximised or restored is saved with the window, and a restored
+  window keeps its own size (1280 x 820 by default), so it reopens the way it was left. The size will
+  be shown in the Theme category when that lands, since the desktop mode will carry its own theme
+  settings rather than sharing the compact page's.
 ## 0.21.0-test.26 - 2026-12-04
 
 ### Desktop dashboard

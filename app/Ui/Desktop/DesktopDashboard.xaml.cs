@@ -129,7 +129,6 @@ public partial class DesktopDashboard : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         TitleVersionText.Text = UpdateManager.CurrentVersion;
-        RailVersionText.Text = UpdateManager.CurrentVersion;
         InitializeStickyKeys();
         InitializeUsbCharging();
 
@@ -140,9 +139,11 @@ public partial class DesktopDashboard : Window
         Topmost = SettingsManager.Get("IsPinned", false);
         RestoreWindow();
 
-        // The desktop dashboard is a full-screen surface, not a card to move around: it opens
-        // maximised and the title bar is not a caption, so it cannot be dragged.
-        WindowState = WindowState.Maximized;
+        // The desktop dashboard opens full screen unless the user left it restored, in which case
+        // the saved size is used and the title bar is draggable again.
+        var maximized = SettingsManager.Get("DesktopMaximized", 1) == 1;
+        WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
+
         StateChanged += (_, _) => UpdateChrome();
         UpdateChrome();
 
@@ -182,15 +183,20 @@ public partial class DesktopDashboard : Window
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
 
         // The restored bounds, not the maximised ones: a maximised window's size is the screen's,
-        // and saving it would make the next restore open at screen size.
+        // and saving it would make the next restore open at screen size. RestoreBounds is empty
+        // while a window has never been restored, so a missing value falls back to the design size.
         var bounds = WindowState == WindowState.Normal
             ? new Rect(Left, Top, Width, Height)
             : RestoreBounds;
 
-        SettingsManager.Save("DesktopWidth", (int)Math.Round(bounds.Width));
-        SettingsManager.Save("DesktopHeight", (int)Math.Round(bounds.Height));
+        var width = double.IsNaN(bounds.Width) || bounds.Width < 100 ? 1280 : bounds.Width;
+        var height = double.IsNaN(bounds.Height) || bounds.Height < 100 ? 820 : bounds.Height;
 
-        if (bounds.Left > -10000 && bounds.Top > -10000)
+        SettingsManager.Save("DesktopMaximized", WindowState == WindowState.Maximized ? 1 : 0);
+        SettingsManager.Save("DesktopWidth", (int)Math.Round(width));
+        SettingsManager.Save("DesktopHeight", (int)Math.Round(height));
+
+        if (!double.IsNaN(bounds.Left) && !double.IsNaN(bounds.Top) && bounds.Left > -10000 && bounds.Top > -10000)
         {
             SettingsManager.Save("DesktopLeft", (int)Math.Round(bounds.Left));
             SettingsManager.Save("DesktopTop", (int)Math.Round(bounds.Top));

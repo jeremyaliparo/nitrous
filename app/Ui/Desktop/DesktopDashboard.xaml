@@ -232,14 +232,6 @@
 							</Button>
 						</Grid>
 						</StackPanel>
-
-						<StackPanel Grid.Row="2" Margin="0,0,0,4">
-							<TextBlock x:Name="RailVersionText" Text="" FontSize="7.5" TextWrapping="Wrap" TextAlignment="Center"
-							           FontFamily="{DynamicResource NumFontFamily}"
-							           Foreground="{DynamicResource TextDimBrush}"/>
-							<TextBlock Text="net10.0-windows" FontSize="6.5" TextAlignment="Center" Margin="0,2,0,0"
-							           Foreground="{DynamicResource TextDimBrush}"/>
-						</StackPanel>
 					</Grid>
 				</Border>
 
