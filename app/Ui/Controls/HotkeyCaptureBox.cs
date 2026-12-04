@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Nitrous.Helpers;
+using Nitrous.Managers;
 
 using Control = System.Windows.Controls.Control;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -38,6 +39,14 @@ public sealed class HotkeyCaptureBox : Control
         nameof(IsListening), typeof(bool), typeof(HotkeyCaptureBox),
         new FrameworkPropertyMetadata(false, OnListeningChanged));
 
+    /// <summary>
+    /// The registry key this box reads and writes, e.g. Hotkey_CyclePower. When set, the control
+    /// persists its own combo and raises <see cref="HotkeyChangeSignal"/> so the tray re-registers.
+    /// </summary>
+    public static readonly DependencyProperty SettingKeyProperty = DependencyProperty.Register(
+        nameof(SettingKey), typeof(string), typeof(HotkeyCaptureBox),
+        new FrameworkPropertyMetadata(string.Empty, OnSettingKeyChanged));
+
     /// <summary>What the box paints: the formatted combo, "Listening…", or "None".</summary>
     public static readonly DependencyProperty DisplayProperty = DependencyProperty.Register(
         nameof(Display), typeof(string), typeof(HotkeyCaptureBox),
@@ -47,6 +56,13 @@ public sealed class HotkeyCaptureBox : Control
     {
         get => (string)GetValue(ComboProperty);
         set => SetValue(ComboProperty, value);
+    }
+
+    /// <summary>The registry key this box reads and writes, e.g. <c>Hotkey_CyclePower</c>.</summary>
+    public string SettingKey
+    {
+        get => (string)GetValue(SettingKeyProperty);
+        set => SetValue(SettingKeyProperty, value);
     }
 
     public bool IsListening
@@ -116,8 +132,40 @@ public sealed class HotkeyCaptureBox : Control
         Keyboard.ClearFocus();
     }
 
-    private static void OnComboChanged(DependencyObject element, DependencyPropertyChangedEventArgs e) =>
-        ((HotkeyCaptureBox)element).RefreshDisplay();
+    private static void OnComboChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        var box = (HotkeyCaptureBox)element;
+        box.RefreshDisplay();
+
+        // The box owns its setting, so a page only has to name the key.
+        if (box._loadingSetting) return;
+
+        var key = box.SettingKey;
+        if (string.IsNullOrWhiteSpace(key)) return;
+
+        SettingsManager.Save(key, box.Combo ?? string.Empty);
+        HotkeyChangeSignal.Notify();
+    }
+
+    private static void OnSettingKeyChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        var box = (HotkeyCaptureBox)element;
+        var key = e.NewValue as string;
+
+        if (string.IsNullOrWhiteSpace(key)) return;
+
+        box._loadingSetting = true;
+        try
+        {
+            box.Combo = SettingsManager.Get(key, string.Empty);
+        }
+        finally
+        {
+            box._loadingSetting = false;
+        }
+    }
+
+    private bool _loadingSetting;
 
     private static void OnListeningChanged(DependencyObject element, DependencyPropertyChangedEventArgs e) =>
         ((HotkeyCaptureBox)element).RefreshDisplay();

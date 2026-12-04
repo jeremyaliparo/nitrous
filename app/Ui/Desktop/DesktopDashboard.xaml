@@ -25,7 +25,40 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
-        <Style x:Key="ChartLegendStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderThickness" Value="0"/>             <Setter Property="Padding" Value="0"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="ChartSpanStyle" TargetType="RadioButton">             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>             <Setter Property="FontSize" Value="9"/>             <Setter Property="FontWeight" Value="SemiBold"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Margin" Value="7,0,0,0"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="RadioButton">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>             <Style.Triggers>                 <Trigger Property="IsChecked" Value="True">                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                 </Trigger>             </Style.Triggers>         </Style>          <!-- The blueprint's card: 1 px line border, card gradient inside, 10 px chamfer. -->         <Style x:Key="DashPanel" TargetType="controls:ChamferedBorder">             <Setter Property="CutSize" Value="{DynamicResource ChamferCutSize}"/>             <Setter Property="BorderThickness" Value="1"/>             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>             <Setter Property="Background" Value="{DynamicResource CardGradBrush}"/>             <Setter Property="Padding" Value="10,9"/>             <Setter Property="SnapsToDevicePixels" Value="True"/>         </Style>          <!-- Shell: a rail item. The pill is the button's own background and border; the 2 px              indicator is a sibling in the rail, because the chamfer clip would cut it off. -->         <Style x:Key="RailButtonStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderBrush" Value="Transparent"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <controls:ChamferedBorder x:Name="Frame" CutSize="6" BorderThickness="1" Padding="0,9,0,7"                                                   Background="{TemplateBinding Background}"                                                   BorderBrush="{TemplateBinding BorderBrush}">                             <ContentPresenter HorizontalAlignment="Center"/>                         </controls:ChamferedBorder>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Title bar icons: keep awake and pin. Checked is the active state. -->         <Style x:Key="TitleIconToggle" TargetType="ToggleButton">             <Setter Property="Width" Value="24"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="ToggleButton">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <Trigger Property="IsChecked" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Minimise / maximise / close. Tag="danger" turns the hover red on close. -->         <Style x:Key="WindowButtonStyle" TargetType="Button">             <Setter Property="Width" Value="26"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource WellBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <MultiTrigger>                                 <MultiTrigger.Conditions>                                     <Condition Property="IsMouseOver" Value="True"/>                                     <Condition Property="Tag" Value="danger"/>                                 </MultiTrigger.Conditions>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource DangerBrush}"/>                                 <Setter Property="Foreground" Value="#FFFFFF"/>                             </MultiTrigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="StatusTrayButton" TargetType="Button">             <Setter Property="Width" Value="20"/>             <Setter Property="Height" Value="18"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>
+        <Style x:Key="ChartLegendStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderThickness" Value="0"/>             <Setter Property="Padding" Value="0"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="ChartSpanStyle" TargetType="RadioButton">             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>             <Setter Property="FontSize" Value="9"/>             <Setter Property="FontWeight" Value="SemiBold"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Margin" Value="7,0,0,0"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="RadioButton">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>             <Style.Triggers>                 <Trigger Property="IsChecked" Value="True">                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                 </Trigger>             </Style.Triggers>         </Style>                  <!-- SETUP category rail: an icon, a label, and an accent pill when chosen. -->
+        <Style x:Key="SetupNavStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="8,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{TemplateBinding Tag}" Fill="{TemplateBinding Foreground}" Stretch="Uniform"
+                                      Width="13" Height="13" Margin="0,0,8,0"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource WellBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+<!-- The blueprint's card: 1 px line border, card gradient inside, 10 px chamfer. -->         <Style x:Key="DashPanel" TargetType="controls:ChamferedBorder">             <Setter Property="CutSize" Value="{DynamicResource ChamferCutSize}"/>             <Setter Property="BorderThickness" Value="1"/>             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>             <Setter Property="Background" Value="{DynamicResource CardGradBrush}"/>             <Setter Property="Padding" Value="10,9"/>             <Setter Property="SnapsToDevicePixels" Value="True"/>         </Style>          <!-- Shell: a rail item. The pill is the button's own background and border; the 2 px              indicator is a sibling in the rail, because the chamfer clip would cut it off. -->         <Style x:Key="RailButtonStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderBrush" Value="Transparent"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <controls:ChamferedBorder x:Name="Frame" CutSize="6" BorderThickness="1" Padding="0,9,0,7"                                                   Background="{TemplateBinding Background}"                                                   BorderBrush="{TemplateBinding BorderBrush}">                             <ContentPresenter HorizontalAlignment="Center"/>                         </controls:ChamferedBorder>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Title bar icons: keep awake and pin. Checked is the active state. -->         <Style x:Key="TitleIconToggle" TargetType="ToggleButton">             <Setter Property="Width" Value="24"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="ToggleButton">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <Trigger Property="IsChecked" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Minimise / maximise / close. Tag="danger" turns the hover red on close. -->         <Style x:Key="WindowButtonStyle" TargetType="Button">             <Setter Property="Width" Value="26"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource WellBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <MultiTrigger>                                 <MultiTrigger.Conditions>                                     <Condition Property="IsMouseOver" Value="True"/>                                     <Condition Property="Tag" Value="danger"/>                                 </MultiTrigger.Conditions>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource DangerBrush}"/>                                 <Setter Property="Foreground" Value="#FFFFFF"/>                             </MultiTrigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="StatusTrayButton" TargetType="Button">             <Setter Property="Width" Value="20"/>             <Setter Property="Height" Value="18"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>
     </Window.Resources>
 
 	<Border Background="{DynamicResource Bg1Brush}" BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1">
@@ -2122,13 +2155,241 @@
 				</ScrollViewer>
 
 				<Grid x:Name="SetupPage" Visibility="Collapsed" Margin="16,10,16,12">
-					<StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-						<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="SETUP" HorizontalAlignment="Center"/>
-						<TextBlock Text="The setup pages arrive in a later build." FontSize="11"
-						           Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
-						<TextBlock Text="Battery, hotkeys, theme and sound are on the compact dashboard." FontSize="10"
-						           Foreground="{DynamicResource TextDimBrush}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
-					</StackPanel>
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="186"/>
+						<ColumnDefinition Width="10"/>
+						<ColumnDefinition Width="*"/>
+					</Grid.ColumnDefinitions>
+
+					<!-- Category rail -->
+					<Border Grid.Column="0" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
+					        BorderThickness="1" Padding="6,8">
+						<Grid>
+							<Grid.RowDefinitions>
+								<RowDefinition Height="Auto"/>
+								<RowDefinition Height="*"/>
+								<RowDefinition Height="Auto"/>
+							</Grid.RowDefinitions>
+
+							<StackPanel Grid.Row="0">
+								<RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="Power" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="System" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="Keys" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconKey}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="Theme" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="Sound" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
+							</StackPanel>
+
+							<StackPanel Grid.Row="2" Margin="6,0,6,2">
+								<TextBlock x:Name="SetupVersionText" Text="" FontSize="9" FontFamily="{DynamicResource NumFontFamily}"
+								           Foreground="{DynamicResource TextDimBrush}"/>
+								<TextBlock Text="net10.0-windows" FontSize="8" Margin="0,2,0,0"
+								           Foreground="{DynamicResource TextDimBrush}"/>
+							</StackPanel>
+						</Grid>
+					</Border>
+
+					<ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+					              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
+						<ScrollViewer.Resources>
+							<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
+						</ScrollViewer.Resources>
+
+						<Grid>
+							<!-- ===================================================== POWER -->
+							<StackPanel x:Name="SetupPowerPanel" Visibility="Visible">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="POWER &amp; AUTOMATION"/>
+											</StackPanel>
+										</Grid>
+										<TextBlock Text="Battery, charge limit, USB charging and app profiles arrive in the next build. Everything is on the compact dashboard's Setup page until then."
+										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
+										           Foreground="{DynamicResource TextMutedBrush}"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+							</StackPanel>
+
+							<!-- ===================================================== SYSTEM -->
+							<StackPanel x:Name="SetupSystemPanel" Visibility="Collapsed">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="SYSTEM"/>
+											</StackPanel>
+										</Grid>
+										<TextBlock Text="Startup, boot logo, Acer services and diagnostics arrive in the next build."
+										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
+										           Foreground="{DynamicResource TextMutedBrush}"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+							</StackPanel>
+
+							<!-- ===================================================== KEYS -->
+							<StackPanel x:Name="SetupKeysPanel" Visibility="Collapsed">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="GLOBAL HOTKEYS"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock Text="System-wide" Style="{StaticResource TagText}"/>
+											</Border>
+										</Grid>
+
+										<TextBlock Margin="0,8,0,0" FontSize="9.5" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="Click a box and press a key combination to bind. Press ESC to clear. Changes apply immediately."/>
+
+										<controls:TrackedTextBlock Text="WINDOW" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
+										                           Foreground="{DynamicResource TextDimBrush}"/>
+										<Grid>
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Open Dashboard" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Brings the Nitrous window to the front from anywhere." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_Dashboard" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<controls:TrackedTextBlock Text="DASHBOARD" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
+										                           Foreground="{DynamicResource TextDimBrush}"/>
+										<Grid>
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Cycle Power Mode" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Quiet, Balanced, Performance, Turbo - with the mode flash." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_CyclePower" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Cycle Fan Mode" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Auto, Max, Custom. Custom follows the curve or the fixed speeds." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_CycleFan" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Toggle App Profiles" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Pauses or resumes every app rule without deleting it." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_AppProfiles" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+										<Grid Margin="0,8,0,0" Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Open NVIDIA App" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="The vendor's driver settings and per-app profiles." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_NvidiaApp" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<controls:TrackedTextBlock Text="LIGHT PAGE" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
+										                           Foreground="{DynamicResource TextDimBrush}"/>
+										<Grid>
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Screen Sync" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="LIGHT, SYNC. Turns the screen sync on or off." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_ScreenSync" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Sound Sync" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="LIGHT, SYNC. Turns the sound sync on or off." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_SoundSync" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Next Lighting Effect" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Cycles the active effect while both syncs are off." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_NextEffect" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+									<Grid>
+										<StackPanel VerticalAlignment="Center">
+											<TextBlock Text="Sticky Keys" FontSize="10.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="Press one key at a time for keyboard shortcuts. This is a Windows accessibility setting." FontSize="9"
+											           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+										</StackPanel>
+										<CheckBox x:Name="TogStickyKeys" HorizontalAlignment="Right" VerticalAlignment="Center"
+										          Style="{StaticResource ToggleSwitch}"
+										          Checked="StickyKeys_Toggled" Unchecked="StickyKeys_Toggled"/>
+									</Grid>
+								</controls:ChamferedBorder>
+
+								<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
+								           Foreground="{DynamicResource TextDimBrush}"
+								           Text="Backlight auto-off and the no-controller brightness controls stay on the compact page for now."/>
+							</StackPanel>
+
+							<!-- ===================================================== THEME -->
+							<StackPanel x:Name="SetupThemePanel" Visibility="Collapsed">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="THEME"/>
+											</StackPanel>
+										</Grid>
+										<TextBlock Text="Mode, preset, accent, background, sections, font, scale, opacity, corners and the dashboard-card toggles arrive in the next build."
+										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
+										           Foreground="{DynamicResource TextMutedBrush}"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+							</StackPanel>
+
+							<!-- ===================================================== SOUND -->
+							<StackPanel x:Name="SetupSoundPanel" Visibility="Collapsed">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="SOUND"/>
+											</StackPanel>
+										</Grid>
+										<TextBlock Text="The microphone cards - per-device levels, pins and the event-driven guard - arrive in the next build."
+										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
+										           Foreground="{DynamicResource TextMutedBrush}"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+							</StackPanel>
+						</Grid>
+					</ScrollViewer>
 				</Grid>
 				</Grid>
 			</Grid>

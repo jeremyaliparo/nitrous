@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.22 - 2026-12-04
+
+### Desktop dashboard
+
+- **The SETUP page.** The category rail (Power, System, Keys, Theme, Sound) with the version footer,
+  and the **Keys** category: all eight global hotkeys as recordable boxes - click a box, press the
+  combination, Escape clears, at least one modifier is required - plus Sticky Keys, the Windows
+  accessibility setting.
+- A hotkey box now names the registry key it owns and persists itself, so the page has no wiring per
+  row.
+- Power, System, Theme and Sound are named in the rail and arrive next; the compact dashboard's Setup
+  page still has all of them.
 ## 0.21.0-test.21 - 2026-12-04
 
 ### Desktop dashboard

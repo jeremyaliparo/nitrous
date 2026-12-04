@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -110,11 +111,22 @@ public partial class DesktopDashboard : Window
 
         // "desktop-light-sync" enables screen sync so its state can be checked without a pointer.
         if (key.Contains("sync")) TogScreenSync.IsChecked = true;
+
+        // "desktop-setup-keys" and friends open that SETUP category.
+        if (key.Contains("setup") || key.Contains("theme") || key.Contains("sound"))
+        {
+            if (key.Contains("theme")) SetupThemeTab.IsChecked = true;
+            else if (key.Contains("sound")) SetupSoundTab.IsChecked = true;
+            else if (key.Contains("keys")) SetupKeysTab.IsChecked = true;
+            else if (key.Contains("system")) SetupSystemTab.IsChecked = true;
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         TitleVersionText.Text = UpdateManager.CurrentVersion;
+        SetupVersionText.Text = UpdateManager.CurrentVersion;
+        InitializeStickyKeys();
 
         _keepAwakeLoading = true;
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
@@ -865,6 +877,93 @@ public partial class DesktopDashboard : Window
             vm.GpuClockMinimum = 0;
             vm.GpuClockMaximum = 0;
             vm.GpuClockCap = 0;
+        }
+    }
+
+    // --- setup --------------------------------------------------------------------------------
+
+    private bool _stickyKeysLoading = true;
+
+    private void SetupNav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (SetupPowerPanel is null) return;
+
+        var power = SetupPowerTab.IsChecked == true;
+        var system = SetupSystemTab.IsChecked == true;
+        var keys = SetupKeysTab.IsChecked == true;
+        var theme = SetupThemeTab.IsChecked == true;
+
+        SetupPowerPanel.Visibility = power ? Visibility.Visible : Visibility.Collapsed;
+        SetupSystemPanel.Visibility = system ? Visibility.Visible : Visibility.Collapsed;
+        SetupKeysPanel.Visibility = keys ? Visibility.Visible : Visibility.Collapsed;
+        SetupThemePanel.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
+        SetupSoundPanel.Visibility = !power && !system && !keys && !theme ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Sticky Keys is a Windows accessibility setting, not firmware. The flags carry other
+    /// preferences (confirmation, sound), so the current state is read and only this bit changed.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StickyKeysState
+    {
+        public uint cbSize;
+        public uint dwFlags;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfo(
+        uint uiAction, uint uiParam, ref StickyKeysState pvParam, uint fWinIni);
+
+    private const uint SpiGetStickyKeys = 0x003A;
+    private const uint SpiSetStickyKeys = 0x003B;
+    private const uint SpifUpdateIniFile = 0x01;
+    private const uint SpifSendChange = 0x02;
+    private const uint SkfStickyKeySon = 0x00000001;
+
+    private void InitializeStickyKeys()
+    {
+        _stickyKeysLoading = true;
+        try
+        {
+            var state = new StickyKeysState { cbSize = (uint)Marshal.SizeOf<StickyKeysState>() };
+            if (SystemParametersInfo(SpiGetStickyKeys, 0, ref state, 0))
+                TogStickyKeys.IsChecked = (state.dwFlags & SkfStickyKeySon) != 0;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Sticky Keys: could not read the current state.", ex);
+        }
+        finally
+        {
+            _stickyKeysLoading = false;
+        }
+    }
+
+    private void StickyKeys_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_stickyKeysLoading) return;
+
+        try
+        {
+            var state = new StickyKeysState { cbSize = (uint)Marshal.SizeOf<StickyKeysState>() };
+            if (!SystemParametersInfo(SpiGetStickyKeys, 0, ref state, 0))
+            {
+                Logger.Warn("Sticky Keys: could not read the setting before writing it.");
+                return;
+            }
+
+            var wanted = TogStickyKeys.IsChecked == true;
+            state.dwFlags = wanted
+                ? state.dwFlags | SkfStickyKeySon
+                : state.dwFlags & ~SkfStickyKeySon;
+
+            if (!SystemParametersInfo(SpiSetStickyKeys, 0, ref state, SpifUpdateIniFile | SpifSendChange))
+                Logger.Warn("Sticky Keys: Windows refused the change.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Sticky Keys: could not apply the change.", ex);
         }
     }
 
