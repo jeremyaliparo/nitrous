@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
         Title="Nitrous tokens"
-        Width="1180" Height="1160"
+        Width="1180" Height="1560"
         Background="{DynamicResource Bg1Brush}"
         FontFamily="{DynamicResource UiFontFamily}"
         UseLayoutRounding="True"
@@ -89,8 +89,153 @@
                 </StackPanel>
             </Grid>
 
-            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ICONS" Margin="0,22,0,10"/>
-            <ItemsControl x:Name="IconList">
+            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PRIMITIVES" Margin="0,20,0,10"/>
+            <WrapPanel>
+                <StackPanel Margin="0,0,16,14">
+                    <TextBlock Text="ChamferedBorder" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,6"/>
+                    <controls:ChamferedBorder Width="236" Height="104" CutSize="10"
+                                              BorderBrush="{DynamicResource LineBrush}"
+                                              Background="{DynamicResource CardGradBrush}"
+                                              Padding="13,10">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+                                <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PROCESSOR"/>
+                            </StackPanel>
+                            <TextBlock Text="58" Style="{StaticResource NumBig}" Margin="0,8,0,0"/>
+                            <TextBlock Text="line border, card gradient, 10 px cut" FontSize="9" Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextDimBrush}"/>
+                        </StackPanel>
+                    </controls:ChamferedBorder>
+                    <controls:ChamferedBorder Width="236" Height="44" CutSize="10" Margin="0,8,0,0"
+                                              IsActive="True"
+                                              ActiveBrush="{DynamicResource AccentBrush}"
+                                              BorderBrush="{DynamicResource LineBrush}"
+                                              Background="{DynamicResource Bg2Brush}"
+                                              Padding="13,8">
+                        <TextBlock Text="IsActive draws the accent border" FontSize="9"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                    </controls:ChamferedBorder>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,16,14">
+                    <TextBlock Text="RadialArcGauge" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,6"/>
+                    <Grid Width="118" Height="118">
+                        <controls:RadialArcGauge Value="58"
+                                                 TrackBrush="{DynamicResource TrackBrush}"
+                                                 TickBrush="{DynamicResource Line2Brush}"
+                                                 ValueBrush="{DynamicResource CyanBrush}"
+                                                 InnerBrush="{DynamicResource LineBrush}"/>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="58" Style="{StaticResource NumBig}"/>
+                                <TextBlock Text=" °C" FontSize="13" Margin="0,0,0,3" VerticalAlignment="Bottom"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                            <controls:TrackedTextBlock Style="{StaticResource UnitLabel}" Text="GUARD 85 °C"
+                                                       HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Width="204" Margin="0,0,16,14">
+                    <TextBlock Text="SegmentedMeter 16 · 60%" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,7"/>
+                    <controls:SegmentedMeter Height="6" SegmentCount="16" Value="60"
+                                             ActiveBrush="{DynamicResource AccentBrush}"
+                                             TrackBrush="{DynamicResource TrackBrush}"/>
+                    <TextBlock Text="SegmentedMeter 14 · 85% warm" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,12,0,7"/>
+                    <controls:SegmentedMeter Height="6" SegmentCount="14" Value="85"
+                                             ActiveBrush="{DynamicResource WarnBrush}"
+                                             TrackBrush="{DynamicResource TrackBrush}"/>
+                    <TextBlock Text="SparklineControl" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,12,0,7"/>
+                    <controls:SparklineControl x:Name="SparkA" Height="18" Maximum="100"
+                                               Stroke="{DynamicResource AccentBrush}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,16,14">
+                    <TextBlock Text="HotkeyCaptureBox" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,7"/>
+                    <controls:HotkeyCaptureBox Combo="6|78" Width="150"/>
+                    <TextBlock Text="TagBadge" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,12,0,7"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Style="{StaticResource TagBadge}" Width="84">
+                            <TextBlock Text="APPLIED" Style="{StaticResource TagText}"/>
+                        </Border>
+                        <Border Style="{StaticResource TagBadge}" Width="84" Margin="5,0,0,0">
+                            <TextBlock Text="0x01" Style="{StaticResource TagText}"/>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </WrapPanel>
+
+            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="CONTROLS" Margin="0,6,0,10"/>
+            <WrapPanel>
+                <StackPanel Margin="0,0,24,14">
+                    <TextBlock Text="Buttons" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,7"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="APPLY" Style="{StaticResource ChamferButton}"/>
+                        <Button Content="ACCEPT" Style="{StaticResource AccentButton}" Margin="8,0,0,0"/>
+                        <Button Content="GHOST" Style="{StaticResource GhostButton}" Margin="8,0,0,0"/>
+                        <Button Content="SMALL" Style="{StaticResource SmallButton}" Margin="8,0,0,0"/>
+                        <Button Content="RESET" Style="{StaticResource DangerButton}" Margin="8,0,0,0"/>
+                        <Button Content="CHIP" Style="{StaticResource ChipButton}" Margin="8,0,0,0"/>
+                        <Button Content="OFF" Style="{StaticResource ChamferButton}" IsEnabled="False" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,24,14">
+                    <TextBlock Text="Switch · checkbox" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,7"/>
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="True" VerticalAlignment="Center"/>
+                        <CheckBox Style="{StaticResource ToggleSwitch}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        <CheckBox Style="{StaticResource SharpCheckBox}" Content="AUTO" IsChecked="True" Margin="18,0,0,0"/>
+                        <CheckBox Style="{StaticResource SharpCheckBox}" Content="UNIFIED" Margin="16,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Width="240" Margin="0,0,24,14">
+                    <TextBlock Text="DiamondSlider 65" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,7"/>
+                    <Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100" Value="65"/>
+                    <TextBlock Text="DarkComboBox" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,10,0,7"/>
+                    <ComboBox Style="{StaticResource DarkComboBox}" SelectedIndex="1" HorizontalAlignment="Left" Width="150">
+                        <ComboBoxItem Content="Auto"/>
+                        <ComboBoxItem Content="144 Hz"/>
+                        <ComboBoxItem Content="165 Hz"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,24,14">
+                    <TextBlock Text="Segmented selector" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,7"/>
+                    <Border Style="{StaticResource SegmentedBar}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SegmentOption}" Content="AUTO" GroupName="seg" IsChecked="True"/>
+                            <RadioButton Style="{StaticResource SegmentOption}" Content="MAX" GroupName="seg"/>
+                            <RadioButton Style="{StaticResource SegmentOption}" Content="CUSTOM" GroupName="seg"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="ModeTile" Style="{StaticResource NumSmall}"
+                               Foreground="{DynamicResource TextDimBrush}" Margin="0,10,0,7"/>
+                    <WrapPanel Width="232">
+                        <RadioButton Style="{StaticResource ModeTile}" Content="Balanced" Tag="0x01"
+                                     Foreground="#FF9F0A" IsChecked="True" Width="110" Margin="0,0,5,5"/>
+                        <RadioButton Style="{StaticResource ModeTile}" Content="Performance" Tag="0x04"
+                                     Foreground="#E01E37" Width="110"/>
+                    </WrapPanel>
+                </StackPanel>
+            </WrapPanel>
+
+            <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ICONS" Margin="0,12,0,10"/>            <ItemsControl x:Name="IconList">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel/>

@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.12 - 2026-12-04
+
+### Under the hood
+
+- **The redesign's building blocks.** Chamfered panels, the 270-degree gauge, segmented airflow
+  meters, sparklines, a hotkey recorder, and the design's buttons, switches, checkboxes, diamond
+  sliders, dropdowns, segmented selectors and power-profile tiles.
+- None of them is on the dashboard yet: the DASH page is the next build, and every control is
+  rendered on the theme contact sheet in the meantime.
 ## 0.21.0-test.11 - 2026-12-04
 
 ### Under the hood

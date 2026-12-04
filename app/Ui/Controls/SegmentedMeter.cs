@@ -1,0 +1,131 @@
+using System;
+using System.Windows;
+using System.Windows.Media;
+
+using Brush = System.Windows.Media.Brush;
+using Point = System.Windows.Point;
+using Size = System.Windows.Size;
+
+namespace Nitrous.Ui.Controls;
+
+/// <summary>
+/// The blueprint's airflow meter: a row of slanted blocks rather than a smooth bar. Each block is
+/// a parallelogram with its bottom edge pulled 2 px to the left, exactly the CSS clip-path, and the
+/// lit blocks are drawn in <see cref="ActiveBrush"/> while the rest stay in <see cref="TrackBrush"/>.
+///
+/// Everything is drawn in one pass, so fifty meters add no visual-tree elements and nothing to the
+/// layout.
+/// </summary>
+public sealed class SegmentedMeter : FrameworkElement
+{
+    public static readonly DependencyProperty SegmentCountProperty = DependencyProperty.Register(
+        nameof(SegmentCount), typeof(int), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(14, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
+        nameof(Value), typeof(double), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ActiveBrushProperty = DependencyProperty.Register(
+        nameof(ActiveBrush), typeof(Brush), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty TrackBrushProperty = DependencyProperty.Register(
+        nameof(TrackBrush), typeof(Brush), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty GapProperty = DependencyProperty.Register(
+        nameof(Gap), typeof(double), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(2.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>How far the bottom edge is pulled left, in pixels.</summary>
+    public static readonly DependencyProperty SlantProperty = DependencyProperty.Register(
+        nameof(Slant), typeof(double), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(2.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public int SegmentCount
+    {
+        get => (int)GetValue(SegmentCountProperty);
+        set => SetValue(SegmentCountProperty, value);
+    }
+
+    public double Value
+    {
+        get => (double)GetValue(ValueProperty);
+        set => SetValue(ValueProperty, value);
+    }
+
+    public Brush? ActiveBrush
+    {
+        get => (Brush?)GetValue(ActiveBrushProperty);
+        set => SetValue(ActiveBrushProperty, value);
+    }
+
+    public Brush? TrackBrush
+    {
+        get => (Brush?)GetValue(TrackBrushProperty);
+        set => SetValue(TrackBrushProperty, value);
+    }
+
+    public double Gap
+    {
+        get => (double)GetValue(GapProperty);
+        set => SetValue(GapProperty, value);
+    }
+
+    public double Slant
+    {
+        get => (double)GetValue(SlantProperty);
+        set => SetValue(SlantProperty, value);
+    }
+
+    protected override Size MeasureOverride(Size availableSize) => new(120, 6);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var count = Math.Max(1, SegmentCount);
+        var width = RenderSize.Width;
+        var height = RenderSize.Height;
+
+        if (width <= 0 || height <= 0)
+            return;
+
+        var gap = Math.Max(0, Gap);
+        var segment = (width - (gap * (count - 1))) / count;
+
+        if (segment <= 0.5)
+            return;
+
+        // Same rounding as the design: the lit run is proportional to the value, and a meter at
+        // 100% is completely filled.
+        var lit = (int)Math.Round(Math.Clamp(Value, 0, 100) / 100.0 * count);
+
+        var on = new StreamGeometry();
+        var off = new StreamGeometry();
+
+        using (var active = on.Open())
+        using (var inactive = off.Open())
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var x = index * (segment + gap);
+                var target = index < lit ? active : inactive;
+                var slant = Math.Min(Slant, segment);
+
+                target.BeginFigure(new Point(x, 0), isFilled: true, isClosed: true);
+                target.LineTo(new Point(x + segment, 0), true, false);
+                target.LineTo(new Point(x + segment - slant, height), true, false);
+                target.LineTo(new Point(x, height), true, false);
+            }
+        }
+
+        on.Freeze();
+        off.Freeze();
+
+        if (TrackBrush is { } track)
+            dc.DrawGeometry(track, null, off);
+
+        if (ActiveBrush is { } activeBrush)
+            dc.DrawGeometry(activeBrush, null, on);
+    }
+}

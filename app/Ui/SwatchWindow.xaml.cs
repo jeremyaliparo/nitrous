@@ -38,6 +38,13 @@ public partial class SwatchWindow : Window
 
         TokenList.ItemsSource = TokenKeys.Select(Describe).ToList();
         IconList.ItemsSource = IconResources().Select(Describe).ToList();
+
+        // Synthetic but deterministic, so the sparkline can be judged without live telemetry.
+        var points = new double[60];
+        for (var index = 0; index < points.Length; index++)
+            points[index] = 52 + (16 * Math.Sin(index / 6.5)) + (index * 0.12);
+
+        SparkA.Points = points;
     }
 
     private static TokenEntry Describe(string key)
