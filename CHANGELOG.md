@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.26 - 2026-12-04
+
+### Desktop dashboard
+
+- **The SETUP category rail is part of the navigation now.** It sits flush against the page rail with
+  no margin around it, runs the full height of the page area, and keeps one hairline between it and
+  the page.
+- The version and runtime moved out of that rail to the **bottom of the navigation rail**.
+- In the category list, **Sound** now comes before **Theme**, as in the compact page's tab order.
 ## 0.21.0-test.25 - 2026-12-04
 
 ### Desktop dashboard

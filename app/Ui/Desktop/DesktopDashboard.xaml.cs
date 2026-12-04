@@ -129,7 +129,7 @@ public partial class DesktopDashboard : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         TitleVersionText.Text = UpdateManager.CurrentVersion;
-        SetupVersionText.Text = UpdateManager.CurrentVersion;
+        RailVersionText.Text = UpdateManager.CurrentVersion;
         InitializeStickyKeys();
         InitializeUsbCharging();
 

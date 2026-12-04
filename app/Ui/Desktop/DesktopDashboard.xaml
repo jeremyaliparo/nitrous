@@ -170,7 +170,14 @@
 				<!-- The rail. Each page owns a 2 px indicator at the window edge. -->
 				<Border Grid.Column="0" Background="{DynamicResource ChromeBrush}"
 				        BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-					<StackPanel Margin="6,8,6,8">
+					<Grid Margin="6,8,6,8">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto"/>
+							<RowDefinition Height="*"/>
+							<RowDefinition Height="Auto"/>
+						</Grid.RowDefinitions>
+
+						<StackPanel Grid.Row="0">
 						<Grid Margin="0,0,0,4">
 							<Border x:Name="NavDashBar" Width="2" Margin="-6,8,0,8" HorizontalAlignment="Left"
 							        Background="{DynamicResource AccentBrush}" Visibility="Visible"/>
@@ -224,7 +231,16 @@
 								</StackPanel>
 							</Button>
 						</Grid>
-					</StackPanel>
+						</StackPanel>
+
+						<StackPanel Grid.Row="2" Margin="0,0,0,4">
+							<TextBlock x:Name="RailVersionText" Text="" FontSize="7.5" TextWrapping="Wrap" TextAlignment="Center"
+							           FontFamily="{DynamicResource NumFontFamily}"
+							           Foreground="{DynamicResource TextDimBrush}"/>
+							<TextBlock Text="net10.0-windows" FontSize="6.5" TextAlignment="Center" Margin="0,2,0,0"
+							           Foreground="{DynamicResource TextDimBrush}"/>
+						</StackPanel>
+					</Grid>
 				</Border>
 
 				<!-- The pages share one host. Capped and centred: the blueprint is a 1280 px design and
@@ -2165,46 +2181,30 @@
 					</Grid>
 				</ScrollViewer>
 
-				<Grid x:Name="SetupPage" Visibility="Collapsed" Margin="24,12,24,14">
+				<Grid x:Name="SetupPage" Visibility="Collapsed">
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="186"/>
-						<ColumnDefinition Width="10"/>
 						<ColumnDefinition Width="*"/>
 					</Grid.ColumnDefinitions>
 
-					<!-- Category rail -->
+					<!-- Category rail: an extension of the navigation rail, flush with it and full height. -->
 					<Border Grid.Column="0" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
-					        BorderThickness="1" Padding="6,8">
-						<Grid>
-							<Grid.RowDefinitions>
-								<RowDefinition Height="Auto"/>
-								<RowDefinition Height="*"/>
-								<RowDefinition Height="Auto"/>
-							</Grid.RowDefinitions>
-
-							<StackPanel Grid.Row="0">
-								<RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="Power" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="System" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="Keys" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconKey}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="Theme" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="Sound" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
-							</StackPanel>
-
-							<StackPanel Grid.Row="2" Margin="6,0,6,2">
-								<TextBlock x:Name="SetupVersionText" Text="" FontSize="9" FontFamily="{DynamicResource NumFontFamily}"
-								           Foreground="{DynamicResource TextDimBrush}"/>
-								<TextBlock Text="net10.0-windows" FontSize="8" Margin="0,2,0,0"
-								           Foreground="{DynamicResource TextDimBrush}"/>
-							</StackPanel>
-						</Grid>
+					        BorderThickness="0,0,1,0" Padding="6,8">
+						<StackPanel>
+							<RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="Power" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
+							<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="System" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
+							<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="Keys" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconKey}" Checked="SetupNav_Checked"/>
+							<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="Sound" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
+							<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="Theme" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
+						</StackPanel>
 					</Border>
 
-					<ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+					<ScrollViewer Grid.Column="1" Margin="24,12,24,14" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
 					              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
 						<ScrollViewer.Resources>
 							<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
