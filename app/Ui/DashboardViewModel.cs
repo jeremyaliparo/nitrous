@@ -323,6 +323,12 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
     public bool GpuAwake => !_gpuAsleep;
 
+    /// <summary>
+    /// When the last poll completed. Read by the status bar's sample-age readout; not a bound
+    /// property because the age ticks between polls.
+    /// </summary>
+    public DateTime LastSampleAt { get; private set; }
+
     private string _gpuStateText = "Asleep";
     public string GpuStateText
     {
@@ -2598,6 +2604,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
                         _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
                         {
+                            LastSampleAt = DateTime.Now;
                             PowerPillWattsText = FormatBatteryPower(battery);
 
                             CpuTempText = TemperatureDisplay.Reading(telemetry.CpuTemp);

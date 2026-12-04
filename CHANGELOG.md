@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.13 - 2026-12-04
+
+### Dashboard
+
+- **The dashboard is a desktop window now.** 1280 x 820 by default and resizable, with the
+  blueprint's 46 px title bar (brand, version, model, power pill, keep awake, pin, minimise,
+  maximise, close), its 76 px page rail (DASH, SILICON, LIGHT, SETUP) and a 28 px status bar showing
+  whether telemetry is live, whether NVML is polling, the age of the newest sample, the dGPU's power
+  state and the applied profile.
+- The window no longer hides itself when it loses focus, and it is not always on top: use the pin
+  button for that. It remembers the size you leave it at.
+- The old pages are still inside the new frame; DASH is rebuilt next.
 ## 0.21.0-test.12 - 2026-12-04
 
 ### Under the hood

@@ -491,6 +491,12 @@ internal static class ThemePalette
         Add(d, "KeycapEdgeBrush", canvas.KeycapEdge);
         d["CardGradBrush"] = CardGradient(canvas);
 
+        // The shell's own gradients: the titlebar fades from the chrome into the body, the brand
+        // glyph runs accent to near-black, and the underline under the titlebar fades out.
+        d["TitleGradBrush"] = new LinearGradientBrush(canvas.Chrome, canvas.Bg1, 90);
+        d["BrandGradBrush"] = new LinearGradientBrush(accent, Color.FromArgb(158, 0, 0, 0), 60);
+        d["TitleUnderlineBrush"] = new LinearGradientBrush(accent, Colors.Transparent, 0);
+
         // --- text ---------------------------------------------------------------------------
         Add(d, "TextPrimaryBrush", display.TextPrimary);
         Add(d, "TextStrongBrush", display.TextStrong);
@@ -514,6 +520,7 @@ internal static class ThemePalette
         Add(d, "HotBrush", hot);
         Add(d, "CyanBrush", Parse("#00E5FF"));
         Add(d, "SeriesGpuBrush", SeriesGpu(accent));
+        Add(d, "DangerSoftBrush", Color.FromArgb(20, display.Danger.R, display.Danger.G, display.Danger.B));
         Add(d, "ScrimBrush", display.Scrim);
 
         // --- fan curve ramp -----------------------------------------------------------------
