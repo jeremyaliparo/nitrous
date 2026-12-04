@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.37 - 2026-12-04
+
+### Desktop dashboard
+
+- **SETUP -> Power carries the app-profile rules.** Add one from a running window or a chosen .exe,
+  then set what it applies: the power mode, the fans and the TrueHarmony preset. A rule can be paused
+  on its own or all of them at once with "All rules", and the header names the rule that is holding
+  the mode right now. The tray does the switching, so rules made here and on the compact page are
+  the same list.
 ## 0.21.0-test.36 - 2026-12-04
 
 ### Desktop dashboard

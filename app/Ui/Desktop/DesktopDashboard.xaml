@@ -2290,9 +2290,6 @@
 											          IsChecked="{Binding AutoSwitch, Mode=TwoWay}"/>
 										</Grid>
 
-										<TextBlock Margin="0,10,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="App rules - the per-app power, fan and sound overrides - are edited on the compact dashboard's Setup page for now."/>
 									</StackPanel>
 								</controls:ChamferedBorder>
 
@@ -2316,6 +2313,66 @@
 											           FontSize="10" FontFamily="{DynamicResource NumFontFamily}"
 											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="APP PROFILES"/>
+											</StackPanel>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+												<TextBlock x:Name="AppProfileActiveText" Text="No app rule active" FontSize="9"
+												           VerticalAlignment="Center" Margin="0,0,10,0"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock Text="All rules" FontSize="10" VerticalAlignment="Center" Margin="0,0,7,0"
+												           Foreground="{DynamicResource TextMutedBrush}"/>
+												<CheckBox x:Name="AppEnabledToggle" Style="{StaticResource ToggleSwitch}"
+												          VerticalAlignment="Center" Checked="AppProfiles_Toggled" Unchecked="AppProfiles_Toggled"
+												          ToolTip="Pause every rule without deleting it."/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="Switch the power mode, the fans and the sound while a chosen app runs. The first matching rule wins, and the previous settings come back when it closes."/>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="New rule" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+												<TextBlock Text="mode" FontSize="9" VerticalAlignment="Center" Margin="0,0,6,0"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<ComboBox x:Name="NewAppProfileBox" Width="120" Style="{StaticResource DarkComboBox}"/>
+												<TextBlock Text="fans" FontSize="9" VerticalAlignment="Center" Margin="14,0,6,0"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<ComboBox x:Name="NewAppFanBox" Width="110" Style="{StaticResource DarkComboBox}"/>
+												<TextBlock Text="sound" FontSize="9" VerticalAlignment="Center" Margin="14,0,6,0"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<ComboBox x:Name="NewAppSoundBox" Width="150" Style="{StaticResource DarkComboBox}"/>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<ComboBox x:Name="AppRunningBox" Style="{StaticResource DarkComboBox}"
+											          DropDownOpened="AppRunningBox_DropDownOpened"
+											          ToolTip="Apps with a window. The list refreshes when it opens."/>
+											<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
+												<Button Content="Add running app" Style="{StaticResource SmallButton}" Click="AppRunningAdd_Click"/>
+												<Button Content="Browse .exe" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="AppBrowse_Click"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock x:Name="AppProfileStatus" Visibility="Collapsed" Margin="0,8,0,0" FontSize="9"
+										           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}"/>
+
+										<StackPanel x:Name="AppProfileList" Margin="0,6,0,0"/>
 									</StackPanel>
 								</controls:ChamferedBorder>
 							</StackPanel>

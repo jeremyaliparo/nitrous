@@ -96,6 +96,7 @@ public partial class DesktopDashboard : Window
 
             // The guard can be moved by any other program, so the card follows it while it is open.
             if (_page == 3 && SetupSoundTab.IsChecked == true) RefreshMicrophones();
+            if (_page == 3 && SetupPowerTab.IsChecked == true) UpdateAppProfileActiveText();
         };
         _tick.Start();
 
@@ -1419,6 +1420,419 @@ public partial class DesktopDashboard : Window
         UpdateWindowSizeText();
     }
 
+    // --- setup: power: app profiles ------------------------------------------------------------
+
+    private readonly List<AppProfileRule> _appRules = new();
+    private bool _appLoading;
+
+    private static readonly AppFanMode[] AppFanChoices =
+        [AppFanMode.Leave, AppFanMode.Auto, AppFanMode.Max, AppFanMode.Custom];
+
+    private sealed record RunningApp(string Executable, string Title);
+
+    private void OnPowerShown()
+    {
+        _appRules.Clear();
+        _appRules.AddRange(AppProfileStore.Load());
+
+        BuildNewAppChoices();
+        BuildAppRuleList();
+        UpdateAppProfileActiveText();
+    }
+
+    /// <summary>Turbo is omitted where the firmware does not expose it, matching the mode buttons.</summary>
+    private static PowerProfile[] AppProfileChoices() =>
+        AcerWmiManager.IsTurboModeSupported()
+            ? [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo]
+            : [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance];
+
+    /// <summary>TrueHarmony presets a rule can ask for; "Leave" keeps whatever is playing.</summary>
+    private static List<(string Key, string Label)> AppSoundChoices()
+    {
+        var choices = new List<(string Key, string Label)> { ("", "Leave") };
+        foreach (var (key, label) in DtsTrueHarmony.Presets)
+            choices.Add((key, label));
+        return choices;
+    }
+
+    private void BuildNewAppChoices()
+    {
+        _appLoading = true;
+        try
+        {
+            NewAppProfileBox.Items.Clear();
+            foreach (var profile in AppProfileChoices())
+                NewAppProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
+            NewAppProfileBox.SelectedIndex = Math.Min(2, NewAppProfileBox.Items.Count - 1);
+
+            NewAppFanBox.Items.Clear();
+            foreach (var mode in AppFanChoices)
+                NewAppFanBox.Items.Add(new ComboBoxItem { Content = mode.ToString(), Tag = mode });
+            NewAppFanBox.SelectedIndex = 0;
+
+            NewAppSoundBox.Items.Clear();
+            foreach (var (key, label) in AppSoundChoices())
+                NewAppSoundBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+            NewAppSoundBox.SelectedIndex = 0;
+
+            AppEnabledToggle.IsChecked = AppProfileStore.Enabled;
+        }
+        finally
+        {
+            _appLoading = false;
+        }
+    }
+
+    private void BuildAppRuleList()
+    {
+        _appLoading = true;
+        try
+        {
+            AppProfileList.Children.Clear();
+
+            if (_appRules.Count == 0)
+            {
+                var empty = new TextBlock
+                {
+                    Text = "No rules yet. Add an app above.",
+                    FontSize = 9.5,
+                    Margin = new Thickness(0, 2, 0, 2)
+                };
+                empty.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+                AppProfileList.Children.Add(empty);
+                return;
+            }
+
+            for (var index = 0; index < _appRules.Count; index++)
+            {
+                if (index > 0)
+                {
+                    var divider = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6) };
+                    divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+                    AppProfileList.Children.Add(divider);
+                }
+
+                AppProfileList.Children.Add(CreateAppRuleRow(_appRules[index], index));
+            }
+        }
+        finally
+        {
+            _appLoading = false;
+        }
+    }
+
+    private UIElement CreateAppRuleRow(AppProfileRule rule, int index)
+    {
+        var name = new TextBlock
+        {
+            Text = rule.DisplayName,
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+
+        var executable = new TextBlock
+        {
+            Text = rule.Executable,
+            FontSize = 8.5,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 2, 0, 0)
+        };
+        executable.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        left.Children.Add(name);
+        left.Children.Add(executable);
+
+        var choices = AppProfileChoices();
+        var profile = new ComboBox
+        {
+            Width = 118,
+            Style = (Style)FindResource("DarkComboBox"),
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "The power mode this app switches to."
+        };
+        foreach (var choice in choices)
+            profile.Items.Add(new ComboBoxItem { Content = choice.ToString(), Tag = choice });
+        profile.SelectedIndex = Math.Max(0, Array.IndexOf(choices, AppProfileStore.ClampForThisMachine(rule.Profile)));
+        profile.SelectionChanged += AppRuleProfile_Changed;
+
+        var fan = new ComboBox
+        {
+            Width = 108,
+            Style = (Style)FindResource("DarkComboBox"),
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "What this app does to the fans."
+        };
+        foreach (var mode in AppFanChoices)
+            fan.Items.Add(new ComboBoxItem { Content = mode.ToString(), Tag = mode });
+        fan.SelectedIndex = Math.Max(0, Array.IndexOf(AppFanChoices, rule.Fan));
+        fan.SelectionChanged += AppRuleFan_Changed;
+
+        var soundChoices = AppSoundChoices();
+        var sound = new ComboBox
+        {
+            Width = 150,
+            Style = (Style)FindResource("DarkComboBox"),
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "TrueHarmony preset while this app runs."
+        };
+        foreach (var (key, label) in soundChoices)
+            sound.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+        sound.SelectedIndex = Math.Max(0, soundChoices.FindIndex(
+            choice => string.Equals(choice.Key, rule.Audio, StringComparison.OrdinalIgnoreCase)));
+        sound.SelectionChanged += AppRuleSound_Changed;
+
+        var toggle = new CheckBox
+        {
+            Style = (Style)FindResource("ToggleSwitch"),
+            IsChecked = rule.Enabled,
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 2, 0),
+            ToolTip = "Pause this rule without deleting it."
+        };
+        toggle.Checked += AppRuleEnabled_Toggled;
+        toggle.Unchecked += AppRuleEnabled_Toggled;
+
+        var remove = new Button
+        {
+            Content = "\u00d7",
+            Style = (Style)FindResource("SmallButton"),
+            Padding = new Thickness(6, 0, 6, 0),
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Remove this rule."
+        };
+        remove.Click += AppRuleRemove_Click;
+
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var column = 0; column < 5; column++)
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        row.Children.Add(left);
+        Grid.SetColumn(profile, 1); row.Children.Add(profile);
+        Grid.SetColumn(fan, 2); row.Children.Add(fan);
+        Grid.SetColumn(sound, 3); row.Children.Add(sound);
+        Grid.SetColumn(toggle, 4); row.Children.Add(toggle);
+        Grid.SetColumn(remove, 5); row.Children.Add(remove);
+        return row;
+    }
+
+    private void AppProfiles_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_appLoading) return;
+
+        AppProfileStore.SetEnabled(AppEnabledToggle.IsChecked == true);
+        AppProfileChangeSignal.Notify();
+    }
+
+    private void AppRuleProfile_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appLoading || sender is not ComboBox { Tag: int index } combo) return;
+        if (index < 0 || index >= _appRules.Count) return;
+        if (combo.SelectedItem is not ComboBoxItem { Tag: PowerProfile profile }) return;
+
+        _appRules[index].Profile = profile;
+        SaveAppRules();
+    }
+
+    private void AppRuleFan_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appLoading || sender is not ComboBox { Tag: int index } combo) return;
+        if (index < 0 || index >= _appRules.Count) return;
+        if (combo.SelectedItem is not ComboBoxItem { Tag: AppFanMode fan }) return;
+
+        _appRules[index].Fan = fan;
+        SaveAppRules();
+    }
+
+    private void AppRuleSound_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appLoading || sender is not ComboBox { Tag: int index } combo) return;
+        if (index < 0 || index >= _appRules.Count) return;
+        if (combo.SelectedItem is not ComboBoxItem { Tag: string audio }) return;
+
+        _appRules[index].Audio = audio;
+        SaveAppRules();
+    }
+
+    private void AppRuleEnabled_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_appLoading || sender is not CheckBox { Tag: int index } toggle) return;
+        if (index < 0 || index >= _appRules.Count) return;
+
+        _appRules[index].Enabled = toggle.IsChecked == true;
+        SaveAppRules();
+    }
+
+    private void AppRuleRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: int index }) return;
+        if (index < 0 || index >= _appRules.Count) return;
+
+        var removed = _appRules[index].Executable;
+        _appRules.RemoveAt(index);
+        SaveAppRules();
+        BuildAppRuleList();
+        UpdateAppProfileStatus($"{removed} removed.");
+    }
+
+    private void AppBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose an app",
+            Filter = "Applications (*.exe)|*.exe",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        var executable = System.IO.Path.GetFileName(dialog.FileName);
+        string? display = null;
+        try { display = System.Diagnostics.FileVersionInfo.GetVersionInfo(dialog.FileName).ProductName; }
+        catch (System.IO.IOException) { }
+
+        AddAppRule(executable, display);
+    }
+
+    private void AppRunningBox_DropDownOpened(object? sender, EventArgs e)
+    {
+        var previous = (AppRunningBox.SelectedItem as ComboBoxItem)?.Tag as RunningApp;
+        AppRunningBox.Items.Clear();
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var apps = new List<RunningApp>();
+
+        foreach (var process in System.Diagnostics.Process.GetProcesses())
+        {
+            try
+            {
+                var title = process.MainWindowTitle;
+                if (string.IsNullOrWhiteSpace(title)) continue;
+
+                var executable = process.ProcessName + ".exe";
+                if (string.Equals(process.ProcessName, "Nitrous", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!seen.Add(executable)) continue;
+
+                apps.Add(new RunningApp(executable, title.Trim()));
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        foreach (var app in apps.OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase))
+        {
+            var item = new ComboBoxItem { Content = $"{app.Title} \u00b7 {app.Executable}", Tag = app };
+            AppRunningBox.Items.Add(item);
+
+            if (previous is not null &&
+                string.Equals(previous.Executable, app.Executable, StringComparison.OrdinalIgnoreCase))
+            {
+                AppRunningBox.SelectedItem = item;
+            }
+        }
+
+        if (AppRunningBox.Items.Count == 0)
+            AppRunningBox.Items.Add(new ComboBoxItem { Content = "No windowed apps found", IsEnabled = false });
+    }
+
+    private void AppRunningAdd_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppRunningBox.SelectedItem is not ComboBoxItem { Tag: RunningApp app })
+        {
+            UpdateAppProfileStatus("Pick a running app first.", warn: true);
+            return;
+        }
+
+        AddAppRule(app.Executable, app.Title);
+    }
+
+    private void AddAppRule(string executable, string? displayName)
+    {
+        executable = System.IO.Path.GetFileName(executable);
+        if (string.IsNullOrWhiteSpace(executable)) return;
+
+        if (_appRules.Exists(rule => string.Equals(rule.Executable, executable, StringComparison.OrdinalIgnoreCase)))
+        {
+            UpdateAppProfileStatus($"{executable} is already in the list.", warn: true);
+            return;
+        }
+
+        var profile = NewAppProfileBox.SelectedItem is ComboBoxItem { Tag: PowerProfile chosen }
+            ? chosen
+            : PowerProfile.Performance;
+        var fan = NewAppFanBox.SelectedItem is ComboBoxItem { Tag: AppFanMode chosenFan }
+            ? chosenFan
+            : AppFanMode.Leave;
+        var audio = NewAppSoundBox.SelectedItem is ComboBoxItem { Tag: string chosenAudio } ? chosenAudio : "";
+
+        _appRules.Add(new AppProfileRule
+        {
+            Executable = executable,
+            DisplayName = string.IsNullOrWhiteSpace(displayName)
+                ? System.IO.Path.GetFileNameWithoutExtension(executable)
+                : displayName.Trim(),
+            Profile = AppProfileStore.ClampForThisMachine(profile),
+            Fan = fan,
+            Audio = audio,
+            Enabled = true
+        });
+
+        SaveAppRules();
+        BuildAppRuleList();
+        UpdateAppProfileStatus($"{executable} added. It takes effect within a few seconds.");
+    }
+
+    private void SaveAppRules()
+    {
+        AppProfileStore.Save(_appRules);
+        AppProfileChangeSignal.Notify();
+    }
+
+    private void UpdateAppProfileStatus(string message, bool warn = false)
+    {
+        AppProfileStatus.Text = message;
+        AppProfileStatus.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+        AppProfileStatus.SetResourceReference(TextBlock.ForegroundProperty, warn ? "WarnBrush" : "SuccessBrush");
+    }
+
+    /// <summary>Which rule is holding the mode right now; the tray writes it.</summary>
+    private void UpdateAppProfileActiveText()
+    {
+        if (AppProfileActiveText is null) return;
+
+        var active = SettingsManager.Get(AppProfileStore.ActiveKey, "");
+        var text = string.IsNullOrWhiteSpace(active) ? "No app rule active" : $"Active: {active}";
+
+        if (AppProfileActiveText.Text != text) AppProfileActiveText.Text = text;
+        AppProfileActiveText.SetResourceReference(
+            TextBlock.ForegroundProperty, string.IsNullOrWhiteSpace(active) ? "TextDimBrush" : "AccentBrush");
+
+        // The tray hotkey can flip the master switch; keep the page in step.
+        var enabled = AppProfileStore.Enabled;
+        if (!_appLoading && AppEnabledToggle.IsChecked != enabled)
+        {
+            _appLoading = true;
+            AppEnabledToggle.IsChecked = enabled;
+            _appLoading = false;
+        }
+    }
+
     // --- setup: sound -------------------------------------------------------------------------
 
     private sealed record MicRow(Slider Level, TextBlock Percent, CheckBox Mute, CheckBox Keep, TextBlock Status);
@@ -1779,6 +2193,7 @@ public partial class DesktopDashboard : Window
         SetupThemePanel.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
         SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
 
+        if (power) OnPowerShown();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
     }
