@@ -885,15 +885,15 @@ public partial class DesktopDashboard : Window
 
             var effects = _light.DynamicEffects;
             KbEffectBox.ItemsSource = effects.Select(e => e.Name).ToList();
-            GlobalEffectBox.ItemsSource = LightingSection.KeyboardEffects.Select(e => e.Name).ToList();
+            GlobalEffectBox.ItemsSource = _light.EffectChoices.Select(e => e.Name).ToList();
             LogoEffectBox.ItemsSource = LightingSection.LogoEffects.Select(e => e.Name).ToList();
 
             var savedEffect = SettingsManager.Get("KbEffect", "Wave");
             KbEffectBox.SelectedItem = effects.FirstOrDefault(e => e.Name == savedEffect).Name ?? effects.FirstOrDefault().Name;
 
             var globalName = SettingsManager.Get("KbGlobal_Effect", "Static");
-            GlobalEffectBox.SelectedIndex = Math.Max(0,
-                Array.FindIndex(LightingSection.KeyboardEffects, e => e.Name == globalName));
+            GlobalEffectBox.SelectedItem = _light.EffectChoices.FirstOrDefault(e => e.Name == globalName).Name
+                                            ?? _light.EffectChoices.FirstOrDefault().Name;
 
             var logoName = SettingsManager.Get("KbLogo_Effect", "Static");
             LogoEffectBox.SelectedIndex = Math.Max(0,
@@ -909,12 +909,28 @@ public partial class DesktopDashboard : Window
             LogoBrightnessSlider.Value = Math.Clamp(SettingsManager.Get("KbLogo_Brightness", 100), 0, 100);
             LogoSpeedSlider.Value = Math.Clamp(SettingsManager.Get("KbLogo_Speed", 3), 1, 5);
 
+            // The change handlers are guarded during load, so the labels are written here.
+            GlobalBrightnessText.Text = $"{GlobalBrightnessSlider.Value:0}%";
+            GlobalSpeedText.Text = $"{GlobalSpeedSlider.Value:0}";
+            KbBrightnessText.Text = $"{KbBrightnessSlider.Value:0}%";
+            KbSpeedText.Text = $"{KbSpeedSlider.Value:0}";
+            LogoBrightnessText.Text = $"{LogoBrightnessSlider.Value:0}%";
+            LogoSpeedText.Text = $"{LogoSpeedSlider.Value:0}";
+            SaturationText.Text = $"{SaturationSlider.Value:0}%";
+            FloorText.Text = $"{FloorSlider.Value:0}%";
+            SensitivityText.Text = $"{SensitivitySlider.Value:0}";
+
             TogScreenSync.IsChecked = _light.SyncEnabled && _light.SyncSource != LightingSync.SourceSound;
             TogSoundSync.IsChecked = _light.SyncEnabled && _light.SyncSource == LightingSync.SourceSound;
             SaturationSlider.Value = _light.Saturation;
             FloorSlider.Value = _light.SyncFloor;
             SensitivitySlider.Value = _light.SoundSensitivity;
             TogBlinkOnMode.IsChecked = _light.BlinkOnMode;
+
+            // Static and Dynamic are saved: the next launch re-applies that choice.
+            var style = SettingsManager.Get("KbStyle", "Static");
+            KbStaticTab.IsChecked = style != "Dynamic";
+            KbDynamicTab.IsChecked = style == "Dynamic";
 
             // A single-colour keyboard has one zone; the pickers would be a lie.
             var zonedVisibility = _light.Zoned ? Visibility.Visible : Visibility.Collapsed;
@@ -966,18 +982,43 @@ public partial class DesktopDashboard : Window
     {
         if (KeyboardPreview is null) return;
 
-        var staticZones = LightAreaTab.IsChecked != true || AreaKeyboardTab.IsChecked == true && KbStaticTab.IsChecked == true;
+        var zoned = new List<Color>();
+        foreach (var zone in _light.Zones)
+            zoned.Add(Color.FromRgb(zone.R, zone.G, zone.B));
 
-        KeyboardPreview.ZoneColors = _light.Zones.Select(z => Color.FromRgb(z.R, z.G, z.B)).ToList();
-        KeyboardPreview.Brightness = Math.Clamp(KbBrightnessSlider.Value / 100, 0, 1);
-        KeyboardPreview.Speed = (int)Math.Round(KbSpeedSlider.Value);
-        KeyboardPreview.EffectName = staticZones
-            ? "Static"
-            : KbEffectBox.SelectedItem as string ?? "Static";
-        KeyboardPreview.LidColor = LogoColour(_logoColour);
+        if (LightGlobalTab.IsChecked == true)
+        {
+            // Global is one effect over one colour for both devices, so the preview shows exactly
+            // that rather than the Area zones.
+            var colour = new SolidColorBrush(LogoColour(_globalColour)).Color;
+            KeyboardPreview.ZoneColors = new[] { colour, colour, colour, colour };
+            KeyboardPreview.EffectName = GlobalEffectBox.SelectedItem as string ?? "Static";
+            KeyboardPreview.Brightness = Math.Clamp(GlobalBrightnessSlider.Value / 100, 0, 1);
+            KeyboardPreview.Speed = LightingSection.KeyboardSpeedFor((int)Math.Round(GlobalSpeedSlider.Value));
+            KeyboardPreview.LidColor = colour;
 
-        LightEffectTag.Text = KeyboardPreview.EffectName;
-        LightBrightnessTag.Text = $"{KbBrightnessSlider.Value:0}%";
+            LightEffectTag.Text = KeyboardPreview.EffectName;
+            LightBrightnessTag.Text = $"{GlobalBrightnessSlider.Value:0}%";
+        }
+        else
+        {
+            var keyboard = AreaKeyboardTab.IsChecked == true;
+            var animated = keyboard && KbDynamicTab.IsChecked == true;
+
+            KeyboardPreview.ZoneColors = zoned;
+            KeyboardPreview.EffectName = animated ? KbEffectBox.SelectedItem as string ?? "Static" : "Static";
+            KeyboardPreview.Brightness = Math.Clamp(KbBrightnessSlider.Value / 100, 0, 1);
+            KeyboardPreview.Speed = (int)Math.Round(KbSpeedSlider.Value);
+            KeyboardPreview.LidColor = LogoColour(_logoColour);
+
+            LightEffectTag.Text = KeyboardPreview.EffectName;
+            LightBrightnessTag.Text = $"{KbBrightnessSlider.Value:0}%";
+        }
+
+        // A preview at 0% is honestly dark; say why instead of leaving an empty board.
+        PreviewOffHint.Visibility = KeyboardPreview.Brightness <= 0.001
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         PaintZoneChips();
     }
@@ -1020,6 +1061,26 @@ public partial class DesktopDashboard : Window
         if (_lightLoading) return;
         UpdateLightingPanels();
         RefreshLightingPreview();
+
+        // Choosing a tab applies that preset. While a sync owns the LEDs, switching only records
+        // which preset returns when the sync is turned off - applying now would be overwritten.
+        if (!_light.Available) return;
+
+        if (_light.SyncEnabled)
+        {
+            SettingsManager.Save("KbLightingSource", LightGlobalTab.IsChecked == true ? "Global" : "Area");
+            return;
+        }
+
+        if (LightGlobalTab.IsChecked == true)
+        {
+            ApplyGlobal();
+        }
+        else
+        {
+            ApplyCurrentKeyboard();
+            ApplyLogo();
+        }
     }
 
     private void LightDevice_Checked(object sender, RoutedEventArgs e)
@@ -1034,7 +1095,13 @@ public partial class DesktopDashboard : Window
         UpdateLightingPanels();
         RefreshLightingPreview();
 
-        // Choosing a mode is the action: switching tabs applies that preset.
+        var isStatic = KbStaticTab.IsChecked == true;
+
+        // Saved, because the next launch re-applies the lighting from this choice; without it a
+        // Dynamic effect would come back as the Static zone colours.
+        SettingsManager.Save("KbStyle", isStatic ? "Static" : "Dynamic");
+
+        if (!_light.Available || _light.SyncEnabled) return;
         ApplyCurrentKeyboard();
     }
 
@@ -1043,17 +1110,22 @@ public partial class DesktopDashboard : Window
         if (!_light.Available || sender is not Button { Tag: string tag }) return;
 
         var all = tag == "9";
-        var index = all ? 0 : int.Parse(tag);
-        var current = _light.Zone(index);
 
+        // The picker opens on the colour the target already has, so a cancel changes nothing.
+        var current = _light.Zone(all ? 0 : int.Parse(tag));
         if (PickColour(Color.FromRgb(current.R, current.G, current.B)) is not { } chosen) return;
-        var colour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
 
-        _light.SetZone(index, colour, (int)Math.Round(KbBrightnessSlider.Value));
+        var colour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
+        var brightness = (int)Math.Round(KbBrightnessSlider.Value);
 
         if (all)
         {
-            for (var i = 0; i < 4; i++) _light.SetZone(i, colour, (int)Math.Round(KbBrightnessSlider.Value));
+            // One pass over the four zones; setting zone 0 first would be a wasted write.
+            for (var i = 0; i < 4; i++) _light.SetZone(i, colour, brightness);
+        }
+        else
+        {
+            _light.SetZone(int.Parse(tag), colour, brightness);
         }
 
         RefreshLightingPreview();
@@ -1078,8 +1150,12 @@ public partial class DesktopDashboard : Window
     private void KbSpeed_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_lightLoading) return;
+
         KbSpeedText.Text = $"{e.NewValue:0}";
         RefreshLightingPreview();
+
+        // Speed is part of a dynamic effect's write; Static has no speed to send.
+        if (KbDynamicTab.IsChecked == true) ApplyCurrentKeyboard();
     }
 
     /// <summary>Static writes the zone colours; Dynamic writes the chosen effect over them.</summary>
@@ -1090,13 +1166,14 @@ public partial class DesktopDashboard : Window
         var brightness = (int)Math.Round(KbBrightnessSlider.Value);
         var speed = (int)Math.Round(KbSpeedSlider.Value);
 
+        SettingsManager.Save("KbBrightness", brightness);
+
         if (KbStaticTab.IsChecked == true)
         {
             _light.ApplyZones(brightness);
         }
         else
         {
-            SettingsManager.Save("KbBrightness", brightness);
             SettingsManager.Save("KbSpeed", speed);
             _light.ApplyEffect(EffectFor(KbEffectBox.SelectedItem as string), brightness, speed);
         }
@@ -1106,6 +1183,11 @@ public partial class DesktopDashboard : Window
 
     private static KeyboardEffect EffectFor(string? name) =>
         LightingSection.KeyboardEffects.FirstOrDefault(e => e.Name == name).Effect;
+
+    private static KeyboardEffect EffectFor(
+        string? name,
+        IReadOnlyList<(string Name, KeyboardEffect Effect)> choices) =>
+        choices.FirstOrDefault(e => e.Name == name).Effect;
 
     private void ShowLightingStatus()
     {
@@ -1148,7 +1230,7 @@ public partial class DesktopDashboard : Window
     {
         if (!_light.Available) return;
 
-        var effect = LightingSection.KeyboardEffects[Math.Max(0, GlobalEffectBox.SelectedIndex)].Effect;
+        var effect = EffectFor(GlobalEffectBox.SelectedItem as string, _light.EffectChoices);
         _light.ApplyGlobal(
             effect,
             _globalColour,
@@ -1202,28 +1284,55 @@ public partial class DesktopDashboard : Window
         ShowLightingStatus();
     }
 
-    /// <summary>Screen sync and sound sync are mutually exclusive; turning one on turns the other off.</summary>
+    /// <summary>
+    /// Screen sync and sound sync are one source, exactly as the compact page treats them: turning
+    /// one on turns the other off, records which preset the sync is capping, and lifts a zero
+    /// brightness because a sync at 0% looks broken.
+    /// </summary>
+    private void SetSyncSource(string source, bool on)
+    {
+        SettingsManager.Save("KbSyncEnabled", on ? 1 : 0);
+
+        if (on)
+        {
+            SettingsManager.Save("KbSyncSource", source);
+
+            var global = LightGlobalTab.IsChecked == true;
+            SettingsManager.Save("KbLightingSource", global ? "Global" : "Area");
+
+            if (global && GlobalBrightnessSlider.Value < 1)
+            {
+                GlobalBrightnessSlider.Value = 100;
+                SettingsManager.Save("KbGlobal_Brightness", 100);
+            }
+            else if (!global && KbBrightnessSlider.Value < 1)
+            {
+                KbBrightnessSlider.Value = 100;
+                SettingsManager.Save("KbBrightness", 100);
+            }
+        }
+
+        UpdateSyncPanels();
+    }
+
     private void Sync_Toggled(object sender, RoutedEventArgs e)
     {
         if (_lightLoading) return;
 
         var screen = TogScreenSync.IsChecked == true;
 
-        if (screen)
+        _lightLoading = true;
+        try
         {
-            _lightLoading = true;
-            try
-            {
-                TogSoundSync.IsChecked = false;
-            }
-            finally
-            {
-                _lightLoading = false;
-            }
+            // One switch, one source: the other one cannot stay on.
+            TogSoundSync.IsChecked = false;
+        }
+        finally
+        {
+            _lightLoading = false;
         }
 
-        _light.SetSyncSource(LightingSync.SourceScreen, screen);
-        UpdateSyncPanels();
+        SetSyncSource(LightingSync.SourceScreen, screen);
     }
 
     private void SoundSync_Toggled(object sender, RoutedEventArgs e)
@@ -1235,15 +1344,14 @@ public partial class DesktopDashboard : Window
         _lightLoading = true;
         try
         {
-            if (sound) TogScreenSync.IsChecked = false;
+            TogScreenSync.IsChecked = false;
         }
         finally
         {
             _lightLoading = false;
         }
 
-        _light.SetSyncSource(LightingSync.SourceSound, sound);
-        UpdateSyncPanels();
+        SetSyncSource(LightingSync.SourceSound, sound);
     }
 
     private void UpdateSyncPanels()

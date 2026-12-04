@@ -1776,6 +1776,10 @@
 
 									<controls:KeyboardPreviewControl x:Name="KeyboardPreview" Height="196" Margin="0,10,0,0"/>
 
+									<TextBlock x:Name="PreviewOffHint" Margin="0,4,0,0" FontSize="9" Visibility="Collapsed"
+									           Foreground="{DynamicResource WarnBrush}"
+									           Text="Brightness is 0, so the keyboard is off - raise the brightness slider to see the effect."/>
+
 									<Grid Margin="0,8,0,0">
 										<StackPanel Orientation="Horizontal">
 											<Border x:Name="Zone1Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
@@ -1809,7 +1813,7 @@
 										<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 										        BorderThickness="1">
-											<TextBlock Text="Software" Style="{StaticResource NumSmall}"
+											<TextBlock Text="Firmware" Style="{StaticResource NumSmall}"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 										</Border>
 									</Grid>

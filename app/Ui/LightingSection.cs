@@ -23,8 +23,10 @@ internal sealed class LightingSection
     /// <summary>Five global steps, matched pairs: keyboard 1/3/5/7/9 with the lid 1/2/3/4/5.</summary>
     public static int KeyboardSpeedFor(int step) => Math.Clamp(((step - 1) * 2) + 1, 1, 9);
 
-    public static readonly (string Name, KeyboardEffect Effect)[] KeyboardEffects =
+    /// <summary>Every effect a keyboard can be asked for, Static first. Global offers all of them.</summary>
+    public static readonly (string Name, KeyboardEffect Effect)[] AllEffects =
     [
+        ("Static", KeyboardEffect.Static),
         ("Breathing", KeyboardEffect.Breathing),
         ("Neon", KeyboardEffect.Neon),
         ("Wave", KeyboardEffect.Wave),
@@ -33,6 +35,10 @@ internal sealed class LightingSection
         ("Snake", KeyboardEffect.Meteor),
         ("Disco", KeyboardEffect.Twinkling)
     ];
+
+    /// <summary>The animated effects only: Static writes zone colours and has its own panel.</summary>
+    public static readonly (string Name, KeyboardEffect Effect)[] KeyboardEffects =
+        AllEffects.Where(e => e.Effect != KeyboardEffect.Static).ToArray();
 
     public static readonly (string Name, KeyboardEffect Effect)[] LogoEffects =
     [
@@ -49,6 +55,9 @@ internal sealed class LightingSection
 
     public IReadOnlyList<KeyboardColor> Zones => _zones;
     public IReadOnlyList<(string Name, KeyboardEffect Effect)> DynamicEffects { get; private set; } = [];
+
+    /// <summary>Static plus the animated effects this controller accepts: what the Global card offers.</summary>
+    public IReadOnlyList<(string Name, KeyboardEffect Effect)> EffectChoices { get; private set; } = [];
 
     public string Status { get; private set; } = string.Empty;
 
@@ -82,6 +91,9 @@ internal sealed class LightingSection
         }
 
         DynamicEffects = KeyboardEffects.Where(e => KeyboardLighting.SupportsEffect(e.Effect)).ToArray();
+        EffectChoices = AllEffects
+            .Where(e => e.Effect == KeyboardEffect.Static || KeyboardLighting.SupportsEffect(e.Effect))
+            .ToArray();
         LogoAvailable = SettingsManager.Get("KbLogoAvailable", -1) == 1;
         Status = string.Empty;
     }
@@ -245,21 +257,6 @@ internal sealed class LightingSection
     public int SoundSensitivity => Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
 
     public int Saturation => Math.Clamp(SettingsManager.Get("KbSyncSaturation", 100), 0, 200);
-
-    /// <summary>Screen sync and sound sync are mutually exclusive; choosing one clears the other.</summary>
-    public void SetSyncSource(string source, bool enabled)
-    {
-        SettingsManager.Save("KbSyncEnabled", enabled ? 1 : 0);
-
-        if (!enabled)
-        {
-            Log($"Sync: off.");
-            return;
-        }
-
-        SettingsManager.Save("KbSyncSource", source);
-        Log($"Sync: following {source.ToLowerInvariant()}.");
-    }
 
     public void SetScreenPulse(bool on) => SettingsManager.Save("KbScreenPulse", on ? 1 : 0);
 

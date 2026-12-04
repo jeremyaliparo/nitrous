@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.19 - 2026-12-04
+
+### Desktop dashboard
+
+- **LIGHT fixes, checked against the compact page.** The preview now follows the Global preset (its
+  effect, colour, brightness and five-step speed) instead of always showing the Area zones; Global
+  can select Static again; the Preset tag reads "Firmware", which is what the effects are.
+- Switching Global/Area applies that preset unless a sync owns the LEDs (then it only records which
+  preset returns), Static/Dynamic is remembered across launches, a speed change reaches a dynamic
+  effect, and ALL four zones is one write rather than five.
+- Screen sync and sound sync now behave like the compact page: one source, the preset recorded for
+  when the sync ends, and a 0% brightness lifted so a sync cannot look broken.
+- A preview at 0% brightness says so instead of showing an empty board. If the Global preview looks
+  dead, Global's brightness is at 0 - the keyboard is off in that preset until it is raised.
 ## 0.21.0-test.18 - 2026-12-04
 
 ### Desktop dashboard
