@@ -193,6 +193,14 @@ public partial class DesktopDashboard : Window
         UpdateChrome();
         ApplyWindowOpacity(Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100));
 
+        // The Theme page may never be opened, and an unset slider coerces to its 90 minimum: put
+        // the saved value on it now so a close cannot write 90 over the user's 100.
+        if (ThemeOpacitySlider is not null)
+        {
+            ThemeOpacitySlider.Value = _opacity;
+            ThemeOpacityText.Text = $"{_opacity}%";
+        }
+
         _display.Sync();
         SyncOverdrive();
         _sound.Initialize();
@@ -238,7 +246,9 @@ public partial class DesktopDashboard : Window
         var width = double.IsNaN(bounds.Width) || bounds.Width < 100 ? 1280 : bounds.Width;
         var height = double.IsNaN(bounds.Height) || bounds.Height < 100 ? 820 : bounds.Height;
 
-        SettingsProfile.Save("WindowOpacity", (int)Math.Round(ThemeOpacitySlider?.Value ?? 100));
+        // _opacity is the source of truth; reading the slider here wrote its unset 90 minimum on
+        // anyone who never opened the Theme page.
+        SettingsProfile.Save("WindowOpacity", _opacity);
         SettingsManager.Save("DesktopMaximized", WindowState == WindowState.Maximized ? 1 : 0);
         SettingsManager.Save("DesktopWidth", (int)Math.Round(width));
         SettingsManager.Save("DesktopHeight", (int)Math.Round(height));

@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.46 - 2026-12-04
+
+### Desktop dashboard
+
+- **Window opacity no longer drifts to 90%.** Closing the window wrote the slider's value back, and
+  that slider is only filled when the Theme page is opened - unset, it sits at its 90% minimum. So a
+  launch that never visited Theme saved 90% on the way out, and the next launch opened translucent
+  (which also put it back into software rendering). The close now writes the value the window was
+  actually opened with, and the slider is filled at startup so the page agrees with it.
 ## 0.21.0-test.45 - 2026-12-04
 
 ### Both dashboards
