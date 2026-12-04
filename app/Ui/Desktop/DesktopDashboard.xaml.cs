@@ -127,6 +127,7 @@ public partial class DesktopDashboard : Window
         TitleVersionText.Text = UpdateManager.CurrentVersion;
         SetupVersionText.Text = UpdateManager.CurrentVersion;
         InitializeStickyKeys();
+        InitializeUsbCharging();
 
         _keepAwakeLoading = true;
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
@@ -134,6 +135,10 @@ public partial class DesktopDashboard : Window
 
         Topmost = SettingsManager.Get("IsPinned", false);
         RestoreWindow();
+
+        // The desktop dashboard is a full-screen surface, not a card to move around: it opens
+        // maximised and the title bar is not a caption, so it cannot be dragged.
+        WindowState = WindowState.Maximized;
 
         _display.Sync();
         SyncOverdrive();
@@ -173,8 +178,8 @@ public partial class DesktopDashboard : Window
         SettingsManager.Save("DesktopWidth", (int)Math.Round(Width));
         SettingsManager.Save("DesktopHeight", (int)Math.Round(Height));
 
-        // An offscreen capture window must not poison the remembered position.
-        if (Left > -10000 && Top > -10000)
+        // A maximised window's size is the screen's, not the user's choice, so it is not saved.
+        if (WindowState == WindowState.Normal && Left > -10000 && Top > -10000)
         {
             SettingsManager.Save("DesktopLeft", (int)Math.Round(Left));
             SettingsManager.Save("DesktopTop", (int)Math.Round(Top));
@@ -407,6 +412,7 @@ public partial class DesktopDashboard : Window
         DashCurveText.Text = vm.IsCurveModeEnabled ? "On" : "Off";
 
         DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : "Off";
+        if (SetupChargeLimitValue is not null) SetupChargeLimitValue.Text = DashChargeLimitText.Text;
         DashAutoChargeText.Text = DashChargeLimitText.Text;
         DashAutoSwitchText.Text = vm.AutoSwitch ? "On" : "Off";
 
@@ -877,6 +883,70 @@ public partial class DesktopDashboard : Window
             vm.GpuClockMinimum = 0;
             vm.GpuClockMaximum = 0;
             vm.GpuClockCap = 0;
+        }
+    }
+
+    // --- setup: power -------------------------------------------------------------------------
+
+    private bool _usbChargingLoading = true;
+    private bool _usbChargingAvailable;
+    private int _usbChargingFloor = 30;
+
+    private void InitializeUsbCharging()
+    {
+        foreach (var floor in AcerWmiProtocol.UsbChargingFloors)
+            UsbChargingFloorBox.Items.Add($"{floor}%");
+
+        var state = AcerWmiManager.GetUsbCharging();
+        _usbChargingAvailable = state.HasValue;
+
+        TogUsbCharging.IsEnabled = _usbChargingAvailable;
+        UsbChargingFloorBox.IsEnabled = _usbChargingAvailable;
+
+        if (state is { } current)
+        {
+            _usbChargingFloor = current.Floor ?? 30;
+            TogUsbCharging.IsChecked = current.On;
+            UsbChargingFloorBox.SelectedIndex =
+                Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, _usbChargingFloor));
+        }
+        else
+        {
+            UsbChargingFloorBox.SelectedIndex =
+                Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, 30));
+            TogUsbCharging.ToolTip =
+                "Nitrous cannot reach this setting on this model; the OEM software may still offer it.";
+        }
+
+        _usbChargingLoading = false;
+    }
+
+    private void UsbCharging_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_usbChargingLoading || !_usbChargingAvailable) return;
+        ApplyUsbCharging();
+    }
+
+    private void UsbChargingFloor_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (UsbChargingFloorBox.SelectedIndex >= 0)
+            _usbChargingFloor = AcerWmiProtocol.UsbChargingFloors[UsbChargingFloorBox.SelectedIndex];
+
+        if (_usbChargingLoading || !_usbChargingAvailable) return;
+        ApplyUsbCharging();
+    }
+
+    private void ApplyUsbCharging()
+    {
+        try
+        {
+            var on = TogUsbCharging.IsChecked == true;
+            if (!AcerWmiManager.SetUsbCharging(on, _usbChargingFloor))
+                Logger.Warn($"USB charging: the firmware refused on={on} floor={_usbChargingFloor}.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("USB charging: the change could not be applied.", ex);
         }
     }
 

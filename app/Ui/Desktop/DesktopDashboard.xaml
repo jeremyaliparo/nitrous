@@ -14,7 +14,7 @@
         RenderOptions.ClearTypeHint="Enabled"
         Activated="Window_Activated">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0"
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0"
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
@@ -98,7 +98,7 @@
 				           MaxWidth="360" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
 				           Foreground="{DynamicResource TextMutedBrush}" FontSize="11"/>
 				<StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
-				            WindowChrome.IsHitTestVisibleInChrome="True">
+				           >
 					<controls:ChamferedBorder x:Name="DashPowerPillBorder" Height="22" CutSize="5" Padding="8,0"
 					                          Margin="0,0,12,0" BorderBrush="{DynamicResource DangerBrush}"
 					                          ToolTip="Measured battery charge/discharge rate. Windows does not expose the adapter's rated wattage.">
@@ -219,7 +219,9 @@
 					</StackPanel>
 				</Border>
 
-				<Grid Grid.Column="1">
+				<!-- The pages share one host. Capped and centred: the blueprint is a 1280 px design and
+				     cards stretched across a 2560 px screen stop reading as the design. -->
+				<Grid Grid.Column="1" MaxWidth="1660" HorizontalAlignment="Center">
 			<ScrollViewer x:Name="DashPage" Visibility="Visible"
 			              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
 			              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
@@ -2202,17 +2204,106 @@
 						<Grid>
 							<!-- ===================================================== POWER -->
 							<StackPanel x:Name="SetupPowerPanel" Visibility="Visible">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
 									<StackPanel>
 										<Grid>
 											<StackPanel Orientation="Horizontal">
 												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="POWER &amp; AUTOMATION"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="BATTERY"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock Text="{Binding BatteryHealthShort}" Style="{StaticResource TagText}"/>
+											</Border>
+										</Grid>
+
+										<TextBlock Text="{Binding BatteryHealthDetail}" Margin="0,8,0,0" FontSize="9.5"
+										           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Charge limit" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Stops charging at 80%. The tray re-asserts it after a power event." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          IsChecked="{Binding ChargeLimit, Mode=TwoWay}"/>
+										</Grid>
+										<TextBlock Text="{Binding ChargeLimitStatus}" Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
+										           Foreground="{DynamicResource WarnBrush}"/>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="USB charging" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Keeps the USB ports powered while the laptop is off, down to the floor below." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox x:Name="TogUsbCharging" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="UsbCharging_Toggled" Unchecked="UsbCharging_Toggled"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Battery floor" FontSize="9.5" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+											<ComboBox x:Name="UsbChargingFloorBox" Width="110" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="UsbChargingFloor_Changed"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="AUTOMATION"/>
 											</StackPanel>
 										</Grid>
-										<TextBlock Text="Battery, charge limit, USB charging and app profiles arrive in the next build. Everything is on the compact dashboard's Setup page until then."
-										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
-										           Foreground="{DynamicResource TextMutedBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Auto-switch on AC/DC" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Applies the saved power profile when the adapter is connected or removed." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          IsChecked="{Binding AutoSwitch, Mode=TwoWay}"/>
+										</Grid>
+
+										<TextBlock Margin="0,10,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="App rules - the per-app power, fan and sound overrides - are edited on the compact dashboard's Setup page for now."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="APPLIED BEHAVIOUR"/>
+											</StackPanel>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<TextBlock Text="Power profile" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
+											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+										</Grid>
+										<Grid Margin="0,3,0,0">
+											<TextBlock Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock x:Name="SetupChargeLimitValue" Text="Off" HorizontalAlignment="Right"
+											           FontSize="10" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>
 							</StackPanel>

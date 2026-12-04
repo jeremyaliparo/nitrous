@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.23 - 2026-12-04
+
+### Desktop dashboard
+
+- **The desktop dashboard is a full-screen surface now.** It opens maximised and its title bar is no
+  longer a window caption, so it cannot be dragged around; minimise, restore and close still work.
+  The pages are capped at 1660 px and centred instead of stretching cards across a 2560 px screen.
+- **SETUP -> Power.** Battery health, the 80% charge limit with its refusal message, USB charging with
+  the battery floor, and the AC/DC auto-switch. App rules still live on the compact Setup page, and
+  the card says so.
 ## 0.21.0-test.22 - 2026-12-04
 
 ### Desktop dashboard
