@@ -1776,9 +1776,6 @@
 
 									<controls:KeyboardPreviewControl x:Name="KeyboardPreview" Height="196" Margin="0,10,0,0"/>
 
-									<TextBlock x:Name="PreviewOffHint" Margin="0,4,0,0" FontSize="9" Visibility="Collapsed"
-									           Foreground="{DynamicResource WarnBrush}"
-									           Text="Brightness is 0, so the keyboard is off - raise the brightness slider to see the effect."/>
 
 									<Grid Margin="0,8,0,0">
 										<StackPanel Orientation="Horizontal">
@@ -2040,14 +2037,30 @@
 										<Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
 										        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
 										        ValueChanged="Saturation_Changed"/>
+
+										<!-- Screen sync's own sub-option: the screen supplies the colour, the audio
+										     only moves the brightness. It is not the sound-sync source. -->
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Pulse with sound" FontSize="10" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Brightness follows the system audio; the screen supplies the colour."
+												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox x:Name="TogScreenPulse" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="ScreenPulse_Toggled" Unchecked="ScreenPulse_Toggled"/>
+										</Grid>
 									</StackPanel>
 
 									<Grid Margin="0,10,0,0">
 										<StackPanel VerticalAlignment="Center">
-											<TextBlock Text="Pulse with sound" FontSize="10.5" FontWeight="Bold"
+											<TextBlock Text="Sound sync" FontSize="10.5" FontWeight="Bold"
 											           Foreground="{DynamicResource TextPrimaryBrush}"/>
-											<TextBlock Text="Brightness follows the system audio; the screen supplies the colour." FontSize="9"
-											           Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock Text="Follows the system audio: the preset's effect runs, brightness follows the sound."
+											           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+											           Foreground="{DynamicResource TextDimBrush}"/>
 										</StackPanel>
 										<CheckBox x:Name="TogSoundSync" HorizontalAlignment="Right" VerticalAlignment="Center"
 										          Style="{StaticResource ToggleSwitch}" Checked="SoundSync_Toggled" Unchecked="SoundSync_Toggled"/>

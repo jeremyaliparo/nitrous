@@ -107,6 +107,9 @@ public partial class DesktopDashboard : Window
         // "desktop-light-area" opens the Area preset, which is otherwise a click away.
         if (key.Contains("area")) LightAreaTab.IsChecked = true;
         if (key.Contains("logo")) AreaLogoTab.IsChecked = true;
+
+        // "desktop-light-sync" enables screen sync so its state can be checked without a pointer.
+        if (key.Contains("sync")) TogScreenSync.IsChecked = true;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -926,6 +929,7 @@ public partial class DesktopDashboard : Window
             FloorSlider.Value = _light.SyncFloor;
             SensitivitySlider.Value = _light.SoundSensitivity;
             TogBlinkOnMode.IsChecked = _light.BlinkOnMode;
+            TogScreenPulse.IsChecked = _light.ScreenPulse;
 
             // Static and Dynamic are saved: the next launch re-applies that choice.
             var style = SettingsManager.Get("KbStyle", "Static");
@@ -986,6 +990,25 @@ public partial class DesktopDashboard : Window
         foreach (var zone in _light.Zones)
             zoned.Add(Color.FromRgb(zone.R, zone.G, zone.B));
 
+        // With a sync running the LEDs are driven by the screen or the audio, not by a preset, and
+        // that content cannot be read from here. Show a neutral board and name the source rather
+        // than animating a preset that is not on the keyboard.
+        if (_light.SyncEnabled)
+        {
+            var neutral = Color.FromRgb(0x8A, 0x90, 0xA2);
+            KeyboardPreview.ZoneColors = new[] { neutral, neutral, neutral, neutral };
+            KeyboardPreview.EffectName = "Static";
+            KeyboardPreview.Brightness = 0.55;
+            KeyboardPreview.Speed = 4;
+            KeyboardPreview.LidColor = LogoColour(_logoColour);
+
+            LightEffectTag.Text = _light.SyncSource == LightingSync.SourceSound ? "Sound sync" : "Screen sync";
+            LightBrightnessTag.Text = "sync";
+
+            PaintZoneChips();
+            return;
+        }
+
         if (LightGlobalTab.IsChecked == true)
         {
             // Global is one effect over one colour for both devices, so the preview shows exactly
@@ -1014,11 +1037,6 @@ public partial class DesktopDashboard : Window
             LightEffectTag.Text = KeyboardPreview.EffectName;
             LightBrightnessTag.Text = $"{KbBrightnessSlider.Value:0}%";
         }
-
-        // A preview at 0% is honestly dark; say why instead of leaving an empty board.
-        PreviewOffHint.Visibility = KeyboardPreview.Brightness <= 0.001
-            ? Visibility.Visible
-            : Visibility.Collapsed;
 
         PaintZoneChips();
     }
@@ -1200,6 +1218,7 @@ public partial class DesktopDashboard : Window
     private void GlobalEffect_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_lightLoading) return;
+        RefreshLightingPreview();
         ApplyGlobal();
     }
 
@@ -1208,7 +1227,8 @@ public partial class DesktopDashboard : Window
         if (PickColour(Color.FromRgb(_globalColour.R, _globalColour.G, _globalColour.B)) is not { } chosen) return;
 
         _globalColour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
-        GlobalColourButton.Foreground = new SolidColorBrush(chosen);
+        PaintColourButtons();
+        RefreshLightingPreview();
         ApplyGlobal();
     }
 
@@ -1216,6 +1236,7 @@ public partial class DesktopDashboard : Window
     {
         if (_lightLoading) return;
         GlobalBrightnessText.Text = $"{e.NewValue:0}%";
+        RefreshLightingPreview();
         ApplyGlobal();
     }
 
@@ -1223,6 +1244,7 @@ public partial class DesktopDashboard : Window
     {
         if (_lightLoading) return;
         GlobalSpeedText.Text = $"{e.NewValue:0}";
+        RefreshLightingPreview();
         ApplyGlobal();
     }
 
@@ -1315,6 +1337,13 @@ public partial class DesktopDashboard : Window
         UpdateSyncPanels();
     }
 
+    /// <summary>Screen sync's own audio pulse; it is not the sound-sync source.</summary>
+    private void ScreenPulse_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+        _light.SetScreenPulse(TogScreenPulse.IsChecked == true);
+    }
+
     private void Sync_Toggled(object sender, RoutedEventArgs e)
     {
         if (_lightLoading) return;
@@ -1352,6 +1381,7 @@ public partial class DesktopDashboard : Window
         }
 
         SetSyncSource(LightingSync.SourceSound, sound);
+        RefreshLightingPreview();
     }
 
     private void UpdateSyncPanels()

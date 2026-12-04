@@ -3,6 +3,19 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.20 - 2026-12-04
+
+### Desktop dashboard
+
+- **LIGHT corrections from testing.** The Global brightness and speed sliders now move the preview as
+  well as the keyboard; the preset tag reads "Firmware" and sits centred in its box.
+- The Sync card has the compact page's three controls again: Screen sync (with saturation and the
+  **Pulse with sound** sub-switch), and Sound sync as its own source. Enabling Screen sync no longer
+  removes Pulse with sound.
+- With a sync running, the preview shows a neutral board tagged Screen sync / Sound sync instead of
+  animating the preset the LEDs are not using.
+- The 0% brightness warning is gone; a dark preview at 0% is the honest state, and the slider now
+  changes it.
 ## 0.21.0-test.19 - 2026-12-04
 
 ### Desktop dashboard

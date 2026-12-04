@@ -442,6 +442,8 @@
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <!-- WPF centres the line box, not the ink, so 8 px text sits a pixel high without this. -->
+        <Setter Property="Margin" Value="0,1,0,0"/>
     </Style>
 
     <!-- ========================================================= hotkey box -->
