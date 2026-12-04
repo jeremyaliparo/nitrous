@@ -3,6 +3,30 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.47 - 2026-12-04
+
+### Performance
+
+- **The idle cost drops by about four fifths.** The temperature gauges animated for 550 ms on every
+  sample, rebuilding their geometry at 60 fps - twice every two seconds, all day. A small move now
+  gets a short transition (120 ms plus 12 ms per degree) and only a real jump takes the full 550 ms.
+  Measured on this machine: 1.9 s of CPU per 20 s before, 0.44 s after, with the same page open.
+- The dashboard also stops its timer and its firmware polling while minimised, which it did not do
+  before (minimising does not hide the window, so the old "is visible" check never fired).
+- The update tick runs once a second instead of twice, and the AC/BATTERY pill is only rebuilt when
+  the power source changes instead of re-parsing its two icons 120 times a minute.
+
+### TrueHarmony
+
+- **The card draws from the last answer DTS gave**, cached in the settings, and only confirms with
+  the controller in the background. The card is filled on the first frame instead of after a helper
+  round-trip, which also saves the startup cost of asking DTS at all.
+
+### Wording
+
+- **"GUARD 85 °C" was a fixed caption and is gone.** The gauge now says PACKAGE, which is what it
+  measures. The SILICON row that said "Guard 85 °C" now says "Warns above 85 °C", which is the real
+  threshold: the temperature turns red past 85.
 ## 0.21.0-test.46 - 2026-12-04
 
 ### Desktop dashboard

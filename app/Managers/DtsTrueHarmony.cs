@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading;
 using Microsoft.Win32;
 using Nitrous.Diagnostics;
@@ -62,7 +63,45 @@ internal static class DtsTrueHarmony
     private static bool _loggedUnavailable;
 
     /// <summary>Reads the active endpoint and its presets; null when DTS is not installed or idle.</summary>
-    public static State? Read() => DtsHost.Read();
+    public static State? Read()
+    {
+        var state = DtsHost.Read();
+        if (state is not null) SaveCached(state);
+        return state;
+    }
+
+    /// <summary>
+    /// The last state DTS reported. DTS is a COM controller behind a helper process, so a read at
+    /// startup costs a few hundred milliseconds and a process spin-up; the cached copy lets the
+    /// card draw at once, and the next successful read replaces it.
+    /// </summary>
+    public static State? ReadCached()
+    {
+        var json = SettingsManager.Get("DtsLastState", "");
+        if (string.IsNullOrWhiteSpace(json)) return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<State>(json);
+        }
+        catch (JsonException ex)
+        {
+            Logger.Warn("TrueHarmony: the cached state is not valid JSON.", ex);
+            return null;
+        }
+    }
+
+    private static void SaveCached(State state)
+    {
+        try
+        {
+            SettingsManager.Save("DtsLastState", JsonSerializer.Serialize(state));
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("TrueHarmony: the state could not be cached.", ex);
+        }
+    }
 
     /// <summary>Reads in this process. The controller commits memory DTS never returns (see DtsHost).</summary>
     internal static State? ReadInProcess()
@@ -82,7 +121,12 @@ internal static class DtsTrueHarmony
     /// Selects a preset on the current output (speaker/headphone/external) and returns the state
     /// DTS reports afterwards, so the UI shows the mode that was actually applied.
     /// </summary>
-    public static (State? Applied, string Message) Set(string baseName) => DtsHost.Set(baseName);
+    public static (State? Applied, string Message) Set(string baseName)
+    {
+        var result = DtsHost.Set(baseName);
+        if (result.Applied is { } applied) SaveCached(applied);
+        return result;
+    }
 
     /// <summary>Applies a preset in this process; only the DTS helper entry point calls this.</summary>
     internal static (State? Applied, string Message) SetInProcess(string baseName)

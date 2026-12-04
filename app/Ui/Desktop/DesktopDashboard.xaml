@@ -362,7 +362,7 @@
 											<TextBlock Text="{Binding TemperatureUnitText}" FontSize="13" Margin="2,0,0,3"
 											           VerticalAlignment="Bottom" Foreground="{DynamicResource TextMutedBrush}"/>
 										</StackPanel>
-										<controls:TrackedTextBlock Style="{StaticResource UnitLabel}" Text="GUARD 85 °C"
+										<controls:TrackedTextBlock Style="{StaticResource UnitLabel}" Text="PACKAGE"
 										                           HorizontalAlignment="Center" Margin="0,6,0,0"/>
 									</StackPanel>
 								</Grid>
@@ -1132,7 +1132,7 @@
 													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Grid Margin="0,4,0,0">
-													<TextBlock VerticalAlignment="Center" Text="Guard" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="Warns above" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
 													<TextBlock VerticalAlignment="Center" Text="85 °C" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
 													           FontFamily="{DynamicResource NumFontFamily}"
 													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>

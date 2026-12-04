@@ -45,11 +45,17 @@ internal sealed class SoundSection
 
     public void Initialize()
     {
-        // The card is part of the page from the first frame: a machine that has DTS should never
-        // see it appear late, so it opens in a "reading" state and is filled when DTS answers.
-        // The one exception is a machine already known to be without a controller.
-        if (SettingsManager.Get("DtsAvailable", -1) != 0)
+        // Draw the last state DTS reported before asking the helper: the card is filled at once,
+        // and the read below replaces it if anything changed.
+        var cached = DtsTrueHarmony.ReadCached();
+        if (cached is not null)
         {
+            Apply(cached, null);
+        }
+        else if (SettingsManager.Get("DtsAvailable", -1) != 0)
+        {
+            // No cache yet on a machine that has not been proven absent: show the card in a
+            // reading state so it does not appear late once DTS answers.
             BeginLoading();
             _shown(true);
         }

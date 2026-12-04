@@ -95,9 +95,11 @@ public partial class DesktopDashboard : Window
             CpuPowerCapApplyButton,
             CpuPowerCapResetButton), showWhenUnsupported: true);
 
+        // Once a second is enough for every readout on these pages: the sample behind them only
+        // changes every two seconds, and the tick itself costs CPU and a repaint.
         _tick = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(500)
+            Interval = TimeSpan.FromMilliseconds(1000)
         };
         _tick.Tick += (_, _) =>
         {
@@ -189,7 +191,7 @@ public partial class DesktopDashboard : Window
         var maximized = SettingsManager.Get("DesktopMaximized", 1) == 1;
         WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
 
-        StateChanged += (_, _) => UpdateChrome();
+        StateChanged += (_, _) => { UpdateChrome(); OnWindowStateChanged(); };
         UpdateChrome();
         ApplyWindowOpacity(Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100));
 
@@ -349,6 +351,25 @@ public partial class DesktopDashboard : Window
         UpdateStatusBar();
     }
 
+    /// <summary>
+    /// Minimising does not raise IsVisibleChanged, so the dashboard used to keep polling the
+    /// firmware and repainting at 2 Hz while it sat in the taskbar. Nothing is visible to update,
+    /// so both stop until it comes back.
+    /// </summary>
+    private void OnWindowStateChanged()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            _tick.Stop();
+            Vm?.SetTelemetryEnabled(false);
+            return;
+        }
+
+        if (!_tick.IsEnabled) _tick.Start();
+        Vm?.SetTelemetryEnabled(IsVisible);
+        UpdateStatusBar();
+    }
+
     private void Window_Activated(object sender, EventArgs e)
     {
         // The DTS preset follows the audio jack, so it is re-read whenever the window comes back.
@@ -476,6 +497,15 @@ public partial class DesktopDashboard : Window
     /// The power pill, the mode and fan tiles, and the read-only rows. Runs twice a second so a
     /// change made by the tray or a hotkey shows up here without reopening the window.
     /// </summary>
+    /// <summary>Parsed once: this ran twice a second inside the update tick.</summary>
+    private static readonly Geometry AcPillIcon = Geometry.Parse(
+        "M16,7V3H14V7H10V3H8V7C8,10 9.79,11.4 11,11.83V16H13V11.83C14.21,11.4 16,10 16,7M10,18H14V22H10V18Z");
+
+    private static readonly Geometry BatteryPillIcon = Geometry.Parse(
+        "M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z");
+
+    private bool? _pillOnline;
+
     private void RefreshProfileState()
     {
         if (DashPowerPillBorder is null || Vm is not { } vm) return;
@@ -483,17 +513,22 @@ public partial class DesktopDashboard : Window
         var online = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                      System.Windows.Forms.PowerLineStatus.Online;
 
-        var powerColor = (Brush)FindResource(online ? "DangerBrush" : "SuccessBrush");
-        DashPowerPillBorder.BorderBrush = powerColor;
-        // The wash is the pill's own background, not an inner rectangle: with the padding outside
-        // the child, an inner rectangle leaves the ends of the chip unfilled.
-        DashPowerPillBorder.Background = (Brush)FindResource(online ? "DangerSoftBrush" : "SuccessSoftBrush");
-        DashPowerPillIcon.Fill = powerColor;
-        DashPowerPillText.Foreground = powerColor;
-        DashPowerPillText.Text = online ? "AC POWER" : "BATTERY";
-        DashPowerPillIcon.Data = Geometry.Parse(online
-            ? "M16,7V3H14V7H10V3H8V7C8,10 9.79,11.4 11,11.83V16H13V11.83C14.21,11.4 16,10 16,7M10,18H14V22H10V18Z"
-            : "M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z");
+        // Only the four figures below change between ticks; the pill is rebuilt on a change only,
+        // and again after a theme change (which swaps the brushes it holds).
+        if (_pillOnline != online)
+        {
+            _pillOnline = online;
+
+            var powerColor = (Brush)FindResource(online ? "DangerBrush" : "SuccessBrush");
+            DashPowerPillBorder.BorderBrush = powerColor;
+            // The wash is the pill's own background, not an inner rectangle: with the padding
+            // outside the child, an inner rectangle leaves the ends of the chip unfilled.
+            DashPowerPillBorder.Background = (Brush)FindResource(online ? "DangerSoftBrush" : "SuccessSoftBrush");
+            DashPowerPillIcon.Fill = powerColor;
+            DashPowerPillText.Foreground = powerColor;
+            DashPowerPillText.Text = online ? "AC POWER" : "BATTERY";
+            DashPowerPillIcon.Data = online ? AcPillIcon : BatteryPillIcon;
+        }
 
         var mode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
         BtnPowerQuiet.IsChecked = mode == PowerProfile.Quiet;
@@ -1209,6 +1244,9 @@ public partial class DesktopDashboard : Window
     private void OnThemeShown()
     {
         _themeLoading = true;
+
+        // The pill caches the brushes it was built with; a theme change replaces them.
+        _pillOnline = null;
         try
         {
             ThemeDarkTab.IsChecked = ThemeManager.Mode == AppTheme.Dark;

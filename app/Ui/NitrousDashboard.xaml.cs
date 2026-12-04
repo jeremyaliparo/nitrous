@@ -4945,10 +4945,15 @@ public partial class NitrousDashboard : Window
     /// </summary>
     private void InitializeTrueHarmony()
     {
-        // The card is part of the page from the first frame: a machine with DTS should never see
-        // it appear late. It opens in a "reading" state and the dropdown is filled when DTS
-        // answers; only a machine already known to have no controller starts without it.
-        if (SettingsManager.Get("DtsAvailable", -1) != 0)
+        // The card is part of the page from the first frame. The last state DTS reported is cached,
+        // so a machine that has answered before draws instantly; a first run shows a reading state
+        // until the helper replies, and a machine known to have no controller starts without it.
+        var cached = DtsTrueHarmony.ReadCached();
+        if (cached is not null)
+        {
+            ApplySoundState(cached, null);
+        }
+        else if (SettingsManager.Get("DtsAvailable", -1) != 0)
         {
             SoundPresetBox.IsEnabled = false;
             SoundCurrentText.Text = "Reading the audio controller\u2026";

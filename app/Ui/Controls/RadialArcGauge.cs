@@ -157,10 +157,19 @@ public sealed class RadialArcGauge : FrameworkElement
             return;
         }
 
+        var from = gauge.AnimatedValue;
+        var to = (double)e.NewValue;
+
+        // The transition costs a geometry rebuild per frame, and the dashboard nudges these values
+        // every two seconds. A degree of drift does not need half a second of that: short moves get
+        // short transitions, and only a real jump gets the full 550 ms the blueprint asks for.
+        var distance = Math.Abs(to - from);
+        var duration = Math.Min(550, 120 + (distance * 12));
+
         var animation = new DoubleAnimation(
-            gauge.AnimatedValue,
-            (double)e.NewValue,
-            TimeSpan.FromMilliseconds(550))
+            from,
+            to,
+            TimeSpan.FromMilliseconds(duration))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
