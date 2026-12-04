@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.35 - 2026-12-04
+
+### Desktop dashboard
+
+- **The navigation rail answers the pointer.** The chosen page keeps the accent pill; anything else
+  under the pointer gets a grey one. It uses the line colour, not the well colour, because well on
+  chrome is two levels apart and reads as nothing.
+- **A page appears on the click.** Switching now only swaps which page is visible and repaints the
+  rail; the per-page work - the theme swatches, the lighting preview, the GPU reads - runs after the
+  frame is on screen. The Theme category is also only rebuilt when that category is opened, not on
+  every visit to SETUP.
 ## 0.21.0-test.34 - 2026-12-04
 
 ### Desktop dashboard

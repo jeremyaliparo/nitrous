@@ -325,18 +325,29 @@ public partial class DesktopDashboard : Window
         ApplyNavColours();
         ScopeGpuTelemetry();
 
-        if (index == 1) OnSiliconShown();
-        if (index == 2) OnLightShown(); else OnLightHidden();
-        if (index == 3) OnThemeShown();
-        if (index != 0) return;
+        // Leaving LIGHT is just stopping a timer; everything that reads or builds waits until the
+        // new page has painted, so a slow firmware or NVML read can never hold up the click.
+        if (index != 2) OnLightHidden();
 
-        RefreshDashStatus();
-        RefreshCpuPowerCapText();
+        var target = index;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+        {
+            if (target != _page) return;
 
-        // Reading the thermal target can wake a sleeping dGPU, so it is only asked for when the
-        // card can show a real number.
-        if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
-            RefreshGpuThermal();
+            if (target == 1) OnSiliconShown();
+            if (target == 2) OnLightShown();
+            if (target == 3) ShowSetupCategory();
+
+            if (target != 0) return;
+
+            RefreshDashStatus();
+            RefreshCpuPowerCapText();
+
+            // Reading the thermal target can wake a sleeping dGPU, so it is only asked for when the
+            // card can show a real number.
+            if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
+                RefreshGpuThermal();
+        }));
     }
 
     private void ApplyNavColours()
@@ -348,7 +359,6 @@ public partial class DesktopDashboard : Window
 
         var activeBrush = (Brush)FindResource("AccentBrush");
         var inactiveBrush = (Brush)FindResource("TextMutedBrush");
-        var activeFill = (Brush)FindResource("AccentSoftBrush");
 
         for (var i = 0; i < icons.Length; i++)
         {
@@ -358,8 +368,8 @@ public partial class DesktopDashboard : Window
             icons[i].Fill = brush;
             labels[i].Foreground = brush;
 
-            buttons[i].Background = active ? activeFill : Brushes.Transparent;
-            buttons[i].BorderBrush = active ? activeBrush : Brushes.Transparent;
+            // Tag, not Background/BorderBrush: the style's hover trigger has to be able to win.
+            buttons[i].Tag = active ? "active" : null;
             bars[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         }
     }
@@ -1472,7 +1482,13 @@ public partial class DesktopDashboard : Window
 
     private bool _stickyKeysLoading = true;
 
-    private void SetupNav_Checked(object sender, RoutedEventArgs e)
+    private void SetupNav_Checked(object sender, RoutedEventArgs e) => ShowSetupCategory();
+
+    /// <summary>
+    /// One SETUP category at a time. The Theme category is filled from settings when it opens, not
+    /// on every visit to SETUP, because building the preset list and the swatches costs a frame.
+    /// </summary>
+    private void ShowSetupCategory()
     {
         if (SetupPowerPanel is null) return;
 
@@ -1486,6 +1502,8 @@ public partial class DesktopDashboard : Window
         SetupKeysPanel.Visibility = keys ? Visibility.Visible : Visibility.Collapsed;
         SetupThemePanel.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
         SetupSoundPanel.Visibility = !power && !system && !keys && !theme ? Visibility.Visible : Visibility.Collapsed;
+
+        if (theme) OnThemeShown();
     }
 
     /// <summary>
