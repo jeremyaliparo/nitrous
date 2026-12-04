@@ -86,6 +86,10 @@ public partial class NitrousDashboard : Window
             ShowScrollbars = showScrollbars
         };
         if (DataContext is DashboardViewModel gpuVm) gpuVm.GpuTuningApplied += RefreshGpuThermalTarget;
+
+        // The firmware polling and the service scans start after the first frame, not while the
+        // window is still being built.
+        ContentRendered += (_, _) => (DataContext as DashboardViewModel)?.Start();
         ApplyScrollbarMode(showScrollbars);
         Loaded += (_, _) => ApplyScrollbarMode(SettingsManager.Get("ShowScrollbars", 1) == 1);
         InitializeAppProfiles();

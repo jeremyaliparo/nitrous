@@ -114,7 +114,15 @@ public partial class DesktopDashboard : Window
             if (_page == 3 && SetupSoundTab.IsChecked == true) RefreshMicrophones();
             if (_page == 3 && SetupPowerTab.IsChecked == true) UpdateAppProfileActiveText();
         };
-        _tick.Start();
+
+        // Everything that costs CPU starts once the first frame is on screen: the tick, the
+        // firmware polling and the background scans. That is the difference between a startup
+        // spike and a startup.
+        ContentRendered += (_, _) =>
+        {
+            Vm?.Start();
+            if (!_tick.IsEnabled) _tick.Start();
+        };
 
         Loaded += OnLoaded;
         Closed += OnClosed;
@@ -163,6 +171,7 @@ public partial class DesktopDashboard : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        var startup = System.Diagnostics.Stopwatch.StartNew();
         // This window is the desktop mode, so the tray opens it again next time.
         DashboardModes.Set(true);
 
@@ -171,8 +180,6 @@ public partial class DesktopDashboard : Window
         // Testers' scrolling reports hinge on this: tier 2 is hardware, 0 is the software rasteriser.
         Logger.Info($"Render: tier {System.Windows.Media.RenderCapability.Tier >> 16}, layered {AllowsTransparency}, opacity {_opacity}%.");
         InitializeStickyKeys();
-        InitializeUsbCharging();
-        RefreshBootLogo();
         ApplyDesktopScale(SettingsProfile.Get("UiScale", 100));
         ApplyScrollbarMode(SettingsProfile.Get("ShowScrollbars", 1) == 1);
         ApplyDashCardVisibility();
@@ -187,9 +194,12 @@ public partial class DesktopDashboard : Window
         RestoreWindow();
 
         // The desktop dashboard opens full screen unless the user left it restored, in which case
-        // the saved size is used and the title bar is draggable again.
-        var maximized = SettingsManager.Get("DesktopMaximized", 1) == 1;
-        WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
+        // the saved size is used and the title bar is draggable again. This cannot move to the
+        // constructor: WPF refuses Show() with ShowActivated false and Maximized set, which is
+        // exactly what the capture path needs.
+        WindowState = SettingsManager.Get("DesktopMaximized", 1) == 1
+            ? WindowState.Maximized
+            : WindowState.Normal;
 
         StateChanged += (_, _) => { UpdateChrome(); OnWindowStateChanged(); };
         UpdateChrome();
@@ -230,6 +240,7 @@ public partial class DesktopDashboard : Window
 
         if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
             RefreshGpuThermal();
+
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -1805,6 +1816,10 @@ public partial class DesktopDashboard : Window
 
     private void OnPowerShown()
     {
+        // Both read the firmware, so they wait until this page is opened rather than running at
+        // startup with the window still being built.
+        InitializeUsbCharging();
+
         _appRules.Clear();
         _appRules.AddRange(AppProfileStore.Load());
 
@@ -2567,6 +2582,7 @@ public partial class DesktopDashboard : Window
         SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
 
         if (power) OnPowerShown();
+        if (system) RefreshBootLogo();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
     }

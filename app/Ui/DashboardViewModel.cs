@@ -1572,10 +1572,17 @@ public class DashboardViewModel : ObservableObject, IDisposable
         RestoreBoostCommand = new RelayCommand(async _ => await RestoreBoostAsync());
         DisableAcerServicesCommand = new RelayCommand(async _ => await DisableAcerServicesAsync());
         RestoreAcerServicesCommand = new RelayCommand(async _ => await RestoreAcerServicesAsync());
+    }
 
+    /// <summary>
+    /// Starts the background work: the boost-mode list, the Acer service scan and the firmware
+    /// polling. The dashboard calls this once its first frame is on screen, so none of it competes
+    /// with the XAML parse and the first layout - which is the startup CPU spike.
+    /// </summary>
+    public void Start()
+    {
         _ = LoadBoostModesAsync();
         _ = RefreshAcerServicesAsync();
-
         StartTelemetryPolling();
     }
 

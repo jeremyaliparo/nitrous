@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.48 - 2026-12-04
+
+### Performance
+
+- **The startup spike is smaller and later.** Everything that costs CPU now starts once the first
+  frame is on screen: the firmware polling, the boost-mode list, the Acer service scan and the
+  update tick. The two firmware reads that ran on the UI thread during startup - the EFI boot logo
+  and the USB-charging state - now run when their SETUP category is opened. On this machine the
+  window's Loaded handler went from 224 ms to 99 ms.
+- The dashboard logs `Startup: first frame at N ms` so a slow start can be reported from the log
+  rather than guessed at.
 ## 0.21.0-test.47 - 2026-12-04
 
 ### Performance

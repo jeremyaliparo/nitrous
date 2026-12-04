@@ -252,11 +252,14 @@ static class Program
 
             // Appearance is installed before the window is parsed so no control ever renders
             // with an unresolved brush.
+            var startup = System.Diagnostics.Stopwatch.StartNew();
             Nitrous.Ui.Theme.ThemeManager.Initialise(app);
 
             System.Windows.Window window = desktop
                 ? new Nitrous.Ui.Desktop.DesktopDashboard()
                 : new NitrousDashboard();
+            window.ContentRendered += (_, _) =>
+                Logger.Info($"Startup: first frame at {startup.ElapsedMilliseconds} ms.");
 
             app.Run(window);
         }
