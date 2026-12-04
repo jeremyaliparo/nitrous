@@ -3,6 +3,13 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.39 - 2026-12-04
+
+### Desktop dashboard
+
+- **Dashboard mode has its own section at the top of Theme, above Appearance**, in both windows.
+  It is not a theme setting - it decides which dashboard applies the theme - so it should not sit
+  inside the Appearance card.
 ## 0.21.0-test.38 - 2026-12-04
 
 ### Desktop dashboard
