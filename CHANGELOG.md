@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.33 - 2026-12-04
+
+### Desktop dashboard
+
+- **The window-opacity slider is the width of the dropdowns above it** instead of the whole card,
+  which put the handle an arm's length from the number it moves.
 ## 0.21.0-test.32 - 2026-12-04
 
 ### Desktop dashboard

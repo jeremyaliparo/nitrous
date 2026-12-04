@@ -2714,7 +2714,8 @@
 											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="ThemeOpacitySlider" Style="{StaticResource DiamondSlider}" Minimum="90" Maximum="100"
-										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        Width="170" HorizontalAlignment="Right" Margin="0,2,0,0"
+										        TickFrequency="1" IsSnapToTickEnabled="True"
 										        ValueChanged="ThemeOpacity_Changed"/>
 
 										<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
