@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.36 - 2026-12-04
+
+### Desktop dashboard
+
+- **SETUP -> Sound.** Every active input device with its Windows level, its mute switch and a pin.
+  Pinning a level is the guard: the tray puts it back within milliseconds when another program moves
+  it, and logs what it found. The list follows devices arriving and leaving while the category is
+  open, and the page shows which device is the default input.
 ## 0.21.0-test.35 - 2026-12-04
 
 ### Desktop dashboard
