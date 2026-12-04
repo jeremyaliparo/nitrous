@@ -16,6 +16,8 @@ using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
+using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
 using Brushes = System.Windows.Media.Brushes;
 using Size = System.Windows.Size;
@@ -132,6 +134,9 @@ public partial class DesktopDashboard : Window
         InitializeStickyKeys();
         InitializeUsbCharging();
         RefreshBootLogo();
+        ApplyDesktopScale(SettingsManager.Get("UiScale", 100));
+        Opacity = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100) / 100.0;
+        ApplyDashCardVisibility();
 
         _keepAwakeLoading = true;
         BtnKeepAwake.IsChecked = SettingsManager.Get("KeepAwake", 0) == 1;
@@ -320,6 +325,7 @@ public partial class DesktopDashboard : Window
 
         if (index == 1) OnSiliconShown();
         if (index == 2) OnLightShown(); else OnLightHidden();
+        if (index == 3) OnThemeShown();
         if (index != 0) return;
 
         RefreshDashStatus();
@@ -1097,6 +1103,268 @@ public partial class DesktopDashboard : Window
         {
             Logger.Warn("Diagnostics: could not open the log folder.", ex);
         }
+    }
+
+    // --- setup: theme -------------------------------------------------------------------------
+
+    private bool _themeLoading = true;
+
+    /// <summary>
+    /// The desktop's own theme surface. Mode, accent, background, sections and font go through
+    /// <see cref="ThemeManager"/>, which installs into the application resources; window size,
+    /// scale and opacity are desktop-only keys, because the compact card keeps its own.
+    /// </summary>
+    private void OnThemeShown()
+    {
+        _themeLoading = true;
+        try
+        {
+            ThemeDarkTab.IsChecked = ThemeManager.Mode == AppTheme.Dark;
+            ThemeLightTab.IsChecked = ThemeManager.Mode == AppTheme.Light;
+            ThemeSystemTab.IsChecked = ThemeManager.Mode == AppTheme.System;
+
+            var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
+            ThemePresetBox.ItemsSource = presets.Select(p => p.Name).ToList();
+
+            // The one that matches what is applied, or nothing for a hand-picked combination.
+            ThemePresetBox.SelectedIndex = Array.FindIndex(presets, p =>
+                string.Equals(p.Accent, ThemeManager.Choice, StringComparison.OrdinalIgnoreCase) &&
+                p.Surface == ThemeManager.Surface &&
+                p.Card == ThemeManager.Card);
+
+            BuildAccentSwatches();
+
+            ThemeSurfaceBox.ItemsSource = ThemeManager.Surfaces.Select(s => s.Name).ToList();
+            ThemeSurfaceBox.SelectedIndex = Math.Max(0,
+                Array.FindIndex(ThemeManager.Surfaces, s => s.Surface == ThemeManager.Surface));
+
+            ThemeCardBox.ItemsSource = ThemeManager.Cards.Select(c => c.Name).ToList();
+            ThemeCardBox.SelectedIndex = Math.Max(0,
+                Array.FindIndex(ThemeManager.Cards, c => c.Card == ThemeManager.Card));
+
+            ThemeFontBox.ItemsSource = ThemeManager.FontFamilies.Select(f => f.Name).ToList();
+            ThemeFontBox.SelectedIndex = Math.Max(0,
+                Array.FindIndex(ThemeManager.FontFamilies, f => f.Family == ThemeManager.FontChoice));
+
+            ThemeCornersBox.SelectedIndex = (int)CornerStyles.Current;
+            ThemeUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
+            TogThemeScrollbars.IsChecked = SettingsManager.Get("ShowScrollbars", 1) == 1;
+
+            var scale = SettingsManager.Get("UiScale", 100);
+            ThemeScaleBox.SelectedIndex = scale switch { 90 => 0, 110 => 2, 125 => 3, _ => 1 };
+
+            var opacity = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100);
+            ThemeOpacitySlider.Value = opacity;
+            ThemeOpacityText.Text = $"{opacity}%";
+
+            TogCardTemperature.IsChecked = SettingsManager.Get("ShowTemperatureCard", 1) == 1;
+            TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
+            TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
+            TogCardFans.IsChecked = SettingsManager.Get("ShowFansCard", 1) == 1;
+
+            UpdateWindowSizeText();
+        }
+        finally
+        {
+            _themeLoading = false;
+        }
+    }
+
+    private static readonly (string Name, string Accent, ThemePalette.ThemeSurface Surface, ThemePalette.ThemeCard Card)[] DarkPresets =
+    [
+        ("Nitrous", "#B388FF", ThemePalette.ThemeSurface.Midnight, ThemePalette.ThemeCard.Default),
+        ("Ice", "#2FD4E6", ThemePalette.ThemeSurface.Slate, ThemePalette.ThemeCard.Default),
+        ("Ember", "#FF8A3D", ThemePalette.ThemeSurface.Graphite, ThemePalette.ThemeCard.Default),
+        ("Mono", "#C8C8D0", ThemePalette.ThemeSurface.Black, ThemePalette.ThemeCard.Default)
+    ];
+
+    private static readonly (string Name, string Accent, ThemePalette.ThemeSurface Surface, ThemePalette.ThemeCard Card)[] LightPresets =
+    [
+        ("Daylight", "#B388FF", ThemePalette.ThemeSurface.Paper, ThemePalette.ThemeCard.Default),
+        ("Ice", "#2FD4E6", ThemePalette.ThemeSurface.Cool, ThemePalette.ThemeCard.White),
+        ("Ember", "#FF8A3D", ThemePalette.ThemeSurface.Warm, ThemePalette.ThemeCard.Warm),
+        ("Mono", "#5B6172", ThemePalette.ThemeSurface.White, ThemePalette.ThemeCard.White)
+    ];
+
+    private void BuildAccentSwatches()
+    {
+        AccentSwatches.Children.Clear();
+
+        var choices = new List<(string Label, string Choice)> { ("Auto", ThemeManager.Auto) };
+        foreach (var (name, hex) in ThemePalette.Choices)
+            choices.Add((name, hex));
+
+        foreach (var (label, choice) in choices)
+        {
+            var selected = string.Equals(ThemeManager.Choice, choice, StringComparison.OrdinalIgnoreCase);
+
+            var swatch = new Border
+            {
+                Width = 26,
+                Height = 22,
+                Margin = new Thickness(0, 0, 5, 0),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                BorderThickness = new Thickness(selected ? 2 : 1),
+                BorderBrush = selected
+                    ? (Brush)FindResource("TextPrimaryBrush")
+                    : (Brush)FindResource("Line2Brush"),
+                Background = choice == ThemeManager.Auto
+                    ? (Brush)FindResource("WellBrush")
+                    : new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice)),
+                ToolTip = label
+            };
+
+            swatch.MouseLeftButtonUp += (_, _) =>
+            {
+                ThemeManager.Set(Application.Current, choice);
+                BuildAccentSwatches();
+            };
+
+            AccentSwatches.Children.Add(swatch);
+        }
+    }
+
+    private void ThemeMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        var mode = ThemeDarkTab.IsChecked == true ? AppTheme.Dark
+            : ThemeLightTab.IsChecked == true ? AppTheme.Light
+            : AppTheme.System;
+
+        ThemeManager.SetMode(Application.Current, mode);
+        OnThemeShown();
+    }
+
+    private void ThemePreset_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemePresetBox.SelectedIndex < 0) return;
+
+        var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
+        var preset = presets[Math.Min(ThemePresetBox.SelectedIndex, presets.Length - 1)];
+
+        ThemeManager.SetPreset(Application.Current, preset.Accent, preset.Surface, preset.Card);
+        OnThemeShown();
+    }
+
+    private void ThemeSurface_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeSurfaceBox.SelectedIndex < 0) return;
+
+        ThemeManager.SetBackground(Application.Current, ThemeManager.Surfaces[ThemeSurfaceBox.SelectedIndex].Surface);
+        OnThemeShown();
+    }
+
+    private void ThemeCard_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeCardBox.SelectedIndex < 0) return;
+
+        ThemeManager.SetSections(Application.Current, ThemeManager.Cards[ThemeCardBox.SelectedIndex].Card);
+        OnThemeShown();
+    }
+
+    private void ThemeFont_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeFontBox.SelectedIndex < 0) return;
+
+        ThemeManager.SetFont(Application.Current, ThemeManager.FontFamilies[ThemeFontBox.SelectedIndex].Family);
+        OnThemeShown();
+    }
+
+    private void ThemeCorners_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeCornersBox.SelectedIndex < 0) return;
+
+        CornerStyles.Save((CornerStyle)Math.Clamp(ThemeCornersBox.SelectedIndex, 0, 2));
+
+        // The palette carries ChamferCutSize, so it has to be rebuilt for the new corners to show.
+        ThemeManager.Set(Application.Current, ThemeManager.Choice);
+    }
+
+    private void ThemeUnit_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeUnitBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
+    }
+
+    private void ThemeScrollbars_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+        SettingsManager.Save("ShowScrollbars", TogThemeScrollbars.IsChecked == true ? 1 : 0);
+    }
+
+    /// <summary>The UI scale multiplies the whole surface; the window layout is divided by it.</summary>
+    private void ThemeScale_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeScaleBox.SelectedIndex < 0) return;
+
+        var percent = ThemeScaleBox.SelectedIndex switch { 0 => 90, 2 => 110, 3 => 125, _ => 100 };
+        SettingsManager.Save("UiScale", percent);
+        ApplyDesktopScale(percent);
+    }
+
+    private void ApplyDesktopScale(int percent)
+    {
+        var scale = Math.Clamp(percent, 50, 200) / 100.0;
+        Root.LayoutTransform = new ScaleTransform(scale, scale);
+    }
+
+    private void ThemeOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_themeLoading) return;
+
+        var percent = (int)Math.Round(e.NewValue);
+        ThemeOpacityText.Text = $"{percent}%";
+        Opacity = percent / 100.0;
+        SettingsManager.Save("WindowOpacity", percent);
+    }
+
+    private void ThemeCards_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        SettingsManager.Save("ShowTemperatureCard", TogCardTemperature.IsChecked == true ? 1 : 0);
+        SettingsManager.Save("ShowPowerCard", TogCardPower.IsChecked == true ? 1 : 0);
+        SettingsManager.Save("ShowDisplayCard", TogCardDisplay.IsChecked == true ? 1 : 0);
+        SettingsManager.Save("ShowFansCard", TogCardFans.IsChecked == true ? 1 : 0);
+
+        ApplyDashCardVisibility();
+    }
+
+    private void ApplyDashCardVisibility()
+    {
+        if (TemperatureCard is null) return;
+
+        TemperatureCard.Visibility = SettingsManager.Get("ShowTemperatureCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PowerSection.Visibility = SettingsManager.Get("ShowPowerCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        DisplayCard.Visibility = SettingsManager.Get("ShowDisplayCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        FanSection.Visibility = SettingsManager.Get("ShowFansCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateWindowSizeText()
+    {
+        if (ThemeWindowSizeText is null) return;
+
+        var width = SettingsManager.Get("DesktopWidth", 1280);
+        var height = SettingsManager.Get("DesktopHeight", 820);
+        ThemeWindowSizeText.Text = WindowState == WindowState.Maximized
+            ? $"{width} x {height} · full screen"
+            : $"{width} x {height}";
+    }
+
+    private void ResetDesktopSize_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsManager.Save("DesktopWidth", 1280);
+        SettingsManager.Save("DesktopHeight", 820);
+        SettingsManager.Save("DesktopMaximized", 1);
+
+        WindowState = WindowState.Normal;
+        Width = 1280;
+        Height = 820;
+        WindowState = WindowState.Maximized;
+
+        UpdateWindowSizeText();
     }
 
     // --- setup: power -------------------------------------------------------------------------

@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.29 - 2026-12-04
+
+### Desktop dashboard
+
+- **SETUP -> Theme.** Appearance (mode, preset, accent swatches, background, sections, font, corners,
+  temperature unit, scrollbars), **This window** (its own size, UI scale and opacity, with a reset to
+  1280 x 820), and the four dashboard-card switches.
+- The desktop's window size, scale and opacity are its own keys, so the compact card keeps its
+  settings - the two modes do not fight over one window.
 ## 0.21.0-test.28 - 2026-12-04
 
 ### Desktop dashboard

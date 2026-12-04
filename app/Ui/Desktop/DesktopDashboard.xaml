@@ -63,7 +63,7 @@
 <!-- The blueprint's card: 1 px line border, card gradient inside, 10 px chamfer. -->         <Style x:Key="DashPanel" TargetType="controls:ChamferedBorder">             <Setter Property="CutSize" Value="{DynamicResource ChamferCutSize}"/>             <Setter Property="BorderThickness" Value="1"/>             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>             <Setter Property="Background" Value="{DynamicResource CardGradBrush}"/>             <Setter Property="Padding" Value="10,9"/>             <Setter Property="SnapsToDevicePixels" Value="True"/>         </Style>          <!-- Shell: a rail item. The pill is the button's own background and border; the 2 px              indicator is a sibling in the rail, because the chamfer clip would cut it off. -->         <Style x:Key="RailButtonStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderBrush" Value="Transparent"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <controls:ChamferedBorder x:Name="Frame" CutSize="6" BorderThickness="1" Padding="0,9,0,7"                                                   Background="{TemplateBinding Background}"                                                   BorderBrush="{TemplateBinding BorderBrush}">                             <ContentPresenter HorizontalAlignment="Center"/>                         </controls:ChamferedBorder>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Title bar icons: keep awake and pin. Checked is the active state. -->         <Style x:Key="TitleIconToggle" TargetType="ToggleButton">             <Setter Property="Width" Value="24"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="ToggleButton">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <Trigger Property="IsChecked" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Minimise / maximise / close. Tag="danger" turns the hover red on close. -->         <Style x:Key="WindowButtonStyle" TargetType="Button">             <Setter Property="Width" Value="26"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource WellBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <MultiTrigger>                                 <MultiTrigger.Conditions>                                     <Condition Property="IsMouseOver" Value="True"/>                                     <Condition Property="Tag" Value="danger"/>                                 </MultiTrigger.Conditions>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource DangerBrush}"/>                                 <Setter Property="Foreground" Value="#FFFFFF"/>                             </MultiTrigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="StatusTrayButton" TargetType="Button">             <Setter Property="Width" Value="20"/>             <Setter Property="Height" Value="18"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>
     </Window.Resources>
 
-	<Border Background="{DynamicResource Bg1Brush}" BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1">
+	<Border x:Name="Root" Background="{DynamicResource Bg1Brush}" BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1">
 		<Grid>
 			<Grid.RowDefinitions>
 				<RowDefinition Height="46"/>
@@ -2605,18 +2605,165 @@
 							</StackPanel>
 
 							<!-- ===================================================== THEME -->
+							<!-- ===================================================== THEME -->
 							<StackPanel x:Name="SetupThemePanel" Visibility="Collapsed">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
 									<StackPanel>
 										<Grid>
 											<StackPanel Orientation="Horizontal">
 												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="THEME"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="APPEARANCE"/>
 											</StackPanel>
 										</Grid>
-										<TextBlock Text="Mode, preset, accent, background, sections, font, scale, opacity, corners and the dashboard-card toggles arrive in the next build."
-										           Margin="0,10,0,0" FontSize="10" TextWrapping="Wrap" LineHeight="15"
-										           Foreground="{DynamicResource TextMutedBrush}"/>
+
+										<TextBlock Text="Mode" FontSize="9" Margin="0,10,0,5"
+										           Foreground="{DynamicResource TextDimBrush}"/>
+										<Border HorizontalAlignment="Left" Style="{StaticResource SegmentedBar}">
+											<StackPanel Orientation="Horizontal">
+												<RadioButton x:Name="ThemeDarkTab" GroupName="ThemeMode" Content="Dark" Margin="0"
+												             Style="{StaticResource SegmentOption}" Checked="ThemeMode_Checked"/>
+												<RadioButton x:Name="ThemeLightTab" GroupName="ThemeMode" Content="Light" Margin="2,0,0,0"
+												             Style="{StaticResource SegmentOption}" Checked="ThemeMode_Checked"/>
+												<RadioButton x:Name="ThemeSystemTab" GroupName="ThemeMode" Content="System" Margin="2,0,0,0"
+												             Style="{StaticResource SegmentOption}" Checked="ThemeMode_Checked"/>
+											</StackPanel>
+										</Border>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="Preset" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemePresetBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemePreset_Changed"/>
+										</Grid>
+
+										<TextBlock Text="Accent" FontSize="9" Margin="0,10,0,5"
+										           Foreground="{DynamicResource TextDimBrush}"/>
+										<WrapPanel x:Name="AccentSwatches"/>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="Background" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemeSurfaceBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSurface_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Sections" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemeCardBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeCard_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Font" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemeFontBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeFont_Changed"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="Corners" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemeCornersBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeCorners_Changed">
+												<ComboBoxItem Content="Rounded"/>
+												<ComboBoxItem Content="Soft"/>
+												<ComboBoxItem Content="Square"/>
+											</ComboBox>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Temperature unit" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemeUnitBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeUnit_Changed">
+												<ComboBoxItem Content="Celsius (&#176;C)"/>
+												<ComboBoxItem Content="Fahrenheit (&#176;F)"/>
+											</ComboBox>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Show scrollbars" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="The wheel always scrolls; this only shows the bar." FontSize="9"
+												           Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="ThemeScrollbars_Changed" Unchecked="ThemeScrollbars_Changed"
+											          x:Name="TogThemeScrollbars"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="THIS WINDOW"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+											        BorderThickness="1">
+												<TextBlock x:Name="ThemeWindowSizeText" Text="" Style="{StaticResource TagText}"/>
+											</Border>
+										</Grid>
+
+										<TextBlock Text="The desktop dashboard keeps its own window size and scale; the compact card has its own."
+										           Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="UI scale" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="ThemeScaleBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeScale_Changed">
+												<ComboBoxItem Content="90%"/>
+												<ComboBoxItem Content="100%"/>
+												<ComboBoxItem Content="110%"/>
+												<ComboBoxItem Content="125%"/>
+											</ComboBox>
+										</Grid>
+
+										<Grid Margin="0,8,0,0">
+											<TextBlock Text="Window opacity" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock x:Name="ThemeOpacityText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource AccentBrush}"/>
+										</Grid>
+										<Slider x:Name="ThemeOpacitySlider" Style="{StaticResource DiamondSlider}" Minimum="90" Maximum="100"
+										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+										        ValueChanged="ThemeOpacity_Changed"/>
+
+										<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+											<Button Content="Reset window size" Style="{StaticResource SmallButton}"
+											        Click="ResetDesktopSize_Click"
+											        ToolTip="Back to 1280 x 820 and maximised."/>
+										</StackPanel>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="DASHBOARD CARDS"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Text="Which cards the dashboard shows. The same switches the compact page uses." FontSize="9"
+										           Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+
+										<UniformGrid Columns="2" Margin="0,10,0,0">
+											<CheckBox x:Name="TogCardTemperature" Content="TEMPERATURE" Style="{StaticResource SharpCheckBox}"
+											          Margin="0,0,0,8" Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+											<CheckBox x:Name="TogCardPower" Content="POWER PROFILE" Style="{StaticResource SharpCheckBox}"
+											          Margin="0,0,0,8" Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+											<CheckBox x:Name="TogCardDisplay" Content="DISPLAY" Style="{StaticResource SharpCheckBox}"
+											          Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+											<CheckBox x:Name="TogCardFans" Content="FAN CONTROL" Style="{StaticResource SharpCheckBox}"
+											          Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+										</UniformGrid>
 									</StackPanel>
 								</controls:ChamferedBorder>
 							</StackPanel>
