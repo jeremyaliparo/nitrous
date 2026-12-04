@@ -103,6 +103,10 @@ public partial class DesktopDashboard : Window
     internal void ShowPageForCapture(string page)
     {
         var key = page.ToLowerInvariant();
+
+        // "desktop-dash-windowed" restores the window so the windowed chrome can be checked.
+        if (key.Contains("windowed")) WindowState = WindowState.Normal;
+
         ShowPage(key.Contains("silicon") ? 1 : key.Contains("light") ? 2 : key.Contains("setup") ? 3 : 0);
 
         // "desktop-light-area" opens the Area preset, which is otherwise a click away.
@@ -139,6 +143,8 @@ public partial class DesktopDashboard : Window
         // The desktop dashboard is a full-screen surface, not a card to move around: it opens
         // maximised and the title bar is not a caption, so it cannot be dragged.
         WindowState = WindowState.Maximized;
+        StateChanged += (_, _) => UpdateChrome();
+        UpdateChrome();
 
         _display.Sync();
         SyncOverdrive();
@@ -175,14 +181,19 @@ public partial class DesktopDashboard : Window
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
 
-        SettingsManager.Save("DesktopWidth", (int)Math.Round(Width));
-        SettingsManager.Save("DesktopHeight", (int)Math.Round(Height));
+        // The restored bounds, not the maximised ones: a maximised window's size is the screen's,
+        // and saving it would make the next restore open at screen size.
+        var bounds = WindowState == WindowState.Normal
+            ? new Rect(Left, Top, Width, Height)
+            : RestoreBounds;
 
-        // A maximised window's size is the screen's, not the user's choice, so it is not saved.
-        if (WindowState == WindowState.Normal && Left > -10000 && Top > -10000)
+        SettingsManager.Save("DesktopWidth", (int)Math.Round(bounds.Width));
+        SettingsManager.Save("DesktopHeight", (int)Math.Round(bounds.Height));
+
+        if (bounds.Left > -10000 && bounds.Top > -10000)
         {
-            SettingsManager.Save("DesktopLeft", (int)Math.Round(Left));
-            SettingsManager.Save("DesktopTop", (int)Math.Round(Top));
+            SettingsManager.Save("DesktopLeft", (int)Math.Round(bounds.Left));
+            SettingsManager.Save("DesktopTop", (int)Math.Round(bounds.Top));
         }
 
         (DataContext as DashboardViewModel)?.Dispose();
@@ -195,6 +206,22 @@ public partial class DesktopDashboard : Window
 
     private void MaximizeBtn_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    /// <summary>
+    /// Full-screen while maximised: the title bar is not a caption, so the window cannot be dragged
+    /// away from where it belongs. Restored, it becomes an ordinary window again, with a draggable
+    /// title bar, and the maximise button offers "restore" while maximised.
+    /// </summary>
+    private void UpdateChrome()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+
+        if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { } chrome)
+            chrome.CaptionHeight = maximized ? 0 : 46;
+
+        if (BtnMaximize is not null)
+            BtnMaximize.ToolTip = maximized ? "Restore" : "Maximise";
+    }
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
 

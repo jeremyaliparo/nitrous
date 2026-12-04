@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.24 - 2026-12-04
+
+### Desktop dashboard
+
+- **Full-screen and windowed now behave as they should.** Maximised, the title bar is not a window
+  caption, so the dashboard cannot be dragged around. Restored, it is an ordinary window again and can
+  be moved by its title bar.
+- The maximise button shows the **restore** glyph (two overlapping squares) while maximised and the
+  maximise glyph when restored, and its tooltip says which it will do.
+- The size remembered for a restored window is the restored size, not the screen's, so un-maximising
+  lands back on the design's 1280 x 820 instead of the full screen.
 ## 0.21.0-test.23 - 2026-12-04
 
 ### Desktop dashboard

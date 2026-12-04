@@ -1,4 +1,5 @@
 <Window x:Class="Nitrous.Ui.Desktop.DesktopDashboard"
+	xmlns:ui="clr-namespace:Nitrous.Ui"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
@@ -24,6 +25,7 @@
     -->
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <ui:WindowStateVisibilityConverter x:Key="StateVis"/>
 
         <Style x:Key="ChartLegendStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderThickness" Value="0"/>             <Setter Property="Padding" Value="0"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="ChartSpanStyle" TargetType="RadioButton">             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>             <Setter Property="FontSize" Value="9"/>             <Setter Property="FontWeight" Value="SemiBold"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Margin" Value="7,0,0,0"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="RadioButton">                         <Border Background="Transparent">                             <ContentPresenter/>                         </Border>                     </ControlTemplate>                 </Setter.Value>             </Setter>             <Style.Triggers>                 <Trigger Property="IsChecked" Value="True">                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                 </Trigger>             </Style.Triggers>         </Style>                  <!-- SETUP category rail: an icon, a label, and an accent pill when chosen. -->
         <Style x:Key="SetupNavStyle" TargetType="RadioButton">
@@ -134,8 +136,14 @@
 						      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
 					</Button>
 					<Button x:Name="BtnMaximize" Style="{StaticResource WindowButtonStyle}" Click="MaximizeBtn_Click" ToolTip="Maximise">
-						<Path Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" StrokeThickness="1.2" Width="10" Height="10"
-						      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+						<Grid>
+							<Path Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" StrokeThickness="1.2" Width="10" Height="10"
+							      Visibility="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource StateVis}, ConverterParameter=Normal}"
+							      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+							<Path Data="M3,0.5 L9.5,0.5 L9.5,7 M0.5,3 L6.5,3 L6.5,9.5 L0.5,9.5 Z" StrokeThickness="1.2" Width="10" Height="10"
+							      Visibility="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource StateVis}, ConverterParameter=Maximized}"
+							      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+						</Grid>
 					</Button>
 					<Button x:Name="BtnClose" Style="{StaticResource WindowButtonStyle}" Tag="danger" Click="CloseBtn_Click" ToolTip="Close">
 						<Path Data="{StaticResource IconClose}" Stretch="Uniform" Width="10" Height="10"
