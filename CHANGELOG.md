@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.32 - 2026-12-04
+
+### Desktop dashboard
+
+- **Cards lift their edge on hover**, as the prototype's panel does: only the 1 px border brightens,
+  the card fill stays put.
+- **Window opacity works now.** The window is layered, which is the only way Windows will fade a
+  top-level window - without it the slider moved and nothing happened. It is applied once per frame
+  while dragging and saved when the window closes, so the drag stays smooth.
+- **The SILICON markers are labels, not buttons.** The page shows the processor and the graphics at
+  once, so the two chips no longer look clickable when there is nothing to click.
+- **Badge text sits centred** in its 18 px frame, in the card headers and the SETUP readouts.
 ## 0.21.0-test.31 - 2026-12-04
 
 ### Desktop dashboard

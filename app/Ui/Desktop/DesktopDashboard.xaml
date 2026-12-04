@@ -4,7 +4,7 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
         Title="Nitrous" Height="820" Width="1280"
-        WindowStyle="None" ResizeMode="CanResize"
+        WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="True"
         Background="{DynamicResource Bg1Brush}"
         MinWidth="1100" MinHeight="700"
         IsVisibleChanged="Window_IsVisibleChanged"
@@ -60,7 +60,20 @@
                 </Setter.Value>
             </Setter>
         </Style>
-<!-- The blueprint's card: 1 px line border, card gradient inside, 10 px chamfer. -->         <Style x:Key="DashPanel" TargetType="controls:ChamferedBorder">             <Setter Property="CutSize" Value="{DynamicResource ChamferCutSize}"/>             <Setter Property="BorderThickness" Value="1"/>             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>             <Setter Property="Background" Value="{DynamicResource CardGradBrush}"/>             <Setter Property="Padding" Value="10,9"/>             <Setter Property="SnapsToDevicePixels" Value="True"/>         </Style>          <!-- Shell: a rail item. The pill is the button's own background and border; the 2 px              indicator is a sibling in the rail, because the chamfer clip would cut it off. -->         <Style x:Key="RailButtonStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderBrush" Value="Transparent"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <controls:ChamferedBorder x:Name="Frame" CutSize="6" BorderThickness="1" Padding="0,9,0,7"                                                   Background="{TemplateBinding Background}"                                                   BorderBrush="{TemplateBinding BorderBrush}">                             <ContentPresenter HorizontalAlignment="Center"/>                         </controls:ChamferedBorder>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Title bar icons: keep awake and pin. Checked is the active state. -->         <Style x:Key="TitleIconToggle" TargetType="ToggleButton">             <Setter Property="Width" Value="24"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="ToggleButton">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <Trigger Property="IsChecked" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Minimise / maximise / close. Tag="danger" turns the hover red on close. -->         <Style x:Key="WindowButtonStyle" TargetType="Button">             <Setter Property="Width" Value="26"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource WellBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <MultiTrigger>                                 <MultiTrigger.Conditions>                                     <Condition Property="IsMouseOver" Value="True"/>                                     <Condition Property="Tag" Value="danger"/>                                 </MultiTrigger.Conditions>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource DangerBrush}"/>                                 <Setter Property="Foreground" Value="#FFFFFF"/>                             </MultiTrigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="StatusTrayButton" TargetType="Button">             <Setter Property="Width" Value="20"/>             <Setter Property="Height" Value="18"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>
+<!-- The blueprint's card: 1 px line border, card gradient inside, 10 px chamfer. -->         <Style x:Key="DashPanel" TargetType="controls:ChamferedBorder">
+            <Setter Property="CutSize" Value="{DynamicResource ChamferCutSize}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardGradBrush}"/>
+            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <!-- The prototype's .panel:hover lifts only the 1 px edge; the card fill stays. -->
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>          <!-- Shell: a rail item. The pill is the button's own background and border; the 2 px              indicator is a sibling in the rail, because the chamfer clip would cut it off. -->         <Style x:Key="RailButtonStyle" TargetType="Button">             <Setter Property="Background" Value="Transparent"/>             <Setter Property="BorderBrush" Value="Transparent"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <controls:ChamferedBorder x:Name="Frame" CutSize="6" BorderThickness="1" Padding="0,9,0,7"                                                   Background="{TemplateBinding Background}"                                                   BorderBrush="{TemplateBinding BorderBrush}">                             <ContentPresenter HorizontalAlignment="Center"/>                         </controls:ChamferedBorder>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Title bar icons: keep awake and pin. Checked is the active state. -->         <Style x:Key="TitleIconToggle" TargetType="ToggleButton">             <Setter Property="Width" Value="24"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="ToggleButton">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <Trigger Property="IsChecked" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <!-- Minimise / maximise / close. Tag="danger" turns the hover red on close. -->         <Style x:Key="WindowButtonStyle" TargetType="Button">             <Setter Property="Width" Value="26"/>             <Setter Property="Height" Value="24"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource WellBrush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                             <MultiTrigger>                                 <MultiTrigger.Conditions>                                     <Condition Property="IsMouseOver" Value="True"/>                                     <Condition Property="Tag" Value="danger"/>                                 </MultiTrigger.Conditions>                                 <Setter TargetName="Frame" Property="Background" Value="{DynamicResource DangerBrush}"/>                                 <Setter Property="Foreground" Value="#FFFFFF"/>                             </MultiTrigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>          <Style x:Key="StatusTrayButton" TargetType="Button">             <Setter Property="Width" Value="20"/>             <Setter Property="Height" Value="18"/>             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>             <Setter Property="Cursor" Value="Hand"/>             <Setter Property="Focusable" Value="False"/>             <Setter Property="Template">                 <Setter.Value>                     <ControlTemplate TargetType="Button">                         <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>                         </Border>                         <ControlTemplate.Triggers>                             <Trigger Property="IsMouseOver" Value="True">                                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>                             </Trigger>                         </ControlTemplate.Triggers>                     </ControlTemplate>                 </Setter.Value>             </Setter>         </Style>
     </Window.Resources>
 
 	<Border x:Name="Root" Background="{DynamicResource Bg1Brush}" BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1">
@@ -304,7 +317,7 @@
 									<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 									        BorderThickness="1">
-										<TextBlock Text="{Binding CpuUsageText}" Style="{StaticResource NumSmall}"
+										<TextBlock VerticalAlignment="Center" Text="{Binding CpuUsageText}" Style="{StaticResource NumSmall}"
 										           Foreground="{DynamicResource TextMutedBrush}"/>
 									</Border>
 								</Grid>
@@ -359,7 +372,7 @@
 									<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 									        BorderThickness="1">
-										<TextBlock Text="{Binding GpuUsageText}" Style="{StaticResource NumSmall}"
+										<TextBlock VerticalAlignment="Center" Text="{Binding GpuUsageText}" Style="{StaticResource NumSmall}"
 										           Foreground="{DynamicResource TextMutedBrush}"/>
 									</Border>
 								</Grid>
@@ -415,7 +428,7 @@
 									<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 									        BorderThickness="1">
-										<TextBlock x:Name="DashFanModeTag" Text="AUTO" Style="{StaticResource NumSmall}"
+										<TextBlock VerticalAlignment="Center" x:Name="DashFanModeTag" Text="AUTO" Style="{StaticResource NumSmall}"
 										           Foreground="{DynamicResource TextMutedBrush}"/>
 									</Border>
 								</Grid>
@@ -511,7 +524,7 @@
 									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 									        BorderThickness="1"
 									        Visibility="{Binding WhisperModeActive, Converter={StaticResource BoolToVis}}">
-										<TextBlock Text="WHISPER" FontSize="8" FontWeight="Bold"
+										<TextBlock VerticalAlignment="Center" Text="WHISPER" FontSize="8" FontWeight="Bold"
 										           Foreground="{DynamicResource CyanBrush}"/>
 									</Border>
 								</Grid>
@@ -643,7 +656,7 @@
 											<Border x:Name="TemperatureHoverChip" Visibility="Collapsed"
 											        Background="{DynamicResource Bg2Brush}" BorderBrush="{DynamicResource AccentBrush}"
 											        BorderThickness="1" Padding="4,1" Opacity="0.95">
-												<TextBlock x:Name="TemperatureHoverText" Foreground="{DynamicResource TextPrimaryBrush}"
+												<TextBlock VerticalAlignment="Center" x:Name="TemperatureHoverText" Foreground="{DynamicResource TextPrimaryBrush}"
 												           FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
 											</Border>
 										</Canvas>
@@ -684,7 +697,7 @@
 										<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 										        BorderThickness="1">
-											<TextBlock x:Name="DisplayCurrentText" Style="{StaticResource NumSmall}"
+											<TextBlock VerticalAlignment="Center" x:Name="DisplayCurrentText" Style="{StaticResource NumSmall}"
 											           Foreground="{DynamicResource TextMutedBrush}"
 											           TextTrimming="CharacterEllipsis" MaxWidth="180"/>
 										</Border>
@@ -728,7 +741,7 @@
 											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 											        BorderThickness="1">
-												<TextBlock Text="DTS APO4" Style="{StaticResource NumSmall}"
+												<TextBlock VerticalAlignment="Center" Text="DTS APO4" Style="{StaticResource NumSmall}"
 												           Foreground="{DynamicResource TextMutedBrush}"/>
 											</Border>
 										</Grid>
@@ -764,7 +777,7 @@
 									<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 									        BorderThickness="1">
-										<TextBlock Text="{Binding ActivePowerProfile}" Style="{StaticResource NumSmall}"
+										<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" Style="{StaticResource NumSmall}"
 										           Foreground="{DynamicResource TextMutedBrush}"/>
 									</Border>
 								</Grid>
@@ -1015,48 +1028,21 @@
 						<!-- Anchor chips -->
 						<Grid Grid.Row="1" Margin="0,4,0,10">
 							<StackPanel Orientation="Horizontal">
-								<Button Click="SiliconCpu_Click" ToolTip="Processor telemetry and power">
-									<Button.Template>
-										<ControlTemplate TargetType="Button">
-											<Border x:Name="Chip" Height="26" Padding="11,0" Background="{DynamicResource WellBrush}"
-											        BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1">
-												<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-													<Path Data="{StaticResource IconCpu}" Fill="{DynamicResource TextMutedBrush}"
-													      Stretch="Uniform" Width="12" Height="12" Margin="0,0,7,0"/>
-													<controls:TrackedTextBlock Text="PROCESSOR" Tracking="0.14" FontSize="9" FontWeight="Bold"
-													                           FontFamily="{DynamicResource UiFontFamily}"
-													                           Foreground="{DynamicResource TextMutedBrush}"/>
-												</StackPanel>
-											</Border>
-											<ControlTemplate.Triggers>
-												<Trigger Property="IsMouseOver" Value="True">
-													<Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-												</Trigger>
-											</ControlTemplate.Triggers>
-										</ControlTemplate>
-									</Button.Template>
-								</Button>
-								<Button Click="SiliconGpu_Click" Margin="6,0,0,0" ToolTip="Graphics telemetry and tuning">
-									<Button.Template>
-										<ControlTemplate TargetType="Button">
-											<Border x:Name="Chip" Height="26" Padding="11,0" Background="{DynamicResource WellBrush}"
-											        BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1">
-												<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-													<Path Data="{StaticResource IconGpu}" Fill="{DynamicResource TextMutedBrush}"
-													      Stretch="Uniform" Width="12" Height="12" Margin="0,0,7,0"/>
-													<controls:TrackedTextBlock Text="GRAPHICS" Tracking="0.14" FontSize="9" FontWeight="Bold"
-													                           FontFamily="{DynamicResource UiFontFamily}"
-													                           Foreground="{DynamicResource TextMutedBrush}"/>
-												</StackPanel>
-											</Border>
-											<ControlTemplate.Triggers>
-												<Trigger Property="IsMouseOver" Value="True">
-													<Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-												</Trigger>
-											</ControlTemplate.Triggers>
-										</ControlTemplate>
-									</Button.Template>
-								</Button>
+								<!-- Informational, not controls: the page shows both halves at once. -->
+								<StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+									<Path Data="{StaticResource IconCpu}" Fill="{DynamicResource TextDimBrush}"
+									      Stretch="Uniform" Width="12" Height="12" Margin="0,0,7,0"/>
+									<controls:TrackedTextBlock Text="PROCESSOR" Tracking="0.14" FontSize="9" FontWeight="Bold"
+									                           FontFamily="{DynamicResource UiFontFamily}"
+									                           Foreground="{DynamicResource TextMutedBrush}"/>
+								</StackPanel>
+								<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+									<Path Data="{StaticResource IconGpu}" Fill="{DynamicResource TextDimBrush}"
+									      Stretch="Uniform" Width="12" Height="12" Margin="0,0,7,0"/>
+									<controls:TrackedTextBlock Text="GRAPHICS" Tracking="0.14" FontSize="9" FontWeight="Bold"
+									                           FontFamily="{DynamicResource UiFontFamily}"
+									                           Foreground="{DynamicResource TextMutedBrush}"/>
+								</StackPanel>
 							</StackPanel>
 							<TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="9"
 							           Foreground="{DynamicResource TextDimBrush}"
@@ -1082,7 +1068,7 @@
 											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 											        BorderThickness="1">
-												<TextBlock Text="{Binding CpuUsageText}" Style="{StaticResource NumSmall}"
+												<TextBlock VerticalAlignment="Center" Text="{Binding CpuUsageText}" Style="{StaticResource NumSmall}"
 												           Foreground="{DynamicResource TextMutedBrush}"/>
 											</Border>
 										</Grid>
@@ -1285,7 +1271,7 @@
 											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 											        BorderThickness="1">
-												<TextBlock x:Name="PawnIoTag" Text="PawnIO" Style="{StaticResource NumSmall}"
+												<TextBlock VerticalAlignment="Center" x:Name="PawnIoTag" Text="PawnIO" Style="{StaticResource NumSmall}"
 												           Foreground="{DynamicResource TextMutedBrush}"/>
 											</Border>
 										</Grid>
@@ -1338,12 +1324,12 @@
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 												<Border Height="18" Padding="6,0" Background="{DynamicResource WellBrush}"
 												        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-													<TextBlock Text="{Binding GpuArchText}" Style="{StaticResource NumSmall}"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuArchText}" Style="{StaticResource NumSmall}"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
 												</Border>
 												<Border Height="18" Padding="6,0" Margin="5,0,0,0" Background="{DynamicResource WellBrush}"
 												        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-													<TextBlock Text="{Binding GpuStateText}" Style="{StaticResource NumSmall}"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuStateText}" Style="{StaticResource NumSmall}"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
 												</Border>
 											</StackPanel>
@@ -1432,7 +1418,7 @@
 												<Border x:Name="GpuPowerHoverChip" Visibility="Collapsed"
 												        Background="{DynamicResource Bg2Brush}" BorderBrush="{DynamicResource AccentBrush}"
 												        BorderThickness="1" Padding="4,1" Opacity="0.95">
-													<TextBlock x:Name="GpuPowerHoverText" Foreground="{DynamicResource TextPrimaryBrush}"
+													<TextBlock VerticalAlignment="Center" x:Name="GpuPowerHoverText" Foreground="{DynamicResource TextPrimaryBrush}"
 													           FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
 												</Border>
 											</Canvas>
@@ -1678,7 +1664,7 @@
 											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 											        BorderThickness="1">
-												<TextBlock Text="{Binding GpuMuxCurrentText}" Style="{StaticResource NumSmall}"
+												<TextBlock VerticalAlignment="Center" Text="{Binding GpuMuxCurrentText}" Style="{StaticResource NumSmall}"
 												           Foreground="{DynamicResource TextMutedBrush}"/>
 											</Border>
 										</Grid>
@@ -1817,12 +1803,12 @@
 										<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 											<Border Height="18" Padding="6,0" Background="{DynamicResource WellBrush}"
 											        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-												<TextBlock x:Name="LightEffectTag" Text="Static" Style="{StaticResource NumSmall}"
+												<TextBlock VerticalAlignment="Center" x:Name="LightEffectTag" Text="Static" Style="{StaticResource NumSmall}"
 												           Foreground="{DynamicResource TextMutedBrush}"/>
 											</Border>
 											<Border Height="18" Padding="6,0" Margin="5,0,0,0" Background="{DynamicResource WellBrush}"
 											        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-												<TextBlock x:Name="LightBrightnessTag" Text="100%" Style="{StaticResource NumSmall}"
+												<TextBlock VerticalAlignment="Center" x:Name="LightBrightnessTag" Text="100%" Style="{StaticResource NumSmall}"
 												           Foreground="{DynamicResource TextMutedBrush}"/>
 											</Border>
 										</StackPanel>
@@ -1864,7 +1850,7 @@
 										<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 										        BorderThickness="1">
-											<TextBlock Text="Firmware" Style="{StaticResource NumSmall}"
+											<TextBlock VerticalAlignment="Center" Text="Firmware" Style="{StaticResource NumSmall}"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 										</Border>
 									</Grid>
@@ -2037,7 +2023,7 @@
 											<Border x:Name="LogoUnavailablePanel" Visibility="Collapsed" Margin="0,8,0,0" Padding="10,8"
 											        BorderThickness="1" Background="{DynamicResource WellBrush}"
 											        BorderBrush="{DynamicResource LineBrush}">
-												<TextBlock FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+												<TextBlock VerticalAlignment="Center" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 												           Foreground="{DynamicResource TextMutedBrush}"
 												           Text="This model does not report a separately addressable lid logo, so these controls are hidden."/>
 											</Border>
@@ -2061,7 +2047,7 @@
 										<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 										        BorderThickness="1">
-											<TextBlock Text="Software effect" Style="{StaticResource NumSmall}"
+											<TextBlock VerticalAlignment="Center" Text="Software effect" Style="{StaticResource NumSmall}"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 										</Border>
 									</Grid>

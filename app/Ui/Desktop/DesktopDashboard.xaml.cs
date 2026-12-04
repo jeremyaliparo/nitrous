@@ -56,6 +56,8 @@ public partial class DesktopDashboard : Window
     {
         InitializeComponent();
 
+        _opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
+
         DataContext = new DashboardViewModel();
 
         _display = new DisplaySection(DisplaySelectBox, RefreshModeBox, DisplaySelectRow, DisplayCurrentText);
@@ -135,7 +137,6 @@ public partial class DesktopDashboard : Window
         InitializeUsbCharging();
         RefreshBootLogo();
         ApplyDesktopScale(SettingsProfile.Get("UiScale", 100));
-        Opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100) / 100.0;
         ApplyDashCardVisibility();
 
         _keepAwakeLoading = true;
@@ -152,6 +153,7 @@ public partial class DesktopDashboard : Window
 
         StateChanged += (_, _) => UpdateChrome();
         UpdateChrome();
+        ApplyWindowOpacity(Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100));
 
         _display.Sync();
         SyncOverdrive();
@@ -198,6 +200,7 @@ public partial class DesktopDashboard : Window
         var width = double.IsNaN(bounds.Width) || bounds.Width < 100 ? 1280 : bounds.Width;
         var height = double.IsNaN(bounds.Height) || bounds.Height < 100 ? 820 : bounds.Height;
 
+        SettingsProfile.Save("WindowOpacity", (int)Math.Round(ThemeOpacitySlider?.Value ?? 100));
         SettingsManager.Save("DesktopMaximized", WindowState == WindowState.Maximized ? 1 : 0);
         SettingsManager.Save("DesktopWidth", (int)Math.Round(width));
         SettingsManager.Save("DesktopHeight", (int)Math.Round(height));
@@ -233,6 +236,9 @@ public partial class DesktopDashboard : Window
 
         if (BtnMaximize is not null)
             BtnMaximize.ToolTip = maximized ? "Restore" : "Maximise";
+
+        // Changing the window state can reset the extended style the opacity rides on.
+        ApplyWindowOpacity(_opacity);
     }
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
@@ -306,10 +312,6 @@ public partial class DesktopDashboard : Window
     private void GotoSilicon_Click(object sender, RoutedEventArgs e) => ShowPage(1);
 
     /// <summary>The SILICON anchor chips scroll the page to the column they name.</summary>
-    private void SiliconCpu_Click(object sender, RoutedEventArgs e) => SiliconCpuColumn.BringIntoView();
-
-    private void SiliconGpu_Click(object sender, RoutedEventArgs e) => GpuTuningCard.BringIntoView();
-
     private void GotoBattery_Click(object sender, RoutedEventArgs e) => ShowPage(3);
 
     private void ShowPage(int index)
@@ -1323,9 +1325,33 @@ public partial class DesktopDashboard : Window
 
         var percent = (int)Math.Round(e.NewValue);
         ThemeOpacityText.Text = $"{percent}%";
-        Opacity = percent / 100.0;
-        SettingsProfile.Save("WindowOpacity", percent);
+        ApplyWindowOpacity(percent);
+
+        // Saved when the window closes: a registry write per tick is what made the drag stutter.
     }
+
+    // --- window opacity ----------------------------------------------------------------------
+
+    /// <summary>
+    /// The window is layered (AllowsTransparency), which is the only way Windows will fade a
+    /// top-level window: Window.Opacity is silently dropped without it.
+    /// </summary>
+    private void ApplyWindowOpacity(int percent)
+    {
+        _opacity = percent;
+
+        // One visual update per frame: every slider tick re-composites the whole layered window.
+        if (_opacityPending) return;
+        _opacityPending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, new Action(() =>
+        {
+            _opacityPending = false;
+            Opacity = Math.Clamp(_opacity, 50, 100) / 100.0;
+        }));
+    }
+
+    private int _opacity = 100;
+    private bool _opacityPending;
 
     private void ThemeCards_Changed(object sender, RoutedEventArgs e)
     {
