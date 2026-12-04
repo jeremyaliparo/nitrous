@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.49 - 2026-12-04
+
+### Performance
+
+- **The gauges, sparklines and segmented meters cache what does not change.** Each render used to
+  build fresh pens, a cloned and faded brush per dashed ring, an `EllipseGeometry` per ring and a
+  geometry per meter segment - and a gauge renders up to sixty times a second while it animates.
+  They now keep those until the brush, the size or the theme changes, so an animation or a resize
+  allocates almost nothing. The meter draws its track once and looks up the lit run by count.
 ## 0.21.0-test.48 - 2026-12-04
 
 ### Performance

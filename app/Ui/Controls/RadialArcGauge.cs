@@ -107,6 +107,35 @@ public sealed class RadialArcGauge : FrameworkElement
     private double _radius;
     private Geometry? _track;
 
+    // Render caches: the gauge redraws up to sixty times a second while it animates, and none of
+    // these depend on the animated value, only on the brush, the scale and the size.
+    private Point _trackCenter;
+    private double _trackRadius = -1;
+    private double _trackStart = double.NaN;
+    private double _trackSweep = double.NaN;
+
+    private Pen? _trackPen;
+    private Brush? _trackPenBrush;
+    private double _trackPenWidth = -1;
+
+    private Pen? _valuePen;
+    private Brush? _valuePenBrush;
+    private double _valuePenWidth = -1;
+
+    private Pen? _tickPen;
+    private Brush? _tickPenBrush;
+    private double _tickPenScale = -1;
+    private Geometry? _tickCircle;
+    private Point _tickCenter;
+    private double _tickRadius = -1;
+
+    private Pen? _innerPen;
+    private Brush? _innerPenBrush;
+    private double _innerPenScale = -1;
+    private Geometry? _innerCircle;
+    private Point _innerCenter;
+    private double _innerRadius = -1;
+
     protected override Size MeasureOverride(Size availableSize) => new(118, 118);
 
     protected override void OnRender(DrawingContext dc)
@@ -119,28 +148,44 @@ public sealed class RadialArcGauge : FrameworkElement
         _center = new Point(RenderSize.Width / 2, RenderSize.Height / 2);
         _radius = 58 * scale;
 
-        // Built every render: the track depends on the centre as well as the radius, and a cached
+        // The track depends on the centre as well as the radius, so it is cached on both: a cached
         // geometry keyed on the scale alone drew the old centre when only the width changed (a card
         // growing from 118 to 600 wide left a second ring at a quarter of the card).
-        _track = Arc(_center, _radius, StartAngle, SweepAngle);
+        if (_track is null || _center != _trackCenter || Math.Abs(_radius - _trackRadius) > 0.01 ||
+            StartAngle != _trackStart || SweepAngle != _trackSweep)
+        {
+            _trackCenter = _center;
+            _trackRadius = _radius;
+            _trackStart = StartAngle;
+            _trackSweep = SweepAngle;
+            _track = Arc(_center, _radius, StartAngle, SweepAngle);
+        }
 
         var stroke = 7 * scale;
 
         if (TrackBrush is { } track && _track is not null)
-            dc.DrawGeometry(null, new Pen(track, stroke), _track);
+            dc.DrawGeometry(null, RenderCache.Solid(ref _trackPen, ref _trackPenBrush, ref _trackPenWidth, track, stroke), _track);
 
         if (TickBrush is { } tick)
-            dc.DrawGeometry(null, Dashed(tick, 1 * scale, 1, 11.4, 0.8), Circle(_center, _radius));
+        {
+            var circle = RenderCache.Circle(ref _tickCircle, ref _tickCenter, ref _tickRadius, _center, _radius);
+            dc.DrawGeometry(null, RenderCache.Dashed(ref _tickPen, ref _tickPenBrush, ref _tickPenScale,
+                tick, 1 * scale, 1, 11.4, 0.8, scale), circle);
+        }
 
         if (InnerBrush is { } inner)
-            dc.DrawGeometry(null, Dashed(inner, 1 * scale, 2, 5, 0.55), Circle(_center, 50 * scale));
+        {
+            var circle = RenderCache.Circle(ref _innerCircle, ref _innerCenter, ref _innerRadius, _center, 50 * scale);
+            dc.DrawGeometry(null, RenderCache.Dashed(ref _innerPen, ref _innerPenBrush, ref _innerPenScale,
+                inner, 1 * scale, 2, 5, 0.55, scale), circle);
+        }
 
         if (ValueBrush is { } value)
         {
             var fraction = Math.Clamp(AnimatedValue, 0, 100) / 100.0;
             var arc = Arc(_center, _radius, StartAngle, SweepAngle * fraction);
             if (arc is not null)
-                dc.DrawGeometry(null, new Pen(value, stroke), arc);
+                dc.DrawGeometry(null, RenderCache.Solid(ref _valuePen, ref _valuePenBrush, ref _valuePenWidth, value, stroke), arc);
         }
     }
 
@@ -175,20 +220,6 @@ public sealed class RadialArcGauge : FrameworkElement
         };
 
         gauge.BeginAnimation(AnimatedValueProperty, animation);
-    }
-
-    private static Pen Dashed(Brush brush, double thickness, double dash, double gap, double opacity)
-    {
-        // A Pen has no opacity of its own, and the caller's brush belongs to the theme, so the
-        // alpha is applied to a copy.
-        var faded = brush.Clone();
-        faded.Opacity = opacity;
-        faded.Freeze();
-
-        return new Pen(faded, thickness)
-        {
-            DashStyle = new DashStyle([dash, gap], 0)
-        };
     }
 
     private static Geometry Circle(Point center, double radius) =>
