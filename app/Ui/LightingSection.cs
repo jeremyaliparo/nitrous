@@ -1,0 +1,277 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Nitrous.Diagnostics;
+using Nitrous.Enums;
+using Nitrous.Managers;
+
+namespace Nitrous.Ui;
+
+/// <summary>
+/// The keyboard lighting state the desktop LIGHT page edits: four zone colours, the keyboard effect,
+/// brightness and speed, the global preset, the lid logo, and the sync/mode-flash settings the tray
+/// worker honours.
+///
+/// Written for the desktop page; the compact LIGHT page still carries its own implementation because
+/// it also hosts the auto-off and Fn-brightness plumbing. The hardware calls here are the same ones
+/// it makes, and every write is saved only after the controller accepts it.
+/// </summary>
+internal sealed class LightingSection
+{
+    public const int LogoMaxSpeed = 5;
+
+    /// <summary>Five global steps, matched pairs: keyboard 1/3/5/7/9 with the lid 1/2/3/4/5.</summary>
+    public static int KeyboardSpeedFor(int step) => Math.Clamp(((step - 1) * 2) + 1, 1, 9);
+
+    public static readonly (string Name, KeyboardEffect Effect)[] KeyboardEffects =
+    [
+        ("Breathing", KeyboardEffect.Breathing),
+        ("Neon", KeyboardEffect.Neon),
+        ("Wave", KeyboardEffect.Wave),
+        ("Ripple", KeyboardEffect.Shifting),
+        ("Zoom", KeyboardEffect.Zoom),
+        ("Snake", KeyboardEffect.Meteor),
+        ("Disco", KeyboardEffect.Twinkling)
+    ];
+
+    public static readonly (string Name, KeyboardEffect Effect)[] LogoEffects =
+    [
+        ("Static", KeyboardEffect.Static),
+        ("Breathing", KeyboardEffect.Breathing),
+        ("Neon", KeyboardEffect.Neon)
+    ];
+
+    private readonly List<KeyboardColor> _zones = new(4);
+
+    public bool Available { get; private set; }
+    public bool Zoned { get; private set; }
+    public bool LogoAvailable { get; private set; }
+
+    public IReadOnlyList<KeyboardColor> Zones => _zones;
+    public IReadOnlyList<(string Name, KeyboardEffect Effect)> DynamicEffects { get; private set; } = [];
+
+    public string Status { get; private set; } = string.Empty;
+
+    public void Load()
+    {
+        Available = KeyboardLighting.IsAvailable();
+        if (!Available)
+        {
+            Zoned = false;
+            LogoAvailable = false;
+            Status = "This model has no keyboard lighting controller.";
+            return;
+        }
+
+        // SMBIOS says whether the keyboard is single-colour; a single-colour backlight still lights,
+        // so only the zone pickers are withheld.
+        Zoned = AcerCapabilitiesProvider.Current.Smbios.KeyboardColor is not 1;
+
+        _zones.Clear();
+        for (var index = 0; index < AcerKeyboard.ZoneCount; index++)
+        {
+            var fallback = index switch
+            {
+                0 => "#B388FF",
+                1 => "#B388FF",
+                2 => "#B388FF",
+                _ => "#B388FF"
+            };
+
+            _zones.Add(KeyboardColor.FromHex(SettingsManager.Get($"KbZone{index + 1}", fallback)));
+        }
+
+        DynamicEffects = KeyboardEffects.Where(e => KeyboardLighting.SupportsEffect(e.Effect)).ToArray();
+        LogoAvailable = SettingsManager.Get("KbLogoAvailable", -1) == 1;
+        Status = string.Empty;
+    }
+
+    // --- area: keyboard ----------------------------------------------------------------------
+
+    public KeyboardColor Zone(int index) => _zones[Math.Clamp(index, 0, _zones.Count - 1)];
+
+    public bool SetZone(int index, KeyboardColor colour, int brightness)
+    {
+        if (!Available) return false;
+
+        // A single-colour keyboard has one zone: keep all four in step so the preview cannot lie.
+        if (!Zoned)
+        {
+            for (var i = 0; i < _zones.Count; i++) _zones[i] = colour;
+            SettingsManager.Save("KbZone1", colour.ToHex());
+            SettingsManager.Save("KbZone2", colour.ToHex());
+            SettingsManager.Save("KbZone3", colour.ToHex());
+            SettingsManager.Save("KbZone4", colour.ToHex());
+        }
+        else
+        {
+            _zones[index] = colour;
+            SettingsManager.Save($"KbZone{index + 1}", colour.ToHex());
+        }
+
+        return ApplyZones(brightness);
+    }
+
+    public bool ApplyZones(int brightness)
+    {
+        if (!Available) return false;
+
+        try
+        {
+            var applied = KeyboardLighting.SetZoneColors(_zones, brightness);
+            Status = applied ? string.Empty : "The keyboard refused the change.";
+            SettingsManager.Save("KbEquipmentSource", "Area");
+            return applied;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: the zone colours could not be written.", ex);
+            Status = "Lighting change failed.";
+            return false;
+        }
+    }
+
+    public bool ApplyEffect(KeyboardEffect effect, int brightness, int speed)
+    {
+        if (!Available) return false;
+
+        try
+        {
+            var applied = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, _zones[0]);
+            Status = applied ? string.Empty : "The keyboard refused the change.";
+            SettingsManager.Save("KbEffect", effect.ToString());
+            SettingsManager.Save("KbEquipmentSource", "Area");
+            return applied;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: the effect could not be written.", ex);
+            Status = "Lighting change failed.";
+            return false;
+        }
+    }
+
+    // --- global ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// One effect for the keyboard and the lid. A mode the lid does not implement (Wave, Ripple,
+    /// Zoom, Snake, Disco) is left out of the lid write, which is what the OEM software does.
+    /// </summary>
+    public bool ApplyGlobal(KeyboardEffect effect, KeyboardColor colour, int brightness, int step)
+    {
+        if (!Available) return false;
+
+        try
+        {
+            var keyboardSpeed = KeyboardSpeedFor(step);
+
+            var keyboardApplied = effect == KeyboardEffect.Static
+                ? KeyboardLighting.SetZoneColors(
+                    Enumerable.Repeat(colour, AcerKeyboard.ZoneCount).ToArray(), brightness)
+                : KeyboardLighting.SetEffect(effect, brightness, keyboardSpeed, leftwards: false, colour);
+
+            var logoApplied = true;
+            if (LogoAvailable && LogoEffectFor(effect) is { } logoEffect)
+            {
+                logoApplied = AcerKeyboard.SetEffect(
+                    logoEffect, brightness, Math.Clamp(step, 1, LogoMaxSpeed),
+                    leftwards: false, colour, AcerKeyboard.LidDevice);
+            }
+
+            Status = keyboardApplied && logoApplied ? string.Empty : "A device refused the change.";
+            SettingsManager.Save("KbGlobal_Effect", effect.ToString());
+            SettingsManager.Save("KbGlobal_Color", colour.ToHex());
+            SettingsManager.Save("KbGlobal_Brightness", brightness);
+            SettingsManager.Save("KbGlobal_Speed", Math.Clamp(step, 1, LogoMaxSpeed));
+            SettingsManager.Save("KbLightingSource", "Global");
+            return keyboardApplied && logoApplied;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: the global preset could not be written.", ex);
+            Status = "Lighting change failed.";
+            return false;
+        }
+    }
+
+    /// <summary>Static keeps the picker; Breathing and Neon cycle their own palette.</summary>
+    public static KeyboardEffect? LogoEffectFor(KeyboardEffect effect) => effect switch
+    {
+        KeyboardEffect.Static => KeyboardEffect.Static,
+        KeyboardEffect.Breathing => KeyboardEffect.Breathing,
+        KeyboardEffect.Neon => KeyboardEffect.Neon,
+        _ => null
+    };
+
+    // --- area: lid ---------------------------------------------------------------------------
+
+    public bool ApplyLogo(KeyboardEffect effect, KeyboardColor colour, int brightness, int speed)
+    {
+        if (!Available || !LogoAvailable) return false;
+
+        try
+        {
+            var applied = AcerKeyboard.SetEffect(
+                effect, brightness, Math.Clamp(speed, 1, LogoMaxSpeed),
+                leftwards: false, colour, AcerKeyboard.LidDevice);
+
+            Status = applied ? string.Empty : "The cover logo refused the change.";
+            SettingsManager.Save("KbLogo_Effect", effect.ToString());
+            SettingsManager.Save("KbLogo_Color", colour.ToHex());
+            SettingsManager.Save("KbLogo_Brightness", brightness);
+            SettingsManager.Save("KbLogo_Speed", Math.Clamp(speed, 1, LogoMaxSpeed));
+            SettingsManager.Save("KbLightingSource", "Area");
+            return applied;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: the cover-logo change failed.", ex);
+            Status = "Cover-logo change failed.";
+            return false;
+        }
+    }
+
+    // --- sync and flash (settings the tray worker honours) -----------------------------------
+
+    public bool SyncEnabled => SettingsManager.Get("KbSyncEnabled", 0) == 1;
+
+    public string SyncSource => LightingSync.Normalize(
+        SettingsManager.Get("KbSyncSource", LightingSync.SourceScreen));
+
+    public bool ScreenPulse => SettingsManager.Get("KbScreenPulse", 0) == 1;
+
+    public int SyncFloor => Math.Clamp(SettingsManager.Get("KbSyncFloor", 0), 0, 10);
+
+    public int SoundSensitivity => Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
+
+    public int Saturation => Math.Clamp(SettingsManager.Get("KbSyncSaturation", 100), 0, 200);
+
+    /// <summary>Screen sync and sound sync are mutually exclusive; choosing one clears the other.</summary>
+    public void SetSyncSource(string source, bool enabled)
+    {
+        SettingsManager.Save("KbSyncEnabled", enabled ? 1 : 0);
+
+        if (!enabled)
+        {
+            Log($"Sync: off.");
+            return;
+        }
+
+        SettingsManager.Save("KbSyncSource", source);
+        Log($"Sync: following {source.ToLowerInvariant()}.");
+    }
+
+    public void SetScreenPulse(bool on) => SettingsManager.Save("KbScreenPulse", on ? 1 : 0);
+
+    public void SetSyncFloor(int percent) => SettingsManager.Save("KbSyncFloor", Math.Clamp(percent, 0, 10));
+
+    public void SetSensitivity(int value) => SettingsManager.Save("KbSoundSensitivity", Math.Clamp(value, 1, 10));
+
+    public void SetSaturation(int percent) => SettingsManager.Save("KbSyncSaturation", Math.Clamp(percent, 0, 200));
+
+    public bool BlinkOnMode => SettingsManager.Get("KbBlinkOnMode", true);
+
+    public void SetBlinkOnMode(bool on) => SettingsManager.Save("KbBlinkOnMode", on ? 1 : 0);
+
+    private static void Log(string message) => Logger.Info($"Keyboard: {message}");
+}

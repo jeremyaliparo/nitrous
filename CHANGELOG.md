@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.18 - 2026-12-04
+
+### Desktop dashboard
+
+- **The LIGHT page.** A live keyboard preview - five rows, the four zone colours along each key, the
+  lid's N - that animates the selected effect at 30 fps and stops the moment the page is left. The
+  Preset card holds Global (one effect, colour, brightness, five-step speed) and Area (keyboard or
+  cover logo; keyboard Static zones or Dynamic effects), and the Sync card carries screen and sound
+  sync with their conditional sliders, mutually exclusive, plus the mode-flash switch.
+- The lighting writes are the ones the compact page uses; nothing is saved unless the controller
+  accepts it, and a single-colour keyboard keeps one colour across the preview.
 ## 0.21.0-test.17 - 2026-12-04
 
 ### Desktop dashboard

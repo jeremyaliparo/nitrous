@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +14,8 @@ using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
+using Color = System.Windows.Media.Color;
+using Button = System.Windows.Controls.Button;
 using Brushes = System.Windows.Media.Brushes;
 using Size = System.Windows.Size;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -100,6 +103,10 @@ public partial class DesktopDashboard : Window
     {
         var key = page.ToLowerInvariant();
         ShowPage(key.Contains("silicon") ? 1 : key.Contains("light") ? 2 : key.Contains("setup") ? 3 : 0);
+
+        // "desktop-light-area" opens the Area preset, which is otherwise a click away.
+        if (key.Contains("area")) LightAreaTab.IsChecked = true;
+        if (key.Contains("logo")) AreaLogoTab.IsChecked = true;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -258,6 +265,7 @@ public partial class DesktopDashboard : Window
         ScopeGpuTelemetry();
 
         if (index == 1) OnSiliconShown();
+        if (index == 2) OnLightShown(); else OnLightHidden();
         if (index != 0) return;
 
         RefreshDashStatus();
@@ -857,7 +865,436 @@ public partial class DesktopDashboard : Window
         }
     }
 
-    // --- thermal chart ------------------------------------------------------------------------
+    // --- lighting -----------------------------------------------------------------------------
+
+    private readonly LightingSection _light = new();
+    private bool _lightLoading = true;
+    private KeyboardColor _globalColour = KeyboardColor.FromHex("#B388FF");
+    private KeyboardColor _logoColour = KeyboardColor.FromHex("#B388FF");
+
+    /// <summary>Loads the saved lighting state and paints the page. Also resumes the preview clock.</summary>
+    private void OnLightShown()
+    {
+        KeyboardPreview.IsActive = true;
+        _light.Load();
+
+        _lightLoading = true;
+        try
+        {
+            LightStatusTag.Text = _light.Available ? "Controller ready" : "No controller";
+
+            var effects = _light.DynamicEffects;
+            KbEffectBox.ItemsSource = effects.Select(e => e.Name).ToList();
+            GlobalEffectBox.ItemsSource = LightingSection.KeyboardEffects.Select(e => e.Name).ToList();
+            LogoEffectBox.ItemsSource = LightingSection.LogoEffects.Select(e => e.Name).ToList();
+
+            var savedEffect = SettingsManager.Get("KbEffect", "Wave");
+            KbEffectBox.SelectedItem = effects.FirstOrDefault(e => e.Name == savedEffect).Name ?? effects.FirstOrDefault().Name;
+
+            var globalName = SettingsManager.Get("KbGlobal_Effect", "Static");
+            GlobalEffectBox.SelectedIndex = Math.Max(0,
+                Array.FindIndex(LightingSection.KeyboardEffects, e => e.Name == globalName));
+
+            var logoName = SettingsManager.Get("KbLogo_Effect", "Static");
+            LogoEffectBox.SelectedIndex = Math.Max(0,
+                Array.FindIndex(LightingSection.LogoEffects, e => e.Name == logoName));
+
+            _globalColour = KeyboardColor.FromHex(SettingsManager.Get("KbGlobal_Color", _light.Zone(0).ToHex()));
+            _logoColour = KeyboardColor.FromHex(SettingsManager.Get("KbLogo_Color", _light.Zone(0).ToHex()));
+
+            GlobalBrightnessSlider.Value = Math.Clamp(SettingsManager.Get("KbGlobal_Brightness", 100), 0, 100);
+            GlobalSpeedSlider.Value = Math.Clamp(SettingsManager.Get("KbGlobal_Speed", 3), 1, 5);
+            KbBrightnessSlider.Value = Math.Clamp(SettingsManager.Get("KbBrightness", 100), 0, 100);
+            KbSpeedSlider.Value = Math.Clamp(SettingsManager.Get("KbSpeed", 4), 1, 9);
+            LogoBrightnessSlider.Value = Math.Clamp(SettingsManager.Get("KbLogo_Brightness", 100), 0, 100);
+            LogoSpeedSlider.Value = Math.Clamp(SettingsManager.Get("KbLogo_Speed", 3), 1, 5);
+
+            TogScreenSync.IsChecked = _light.SyncEnabled && _light.SyncSource != LightingSync.SourceSound;
+            TogSoundSync.IsChecked = _light.SyncEnabled && _light.SyncSource == LightingSync.SourceSound;
+            SaturationSlider.Value = _light.Saturation;
+            FloorSlider.Value = _light.SyncFloor;
+            SensitivitySlider.Value = _light.SoundSensitivity;
+            TogBlinkOnMode.IsChecked = _light.BlinkOnMode;
+
+            // A single-colour keyboard has one zone; the pickers would be a lie.
+            var zonedVisibility = _light.Zoned ? Visibility.Visible : Visibility.Collapsed;
+            Zone2Btn.Visibility = zonedVisibility;
+            Zone3Btn.Visibility = zonedVisibility;
+            Zone4Btn.Visibility = zonedVisibility;
+            ZoneHint.Text = _light.Zoned
+                ? "This keyboard reports four zones, so each takes its own colour."
+                : "This keyboard has a single colour, so one colour applies to the whole keyboard.";
+
+            // The lid panel is replaced by a notice where the model has no addressable logo.
+            AreaLogoPanel.Visibility = _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
+            LogoUnavailablePanel.Visibility = _light.LogoAvailable ? Visibility.Collapsed : Visibility.Visible;
+
+            UpdateLightingPanels();
+            UpdateSyncPanels();
+            RefreshLightingPreview();
+            PaintColourButtons();
+        }
+        finally
+        {
+            _lightLoading = false;
+        }
+    }
+
+    private void OnLightHidden()
+    {
+        KeyboardPreview.IsActive = false;
+    }
+
+    private void UpdateLightingPanels()
+    {
+        var area = LightAreaTab.IsChecked == true;
+        LightGlobalPanel.Visibility = area ? Visibility.Collapsed : Visibility.Visible;
+        LightAreaPanel.Visibility = area ? Visibility.Visible : Visibility.Collapsed;
+        if (!area) return;
+
+        var keyboard = AreaKeyboardTab.IsChecked == true;
+        AreaKeyboardPanel.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
+        AreaLogoPanel.Visibility = !keyboard && _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
+
+        var isStatic = KbStaticTab.IsChecked == true;
+        KbStaticPanel.Visibility = isStatic ? Visibility.Visible : Visibility.Collapsed;
+        KbDynamicPanel.Visibility = isStatic ? Visibility.Collapsed : Visibility.Visible;
+        KbSpeedPanel.Visibility = isStatic ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RefreshLightingPreview()
+    {
+        if (KeyboardPreview is null) return;
+
+        var staticZones = LightAreaTab.IsChecked != true || AreaKeyboardTab.IsChecked == true && KbStaticTab.IsChecked == true;
+
+        KeyboardPreview.ZoneColors = _light.Zones.Select(z => Color.FromRgb(z.R, z.G, z.B)).ToList();
+        KeyboardPreview.Brightness = Math.Clamp(KbBrightnessSlider.Value / 100, 0, 1);
+        KeyboardPreview.Speed = (int)Math.Round(KbSpeedSlider.Value);
+        KeyboardPreview.EffectName = staticZones
+            ? "Static"
+            : KbEffectBox.SelectedItem as string ?? "Static";
+        KeyboardPreview.LidColor = LogoColour(_logoColour);
+
+        LightEffectTag.Text = KeyboardPreview.EffectName;
+        LightBrightnessTag.Text = $"{KbBrightnessSlider.Value:0}%";
+
+        PaintZoneChips();
+    }
+
+    private static Color LogoColour(KeyboardColor colour) => Color.FromRgb(colour.R, colour.G, colour.B);
+
+    private void PaintColourButtons()
+    {
+        var global = new SolidColorBrush(LogoColour(_globalColour));
+        GlobalColourButton.Content = _globalColour.ToHex();
+        GlobalColourButton.Foreground = global;
+        GlobalColourButton.BorderBrush = global;
+
+        var logo = new SolidColorBrush(LogoColour(_logoColour));
+        LogoColourButton.Content = _logoColour.ToHex();
+        LogoColourButton.Foreground = logo;
+        LogoColourButton.BorderBrush = logo;
+    }
+
+    private void PaintZoneChips()
+    {
+        var chips = new[] { Zone1Chip, Zone2Chip, Zone3Chip, Zone4Chip };
+        for (var i = 0; i < chips.Length; i++)
+        {
+            var zone = _light.Zone(i);
+            chips[i].Background = new SolidColorBrush(Color.FromRgb(zone.R, zone.G, zone.B));
+        }
+
+        var buttons = new[] { Zone1Btn, Zone2Btn, Zone3Btn, Zone4Btn };
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var zone = _light.Zone(i);
+            buttons[i].BorderBrush = new SolidColorBrush(Color.FromRgb(zone.R, zone.G, zone.B));
+            buttons[i].Background = new SolidColorBrush(Color.FromArgb(40, zone.R, zone.G, zone.B));
+        }
+    }
+
+    private void LightTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+        UpdateLightingPanels();
+        RefreshLightingPreview();
+    }
+
+    private void LightDevice_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+        UpdateLightingPanels();
+    }
+
+    private void KbMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+        UpdateLightingPanels();
+        RefreshLightingPreview();
+
+        // Choosing a mode is the action: switching tabs applies that preset.
+        ApplyCurrentKeyboard();
+    }
+
+    private void Zone_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_light.Available || sender is not Button { Tag: string tag }) return;
+
+        var all = tag == "9";
+        var index = all ? 0 : int.Parse(tag);
+        var current = _light.Zone(index);
+
+        if (PickColour(Color.FromRgb(current.R, current.G, current.B)) is not { } chosen) return;
+        var colour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
+
+        _light.SetZone(index, colour, (int)Math.Round(KbBrightnessSlider.Value));
+
+        if (all)
+        {
+            for (var i = 0; i < 4; i++) _light.SetZone(i, colour, (int)Math.Round(KbBrightnessSlider.Value));
+        }
+
+        RefreshLightingPreview();
+        ShowLightingStatus();
+    }
+
+    private void KbEffect_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_lightLoading) return;
+        RefreshLightingPreview();
+        ApplyCurrentKeyboard();
+    }
+
+    private void KbBrightness_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        KbBrightnessText.Text = $"{e.NewValue:0}%";
+        RefreshLightingPreview();
+        ApplyCurrentKeyboard();
+    }
+
+    private void KbSpeed_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        KbSpeedText.Text = $"{e.NewValue:0}";
+        RefreshLightingPreview();
+    }
+
+    /// <summary>Static writes the zone colours; Dynamic writes the chosen effect over them.</summary>
+    private void ApplyCurrentKeyboard()
+    {
+        if (!_light.Available) return;
+
+        var brightness = (int)Math.Round(KbBrightnessSlider.Value);
+        var speed = (int)Math.Round(KbSpeedSlider.Value);
+
+        if (KbStaticTab.IsChecked == true)
+        {
+            _light.ApplyZones(brightness);
+        }
+        else
+        {
+            SettingsManager.Save("KbBrightness", brightness);
+            SettingsManager.Save("KbSpeed", speed);
+            _light.ApplyEffect(EffectFor(KbEffectBox.SelectedItem as string), brightness, speed);
+        }
+
+        ShowLightingStatus();
+    }
+
+    private static KeyboardEffect EffectFor(string? name) =>
+        LightingSection.KeyboardEffects.FirstOrDefault(e => e.Name == name).Effect;
+
+    private void ShowLightingStatus()
+    {
+        LightingStatusText.Text = _light.Status;
+        LightingStatusText.Visibility = string.IsNullOrWhiteSpace(_light.Status)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void GlobalEffect_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_lightLoading) return;
+        ApplyGlobal();
+    }
+
+    private void GlobalColour_Click(object sender, RoutedEventArgs e)
+    {
+        if (PickColour(Color.FromRgb(_globalColour.R, _globalColour.G, _globalColour.B)) is not { } chosen) return;
+
+        _globalColour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
+        GlobalColourButton.Foreground = new SolidColorBrush(chosen);
+        ApplyGlobal();
+    }
+
+    private void GlobalBrightness_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        GlobalBrightnessText.Text = $"{e.NewValue:0}%";
+        ApplyGlobal();
+    }
+
+    private void GlobalSpeed_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        GlobalSpeedText.Text = $"{e.NewValue:0}";
+        ApplyGlobal();
+    }
+
+    private void ApplyGlobal()
+    {
+        if (!_light.Available) return;
+
+        var effect = LightingSection.KeyboardEffects[Math.Max(0, GlobalEffectBox.SelectedIndex)].Effect;
+        _light.ApplyGlobal(
+            effect,
+            _globalColour,
+            (int)Math.Round(GlobalBrightnessSlider.Value),
+            (int)Math.Round(GlobalSpeedSlider.Value));
+
+        ShowLightingStatus();
+    }
+
+    private void LogoEffect_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_lightLoading) return;
+        ApplyLogo();
+    }
+
+    private void LogoColour_Click(object sender, RoutedEventArgs e)
+    {
+        if (PickColour(Color.FromRgb(_logoColour.R, _logoColour.G, _logoColour.B)) is not { } chosen) return;
+
+        _logoColour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
+        LogoColourButton.Foreground = new SolidColorBrush(chosen);
+        ApplyLogo();
+    }
+
+    private void LogoBrightness_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        LogoBrightnessText.Text = $"{e.NewValue:0}%";
+        ApplyLogo();
+    }
+
+    private void LogoSpeed_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        LogoSpeedText.Text = $"{e.NewValue:0}";
+        ApplyLogo();
+    }
+
+    private void ApplyLogo()
+    {
+        if (!_light.Available || !_light.LogoAvailable) return;
+
+        var effect = LightingSection.LogoEffects[Math.Max(0, LogoEffectBox.SelectedIndex)].Effect;
+        _light.ApplyLogo(
+            effect,
+            _logoColour,
+            (int)Math.Round(LogoBrightnessSlider.Value),
+            (int)Math.Round(LogoSpeedSlider.Value));
+
+        KeyboardPreview.LidColor = LogoColour(_logoColour);
+        ShowLightingStatus();
+    }
+
+    /// <summary>Screen sync and sound sync are mutually exclusive; turning one on turns the other off.</summary>
+    private void Sync_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+
+        var screen = TogScreenSync.IsChecked == true;
+
+        if (screen)
+        {
+            _lightLoading = true;
+            try
+            {
+                TogSoundSync.IsChecked = false;
+            }
+            finally
+            {
+                _lightLoading = false;
+            }
+        }
+
+        _light.SetSyncSource(LightingSync.SourceScreen, screen);
+        UpdateSyncPanels();
+    }
+
+    private void SoundSync_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+
+        var sound = TogSoundSync.IsChecked == true;
+
+        _lightLoading = true;
+        try
+        {
+            if (sound) TogScreenSync.IsChecked = false;
+        }
+        finally
+        {
+            _lightLoading = false;
+        }
+
+        _light.SetSyncSource(LightingSync.SourceSound, sound);
+        UpdateSyncPanels();
+    }
+
+    private void UpdateSyncPanels()
+    {
+        SaturationPanel.Visibility = TogScreenSync.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        SoundPanel.Visibility = TogSoundSync.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Saturation_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        SaturationText.Text = $"{e.NewValue:0}%";
+        _light.SetSaturation((int)Math.Round(e.NewValue));
+    }
+
+    private void Floor_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        FloorText.Text = $"{e.NewValue:0}%";
+        _light.SetSyncFloor((int)Math.Round(e.NewValue));
+    }
+
+    private void Sensitivity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_lightLoading) return;
+        SensitivityText.Text = $"{e.NewValue:0}";
+        _light.SetSensitivity((int)Math.Round(e.NewValue));
+    }
+
+    private void Blink_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_lightLoading) return;
+        _light.SetBlinkOnMode(TogBlinkOnMode.IsChecked == true);
+    }
+
+    /// <summary>The system colour picker, in the same place the compact page offers it.</summary>
+    private static Color? PickColour(Color current)
+    {
+        using var dialog = new System.Windows.Forms.ColorDialog
+        {
+            FullOpen = true,
+            AnyColor = true,
+            Color = System.Drawing.Color.FromArgb(255, current.R, current.G, current.B)
+        };
+
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
+
+        var chosen = dialog.Color;
+        return Color.FromRgb(chosen.R, chosen.G, chosen.B);
+    }
+
 
     private void TemperaturePlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
         Vm?.SetThermalChartSize(e.NewSize.Width, e.NewSize.Height);

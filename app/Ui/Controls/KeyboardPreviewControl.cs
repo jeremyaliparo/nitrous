@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Media;
+
+using Brush = System.Windows.Media.Brush;
+using Pen = System.Windows.Media.Pen;
+using FontFamily = System.Windows.Media.FontFamily;
+using Color = System.Windows.Media.Color;
+using Point = System.Windows.Point;
+using Size = System.Windows.Size;
+
+namespace Nitrous.Ui.Controls;
+
+/// <summary>
+/// The blueprint's keyboard stage: a 5-row ANSI grid drawn key by key, tinted by the four zone
+/// colours, with the lid's N under it. Effects are animated from one rendering tick at about 30 fps
+/// and only while <see cref="IsActive"/> is true, so a page that is not open costs nothing.
+///
+/// Everything is drawn in <see cref="OnRender"/>: 75 keycaps are two rounded rectangles each, which
+/// is far cheaper than 75 elements in the visual tree and keeps the animation allocation-free.
+/// </summary>
+public sealed class KeyboardPreviewControl : FrameworkElement
+{
+    /// <summary>Row layouts from the blueprint: key widths in units, 15 units per row.</summary>
+    private static readonly double[][] Rows =
+    [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1],
+        [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],
+        [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25],
+        [1.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.75, 1],
+        [1, 1, 1, 1.25, 5, 1.25, 1, 1, 1, 1]
+    ];
+
+    public static readonly DependencyProperty ZoneColorsProperty = DependencyProperty.Register(
+        nameof(ZoneColors), typeof(IList<Color>), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>The effect name: Static, Breathing, Neon, Wave, Ripple, Zoom, Snake or Disco.</summary>
+    public static readonly DependencyProperty EffectNameProperty = DependencyProperty.Register(
+        nameof(EffectName), typeof(string), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata("Static", FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty BrightnessProperty = DependencyProperty.Register(
+        nameof(Brightness), typeof(double), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty SpeedProperty = DependencyProperty.Register(
+        nameof(Speed), typeof(int), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(4, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty LidColorProperty = DependencyProperty.Register(
+        nameof(LidColor), typeof(Color), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(Colors.White, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowLidProperty = DependencyProperty.Register(
+        nameof(ShowLid), typeof(bool), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>True only while the LIGHT page is the visible page; stops the animation clock.</summary>
+    public static readonly DependencyProperty IsActiveProperty = DependencyProperty.Register(
+        nameof(IsActive), typeof(bool), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(false, OnActiveChanged));
+
+    public IList<Color>? ZoneColors
+    {
+        get => (IList<Color>?)GetValue(ZoneColorsProperty);
+        set => SetValue(ZoneColorsProperty, value);
+    }
+
+    public string EffectName
+    {
+        get => (string)GetValue(EffectNameProperty);
+        set => SetValue(EffectNameProperty, value);
+    }
+
+    public double Brightness
+    {
+        get => (double)GetValue(BrightnessProperty);
+        set => SetValue(BrightnessProperty, value);
+    }
+
+    public int Speed
+    {
+        get => (int)GetValue(SpeedProperty);
+        set => SetValue(SpeedProperty, value);
+    }
+
+    public Color LidColor
+    {
+        get => (Color)GetValue(LidColorProperty);
+        set => SetValue(LidColorProperty, value);
+    }
+
+    public bool ShowLid
+    {
+        get => (bool)GetValue(ShowLidProperty);
+        set => SetValue(ShowLidProperty, value);
+    }
+
+    public bool IsActive
+    {
+        get => (bool)GetValue(IsActiveProperty);
+        set => SetValue(IsActiveProperty, value);
+    }
+
+    private static void OnActiveChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        var preview = (KeyboardPreviewControl)element;
+
+        if ((bool)e.NewValue)
+        {
+            preview.Start();
+        }
+        else
+        {
+            preview.Stop();
+            preview.InvalidateVisual();
+        }
+    }
+
+    private bool _running;
+    private TimeSpan _lastFrame;
+    private double _clock;
+
+    private void Start()
+    {
+        if (_running) return;
+
+        _running = true;
+        _lastFrame = TimeSpan.MinValue;
+        CompositionTarget.Rendering += OnFrame;
+    }
+
+    private void Stop()
+    {
+        if (!_running) return;
+
+        _running = false;
+        CompositionTarget.Rendering -= OnFrame;
+    }
+
+    /// <summary>30 fps is enough for a preview and leaves the CPU alone; a static effect is drawn once.</summary>
+    private void OnFrame(object? sender, EventArgs e)
+    {
+        if (!_running || IsStatic)
+            return;
+
+        if (e is not RenderingEventArgs args)
+            return;
+
+        if (_lastFrame == TimeSpan.MinValue)
+        {
+            _lastFrame = args.RenderingTime;
+            return;
+        }
+
+        var delta = (args.RenderingTime - _lastFrame).TotalMilliseconds;
+        if (delta < 33)
+            return;
+
+        _clock += delta / 1000.0;
+        _lastFrame = args.RenderingTime;
+        InvalidateVisual();
+    }
+
+    private bool IsStatic => string.Equals(EffectName, "Static", StringComparison.OrdinalIgnoreCase) ||
+                             string.IsNullOrWhiteSpace(EffectName);
+
+    protected override Size MeasureOverride(Size availableSize) => new(360, 160);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var width = RenderSize.Width;
+        var height = RenderSize.Height;
+        if (width <= 1 || height <= 1) return;
+
+        var stage = ShowLid ? height - 34 : height;
+        var keyGap = 2.0;
+        var gridWidth = width - 8;
+        var rowHeight = Math.Min((stage - (4 * keyGap)) / 5.0, (gridWidth - (14 * keyGap)) / 15.0);
+        if (rowHeight <= 2) return;
+
+        var left = (width - gridWidth) / 2;
+        var top = 0.0;
+
+        var cap = new SolidColorBrush(Color.FromRgb(0x1A, 0x1E, 0x28));
+        var edge = new Pen(new SolidColorBrush(Color.FromRgb(0x2A, 0x30, 0x40)), 1);
+        cap.Freeze();
+        edge.Freeze();
+
+        for (var row = 0; row < Rows.Length; row++)
+        {
+            var weights = Rows[row];
+            var totalWeight = 0.0;
+            foreach (var weight in weights) totalWeight += weight;
+
+            // Every row spans the same width: the weights split the space left after the gaps, so
+            // the rows line up at both edges like a real board.
+            var usable = gridWidth - (keyGap * (weights.Length - 1));
+            var x = left;
+            var y = top + (row * (rowHeight + keyGap));
+
+            foreach (var weight in weights)
+            {
+                var keyWidth = usable * (weight / totalWeight);
+                var rect = new Rect(x, y, keyWidth, rowHeight);
+
+                dc.DrawRoundedRectangle(cap, edge, rect, 2, 2);
+
+                // The coloured strip along the bottom edge is the key's light.
+                var zone = ZoneAt(x + (rect.Width / 2), left, gridWidth, row, rect);
+                var colour = Tint(zone, row, x / Math.Max(1, gridWidth), rect);
+                var strip = new Rect(rect.X + 2, rect.Bottom - 3, Math.Max(1, rect.Width - 4), 2);
+
+                dc.DrawRectangle(new SolidColorBrush(colour), null, strip);
+
+                x += keyWidth + keyGap;
+            }
+        }
+
+        if (!ShowLid) return;
+
+        // The lid's N: a wide, tracked initial with the logo colour behind it.
+        var lidTop = stage + 6;
+        var lid = new Rect((width - 46) / 2, lidTop, 46, 26);
+
+        var glow = new SolidColorBrush(Color.FromArgb(28, LidColor.R, LidColor.G, LidColor.B));
+        dc.DrawRoundedRectangle(glow, new Pen(new SolidColorBrush(Color.FromArgb(90, LidColor.R, LidColor.G, LidColor.B)), 1), lid, 2, 2);
+
+        var text = new FormattedText(
+            "N",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Windows.FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Bahnschrift"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+            16,
+            new SolidColorBrush(LidColor),
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+        dc.DrawText(text, new Point(lid.X + ((lid.Width - text.Width) / 2), lid.Y + ((lid.Height - text.Height) / 2)));
+    }
+
+    /// <summary>
+    /// Which of the four zones a key belongs to. The keyboard's zones run left to right, so the
+    /// column position decides it; the promise to the user is that Z1..Z4 match the printed order.
+    /// </summary>
+    private Color ZoneAt(double centreX, double left, double width, int row, Rect rect)
+    {
+        var zones = ZoneColors;
+        if (zones is null || zones.Count == 0) return Color.FromRgb(0xB3, 0x88, 0xFF);
+
+        if (zones.Count == 1) return zones[0];
+
+        var fraction = Math.Clamp((centreX - left) / Math.Max(1, width), 0, 0.999);
+        var index = Math.Min(zones.Count - 1, (int)(fraction * zones.Count));
+        return zones[index];
+    }
+
+    private Color Tint(Color zone, int row, double fraction, Rect rect)
+    {
+        var effect = EffectName ?? "Static";
+        var brightness = Math.Clamp(Brightness, 0, 1);
+        var speed = Math.Clamp(Speed, 1, 9);
+
+        // Each effect ends in a 0..1 multiplier on the zone colour; the shape of that curve is the
+        // whole difference between them.
+        var level = effect switch
+        {
+            "Breathing" => 0.55 + (0.45 * Math.Sin(_clock * 1.6 * speed / 4)),
+            "Neon" => 0.75 + (0.25 * Math.Sin(_clock * 2.4 * speed / 4)),
+            "Wave" => 0.5 + (0.5 * Math.Sin((_clock * 1.2 * speed / 4) - (fraction * 6))),
+            "Ripple" => Ripple(fraction, row, speed),
+            "Zoom" => 0.45 + (0.55 * Math.Abs(Math.Sin((_clock * 1.1 * speed / 4) + (fraction * 3)))),
+            "Snake" => Snake(fraction, speed),
+            "Disco" => 0.35 + (0.65 * Hash(fraction, row, Math.Floor(_clock * 3 * speed / 4))),
+            _ => 1.0
+        };
+
+        var scale = brightness * Math.Clamp(level, 0.08, 1);
+
+        // Neon walks the hue instead of dimming the zone colour.
+        if (effect == "Neon")
+        {
+            var shift = (_clock * 40 * speed / 4) % 360;
+            var hsl = ToHsl(zone);
+            zone = FromHsl((hsl.H + shift) % 360, hsl.S, hsl.L);
+        }
+
+        return Color.FromRgb(
+            (byte)Math.Clamp(zone.R * scale, 0, 255),
+            (byte)Math.Clamp(zone.G * scale, 0, 255),
+            (byte)Math.Clamp(zone.B * scale, 0, 255));
+    }
+
+    private double Ripple(double fraction, int row, int speed)
+    {
+        var centre = 0.5;
+        var distance = Math.Abs(fraction - centre) * 2;
+        return 0.35 + (0.65 * Math.Abs(Math.Sin((_clock * 1.4 * speed / 4) - (distance * 3))));
+    }
+
+    private double Snake(double fraction, int speed)
+    {
+        var head = (_clock * 0.25 * speed / 4) % 1.0;
+        var distance = Math.Abs(fraction - head);
+        distance = Math.Min(distance, 1 - distance);
+        return distance < 0.08 ? 1.0 : 0.25;
+    }
+
+    private static double Hash(double fraction, int row, double frame)
+    {
+        var seed = (int)(fraction * 1000) ^ (row * 7919) ^ (int)frame;
+        var value = Math.Abs(Math.Sin(seed * 12.9898) * 43758.5453) % 1.0;
+        return value;
+    }
+
+    private static (double H, double S, double L) ToHsl(Color colour)
+    {
+        double r = colour.R / 255.0, g = colour.G / 255.0, b = colour.B / 255.0;
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        var l = (max + min) / 2;
+        double h = 0, s = 0;
+
+        if (max != min)
+        {
+            var d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            if (max == r) h = ((g - b) / d) + (g < b ? 6 : 0);
+            else if (max == g) h = ((b - r) / d) + 2;
+            else h = ((r - g) / d) + 4;
+            h *= 60;
+        }
+
+        return (h, s, l);
+    }
+
+    private static Color FromHsl(double h, double s, double l)
+    {
+        if (s <= 0) return Color.FromRgb((byte)(l * 255), (byte)(l * 255), (byte)(l * 255));
+
+        var c = (1 - Math.Abs((2 * l) - 1)) * s;
+        var x = c * (1 - Math.Abs(((h / 60) % 2) - 1));
+        var m = l - (c / 2);
+
+        (double r, double g, double b) = h switch
+        {
+            < 60 => (c, x, 0.0),
+            < 120 => (x, c, 0.0),
+            < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c),
+            < 300 => (x, 0.0, c),
+            _ => (c, 0.0, x)
+        };
+
+        return Color.FromRgb(
+            (byte)Math.Clamp((r + m) * 255, 0, 255),
+            (byte)Math.Clamp((g + m) * 255, 0, 255),
+            (byte)Math.Clamp((b + m) * 255, 0, 255));
+    }
+}
