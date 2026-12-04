@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.15 - 2026-12-04
+
+### Dashboard
+
+- **The desktop dashboard is an option now, and the compact card is the default again.** Right-click
+  the tray icon and choose **Open Desktop Dashboard** for the 1280 x 820 layout on the blueprint:
+  title bar, page rail, status bar and the new DASH page. "Open Nitrous" still opens the compact
+  card, unchanged.
+- The two are separate windows: each remembers its own size and position, and both can be open at
+  once.
+- The desktop SILICON, LIGHT and SETUP pages arrive in the next builds; this one carries DASH.
 ## 0.21.0-test.14 - 2026-12-04
 
 ### Dashboard

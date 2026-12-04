@@ -38,7 +38,22 @@ internal static class UiCapture
             FanCurveWindow? curve = null;
             Window target;
 
-            if (page.StartsWith("swatches", StringComparison.OrdinalIgnoreCase))
+            if (page.StartsWith("desktop", StringComparison.OrdinalIgnoreCase))
+            {
+                var desktop = new Nitrous.Ui.Desktop.DesktopDashboard
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -32000,
+                    Top = -32000,
+                    ShowActivated = false,
+                    Topmost = false
+                };
+
+                desktop.Show();
+                desktop.ShowPageForCapture(page);
+                target = desktop;
+            }
+            else if (page.StartsWith("swatches", StringComparison.OrdinalIgnoreCase))
             {
                 var swatches = new SwatchWindow
                 {

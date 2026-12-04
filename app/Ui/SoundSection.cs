@@ -1,0 +1,153 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using Nitrous.Diagnostics;
+using Nitrous.Helpers;
+using Nitrous.Managers;
+
+using ComboBox = System.Windows.Controls.ComboBox;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace Nitrous.Ui;
+
+/// <summary>
+/// Acer TrueHarmony - the DTS APO4 preset - shared by both dashboards. The controller is COM and
+/// can take a moment, so reads and writes run off the UI thread and the card only appears once DTS
+/// answers with a real endpoint and presets.
+///
+/// DTS only processes its own endpoint, so when Windows is playing somewhere else the card says so
+/// instead of letting a preset change look broken.
+/// </summary>
+internal sealed class SoundSection
+{
+    public sealed record SoundChoice(string Label, string Key)
+    {
+        public override string ToString() => Label;
+    }
+
+    private readonly ComboBox _preset;
+    private readonly TextBlock _current;
+    private readonly TextBlock _hint;
+    private readonly Action<bool> _shown;
+    private bool _loading;
+    private DtsTrueHarmony.State? _state;
+
+    /// <param name="shown">Told whether the card has presets to show, so the host can hide its section.</param>
+    public SoundSection(ComboBox preset, TextBlock current, TextBlock hint, Action<bool> shown)
+    {
+        _preset = preset;
+        _current = current;
+        _hint = hint;
+        _shown = shown;
+    }
+
+    public void Initialize()
+    {
+        _shown(false);
+
+        _ = Task.Run(() =>
+        {
+            var state = DtsTrueHarmony.Read();
+            if (state is null) return;
+
+            try
+            {
+                _preset.Dispatcher.BeginInvoke(new Action(() => Apply(state, null)));
+            }
+            catch (InvalidOperationException)
+            {
+                // The window went away between the read and the callback.
+            }
+        });
+    }
+
+    /// <summary>The preset follows the audio jack, so re-read on activation and after a change.</summary>
+    public void Refresh()
+    {
+        _ = Task.Run(() =>
+        {
+            var state = DtsTrueHarmony.Read();
+            if (state is null) return;
+
+            try
+            {
+                _preset.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    // A change in flight owns the dropdown; its read-back will land next.
+                    if (!_loading) Apply(state, null);
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+    }
+
+    /// <summary>Applies the dropdown's choice; the window calls this from its SelectionChanged.</summary>
+    public async void OnPresetChanged()
+    {
+        if (_loading || _preset.SelectedItem is not SoundChoice choice)
+            return;
+
+        _loading = true;
+        try
+        {
+            var (applied, message) = await Task.Run(() => DtsTrueHarmony.Set(choice.Key));
+
+            if (applied is not null)
+            {
+                Logger.Info($"TrueHarmony: {message}");
+                Apply(applied, null);
+
+                // A rule that owns the sound must see a manual change as the new restore target.
+                AppProfileChangeSignal.Notify();
+            }
+            else
+            {
+                Logger.Warn($"TrueHarmony: {message}");
+
+                // Put the dropdown back on what DTS is actually running.
+                if (_state is not null) Apply(_state, message);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Apply(DtsTrueHarmony.State state, string? message)
+    {
+        _state = state;
+
+        var choices = state.Bases
+            .Select(key => new SoundChoice(DtsTrueHarmony.LabelFor(key), key))
+            .ToList();
+
+        // DTS can report a mode the endpoint no longer lists (an older preset); show it rather than
+        // leaving the dropdown blank.
+        if (!choices.Any(c => string.Equals(c.Key, state.CurrentBase, StringComparison.OrdinalIgnoreCase)))
+            choices.Insert(0, new SoundChoice(DtsTrueHarmony.LabelFor(state.CurrentBase), state.CurrentBase));
+
+        _loading = true;
+        _preset.ItemsSource = choices;
+        _preset.DisplayMemberPath = nameof(SoundChoice.Label);
+        _preset.SelectedItem = choices.FirstOrDefault(c =>
+            string.Equals(c.Key, state.CurrentBase, StringComparison.OrdinalIgnoreCase));
+        _loading = false;
+
+        _current.Text = message ?? DtsTrueHarmony.OutputLabel(state.OutputSuffix);
+        _current.ToolTip = $"{state.FriendlyName} \u00b7 {state.OutputSuffix}";
+
+        var offEndpoint = !state.IsDefaultEndpoint && !string.IsNullOrWhiteSpace(state.DefaultEndpoint);
+        _hint.Text = offEndpoint
+            ? $"TrueHarmony only affects the {DtsTrueHarmony.OutputLabel(state.OutputSuffix)}. " +
+              $"Windows is playing on {state.DefaultEndpoint}."
+            : string.Empty;
+        _hint.Visibility = offEndpoint ? Visibility.Visible : Visibility.Collapsed;
+
+        _shown(choices.Count > 0);
+    }
+}

@@ -31,6 +31,7 @@ namespace Nitrous.Ui;
 
 public partial class NitrousDashboard : Window
 {
+    private bool _isDialogOpen;
     private bool _isDiagnosticsExporting;
     private bool _isEcProbing;
     private readonly DispatcherTimer _profileSyncTimer;
@@ -100,17 +101,11 @@ public partial class NitrousDashboard : Window
         {
             Interval = TimeSpan.FromMilliseconds(500)
         };
-        _profileSyncTimer.Tick += (_, _) =>
-        {
-            UpdateStatusBar();
-            UpdateDashStatus();
-            SyncProfileFromSettings();
-        };
+        _profileSyncTimer.Tick += (_, _) => SyncProfileFromSettings();
         _profileSyncTimer.Start();
 
-        GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text =
+        DashVersionText.Text = GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text =
             $"Nitrous {UpdateManager.CurrentVersion}";
-        TitleVersionText.Text = UpdateManager.CurrentVersion;
 
         _autoOffRearmTimer.Tick += (_, _) => RearmKeyboardAutoOff();
         _fnBrightnessTimer.Tick += (_, _) => FlushFnBrightness();
@@ -198,7 +193,6 @@ public partial class NitrousDashboard : Window
         // The dashboard is a transient UI process; stop hammering WMI/NVML when minimized.
         vm.SetTelemetryEnabled(WindowState != WindowState.Minimized && IsVisible);
         UpdateGpuTelemetryScope();
-        UpdateStatusBar();
 
         // A hotkey may have changed the profile while the window was minimized.
         if (WindowState != WindowState.Minimized && IsVisible)
@@ -343,13 +337,10 @@ public partial class NitrousDashboard : Window
         UpdateLightingInteractivity();
     }
 
-    private void MinimizeBtn_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState.Minimized;
-
-    private void MaximizeBtn_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-
-    private void TrayButton_Click(object sender, RoutedEventArgs e) => Close();
+    private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left) DragMove();
+    }
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
 
@@ -585,6 +576,7 @@ public partial class NitrousDashboard : Window
         {
             _keyboardAvailable = false;
             NavKeyboardBtn.Visibility = Visibility.Collapsed;
+            NavKeyboardColumn.Width = new GridLength(0);
             SetActiveNav(0);
             return;
         }
@@ -694,7 +686,6 @@ public partial class NitrousDashboard : Window
         ApplyNavColours();
 
         UpdateGpuTelemetryScope();
-        UpdateStatusBar();
 
         // Entering the GPU page should show live values immediately rather than the previous
         // page's last snapshot.
@@ -706,18 +697,6 @@ public partial class NitrousDashboard : Window
             // would wake a sleeping GPU, so it is only read once the page that needs it is shown.
             RefreshGpuThermalTarget();
             RefreshGpuMux();
-        }
-
-        // The DASH rows include one MSR read, so they are refreshed on entry.
-        if (index == 0)
-        {
-            UpdateDashStatus();
-            RefreshCpuPowerCapText();
-
-            // The GPU thermal target is a driver read that can wake a sleeping dGPU, so it is only
-            // asked for while the card can show a real number.
-            if (DataContext is DashboardViewModel dashVm && dashVm.GpuAwake && dashVm.GpuThermalTargetNow == 0)
-                RefreshGpuThermalTarget();
         }
 
         // The LIGHT page is where the Fn hint belongs; read the EC only when it is shown.
@@ -738,35 +717,17 @@ public partial class NitrousDashboard : Window
     private void ApplyNavColours()
     {
         var icons = new Shape[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavSetIcon };
-        var labels = new FrameworkElement[] { NavDashText, NavGpuText, NavKeyboardText, NavSetText };
-        var buttons = new Button[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
-        var bars = new Border[] { NavDashBar, NavGpuBar, NavKeyboardBar, NavSetBar };
+        var labels = new TextBlock[] { NavDashText, NavGpuText, NavKeyboardText, NavSetText };
 
         // Resolved from the palette rather than hard-coded so the rail follows the accent.
         var activeBrush = (Brush)FindResource("AccentBrush");
         var inactiveBrush = (Brush)FindResource("TextMutedBrush");
-        var activeFill = (Brush)FindResource("AccentSoftBrush");
 
         for (var i = 0; i < icons.Length; i++)
         {
-            var active = i == _activeNavIndex;
-            var brush = active ? activeBrush : inactiveBrush;
-
+            var brush = i == _activeNavIndex ? activeBrush : inactiveBrush;
             icons[i].Fill = brush;
-
-            switch (labels[i])
-            {
-                case TextBlock text:
-                    text.Foreground = brush;
-                    break;
-                case Controls.TrackedTextBlock tracked:
-                    tracked.Foreground = brush;
-                    break;
-            }
-
-            buttons[i].Background = active ? activeFill : System.Windows.Media.Brushes.Transparent;
-            buttons[i].BorderBrush = active ? activeBrush : System.Windows.Media.Brushes.Transparent;
-            bars[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            labels[i].Foreground = brush;
         }
     }
 
@@ -1172,6 +1133,12 @@ public partial class NitrousDashboard : Window
         Resources["ChipCornerRadius"] = new CornerRadius(radii.Chip);
         Resources["MicroCornerRadius"] = new CornerRadius(radii.Micro);
         Resources["SwatchRingCornerRadius"] = new CornerRadius(radii.Ring);
+        Resources["NavBarCornerRadius"] = new CornerRadius(0, 0, radii.Nav, radii.Nav);
+
+        NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
+        NavGpuBtn.Tag = "0,0,0,0";
+        NavKeyboardBtn.Tag = "0,0,0,0";
+        NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
     }
 
     private void ApplyCompactNav(bool compact)
@@ -1181,9 +1148,7 @@ public partial class NitrousDashboard : Window
         NavGpuText.Visibility = visibility;
         NavKeyboardText.Visibility = visibility;
         NavSetText.Visibility = visibility;
-
-        // The rail narrows to an icon strip, like the blueprint's compact rail.
-        RailColumn.Width = new GridLength(compact ? 56 : 76);
+        NavRow.Height = new GridLength(compact ? 42 : 54);
     }
 
     private void ApplyWindowOpacity(int percent)
@@ -1802,9 +1767,6 @@ public partial class NitrousDashboard : Window
         if (AppProfileActiveText.Text != text)
             AppProfileActiveText.Text = text;
 
-        if (DashAppRuleText is not null && DashAppRuleText.Text != text)
-            DashAppRuleText.Text = text;
-
         AppProfileActiveText.Foreground = (Brush)FindResource(
             string.IsNullOrWhiteSpace(active) ? "TextDimBrush" : "AccentBrush");
 
@@ -1824,15 +1786,9 @@ public partial class NitrousDashboard : Window
         try
         {
             var work = SystemParameters.WorkArea;
-            var baseWidth = ReadWindowBaseWidth();
             var baseHeight = ReadWindowBaseHeight();
-
-            static bool Fits(int percent, System.Windows.Rect area, int width, int height) =>
-                width * percent / 100.0 <= area.Width - 24 &&
-                height * percent / 100.0 <= area.Height - 24;
-
-            UiScale110Item.IsEnabled = Fits(110, work, baseWidth, baseHeight);
-            UiScale125Item.IsEnabled = Fits(125, work, baseWidth, baseHeight);
+            UiScale110Item.IsEnabled = baseHeight * 1.10 <= work.Height - 24;
+            UiScale125Item.IsEnabled = baseHeight * 1.25 <= work.Height - 24;
 
             var allowed = new List<int> { 90, 100 };
             if (UiScale110Item.IsEnabled) allowed.Add(110);
@@ -1880,11 +1836,8 @@ public partial class NitrousDashboard : Window
     private void ApplyUiScale(int percent)
     {
         var work = CurrentWorkArea();
-        var baseWidth = ReadWindowBaseWidth();
         var baseHeight = ReadWindowBaseHeight();
-        var maxScale = Math.Min(
-            (work.Height - 24) / (double)baseHeight,
-            (work.Width - 24) / (double)baseWidth);
+        var maxScale = Math.Min((work.Height - 24) / (double)baseHeight, (work.Width - 24) / 375.0);
         var scale = percent / 100.0;
 
         if (scale > maxScale)
@@ -1913,14 +1866,11 @@ public partial class NitrousDashboard : Window
             SettingsManager.Save("UiScale", percent);
         }
 
-        // The window is resizable, so only the floor is enforced; the size the user left behind is
-        // restored in design units and scaled here.
-        MinWidth = Math.Round(MinBaseWidth * scale);
+        MinWidth = Math.Round(375 * scale);
+        MaxWidth = MinWidth;
+        Width = Math.Round(375 * scale);
         MinHeight = Math.Round(MinBaseHeight * scale);
-        MaxWidth = Math.Max(MinWidth, work.Width);
         MaxHeight = Math.Max(MinHeight, work.Height - 16);
-
-        Width = Math.Min(Math.Round(baseWidth * scale), MaxWidth);
         Height = Math.Min(Math.Round(baseHeight * scale), MaxHeight);
 
         if (Content is FrameworkElement root)
@@ -1930,22 +1880,37 @@ public partial class NitrousDashboard : Window
         ClampWindowToWorkArea();
     }
 
-    private const int MinBaseWidth = 1100;
-    private const int MinBaseHeight = 700;
-    private const int MaxBaseDimension = 4000;
+    private const int MinBaseHeight = 520;
+    private const int MaxBaseHeight = 2000;
 
-    private static int ReadWindowBaseWidth() =>
-        Math.Clamp(SettingsManager.Get("WindowWidth", 1280), MinBaseWidth, MaxBaseDimension);
+    private static int ReadWindowBaseHeight() =>
+        Math.Clamp(SettingsManager.Get("WindowHeight", 660), MinBaseHeight, MaxBaseHeight);
 
-    private static int ReadWindowBaseHeight()
+    private void WindowResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
     {
-        var saved = SettingsManager.Get("WindowHeight", 820);
+        if (Content is not FrameworkElement root ||
+            root.LayoutTransform is not ScaleTransform transform)
+        {
+            return;
+        }
 
-        // A height saved by the compact (375 x 660) dashboard is below the desktop floor; those
-        // users start at the blueprint's 820 rather than a squashed 700.
-        if (saved < MinBaseHeight) return 820;
+        var scale = Math.Max(0.1, transform.ScaleY);
+        var work = CurrentWorkArea();
+        Height = Math.Clamp(Height + e.VerticalChange,
+            MinBaseHeight * scale,
+            Math.Max(MinBaseHeight * scale, work.Height - 16));
+    }
 
-        return Math.Clamp(saved, MinBaseHeight, MaxBaseDimension);
+    private void WindowResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (Content is not FrameworkElement root ||
+            root.LayoutTransform is not ScaleTransform transform)
+        {
+            return;
+        }
+
+        var baseHeight = (int)Math.Round(Height / Math.Max(0.1, transform.ScaleY));
+        SettingsManager.Save("WindowHeight", Math.Clamp(baseHeight, MinBaseHeight, MaxBaseHeight));
     }
 
     /// <summary>The work area of the screen the window is on, in WPF device-independent units.</summary>
@@ -2009,29 +1974,8 @@ public partial class NitrousDashboard : Window
     private void NavKeyboardBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(2);
     private void NavSetBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(3);
 
-    /// <summary>The DASH card's quick jumps into the pages that own the controls.</summary>
-    private void GotoSilicon_Click(object sender, RoutedEventArgs e) => SetActiveNav(1);
-
-    private void GotoBattery_Click(object sender, RoutedEventArgs e)
-    {
-        SetActiveNav(3);
-        SelectSetupTab("Power");
-    }
-
-    /// <summary>
-    /// The plot is fluid, so the view model re-authors the geometry at the size the card gives it.
-    /// Without this the line would stay at the old compact 288 x 50 and sit in the corner.
-    /// </summary>
-    private void TemperaturePlot_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (DataContext is DashboardViewModel vm)
-            vm.SetThermalChartSize(e.NewSize.Width, e.NewSize.Height);
-    }
-
     private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        UpdateStatusBar();
-
         if (DataContext is DashboardViewModel vm)
             vm.SetTelemetryEnabled(Visibility == Visibility.Visible && WindowState != WindowState.Minimized);
 
@@ -2117,9 +2061,6 @@ public partial class NitrousDashboard : Window
         // CoolBoost hides in Max, and a mode change can reset it, so show what the firmware holds.
         UpdateCoolBoostVisibility();
         if (_coolBoostAvailable && profileChanged) RefreshCoolBoost();
-
-        UpdateDashStatus();
-        RefreshCpuPowerCapText();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -2498,31 +2439,11 @@ public partial class NitrousDashboard : Window
         });
     }
 
-    /// <summary>
-    /// What the status bar says right now: whether telemetry is running, whether NVML is being
-    /// polled, how old the newest sample is, where the dGPU sits and which profile is applied.
-    /// Called on the same half-second tick as the profile sync, so it follows the tray's changes.
-    /// </summary>
-    private void UpdateStatusBar()
+    private void Window_Deactivated(object sender, EventArgs e)
     {
-        if (StatusLed is null) return;
+        if (Topmost || _isDialogOpen) return;
 
-        var live = IsVisible && WindowState != WindowState.Minimized;
-        StatusLed.Fill = (Brush)FindResource(live ? "SuccessBrush" : "TextDimBrush");
-        StatusLedText.Text = live ? "LIVE" : "PAUSED";
-
-        var vm = DataContext as DashboardViewModel;
-        var nvml = live && _activeNavIndex is 0 or 1 && vm is { DeepGpuTelemetry: true };
-        StatusNvmlText.Text = nvml ? "NVML active" : "NVML idle";
-
-        if (vm is null) return;
-
-        StatusSampleText.Text = vm.LastSampleAt == default
-            ? "last sample --"
-            : $"last sample {(DateTime.Now - vm.LastSampleAt).TotalSeconds:0.0} s";
-
-        StatusGpuText.Text = vm.GpuAsleep ? "dGPU D3" : "dGPU awake";
-        StatusProfileText.Text = vm.ActivePowerProfile.ToString();
+        WindowState = WindowState.Minimized;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -2533,16 +2454,6 @@ public partial class NitrousDashboard : Window
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         StateChanged -= Window_StateChanged;
-
-        // The window is resizable now, so the size is remembered in design units and scaled again
-        // on the way in.
-        if (Content is FrameworkElement sizedRoot && sizedRoot.LayoutTransform is ScaleTransform transform)
-        {
-            var scale = Math.Max(0.1, transform.ScaleX);
-            SettingsManager.Save("WindowWidth", (int)Math.Round(ActualWidth / scale));
-            SettingsManager.Save("WindowHeight", (int)Math.Round(ActualHeight / scale));
-        }
-
         SettingsManager.Save("WindowTop", (int)Top);
         SettingsManager.Save("WindowLeft", (int)Left);
         SettingsManager.Save("IsPinned", Topmost);
@@ -2581,9 +2492,11 @@ public partial class NitrousDashboard : Window
 
         _activeCurveWindow.Closed += (s, args) =>
         {
+            _isDialogOpen = false;
             _activeCurveWindow = null;
         };
 
+        _isDialogOpen = true;
         _activeCurveWindow.Show();
     }
 
@@ -3329,6 +3242,7 @@ public partial class NitrousDashboard : Window
         if (!_keyboardAvailable)
         {
             NavKeyboardBtn.Visibility = Visibility.Collapsed;
+            NavKeyboardColumn.Width = new GridLength(0);
         }
 
         // SMBIOS says whether the keyboard has one colour or RGB. A single-colour keyboard can
@@ -4723,64 +4637,6 @@ public partial class NitrousDashboard : Window
             : Visibility.Collapsed;
     }
 
-    /// <summary>
-    /// Fills the DASH page's read-only rows from values Nitrous already holds. Runs on the same
-    /// half-second tick as the profile sync, so a change made by the tray or by SETUP shows on the
-    /// dashboard without reopening the window.
-    /// </summary>
-    private void UpdateDashStatus()
-    {
-        if (DashFanModeTag is null || DataContext is not DashboardViewModel vm) return;
-
-        var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)
-            ? parsed
-            : FanProfile.Auto;
-
-        var custom = fan == FanProfile.Medium;
-        DashFanModeTag.Text = custom ? "CUSTOM" : fan.ToString().ToUpperInvariant();
-        DashCpuFanDuty.Text = custom ? $"{vm.CpuFanSpeed}%" : DashFanModeTag.Text;
-        DashGpuFanDuty.Text = custom ? $"{vm.GpuFanSpeed}%" : DashFanModeTag.Text;
-
-        DashCoolBoostText.Text = _coolBoostAvailable
-            ? (TogCoolBoost.IsChecked == true ? "On" : "Off")
-            : "Not on this model";
-
-        DashRampText.Text = vm.FanRampDown;
-        DashCurveText.Text = vm.IsCurveModeEnabled ? "On" : "Off";
-
-        DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : "Off";
-        DashAutoChargeText.Text = DashChargeLimitText.Text;
-        DashAutoSwitchText.Text = vm.AutoSwitch ? "On" : "Off";
-
-        DashGpuThermalText.Text = vm.GpuThermalTargetNow > 0
-            ? $"{TemperatureDisplay.Convert(vm.GpuThermalTargetNow)} {TemperatureDisplay.Unit}"
-            : "Not set";
-
-        DashGpuClockCapText.Text = vm.GpuClockCapNow > 0 ? $"{vm.GpuClockCapNow} MHz" : "No cap";
-    }
-
-    /// <summary>
-    /// PL1 and PL2 live in an MSR, so they are read when the page is entered rather than on every
-    /// tick. Reading is a cheap MSR read, but not one to do twice a second for a caption.
-    /// </summary>
-    private void RefreshCpuPowerCapText()
-    {
-        if (DashCpuPowerText is null) return;
-
-        try
-        {
-            var limits = CpuPowerCap.Applied();
-            DashCpuPowerText.Text = limits is { } applied
-                ? $"{applied.Pl1} / {applied.Pl2} W"
-                : "Not managed";
-        }
-        catch (Exception ex)
-        {
-            DashCpuPowerText.Text = "--";
-            Logger.Warn("DASH: could not read the applied CPU power limits.", ex);
-        }
-    }
-
     private void CoolBoost_Toggled(object sender, RoutedEventArgs e)
     {
         if (!_coolBoostAvailable || _coolBoostLoading) return;
@@ -4910,17 +4766,10 @@ public partial class NitrousDashboard : Window
         return last;
     }
 
-    private sealed record RefreshChoice(string Label, int? Hz)
-    {
-        // The ComboBox shows the item through its selection box, which renders ToString when
-        // DisplayMemberPath is the only thing set.
-        public override string ToString() => Label;
-    }
+    private sealed record RefreshChoice(string Label, int? Hz);
 
     private sealed record DisplayChoice(string Label, DisplayManager.DisplayTarget Target)
     {
-        public override string ToString() => Label;
-
         public string GdiName => Target.GdiName;
     }
 
@@ -5064,10 +4913,7 @@ public partial class NitrousDashboard : Window
         _lastSyncedRefreshHz = displays.FirstOrDefault(d => d.IsPrimary)?.CurrentHz ?? display.CurrentHz;
     }
 
-    private sealed record SoundChoice(string Label, string Key)
-    {
-        public override string ToString() => Label;
-    }
+    private sealed record SoundChoice(string Label, string Key);
 
     private bool _soundLoading;
     private DtsTrueHarmony.State? _soundState;

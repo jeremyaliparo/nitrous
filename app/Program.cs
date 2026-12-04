@@ -17,6 +17,7 @@ static class Program
 
     private const string MutexName = "Nitrous_SingleInstance_Mutex_Lock";
     private const string DashboardMutexName = "Nitrous_Dashboard_SingleInstance_Mutex_Lock";
+    private const string DesktopMutexName = "Nitrous_DesktopDashboard_SingleInstance_Mutex_Lock";
 
     [STAThread]
     static void Main(string[] args)
@@ -28,6 +29,7 @@ static class Program
         catch (InvalidOperationException) { }
 
         var isUi = args.Any(arg => string.Equals(arg, "--ui", StringComparison.OrdinalIgnoreCase));
+        var desktopUi = args.Any(arg => string.Equals(arg, "--desktop", StringComparison.OrdinalIgnoreCase));
         var isDtsHelper = args.Any(arg => string.Equals(arg, DtsHost.Argument, StringComparison.OrdinalIgnoreCase));
         Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : "tray");
 
@@ -107,7 +109,7 @@ static class Program
         // TRANSIENT UI MODE: run the dashboard in its own process.
         if (isUi)
         {
-            RunDashboard();
+            RunDashboard(desktopUi);
             return;
         }
 
@@ -226,11 +228,11 @@ static class Program
         return (page, output, scale, settle);
     }
 
-    private static void RunDashboard()
+    private static void RunDashboard(bool desktop = false)
     {
         // Hard backstop for every launch path (hotkey, tray menu, a manual --ui start): only one
         // dashboard window may exist. The tray also debounces launches before they get here.
-        if (!AcquireDashboardSingleInstance())
+        if (!AcquireDashboardSingleInstance(desktop))
             return;
 
         try
@@ -251,7 +253,11 @@ static class Program
             // with an unresolved brush.
             Nitrous.Ui.Theme.ThemeManager.Initialise(app);
 
-            app.Run(new NitrousDashboard());
+            System.Windows.Window window = desktop
+                ? new Nitrous.Ui.Desktop.DesktopDashboard()
+                : new NitrousDashboard();
+
+            app.Run(window);
         }
         finally
         {
@@ -261,9 +267,12 @@ static class Program
         }
     }
 
-    private static bool AcquireDashboardSingleInstance()
+    private static bool AcquireDashboardSingleInstance(bool desktop)
     {
-        dashboardMutex = new Mutex(false, DashboardMutexName);
+        // One window per mode: the compact card and the desktop layout are separate processes and
+        // may be open at the same time.
+        var name = desktop ? DesktopMutexName : DashboardMutexName;
+        dashboardMutex = new Mutex(false, name);
 
         try
         {

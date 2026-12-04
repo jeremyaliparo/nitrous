@@ -55,6 +55,7 @@ public class TrayApplication : ApplicationContext
     private readonly object _dashboardGate = new();
     private Process? _dashboardProcess;
     private DateTime _dashboardLaunchUtc = DateTime.MinValue;
+    private DateTime _desktopLaunchUtc = DateTime.MinValue;
     private static readonly TimeSpan DashboardLaunchCooldown = TimeSpan.FromSeconds(2);
 
     // Created on demand and pre-warmed in the background. Building it eagerly costs GDI+
@@ -258,6 +259,7 @@ public class TrayApplication : ApplicationContext
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false };
         menu.Items.Add("Open Nitrous", null, (s, e) => ShowDashboard());
+        menu.Items.Add("Open Desktop Dashboard", null, (s, e) => ShowDesktopDashboard());
         if (NvidiaTools.Find() is { } vendorTool)
             menu.Items.Add($"Open {vendorTool.Label}", null, (s, e) => NvidiaTools.Open());
         menu.Items.Add("Reset Dashboard Position", null, (s, e) => ResetDashboardPosition());
@@ -366,6 +368,34 @@ public class TrayApplication : ApplicationContext
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
     private const uint SWP_SHOWWINDOW = 0x0040;
+
+    /// <summary>
+    /// Opens the desktop dashboard. It is a second, opt-in window: the compact card stays the
+    /// default, and the two run as separate processes so one does not replace the other. The
+    /// per-mode mutex in the UI process already stops a duplicate, so no process scan is needed
+    /// here.
+    /// </summary>
+    private void ShowDesktopDashboard()
+    {
+        lock (_dashboardGate)
+        {
+            if (DateTime.UtcNow - _desktopLaunchUtc < DashboardLaunchCooldown)
+                return;
+
+            try
+            {
+                _desktopLaunchUtc = DateTime.UtcNow;
+                Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--ui --desktop")
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Desktop dashboard: could not start the UI process.", ex);
+            }
+        }
+    }
 
     private void ShowDashboard()
     {
