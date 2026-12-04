@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.44 - 2026-12-04
+
+### Desktop dashboard
+
+- **The LIGHT page only exists where there is a lighting controller.** The desktop rail showed the
+  tab on every model; without a controller it now hides, and the window falls back to the dashboard,
+  exactly as the compact card already did. A page that can only say it cannot do anything is worse
+  than no page.
 ## 0.21.0-test.43 - 2026-12-04
 
 ### Desktop dashboard

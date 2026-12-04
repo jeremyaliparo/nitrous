@@ -45,6 +45,7 @@ public partial class DesktopDashboard : Window
     private readonly DispatcherTimer _tick;
 
     private int _page;
+    private bool _keyboardAvailable;
     private bool _keepAwakeLoading;
     private bool _overdriveLoading = true;
     private bool _overdriveBusy;
@@ -64,6 +65,11 @@ public partial class DesktopDashboard : Window
         // "takes effect when the dashboard reopens" on the slider.
         _opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
         AllowsTransparency = _opacity < 100;
+
+        // A model with no lighting controller gets no LIGHT tab, exactly as on the compact card:
+        // a page that can only say it cannot do anything invites a click that never works.
+        _keyboardAvailable = KeyboardLighting.IsAvailable();
+        if (!_keyboardAvailable) NavKeyboardBtn.Visibility = Visibility.Collapsed;
 
         // The toast/tray lists never change while the app runs; only their selection does.
         BuildOverlayChoices();
@@ -121,6 +127,15 @@ public partial class DesktopDashboard : Window
     internal void ShowPageForCapture(string page)
     {
         var key = page.ToLowerInvariant();
+
+        // "desktop-dash-nolight" renders the rail a model without a lighting controller gets.
+        if (key.Contains("nolight"))
+        {
+            _keyboardAvailable = false;
+            NavKeyboardBtn.Visibility = Visibility.Collapsed;
+            ShowPage(0);
+            return;
+        }
 
         // "desktop-dash-windowed" restores the window so the windowed chrome can be checked.
         if (key.Contains("windowed")) WindowState = WindowState.Normal;
@@ -356,6 +371,9 @@ public partial class DesktopDashboard : Window
 
     private void ShowPage(int index)
     {
+        // LIGHT does not exist on a model without a lighting controller.
+        if (index == 2 && !_keyboardAvailable) index = 0;
+
         _page = index;
 
         var pages = new UIElement[] { DashPage, SiliconPage, LightPage, SetupPage };
