@@ -2842,7 +2842,63 @@
 									</StackPanel>
 								</controls:ChamferedBorder>
 
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="OVERLAY AND TRAY"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="The power-profile toast and the tray icon. Changes reach the tray at once; a ten-second poll is the fallback."/>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="Toast design" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="OsdDesignBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdDesign_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Toast position" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="OsdPositionBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdPosition_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Toast duration" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="OsdDurationBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdDuration_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Toast size" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="OsdSizeBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdSize_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Tray icon" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="TrayIconBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="TrayIcon_Changed"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="Toast and tray colours" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<Button Content="RESET" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+											        Click="OsdColourReset_Click"
+											        ToolTip="Return all four to the colours the firmware flashes."/>
+										</Grid>
+										<WrapPanel x:Name="OsdColourRow" Margin="0,8,0,0"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
 								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+
 									<StackPanel>
 										<Grid>
 											<StackPanel Orientation="Horizontal">

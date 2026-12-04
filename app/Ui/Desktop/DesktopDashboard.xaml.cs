@@ -60,6 +60,9 @@ public partial class DesktopDashboard : Window
 
         _opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
 
+        // The toast/tray lists never change while the app runs; only their selection does.
+        BuildOverlayChoices();
+
         DataContext = new DashboardViewModel();
 
         _display = new DisplaySection(DisplaySelectBox, RefreshModeBox, DisplaySelectRow, DisplayCurrentText);
@@ -1178,6 +1181,8 @@ public partial class DesktopDashboard : Window
             DashDesktopTab.IsChecked = DashboardModes.IsDesktop;
             DashCompactTab.IsChecked = !DashboardModes.IsDesktop;
 
+            LoadOverlayOptions();
+
             var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
             ThemePresetBox.ItemsSource = presets.Select(p => p.Name).ToList();
 
@@ -1353,6 +1358,154 @@ public partial class DesktopDashboard : Window
         var colours = dialog.CustomColors ?? [];
         SettingsManager.Save(CustomColoursKey, string.Join(",",
             colours.Take(16).Select(value => value.ToString("X8"))));
+    }
+
+    // --- theme: overlay and tray --------------------------------------------------------------
+
+    /// <summary>
+    /// The toast and the tray icon are drawn by the tray process, so these are machine-wide
+    /// preferences rather than this window's theme; the page lists them for convenience.
+    /// </summary>
+    private void BuildOverlayChoices()
+    {
+        OsdDesignBox.ItemsSource = UiPreferences.OsdDesigns;
+        OsdPositionBox.ItemsSource = UiPreferences.OsdPositions;
+        OsdDurationBox.ItemsSource = UiPreferences.OsdDurations
+            .Select(seconds => seconds == 1 ? "1 second" : $"{seconds} seconds").ToList();
+        OsdSizeBox.ItemsSource = UiPreferences.OsdSizes.Select(percent => $"{percent}%").ToList();
+        TrayIconBox.ItemsSource = UiPreferences.TrayIconLabels;
+    }
+
+    private void LoadOverlayOptions()
+    {
+        OsdDesignBox.SelectedIndex = Math.Clamp((int)UiPreferences.OsdDesign, 0, UiPreferences.OsdDesigns.Length - 1);
+        OsdPositionBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(UiPreferences.OsdPositions, UiPreferences.OsdPosition));
+        OsdDurationBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(UiPreferences.OsdDurations, UiPreferences.OsdDurationSeconds));
+        OsdSizeBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(UiPreferences.OsdSizes, UiPreferences.OsdSizePercent));
+        TrayIconBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(UiPreferences.TrayIconStyles, UiPreferences.TrayIconStyle));
+
+        BuildOsdColourSwatches();
+    }
+
+    private void OsdDesign_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || OsdDesignBox.SelectedIndex < 0) return;
+
+        var design = (UiPreferences.ToastDesign)Math.Clamp(
+            OsdDesignBox.SelectedIndex, 0, UiPreferences.OsdDesigns.Length - 1);
+        SettingsManager.Save("OsdDesign", design.ToString());
+    }
+
+    private void OsdPosition_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || OsdPositionBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("OsdPosition",
+            UiPreferences.OsdPositions[Math.Min(OsdPositionBox.SelectedIndex, UiPreferences.OsdPositions.Length - 1)]);
+    }
+
+    private void OsdDuration_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || OsdDurationBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("OsdDuration",
+            UiPreferences.OsdDurations[Math.Min(OsdDurationBox.SelectedIndex, UiPreferences.OsdDurations.Length - 1)]);
+    }
+
+    private void OsdSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || OsdSizeBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("OsdSize",
+            UiPreferences.OsdSizes[Math.Min(OsdSizeBox.SelectedIndex, UiPreferences.OsdSizes.Length - 1)]);
+    }
+
+    private void TrayIcon_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || TrayIconBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("TrayIconStyle",
+            UiPreferences.TrayIconStyles[Math.Min(TrayIconBox.SelectedIndex, UiPreferences.TrayIconStyles.Length - 1)]);
+
+        // The tray redraws its icon from this; no need to wait for its poll.
+        AppearanceChangeSignal.Notify();
+    }
+
+    /// <summary>One swatch per mode, initialled so they read without labels.</summary>
+    private void BuildOsdColourSwatches()
+    {
+        if (OsdColourRow is null) return;
+        OsdColourRow.Children.Clear();
+
+        foreach (var (profile, name, _) in ModeColors.Choices)
+        {
+            var colour = ModeColors.For(profile);
+            var ink = ModeColors.InkFor(colour);
+
+            var swatch = new Border
+            {
+                Width = 26,
+                Height = 22,
+                Margin = new Thickness(0, 0, 5, 0),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                BorderThickness = new Thickness(1),
+                BorderBrush = (Brush)FindResource("Line2Brush"),
+                Background = new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B)),
+                Child = new TextBlock
+                {
+                    Text = name[..1],
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(ink.R, ink.G, ink.B)),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = System.Windows.VerticalAlignment.Center
+                },
+                ToolTip = $"{name}: the colour its toast and tray icon use"
+            };
+
+            var picked = profile;
+            var label = name;
+            swatch.MouseLeftButtonUp += (_, _) => PickOsdColour(picked, label);
+            OsdColourRow.Children.Add(swatch);
+        }
+    }
+
+    private void PickOsdColour(PowerProfile profile, string name)
+    {
+        using var dialog = new System.Windows.Forms.ColorDialog
+        {
+            FullOpen = true,
+            Color = ModeColors.For(profile)
+        };
+
+        var remembered = LoadCustomColours();
+        if (remembered.Length > 0) dialog.CustomColors = remembered;
+
+        try
+        {
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+            ModeColors.Save(profile, dialog.Color);
+            BuildOsdColourSwatches();
+            AppearanceChangeSignal.Notify();
+        }
+        finally
+        {
+            RememberCustomColours(dialog);
+        }
+
+        Logger.Info($"Toast: {name} now uses {ModeColors.HexFor(profile)}.");
+    }
+
+    private void OsdColourReset_Click(object sender, RoutedEventArgs e)
+    {
+        ModeColors.Reset();
+        BuildOsdColourSwatches();
+        AppearanceChangeSignal.Notify();
     }
 
     private void ThemeMode_Checked(object sender, RoutedEventArgs e)

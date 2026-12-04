@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.41 - 2026-12-04
+
+### Desktop dashboard
+
+- **SETUP -> Theme has the Overlay and Tray section.** Toast design, position, duration and size,
+  the tray icon, and the four mode colours the toast and the tray icon use, with the same RESET. They
+  are machine-wide preferences rather than this window's theme, so both dashboards edit the same
+  values and the tray picks a change up at once.
 ## 0.21.0-test.40 - 2026-12-04
 
 ### Compact dashboard
