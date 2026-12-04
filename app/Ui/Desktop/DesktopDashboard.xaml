@@ -473,21 +473,21 @@
 										<ColumnDefinition Width="Auto"/>
 										<ColumnDefinition Width="*"/>
 									</Grid.ColumnDefinitions>
-									<TextBlock Text="CoolBoost" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock x:Name="DashCoolBoostText" Grid.Column="1" Text="Off" FontSize="10"
+									<TextBlock VerticalAlignment="Center" Text="CoolBoost" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+									<TextBlock VerticalAlignment="Center" x:Name="DashCoolBoostText" Margin="0,1,0,0" Grid.Column="1" Text="Off" FontSize="10"
 									           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
 									           FontFamily="{DynamicResource NumFontFamily}" FontWeight="SemiBold"
 									           Foreground="{DynamicResource TextPrimaryBrush}"/>
 								</Grid>
 								<Grid Margin="0,3,0,0">
-									<TextBlock Text="Ramp down" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock x:Name="DashRampText" Text="Balanced" FontSize="10" HorizontalAlignment="Right"
+									<TextBlock VerticalAlignment="Center" Text="Ramp down" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+									<TextBlock VerticalAlignment="Center" x:Name="DashRampText" Margin="0,1,0,0" Text="Balanced" FontSize="10" HorizontalAlignment="Right"
 									           FontFamily="{DynamicResource NumFontFamily}" FontWeight="SemiBold"
 									           Foreground="{DynamicResource TextPrimaryBrush}"/>
 								</Grid>
 								<Grid Margin="0,3,0,0">
-									<TextBlock Text="Curve override" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock x:Name="DashCurveText" Text="Off" FontSize="10" HorizontalAlignment="Right"
+									<TextBlock VerticalAlignment="Center" Text="Curve override" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+									<TextBlock VerticalAlignment="Center" x:Name="DashCurveText" Margin="0,1,0,0" Text="Off" FontSize="10" HorizontalAlignment="Right"
 									           FontFamily="{DynamicResource NumFontFamily}" FontWeight="SemiBold"
 									           Foreground="{DynamicResource TextPrimaryBrush}"/>
 								</Grid>
@@ -537,29 +537,29 @@
 								</UniformGrid>
 
 								<Grid Margin="0,8,0,0">
-									<TextBlock Text="Source" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
+									<TextBlock VerticalAlignment="Center" Text="Source" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+									<TextBlock VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
 									           FontFamily="{DynamicResource NumFontFamily}"
 									           Foreground="{DynamicResource TextPrimaryBrush}"
-									           Text="{Binding Text, ElementName=DashPowerPillText}"/>
+									           Text="{Binding Text, ElementName=DashPowerPillText}" Margin="0,1,0,0"/>
 								</Grid>
 								<Grid Margin="0,3,0,0">
 									<Grid.ColumnDefinitions>
 										<ColumnDefinition Width="Auto"/>
 										<ColumnDefinition Width="*"/>
 									</Grid.ColumnDefinitions>
-									<TextBlock Text="Battery health" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock Grid.Column="1" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
+									<TextBlock VerticalAlignment="Center" Text="Battery health" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+									<TextBlock VerticalAlignment="Center" Grid.Column="1" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
 									           FontFamily="{DynamicResource NumFontFamily}" TextTrimming="CharacterEllipsis"
 									           Foreground="{DynamicResource TextPrimaryBrush}"
 									           ToolTip="{Binding BatteryHealthDetail}"
-									           Text="{Binding BatteryHealthShort}"/>
+									           Text="{Binding BatteryHealthShort}" Margin="0,1,0,0"/>
 								</Grid>
 								<Grid Margin="0,3,0,0">
-									<TextBlock Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock x:Name="DashChargeLimitText" Text="Off" HorizontalAlignment="Right" FontSize="10"
+									<TextBlock VerticalAlignment="Center" Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+									<TextBlock VerticalAlignment="Center" x:Name="DashChargeLimitText" Text="Off" HorizontalAlignment="Right" FontSize="10"
 									           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-									           Foreground="{DynamicResource TextPrimaryBrush}"/>
+									           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 								</Grid>
 							</StackPanel>
 						</controls:ChamferedBorder>
@@ -608,11 +608,11 @@
 									</Grid.ColumnDefinitions>
 									<Grid Grid.Column="0" Height="150" Margin="0,0,4,0">
 										<TextBlock Text="{Binding ChartAxisTop}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
-										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Top"/>
+										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Top" Margin="0,1,0,0"/>
 										<TextBlock Text="{Binding ChartAxisMid}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
-										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Center"/>
+										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Center" Margin="0,1,0,0"/>
 										<TextBlock Text="{Binding ChartAxisBottom}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
-										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Bottom"/>
+										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Bottom" Margin="0,1,0,0"/>
 									</Grid>
 									<Grid Grid.Column="1" x:Name="TemperaturePlot" Height="150" Background="Transparent"
 									      SizeChanged="TemperaturePlot_SizeChanged"
@@ -651,19 +651,19 @@
 								</Grid>
 
 								<Grid Margin="30,2,0,0">
-									<TextBlock Text="{Binding ChartTimeLeft}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
-									           FontFamily="{DynamicResource NumFontFamily}" HorizontalAlignment="Left"/>
-									<TextBlock Text="{Binding ChartTimeMid}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
-									           FontFamily="{DynamicResource NumFontFamily}" HorizontalAlignment="Center"/>
-									<TextBlock Text="now" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
-									           FontFamily="{DynamicResource NumFontFamily}" HorizontalAlignment="Right"/>
+									<TextBlock VerticalAlignment="Center" Text="{Binding ChartTimeLeft}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
+									           FontFamily="{DynamicResource NumFontFamily}" HorizontalAlignment="Left" Margin="0,1,0,0"/>
+									<TextBlock VerticalAlignment="Center" Text="{Binding ChartTimeMid}" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
+									           FontFamily="{DynamicResource NumFontFamily}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+									<TextBlock VerticalAlignment="Center" Text="now" Foreground="{DynamicResource TextDimBrush}" FontSize="8"
+									           FontFamily="{DynamicResource NumFontFamily}" HorizontalAlignment="Right" Margin="0,1,0,0"/>
 								</Grid>
 
 								<StackPanel x:Name="TemperatureStats" Margin="0,6,0,0">
 									<Grid>
-										<TextBlock Text="{Binding CpuHistoryStatsText}" Foreground="{DynamicResource TextSecondaryBrush}"
+										<TextBlock VerticalAlignment="Center" Text="{Binding CpuHistoryStatsText}" Foreground="{DynamicResource TextSecondaryBrush}"
 										           FontSize="9" HorizontalAlignment="Left"/>
-										<TextBlock Text="{Binding GpuHistoryStatsText}" Foreground="{DynamicResource TextMutedBrush}"
+										<TextBlock VerticalAlignment="Center" Text="{Binding GpuHistoryStatsText}" Foreground="{DynamicResource TextMutedBrush}"
 										           FontSize="9" HorizontalAlignment="Right"/>
 									</Grid>
 									<TextBlock Text="{Binding AuxHistoryStatsText}" Foreground="{DynamicResource TextDimBrush}"
@@ -777,54 +777,54 @@
 									</Grid.ColumnDefinitions>
 									<StackPanel Grid.Column="0">
 										<Grid>
-											<TextBlock Text="CPU PL1 / PL2" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="DashCpuPowerText" Text="--" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="CPU PL1 / PL2" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="DashCpuPowerText" Text="--" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Grid Margin="0,3,0,0">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="Auto"/>
 												<ColumnDefinition Width="*"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Text="GPU thermal" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="DashGpuThermalText" Grid.Column="1" Text="--" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="GPU thermal" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="DashGpuThermalText" Grid.Column="1" Text="--" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
 											           TextTrimming="CharacterEllipsis"
 											           ToolTip="Read from the driver while the dGPU is awake."
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Grid Margin="0,3,0,0">
-											<TextBlock Text="GPU clock cap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="DashGpuClockCapText" Text="No cap" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="GPU clock cap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="DashGpuClockCapText" Text="No cap" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 									</StackPanel>
 									<StackPanel Grid.Column="2">
 										<Grid>
-											<TextBlock Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="DashAutoChargeText" Text="Off" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="DashAutoChargeText" Text="Off" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Grid Margin="0,3,0,0">
-											<TextBlock Text="Auto-switch" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="DashAutoSwitchText" Text="Off" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="Auto-switch" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="DashAutoSwitchText" Text="Off" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Grid Margin="0,3,0,0">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="Auto"/>
 												<ColumnDefinition Width="*"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Text="App rule" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="DashAppRuleText" Grid.Column="1" Text="No rule active"
+											<TextBlock VerticalAlignment="Center" Text="App rule" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="DashAppRuleText" Grid.Column="1" Text="No rule active"
 											           HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
 											           Foreground="{DynamicResource TextPrimaryBrush}"
-											           TextTrimming="CharacterEllipsis"/>
+											           TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
 										</Grid>
 									</StackPanel>
 								</Grid>
@@ -897,11 +897,11 @@
 											        IsEnabled="{Binding IsManualSliderEnabled}"
 											        IsSnapToTickEnabled="True" TickFrequency="1"/>
 											<Grid Margin="0,1,0,0">
-												<TextBlock Text="1%" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
-												           FontFamily="{DynamicResource NumFontFamily}"/>
-												<TextBlock Text="100%" FontSize="8" HorizontalAlignment="Right"
+												<TextBlock VerticalAlignment="Center" Text="1%" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+												           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+												<TextBlock VerticalAlignment="Center" Text="100%" FontSize="8" HorizontalAlignment="Right"
 												           Foreground="{DynamicResource TextDimBrush}"
-												           FontFamily="{DynamicResource NumFontFamily}"/>
+												           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 											</Grid>
 										</StackPanel>
 
@@ -926,11 +926,11 @@
 											        IsEnabled="{Binding IsManualSliderEnabled}"
 											        IsSnapToTickEnabled="True" TickFrequency="1"/>
 											<Grid Margin="0,1,0,0">
-												<TextBlock Text="1%" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
-												           FontFamily="{DynamicResource NumFontFamily}"/>
-												<TextBlock Text="100%" FontSize="8" HorizontalAlignment="Right"
+												<TextBlock VerticalAlignment="Center" Text="1%" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+												           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+												<TextBlock VerticalAlignment="Center" Text="100%" FontSize="8" HorizontalAlignment="Right"
 												           Foreground="{DynamicResource TextDimBrush}"
-												           FontFamily="{DynamicResource NumFontFamily}"/>
+												           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 											</Grid>
 										</StackPanel>
 									</Grid>
@@ -952,6 +952,8 @@
 										<TextBlock Text="RAMP" FontSize="8" FontWeight="Bold" VerticalAlignment="Center"
 										           Margin="0,0,6,0" Foreground="{DynamicResource TextDimBrush}"/>
 										<ComboBox Width="90" Height="22" Style="{StaticResource DarkComboBox}"
+										          IsEnabled="{Binding IsCustomFanEnabled}"
+										          ToolTip="Only Custom uses the ramp; Auto lets the firmware decide."
 										          SelectedValue="{Binding FanRampDown, Mode=TwoWay}" SelectedValuePath="Content">
 											<ComboBoxItem Content="Off"/>
 											<ComboBoxItem Content="Gentle"/>
@@ -1111,29 +1113,29 @@
 
 											<StackPanel Grid.Column="1" Margin="14,8,0,0">
 												<Grid>
-													<TextBlock Text="Fan" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding CpuRpmText}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Fan" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding CpuRpmText}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Grid Margin="0,4,0,0">
-													<TextBlock Text="Guard" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="85 °C" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
+													<TextBlock VerticalAlignment="Center" Text="Guard" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="85 °C" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Grid Margin="0,4,0,0">
-													<TextBlock Text="Profile" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Profile" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Grid Margin="0,4,0,0">
-													<TextBlock Text="Boost" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding BoostAcMode.Name}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Boost" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding BoostAcMode.Name}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
 													           TextTrimming="CharacterEllipsis" MaxWidth="120"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 											</StackPanel>
 										</Grid>
@@ -1207,43 +1209,43 @@
 												                           Foreground="{DynamicResource TextMutedBrush}"/>
 
 												<Grid Margin="0,8,0,0">
-													<TextBlock Text="Sustained limit (PL1)" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Sustained limit (PL1)" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock x:Name="CpuPowerCapValueText" Text="-" HorizontalAlignment="Right"
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapValueText" Text="-" HorizontalAlignment="Right"
 													           FontSize="10" FontWeight="SemiBold"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider x:Name="CpuPowerCapSlider" Style="{StaticResource DiamondSlider}"
 												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
 												        ValueChanged="CpuPowerCapSlider_Changed"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock x:Name="CpuPowerCapFloorText" FontSize="8"
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapFloorText" FontSize="8"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextDimBrush}"/>
-													<TextBlock x:Name="CpuPowerCapCeilingText" FontSize="8" HorizontalAlignment="Right"
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapCeilingText" FontSize="8" HorizontalAlignment="Right"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextDimBrush}"/>
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
 												</Grid>
 
 												<Grid Margin="0,8,0,0">
-													<TextBlock Text="Burst limit (PL2)" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Burst limit (PL2)" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock x:Name="CpuPowerCapBurstValueText" Text="-" HorizontalAlignment="Right"
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstValueText" Text="-" HorizontalAlignment="Right"
 													           FontSize="10" FontWeight="SemiBold"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource DiamondSlider}"
 												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
 												        ValueChanged="CpuPowerCapBurstSlider_Changed"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock x:Name="CpuPowerCapBurstFloorText" FontSize="8"
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstFloorText" FontSize="8"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextDimBrush}"/>
-													<TextBlock x:Name="CpuPowerCapBurstCeilingText" FontSize="8" HorizontalAlignment="Right"
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstCeilingText" FontSize="8" HorizontalAlignment="Right"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextDimBrush}"/>
+													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
 												</Grid>
 
 												<TextBlock x:Name="CpuPowerCapStatus" Text="" Margin="0,7,0,0" FontSize="9.5"
@@ -1291,21 +1293,21 @@
 										<Grid Margin="0,8,0,0">
 											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
 											         HorizontalAlignment="Left"/>
-											<TextBlock Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextMutedBrush}"
 											           Text="Per-profile caps persist; switching mode re-reads this profile's request."/>
 										</Grid>
 										<Grid Margin="0,4,0,0">
 											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
 											         HorizontalAlignment="Left"/>
-											<TextBlock Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextMutedBrush}"
 											           Text="PL2 can never sit below PL1 - raising PL1 pushes PL2 with it."/>
 										</Grid>
 										<Grid Margin="0,4,0,0">
 											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
 											         HorizontalAlignment="Left"/>
-											<TextBlock Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextMutedBrush}"
 											           Text="Turning management off restores the original Windows limits first."/>
 										</Grid>
@@ -1437,14 +1439,14 @@
 										</Grid>
 
 										<Grid Margin="0,2,0,0">
-											<TextBlock Text="{Binding GpuChartTimeLeft}" FontSize="8"
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuChartTimeLeft}" FontSize="8"
 											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left"/>
-											<TextBlock Text="{Binding GpuChartTimeMid}" FontSize="8"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left" Margin="0,1,0,0"/>
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuChartTimeMid}" FontSize="8"
 											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Center"/>
-											<TextBlock Text="now" FontSize="8" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right"/>
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+											<TextBlock VerticalAlignment="Center" Text="now" FontSize="8" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right" Margin="0,1,0,0"/>
 										</Grid>
 
 										<Grid Margin="0,8,0,0">
@@ -1458,11 +1460,11 @@
 
 											<StackPanel Grid.Column="0">
 												<Grid>
-													<TextBlock Text="Load" FontSize="8" FontWeight="Bold"
+													<TextBlock VerticalAlignment="Center" Text="Load" FontSize="8" FontWeight="Bold"
 													           Foreground="{DynamicResource TextDimBrush}"/>
-													<TextBlock Text="{Binding GpuLoadText}" HorizontalAlignment="Right" FontSize="9"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuLoadText}" HorizontalAlignment="Right" FontSize="9"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<controls:SegmentedMeter Height="6" SegmentCount="14" Margin="0,4,0,0"
 												                         Value="{Binding GpuLoadPercent}"
@@ -1472,11 +1474,11 @@
 
 											<StackPanel Grid.Column="2">
 												<Grid>
-													<TextBlock Text="VRAM" FontSize="8" FontWeight="Bold"
+													<TextBlock VerticalAlignment="Center" Text="VRAM" FontSize="8" FontWeight="Bold"
 													           Foreground="{DynamicResource TextDimBrush}"/>
-													<TextBlock Text="{Binding GpuVramShortText}" HorizontalAlignment="Right" FontSize="9"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuVramShortText}" HorizontalAlignment="Right" FontSize="9"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<controls:SegmentedMeter Height="6" SegmentCount="14" Margin="0,4,0,0"
 												                         Value="{Binding GpuVramPercent}"
@@ -1486,11 +1488,11 @@
 
 											<StackPanel Grid.Column="4">
 												<Grid>
-													<TextBlock Text="Temp" FontSize="8" FontWeight="Bold"
+													<TextBlock VerticalAlignment="Center" Text="Temp" FontSize="8" FontWeight="Bold"
 													           Foreground="{DynamicResource TextDimBrush}"/>
-													<TextBlock Text="{Binding GpuTempMeterText}" HorizontalAlignment="Right" FontSize="9"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuTempMeterText}" HorizontalAlignment="Right" FontSize="9"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<controls:SegmentedMeter Height="6" SegmentCount="14" Margin="0,4,0,0"
 												                         Value="{Binding GpuTempPercent}"
@@ -1500,9 +1502,9 @@
 										</Grid>
 
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="{Binding GpuPowerFooterText}" FontSize="9"
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuPowerFooterText}" FontSize="9"
 											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left"/>
-											<TextBlock Text="{Binding GpuLimitSummaryText}" FontSize="9"
+											<TextBlock VerticalAlignment="Center" Text="{Binding GpuLimitSummaryText}" FontSize="9"
 											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right"/>
 										</Grid>
 
@@ -1550,43 +1552,43 @@
 
 											<StackPanel Grid.Column="0">
 												<Grid>
-													<TextBlock Text="Core clock offset" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Core clock offset" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding GpuCoreOffsetText}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuCoreOffsetText}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
 												        IsSnapToTickEnabled="True" TickFrequency="5" Margin="0,2,0,0"
 												        Value="{Binding GpuCoreOffset, Mode=TwoWay}"
 												        IsEnabled="{Binding ManageGpuClocks}"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
-													<TextBlock Text="+300 MHz" FontSize="8" HorizontalAlignment="Right"
+													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="+300 MHz" FontSize="8" HorizontalAlignment="Right"
 													           Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 												</Grid>
 											</StackPanel>
 
 											<StackPanel Grid.Column="2">
 												<Grid>
-													<TextBlock Text="Memory clock offset" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Memory clock offset" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding GpuMemoryOffsetText}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuMemoryOffsetText}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
 												        IsSnapToTickEnabled="True" TickFrequency="10" Margin="0,2,0,0"
 												        Value="{Binding GpuMemoryOffset, Mode=TwoWay}"
 												        IsEnabled="{Binding ManageGpuClocks}"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
-													<TextBlock Text="+1000 MHz" FontSize="8" HorizontalAlignment="Right"
+													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="+1000 MHz" FontSize="8" HorizontalAlignment="Right"
 													           Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 												</Grid>
 											</StackPanel>
 										</Grid>
@@ -1600,11 +1602,11 @@
 
 											<StackPanel Grid.Column="0">
 												<Grid>
-													<TextBlock Text="Temperature limit" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Temperature limit" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding GpuThermalLimitText}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalLimitText}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}"
 												        Minimum="{Binding GpuThermalMinimum}" Maximum="{Binding GpuThermalMaximum}"
@@ -1612,23 +1614,23 @@
 												        Value="{Binding GpuThermalLimit, Mode=TwoWay}"
 												        IsEnabled="{Binding GpuThermalEditable}"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock Text="{Binding GpuThermalMinimumText}" FontSize="8"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalMinimumText}" FontSize="8"
 													           Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
-													<TextBlock Text="{Binding GpuThermalMaximumText}" FontSize="8" HorizontalAlignment="Right"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalMaximumText}" FontSize="8" HorizontalAlignment="Right"
 													           Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 												</Grid>
 											</StackPanel>
 
 											<StackPanel Grid.Column="2">
 												<Grid>
-													<TextBlock Text="Core clock limit" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Core clock limit" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock Text="{Binding GpuClockCap, StringFormat={}{0} MHz}" HorizontalAlignment="Right"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockCap, StringFormat={}{0} MHz}" HorizontalAlignment="Right"
 													           FontSize="10" FontWeight="SemiBold"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}"
 												        Minimum="{Binding GpuClockMinimum}" Maximum="{Binding GpuClockMaximum}"
@@ -1636,12 +1638,12 @@
 												        Value="{Binding GpuClockCap, Mode=TwoWay}"
 												        IsEnabled="{Binding GpuClockEditable}"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock Text="{Binding GpuClockMinimum, StringFormat={}{0} MHz}" FontSize="8"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockMinimum, StringFormat={}{0} MHz}" FontSize="8"
 													           Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
-													<TextBlock Text="no cap" FontSize="8" HorizontalAlignment="Right"
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
+													<TextBlock VerticalAlignment="Center" Text="no cap" FontSize="8" HorizontalAlignment="Right"
 													           Foreground="{DynamicResource TextDimBrush}"
-													           FontFamily="{DynamicResource NumFontFamily}"/>
+													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 												</Grid>
 											</StackPanel>
 										</Grid>
@@ -1844,7 +1846,7 @@
 											<TextBlock Text="Z4" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
 											           FontFamily="{DynamicResource NumFontFamily}"/>
 										</StackPanel>
-										<TextBlock Text="The tray keeps the lighting running while this window is closed." FontSize="9"
+										<TextBlock VerticalAlignment="Center" Text="The tray keeps the lighting running while this window is closed." FontSize="9"
 										           HorizontalAlignment="Right" Foreground="{DynamicResource TextDimBrush}"/>
 									</Grid>
 								</StackPanel>
@@ -1896,19 +1898,19 @@
 											        Style="{StaticResource ChipButton}" Click="GlobalColour_Click"/>
 										</Grid>
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="GlobalBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="GlobalBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource AccentBrush}"/>
+											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="GlobalBrightnessSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
 										        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
 										        ValueChanged="GlobalBrightness_Changed"/>
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="GlobalSpeedText" Text="3" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="GlobalSpeedText" Text="3" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource AccentBrush}"/>
+											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="GlobalSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="5"
 										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
@@ -1974,10 +1976,10 @@
 											</StackPanel>
 
 											<Grid Margin="0,10,0,0">
-												<TextBlock Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-												<TextBlock x:Name="KbBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+												<TextBlock VerticalAlignment="Center" Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock VerticalAlignment="Center" x:Name="KbBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
 												           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-												           Foreground="{DynamicResource AccentBrush}"/>
+												           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 											</Grid>
 											<Slider x:Name="KbBrightnessSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
 											        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
@@ -1985,10 +1987,10 @@
 
 											<StackPanel x:Name="KbSpeedPanel">
 												<Grid Margin="0,8,0,0">
-													<TextBlock Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock x:Name="KbSpeedText" Text="4" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="KbSpeedText" Text="4" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}"/>
+													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider x:Name="KbSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="9"
 												        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
@@ -2011,19 +2013,19 @@
 												        Style="{StaticResource ChipButton}" Click="LogoColour_Click"/>
 											</Grid>
 											<Grid Margin="0,8,0,0">
-												<TextBlock Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-												<TextBlock x:Name="LogoBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+												<TextBlock VerticalAlignment="Center" Text="Brightness" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock VerticalAlignment="Center" x:Name="LogoBrightnessText" Text="100%" HorizontalAlignment="Right" FontSize="10"
 												           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-												           Foreground="{DynamicResource AccentBrush}"/>
+												           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 											</Grid>
 											<Slider x:Name="LogoBrightnessSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
 											        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
 											        ValueChanged="LogoBrightness_Changed"/>
 											<Grid Margin="0,8,0,0">
-												<TextBlock Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-												<TextBlock x:Name="LogoSpeedText" Text="3" HorizontalAlignment="Right" FontSize="10"
+												<TextBlock VerticalAlignment="Center" Text="Speed" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+												<TextBlock VerticalAlignment="Center" x:Name="LogoSpeedText" Text="3" HorizontalAlignment="Right" FontSize="10"
 												           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-												           Foreground="{DynamicResource AccentBrush}"/>
+												           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 											</Grid>
 											<Slider x:Name="LogoSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="5"
 											        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
@@ -2081,10 +2083,10 @@
 
 									<StackPanel x:Name="SaturationPanel" Margin="0,6,0,0" Visibility="Collapsed">
 										<Grid>
-											<TextBlock Text="Screen saturation" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock x:Name="SaturationText" Text="100%" HorizontalAlignment="Right" FontSize="9.5"
+											<TextBlock VerticalAlignment="Center" Text="Screen saturation" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="SaturationText" Text="100%" HorizontalAlignment="Right" FontSize="9.5"
 											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
+											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
 										        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
@@ -2120,19 +2122,19 @@
 
 									<StackPanel x:Name="SoundPanel" Margin="0,6,0,0" Visibility="Collapsed">
 										<Grid>
-											<TextBlock Text="Silence floor" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock x:Name="FloorText" Text="0%" HorizontalAlignment="Right" FontSize="9.5"
+											<TextBlock VerticalAlignment="Center" Text="Silence floor" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="FloorText" Text="0%" HorizontalAlignment="Right" FontSize="9.5"
 											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
+											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="FloorSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="10"
 										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
 										        ValueChanged="Floor_Changed"/>
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="Sensitivity" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock x:Name="SensitivityText" Text="4" HorizontalAlignment="Right" FontSize="9.5"
+											<TextBlock VerticalAlignment="Center" Text="Sensitivity" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="SensitivityText" Text="4" HorizontalAlignment="Right" FontSize="9.5"
 											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
+											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="SensitivitySlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="10"
 										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
@@ -2212,11 +2214,6 @@
 												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
 												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="BATTERY"/>
 											</StackPanel>
-											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
-											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-											        BorderThickness="1">
-												<TextBlock Text="{Binding BatteryHealthShort}" Style="{StaticResource TagText}"/>
-											</Border>
 										</Grid>
 
 										<TextBlock Text="{Binding BatteryHealthDetail}" Margin="0,8,0,0" FontSize="9.5"
@@ -2294,16 +2291,16 @@
 											</StackPanel>
 										</Grid>
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="Power profile" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="Power profile" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Grid Margin="0,3,0,0">
-											<TextBlock Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="SetupChargeLimitValue" Text="Off" HorizontalAlignment="Right"
+											<TextBlock VerticalAlignment="Center" Text="Charge limit" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="SetupChargeLimitValue" Text="Off" HorizontalAlignment="Right"
 											           FontSize="10" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>
@@ -2725,10 +2722,10 @@
 										</Grid>
 
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="Window opacity" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock x:Name="ThemeOpacityText" Text="100%" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="Window opacity" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="ThemeOpacityText" Text="100%" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource AccentBrush}"/>
+											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
 										</Grid>
 										<Slider x:Name="ThemeOpacitySlider" Style="{StaticResource DiamondSlider}" Minimum="90" Maximum="100"
 										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"

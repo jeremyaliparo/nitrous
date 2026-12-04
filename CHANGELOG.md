@@ -3,6 +3,19 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.31 - 2026-12-04
+
+### Desktop dashboard
+
+- **100% UI scale is the design size.** The desktop's 1.25 density is now what 100% means, so the
+  default window no longer reads small; 90/110/125 go from there.
+- **Labels line up with their values.** WPF centres the line box rather than the ink, so the
+  monospace readouts sat a pixel or two above the label beside them - every one of them now carries
+  the same 1 px nudge the tag text already used.
+- **RAMP is only editable on Custom.** Auto leaves the ramp to the firmware, so the dropdown is
+  disabled there instead of looking like a setting that works.
+- **The battery tag is gone.** It repeated the charge and cycle count that the line under it already
+  says in full.
 ## 0.21.0-test.30 - 2026-12-04
 
 ### Desktop dashboard

@@ -1304,9 +1304,16 @@ public partial class DesktopDashboard : Window
         ApplyDesktopScale(percent);
     }
 
+    /// <summary>
+    /// The UI scale multiplies the whole surface; the window layout is divided by it. 100% is the
+    /// density the desktop layout is drawn at, which is 1.25x the raw measure, so the numbers on
+    /// the combo mean what they mean on the compact card.
+    /// </summary>
+    private const double DesktopScaleBase = 1.25;
+
     private void ApplyDesktopScale(int percent)
     {
-        var scale = Math.Clamp(percent, 50, 200) / 100.0;
+        var scale = Math.Clamp(percent, 50, 200) / 100.0 * DesktopScaleBase;
         Root.LayoutTransform = new ScaleTransform(scale, scale);
     }
 
