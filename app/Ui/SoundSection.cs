@@ -45,12 +45,31 @@ internal sealed class SoundSection
 
     public void Initialize()
     {
-        _shown(false);
+        // The card is part of the page from the first frame: a machine that has DTS should never
+        // see it appear late, so it opens in a "reading" state and is filled when DTS answers.
+        // The one exception is a machine already known to be without a controller.
+        if (SettingsManager.Get("DtsAvailable", -1) != 0)
+        {
+            BeginLoading();
+            _shown(true);
+        }
+        else
+        {
+            _shown(false);
+        }
 
         _ = Task.Run(() =>
         {
             var state = DtsTrueHarmony.Read();
-            if (state is null) return;
+            if (state is null)
+            {
+                // No controller here; remembered so the next launch does not show the card at all.
+                SettingsManager.Save("DtsAvailable", 0);
+                ShowLater(false);
+                return;
+            }
+
+            SettingsManager.Save("DtsAvailable", 1);
 
             try
             {
@@ -61,6 +80,27 @@ internal sealed class SoundSection
                 // The window went away between the read and the callback.
             }
         });
+    }
+
+    /// <summary>What the card says until DTS answers; the dropdown waits for real choices.</summary>
+    private void BeginLoading()
+    {
+        _preset.IsEnabled = false;
+        _preset.ItemsSource = null;
+        _current.Text = "Reading the audio controller\u2026";
+        _current.ToolTip = null;
+        _hint.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowLater(bool shown)
+    {
+        try
+        {
+            _preset.Dispatcher.BeginInvoke(new Action(() => _shown(shown)));
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 
     /// <summary>The preset follows the audio jack, so re-read on activation and after a change.</summary>
@@ -132,6 +172,7 @@ internal sealed class SoundSection
             choices.Insert(0, new SoundChoice(DtsTrueHarmony.LabelFor(state.CurrentBase), state.CurrentBase));
 
         _loading = true;
+        _preset.IsEnabled = true;
         _preset.ItemsSource = choices;
         _preset.DisplayMemberPath = nameof(SoundChoice.Label);
         _preset.SelectedItem = choices.FirstOrDefault(c =>

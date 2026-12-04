@@ -757,7 +757,7 @@
 								</StackPanel>
 							</controls:ChamferedBorder>
 
-							<StackPanel x:Name="SoundCardHost" Visibility="Collapsed">
+							<StackPanel x:Name="SoundCardHost" Visibility="Visible">
 								<controls:ChamferedBorder x:Name="TrueHarmonyCard" Style="{StaticResource DashPanel}" Margin="0,0,6,6">
 									<StackPanel>
 										<Grid>

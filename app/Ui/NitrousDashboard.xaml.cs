@@ -4945,13 +4945,39 @@ public partial class NitrousDashboard : Window
     /// </summary>
     private void InitializeTrueHarmony()
     {
-        // The mic card shares the SOUND section, so the DTS card only appears when DTS answers.
-        TrueHarmonyCard.Visibility = Visibility.Collapsed;
+        // The card is part of the page from the first frame: a machine with DTS should never see
+        // it appear late. It opens in a "reading" state and the dropdown is filled when DTS
+        // answers; only a machine already known to have no controller starts without it.
+        if (SettingsManager.Get("DtsAvailable", -1) != 0)
+        {
+            SoundPresetBox.IsEnabled = false;
+            SoundCurrentText.Text = "Reading the audio controller\u2026";
+            TrueHarmonyCard.Visibility = Visibility.Visible;
+            UpdateSoundSectionVisibility();
+        }
 
         _ = Task.Run(() =>
         {
             var state = DtsTrueHarmony.Read();
-            if (state is null) return;
+            if (state is null)
+            {
+                // Remembered so the next launch does not show the card on this machine at all.
+                SettingsManager.Save("DtsAvailable", 0);
+
+                try
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        TrueHarmonyCard.Visibility = Visibility.Collapsed;
+                        UpdateSoundSectionVisibility();
+                    }));
+                }
+                catch (InvalidOperationException) { }
+
+                return;
+            }
+
+            SettingsManager.Save("DtsAvailable", 1);
 
             try
             {
@@ -4995,6 +5021,7 @@ public partial class NitrousDashboard : Window
             choices.Insert(0, new SoundChoice(DtsTrueHarmony.LabelFor(state.CurrentBase), state.CurrentBase));
 
         _soundLoading = true;
+        SoundPresetBox.IsEnabled = true;
         SoundPresetBox.ItemsSource = choices;
         SoundPresetBox.DisplayMemberPath = nameof(SoundChoice.Label);
         SoundPresetBox.SelectedItem = choices.FirstOrDefault(c =>

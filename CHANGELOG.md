@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.45 - 2026-12-04
+
+### Both dashboards
+
+- **The TrueHarmony card is on the page from the first frame.** It used to be hidden until the DTS
+  controller answered, so it appeared a moment after the window opened. It now opens in a reading
+  state - the preset dropdown disabled and "Reading the audio controller..." under it - and fills in
+  when DTS answers. Only a machine with no controller hides it, and that answer is remembered, so
+  the next launch does not draw it at all.
 ## 0.21.0-test.44 - 2026-12-04
 
 ### Desktop dashboard
