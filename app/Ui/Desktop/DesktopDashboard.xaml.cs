@@ -450,8 +450,12 @@ public partial class DesktopDashboard : Window
             ? (_coolBoostOn == true ? "On" : "Off")
             : "Not on this model";
 
-        DashRampText.Text = vm.FanRampDown;
-        DashCurveText.Text = vm.IsCurveModeEnabled ? "On" : "Off";
+        // The ramp and the curve are Custom-mode settings; in Auto or Max they are not in use, so
+        // the card shows a dash rather than a value that reads as applied.
+        DashRampText.Text = custom ? vm.FanRampDown : "\u2014";
+        DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? "On" : "Off") : "\u2014";
+        RampRow.Opacity = custom ? 1.0 : 0.5;
+        CurveRow.Opacity = custom ? 1.0 : 0.5;
 
         DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : "Off";
         if (SetupChargeLimitValue is not null) SetupChargeLimitValue.Text = DashChargeLimitText.Text;

@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.34 - 2026-12-04
+
+### Desktop dashboard
+
+- **Hover is visible on every card now.** The edge was already lifting by one step of the palette,
+  which is invisible on a hairline border at this size: it now jumps to the dim text colour and the
+  card fill lifts a shade with it.
+- **The AIRFLOW card stops reporting Custom-only settings as if they applied.** Ramp down and Curve
+  override show a dash while the fan mode is Auto or Max, and read their real values in Custom.
 ## 0.21.0-test.33 - 2026-12-04
 
 ### Desktop dashboard

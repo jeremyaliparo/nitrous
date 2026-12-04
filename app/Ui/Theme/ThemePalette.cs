@@ -328,7 +328,7 @@ internal static class ThemePalette
             (byte)Math.Clamp(basis.B + delta.B + b, 0, 255));
 
     /// <summary>The card interior gradient: CSS 158deg, i.e. down and slightly to the left.</summary>
-    private static LinearGradientBrush CardGradient(CanvasColors canvas)
+    private static LinearGradientBrush CardGradient(CanvasColors canvas, int lift = 0)
     {
         var brush = new LinearGradientBrush
         {
@@ -336,9 +336,9 @@ internal static class ThemePalette
             EndPoint = new Point(0.6875, 0.9635)
         };
 
-        brush.GradientStops.Add(new GradientStop(canvas.CardTop, 0));
-        brush.GradientStops.Add(new GradientStop(canvas.CardMid, 0.46));
-        brush.GradientStops.Add(new GradientStop(canvas.CardBottom, 1));
+        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardTop, lift), 0));
+        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardMid, lift), 0.46));
+        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardBottom, lift), 1));
         return brush;
     }
 
@@ -490,6 +490,7 @@ internal static class ThemePalette
         Add(d, "KeycapBrush", canvas.Keycap);
         Add(d, "KeycapEdgeBrush", canvas.KeycapEdge);
         d["CardGradBrush"] = CardGradient(canvas);
+        d["CardHoverGradBrush"] = CardGradient(canvas, 9);
 
         // The shell's own gradients: the titlebar fades from the chrome into the body, the brand
         // glyph runs accent to near-black, and the underline under the titlebar fades out.
