@@ -1035,7 +1035,12 @@ public static class CpuPowerManager
 
     private sealed record BoostBackupEntry(string Key, string SchemeGuid, string Side, int Value);
 
-    public sealed record BoostModeOption(int Value, string Name);
+    public sealed record BoostModeOption(int Value, string Name)
+    {
+        // A ComboBox selection box renders ToString when only DisplayMemberPath is set, so the
+        // dropdown would otherwise read BoostModeOption { Value = 2, Name = Aggressive }.
+        public override string ToString() => Name;
+    }
 
     public sealed record BoostModeSnapshot(
         IReadOnlyList<BoostModeOption> Options,

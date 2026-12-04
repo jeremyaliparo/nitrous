@@ -220,6 +220,11 @@ public partial class DesktopDashboard : Window
 
     private void GotoSilicon_Click(object sender, RoutedEventArgs e) => ShowPage(1);
 
+    /// <summary>The SILICON anchor chips scroll the page to the column they name.</summary>
+    private void SiliconCpu_Click(object sender, RoutedEventArgs e) => SiliconCpuColumn.BringIntoView();
+
+    private void SiliconGpu_Click(object sender, RoutedEventArgs e) => GpuTuningCard.BringIntoView();
+
     private void GotoBattery_Click(object sender, RoutedEventArgs e) => ShowPage(3);
 
     private void ShowPage(int index)
@@ -233,6 +238,7 @@ public partial class DesktopDashboard : Window
         ApplyNavColours();
         ScopeGpuTelemetry();
 
+        if (index == 1) OnSiliconShown();
         if (index != 0) return;
 
         RefreshDashStatus();
@@ -576,6 +582,245 @@ public partial class DesktopDashboard : Window
         };
 
         curve.ShowDialog();
+    }
+
+    /// <summary>
+    /// Reads the BIOS MUX state and, only on a machine whose mask can list Automatic, asks whether
+    /// Advanced Optimus is driving the display. Neither read writes anything; the apply path below
+    /// is the same one the compact page uses.
+    /// </summary>
+    private void RefreshGpuMux()
+    {
+        _ = Task.Run(async () =>
+        {
+            GpuMuxState? state = null;
+            bool? dds = null;
+
+            try
+            {
+                state = await GpuMux.ReadAsync();
+
+                // Only a mask that lists Automatic can be an Advanced Optimus machine. A mask of
+                // Hybrid + Discrete is a BIOS MUX by definition, so it is shown without loading
+                // nvcpl.dll at all.
+                if (state is { Supported: true, Automatic: true })
+                    dds = NvidiaDds.IsSupported();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("GPU MUX: the state could not be read.", ex);
+            }
+
+            try
+            {
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    if (Vm is { } vm) vm.LoadGpuMux(state, dds == true);
+                });
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+    }
+
+    private async void GpuMuxApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || !vm.GpuMuxCanApply) return;
+
+        var mode = vm.SelectedGpuMux;
+        var answer = MessageBox.Show(
+            $"Switch the GPU mode to {GpuMux.Name(mode)}?\n\n{GpuMux.Describe(mode)}\n\n" +
+            "This is stored in the firmware and only takes effect after a restart. Save your work before restarting.",
+            "Nitrous - GPU mode",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        vm.GpuMuxBusy = true;
+        var result = await GpuMux.ApplyAsync(mode);
+        vm.ShowGpuMuxResult(result);
+    }
+
+    private void GpuMuxRestart_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(
+            "Restart now to apply the stored GPU mode?\n\nSave your work first.",
+            "Nitrous - Restart",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "shutdown", "/r /t 5 /c \"Nitrous: applying the GPU mode\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("GPU MUX: the restart could not be started.", ex);
+        }
+    }
+
+    // --- GPU power chart ----------------------------------------------------------------------
+
+    private void GpuPowerPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        Vm?.SetGpuPowerChartSize(e.NewSize.Width, e.NewSize.Height);
+
+    private void GpuPowerPlot_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+
+        var samples = vm.GpuPowerSamples;
+        if (samples.Count == 0)
+        {
+            ClearGpuPowerHover();
+            return;
+        }
+
+        var x = e.GetPosition(GpuPowerPlot).X;
+
+        var nearest = samples[0];
+        var best = double.MaxValue;
+        foreach (var sample in samples)
+        {
+            var distance = Math.Abs(sample.X - x);
+            if (distance >= best) continue;
+            best = distance;
+            nearest = sample;
+        }
+
+        var column = Math.Round(nearest.X) + 0.5;
+        GpuPowerHoverLine.X1 = column;
+        GpuPowerHoverLine.X2 = column;
+        GpuPowerHoverLine.Visibility = Visibility.Visible;
+
+        Canvas.SetLeft(GpuPowerHoverDot, nearest.X - 3);
+        Canvas.SetTop(GpuPowerHoverDot, nearest.Y - 3);
+        GpuPowerHoverDot.Visibility = Visibility.Visible;
+
+        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - nearest.At).TotalSeconds));
+        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
+        GpuPowerHoverText.Text = $"{when} \u00b7 {nearest.Watts:0.0} W";
+
+        GpuPowerHoverChip.Visibility = Visibility.Visible;
+        GpuPowerHoverChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = GpuPowerHoverChip.DesiredSize;
+        var width = GpuPowerPlot.ActualWidth > 0 ? GpuPowerPlot.ActualWidth : 620;
+        var left = column < width / 2 ? width - size.Width - 2 : 2;
+
+        Canvas.SetLeft(GpuPowerHoverChip, Math.Max(0, left));
+        Canvas.SetTop(GpuPowerHoverChip, 0);
+    }
+
+    private void GpuPowerPlot_MouseLeave(object sender, MouseEventArgs e) => ClearGpuPowerHover();
+
+    private void ClearGpuPowerHover()
+    {
+        GpuPowerHoverLine.Visibility = Visibility.Collapsed;
+        GpuPowerHoverChip.Visibility = Visibility.Collapsed;
+        GpuPowerHoverDot.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Fills the SILICON page's one-shot values: PawnIO state and the live chart size.</summary>
+    private void OnSiliconShown()
+    {
+        PawnIoTag.Text = PawnIo.IsInstalled ? "PAWNIO READY" : "PAWNIO MISSING";
+        PawnIoTag.Foreground = (Brush)FindResource(PawnIo.IsInstalled ? "SuccessBrush" : "WarnBrush");
+
+        if (Vm is { } vm)
+            vm.SetGpuPowerChartSize(GpuPowerPlot.ActualWidth, GpuPowerPlot.ActualHeight);
+
+        LoadGpuLimits();
+        RefreshGpuMux();
+    }
+
+    /// <summary>
+    /// Reads the GPU's thermal and clock ranges so the tuning sliders describe a real interval.
+    /// This is the same read the compact GPU page does on entry; it runs off the UI thread because
+    /// every value comes from the driver.
+    /// </summary>
+    private void LoadGpuLimits()
+    {
+        if (Vm is not { } vm) return;
+
+        var mode = vm.ActivePowerProfile;
+
+        _ = Task.Run(() =>
+        {
+            GpuThermalTarget.Limits? thermal;
+            int savedThermal, savedCap;
+            int? maximumMhz, currentCapMhz;
+
+            try
+            {
+                thermal = GpuThermalTarget.Read();
+                savedThermal = GpuThermalTarget.SavedFor(mode);
+                maximumMhz = GpuClockLimit.MaximumMhz();
+                currentCapMhz = GpuClockLimit.CurrentCapMhz();
+                savedCap = GpuClockLimit.SavedFor(mode);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("SILICON: the GPU limit state could not be read.", ex);
+                return;
+            }
+
+            try
+            {
+                Dispatcher.InvokeAsync(() => ApplyGpuLimits(vm, thermal, savedThermal, maximumMhz, currentCapMhz, savedCap));
+            }
+            catch (InvalidOperationException)
+            {
+                // The window closed between the read and the callback.
+            }
+        });
+    }
+
+    private static void ApplyGpuLimits(
+        DashboardViewModel vm,
+        GpuThermalTarget.Limits? thermal,
+        int savedThermal,
+        int? maximumMhz,
+        int? currentCapMhz,
+        int savedCap)
+    {
+        if (thermal is { } policy)
+        {
+            vm.GpuThermalTargetNow = policy.Current;
+            vm.GpuThermalMinimum = policy.Min;
+            vm.GpuThermalMaximum = policy.Default;
+            vm.GpuThermalLimit = savedThermal == 0
+                ? policy.Default
+                : Math.Clamp(savedThermal, policy.Min, policy.Default);
+        }
+        else
+        {
+            // Asleep or no policy: there is no range to describe, so the slider stays blank.
+            vm.GpuThermalTargetNow = 0;
+            vm.GpuThermalMinimum = 0;
+            vm.GpuThermalMaximum = 0;
+            vm.GpuThermalLimit = 0;
+        }
+
+        vm.GpuClockCapNow = currentCapMhz ?? 0;
+
+        if (maximumMhz is { } ceiling && ceiling > GpuClockLimit.FloorMhz)
+        {
+            vm.GpuClockMinimum = GpuClockLimit.FloorMhz;
+            vm.GpuClockMaximum = ceiling;
+            vm.GpuClockCap = savedCap > 0 ? Math.Min(savedCap, ceiling) : ceiling;
+        }
+        else
+        {
+            vm.GpuClockMinimum = 0;
+            vm.GpuClockMaximum = 0;
+            vm.GpuClockCap = 0;
+        }
     }
 
     // --- thermal chart ------------------------------------------------------------------------

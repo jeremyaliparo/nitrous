@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.16 - 2026-12-04
+
+### Desktop dashboard
+
+- **The SILICON page.** Processor telemetry (132 px gauge, fan/guard/profile/boost rows, live spark),
+  processor boost (AC and DC profiles plus Restore), the discipline card, graphics telemetry
+  (identity, core and memory clocks, the GPU power chart with its span selector and hover readout,
+  load/VRAM/temperature meters, the D3 notice), GPU tuning (core and memory offsets, thermal target,
+  clock cap, one Apply, Reset), the GPU mode (MUX) card where the model has one, Advanced Optimus,
+  and the NVIDIA app shortcut.
+- The GPU sliders read the driver's real ranges when the page opens, and Apply writes only what the
+  card is allowed to: nothing is written while management is off.
+- Not on this page yet, and said so in the card: the CPU power limits (PL1/PL2) are still read and
+  written on the compact dashboard's Setup page.
 ## 0.21.0-test.15 - 2026-12-04
 
 ### Dashboard

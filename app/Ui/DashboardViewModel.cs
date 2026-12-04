@@ -47,6 +47,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private static double _thermalWidth = ChartWidth;
     private static double _thermalHeight = ChartHeight;
 
+    // The GPU power plot is authored the same way, at whatever size its card gives it.
+    private static double _gpuChartWidth = ChartWidth;
+    private static double _gpuChartHeight = ChartHeight;
+
     /// <summary>Fan RPM that fills the airflow meter, the blueprint's scale. The RPM is shown too.</summary>
     private const double FanMeterFullRpm = 4400;
 
@@ -450,6 +454,24 @@ public class DashboardViewModel : ObservableObject, IDisposable
         _thermalWidth = width;
         _thermalHeight = height;
         UpdateHistoryChart();
+    }
+
+    /// <summary>
+    /// Authors the GPU power plot at the size its card gives it, so the area fill and the dashed
+    /// limit line land on the right pixels in the SILICON layout.
+    /// </summary>
+    public void SetGpuPowerChartSize(double width, double height)
+    {
+        width = Math.Max(1, Math.Round(width));
+        height = Math.Max(1, Math.Round(height));
+
+        if (Math.Abs(width - _gpuChartWidth) < 0.5 && Math.Abs(height - _gpuChartHeight) < 0.5)
+            return;
+
+        _gpuChartWidth = width;
+        _gpuChartHeight = height;
+
+        if (_gpuTelemetryActive) UpdateGpuPowerChart(DateTime.Now);
     }
 
     private static double FanPercent(int rpm) =>
@@ -2428,17 +2450,21 @@ public class DashboardViewModel : ObservableObject, IDisposable
         var points = new List<GpuPowerPoint>(samples.Count);
         foreach (var sample in samples)
             points.Add(new GpuPowerPoint(
-                ChartX(sample.At, begin, span),
-                PowerY(sample.GpuPower, yMax),
+                ChartX(sample.At, begin, span, _gpuChartWidth),
+                PowerY(sample.GpuPower, yMax, _gpuChartHeight),
                 sample.At,
                 sample.GpuPower));
 
-        GpuPowerLineGeometry = BuildPowerGeometry(samples, begin, span, yMax, area: false);
-        GpuPowerAreaGeometry = BuildPowerGeometry(samples, begin, span, yMax, area: true);
+        GpuPowerLineGeometry = BuildPowerGeometry(
+            samples, begin, span, yMax, area: false, _gpuChartWidth, _gpuChartHeight);
+        GpuPowerAreaGeometry = BuildPowerGeometry(
+            samples, begin, span, yMax, area: true, _gpuChartWidth, _gpuChartHeight);
         GpuPowerSamples = points;
         HasGpuPowerLimit = limit > 0;
         // Keep the 1 px dashed line inside the plot when the limit is the top of the scale.
-        GpuPowerLimitY = limit > 0 ? Math.Clamp(PowerY(limit, yMax), 0.5, ChartHeight - 0.5) : ChartHeight;
+        GpuPowerLimitY = limit > 0
+            ? Math.Clamp(PowerY(limit, yMax, _gpuChartHeight), 0.5, _gpuChartHeight - 0.5)
+            : _gpuChartHeight;
 
         var half = _gpuChartSpanMinutes / 2.0;
         GpuChartTimeLeft = $"-{_gpuChartSpanMinutes}m";
@@ -2447,15 +2473,15 @@ public class DashboardViewModel : ObservableObject, IDisposable
             : $"-{(int)half}:{(int)((half % 1) * 60):00}";
     }
 
-    private static double PowerY(double watts, double yMax) =>
-        Math.Clamp((yMax - watts) / yMax, 0, 1) * ChartHeight;
+    private static double PowerY(double watts, double yMax, double height = ChartHeight) =>
+        Math.Clamp((yMax - watts) / yMax, 0, 1) * height;
 
     /// <summary>
     /// The line, or the same line closed to the baseline for the area fill. A gap longer than
     /// <see cref="ChartGap"/> starts a new figure, so hidden time is a hole.
     /// </summary>
     private static Geometry BuildPowerGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area)
+        TimeSpan span, double yMax, bool area, double width, double height)
     {
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
@@ -2468,12 +2494,12 @@ public class DashboardViewModel : ObservableObject, IDisposable
             {
                 if (sample.GpuPower <= 0) continue;
 
-                var x = ChartX(sample.At, begin, span);
-                var y = PowerY(sample.GpuPower, yMax);
+                var x = ChartX(sample.At, begin, span, width);
+                var y = PowerY(sample.GpuPower, yMax, height);
 
                 if (open && sample.At - previous > ChartGap)
                 {
-                    if (area) context.LineTo(new System.Windows.Point(lastX, ChartHeight), true, false);
+                    if (area) context.LineTo(new System.Windows.Point(lastX, height), true, false);
                     open = false;
                 }
 
@@ -2484,7 +2510,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                     if (area)
                     {
                         context.BeginFigure(
-                            new System.Windows.Point(x, ChartHeight), isFilled: true, isClosed: true);
+                            new System.Windows.Point(x, height), isFilled: true, isClosed: true);
                         context.LineTo(point, isStroked: true, isSmoothJoin: false);
                     }
                     else
@@ -2504,7 +2530,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             }
 
             if (area && open)
-                context.LineTo(new System.Windows.Point(lastX, ChartHeight), true, false);
+                context.LineTo(new System.Windows.Point(lastX, height), true, false);
         }
 
         geometry.Freeze();
