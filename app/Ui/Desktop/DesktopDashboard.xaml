@@ -370,7 +370,7 @@
 											           VerticalAlignment="Bottom" Foreground="{DynamicResource TextMutedBrush}"/>
 										</StackPanel>
 										<controls:TrackedTextBlock Style="{StaticResource UnitLabel}"
-										                           Text="{Binding GpuThermalTargetNow, StringFormat=TARGET {0} ┬░C}"
+										                           Text="{Binding GpuThermalTargetNow, StringFormat=TARGET {0} °C}"
 										                           HorizontalAlignment="Center" Margin="0,6,0,0"/>
 									</StackPanel>
 								</Grid>
@@ -486,7 +486,7 @@
 
 								<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="13"
 								           Foreground="{DynamicResource TextDimBrush}"
-								           Text="Rises are instant; descents follow the ramp, and at 90 ┬░C the curve is followed immediately."/>
+								           Text="Rises are instant; descents follow the ramp, and at 90 °C the curve is followed immediately."/>
 							</StackPanel>
 						</controls:ChamferedBorder>
 

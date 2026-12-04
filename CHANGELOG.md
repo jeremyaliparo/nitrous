@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.52 - 2026-12-04
+
+### Fixed
+
+- **Two DASH strings showed a box where the degree sign belongs** in test.51: the GPU card's
+  "TARGET 87 °C" label and the Airflow note. The label was also drawn left-aligned over the gauge,
+  because the thin label font has no glyph for the wrong character and the text fell back to an
+  untracked run. Both are a proper degree sign again.
+
 ## 0.21.0-test.51 - 2026-12-04
 
 ### Performance
