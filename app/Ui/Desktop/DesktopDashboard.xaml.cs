@@ -58,7 +58,12 @@ public partial class DesktopDashboard : Window
     {
         InitializeComponent();
 
+        // A translucent window has to be layered, and a layered window is rendered in software -
+        // which is what made the cards crawl while scrolling. So the window is only layered when
+        // the user has actually asked for opacity; AllowsTransparency is fixed at creation, hence
+        // "takes effect when the dashboard reopens" on the slider.
         _opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
+        AllowsTransparency = _opacity < 100;
 
         // The toast/tray lists never change while the app runs; only their selection does.
         BuildOverlayChoices();
@@ -145,6 +150,9 @@ public partial class DesktopDashboard : Window
         DashboardModes.Set(true);
 
         TitleVersionText.Text = UpdateManager.CurrentVersion;
+
+        // Testers' scrolling reports hinge on this: tier 2 is hardware, 0 is the software rasteriser.
+        Logger.Info($"Render: tier {System.Windows.Media.RenderCapability.Tier >> 16}, layered {AllowsTransparency}, opacity {_opacity}%.");
         InitializeStickyKeys();
         InitializeUsbCharging();
         RefreshBootLogo();
@@ -1216,6 +1224,7 @@ public partial class DesktopDashboard : Window
             var opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
+            UpdateOpacityHint();
 
             TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
@@ -1607,9 +1616,19 @@ public partial class DesktopDashboard : Window
 
         var percent = (int)Math.Round(e.NewValue);
         ThemeOpacityText.Text = $"{percent}%";
-        ApplyWindowOpacity(percent);
 
-        // Saved when the window closes: a registry write per tick is what made the drag stutter.
+        // Written now so the next launch can decide whether to create a layered window.
+        SettingsProfile.Save("WindowOpacity", percent);
+        ApplyWindowOpacity(percent);
+        UpdateOpacityHint();
+    }
+
+    /// <summary>A layered window cannot become opaque again, so the hint says when it applies.</summary>
+    private void UpdateOpacityHint()
+    {
+        if (ThemeOpacityHint is null) return;
+
+        ThemeOpacityHint.Visibility = AllowsTransparency ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // --- window opacity ----------------------------------------------------------------------
@@ -1621,6 +1640,14 @@ public partial class DesktopDashboard : Window
     private void ApplyWindowOpacity(int percent)
     {
         _opacity = percent;
+
+        // Window.Opacity is only honoured by a layered window, and this one is layered only when
+        // the saved opacity asked for it at creation.
+        if (!AllowsTransparency)
+        {
+            Opacity = 1.0;
+            return;
+        }
 
         // One visual update per frame: every slider tick re-composites the whole layered window.
         if (_opacityPending) return;

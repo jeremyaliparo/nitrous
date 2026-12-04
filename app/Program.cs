@@ -237,11 +237,9 @@ static class Program
 
         try
         {
-            // Keep WPF out of the background tray process. The dashboard is the only mode that
-            // uses WPF, and forcing software rendering here avoids a GPU composition device in
-            // a process that is only showing 2D UI.
-            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-
+            // Hardware rendering on purpose: the dashboard is a large scrolling surface, and the
+            // software rasteriser cannot keep up with it (testers saw the cards crawl). WPF picks
+            // the integrated adapter, so the dGPU is not woken by the composition device.
             var app = new System.Windows.Application();
 
             // Each dashboard carries its own appearance; the compact card keeps the unprefixed keys.

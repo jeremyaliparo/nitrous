@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.42 - 2026-12-04
+
+### Performance
+
+- **The dashboard renders with the GPU again.** The UI process was pinned to WPF's software
+  rasteriser, and the window was layered for the opacity slider - and a layered window is drawn in
+  software too. On a maximised 2574 x 1454 surface that is why the cards crawled while scrolling.
+- **Translucency is now opt-in at launch.** The window is only layered when the saved opacity is
+  below 100%, so the default window is hardware-accelerated. Lowering the slider says on the card
+  that it takes effect the next time the dashboard opens, because a layered window cannot be
+  switched back at runtime without recreating it.
 ## 0.21.0-test.41 - 2026-12-04
 
 ### Desktop dashboard
