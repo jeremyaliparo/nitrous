@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.58 - 2026-12-05
+
+### Changed
+
+- **The navigation moves instead of snapping.** One 2 px indicator now travels to the active
+  rail item over 180 ms instead of a bar blinking at each one, the incoming page slides 14 px in
+  from the direction of travel (170 ms), and SETUP's category content eases 8 px into place
+  (140 ms). All three are transforms that run on the click, so the idle cost is unchanged.
+
 ## 0.21.0-test.57 - 2026-12-05
 
 ### Added

@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Nitrous.Diagnostics;
@@ -1532,10 +1533,34 @@ public partial class SetupPage : UserControl
         SetupThemePanel.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
         SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
 
+        // The category that just appeared eases into place instead of being swapped in.
+        SlidePanelIn(power ? SetupPowerPanel
+            : system ? SetupSystemPanel
+            : keys ? SetupKeysPanel
+            : theme ? SetupThemePanel
+            : SetupSoundPanel);
+
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
+    }
+
+    /// <summary>A transform, not a fade: 8 px of travel reads as a transition with no layer cost.</summary>
+    private static void SlidePanelIn(FrameworkElement? panel)
+    {
+        if (panel is null) return;
+
+        if (panel.RenderTransform is not TranslateTransform shift)
+            panel.RenderTransform = shift = new TranslateTransform();
+
+        shift.BeginAnimation(TranslateTransform.YProperty, null);
+        shift.Y = 8;
+        shift.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(140))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Nitrous.Diagnostics;
@@ -24,6 +25,7 @@ using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
 using Brushes = System.Windows.Media.Brushes;
 using Size = System.Windows.Size;
+using Point = System.Windows.Point;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using ComboBox = System.Windows.Controls.ComboBox;
 using CheckBox = System.Windows.Controls.CheckBox;
@@ -475,11 +477,39 @@ public partial class DesktopDashboard : Window
     /// <summary>The SILICON anchor chips scroll the page to the column they name.</summary>
     private void GotoBattery_Click(object sender, RoutedEventArgs e) => ShowPage(3);
 
+    private UIElement PageAt(int index) => index switch
+    {
+        1 => Silicon,
+        2 => Lighting,
+        3 => Setup,
+        _ => DashPage
+    };
+
+    /// <summary>
+    /// Slides a page in from <paramref name="from"/> pixels. A transform, not an opacity fade: a
+    /// layer over a whole page costs a render target per frame, and 14 px of travel reads the same
+    /// with none of that.
+    /// </summary>
+    private static void SlidePageIn(UIElement page, double from)
+    {
+        if (page.RenderTransform is not TranslateTransform shift)
+            page.RenderTransform = shift = new TranslateTransform();
+
+        shift.BeginAnimation(TranslateTransform.XProperty, null);
+        shift.X = from;
+        shift.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+    }
+
     private void ShowPage(int index)
     {
         // LIGHT does not exist on a model without a lighting controller.
         if (index == 2 && !_keyboardAvailable) index = 0;
 
+        var previous = _page;
         _page = index;
 
         DashPage.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -497,6 +527,10 @@ public partial class DesktopDashboard : Window
 
         ApplyNavColours();
         ScopeGpuTelemetry();
+
+        // The incoming page slides the short way from the direction of travel; the outgoing page is
+        // gone, so this reads as the content moving rather than a hard swap.
+        if (index != previous) SlidePageIn(PageAt(index), index > previous ? 14 : -14);
 
         // Leaving LIGHT is just stopping a timer; everything that reads or builds waits until the
         // new page has painted, so a slow firmware or NVML read can never hold up the click.
@@ -528,7 +562,6 @@ public partial class DesktopDashboard : Window
         var icons = new[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavSetIcon };
         var labels = new[] { NavDashText, NavGpuText, NavKeyboardText, NavSetText };
         var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
-        var bars = new[] { NavDashBar, NavGpuBar, NavKeyboardBar, NavSetBar };
 
         var activeBrush = (Brush)FindResource("AccentBrush");
         var inactiveBrush = (Brush)FindResource("TextMutedBrush");
@@ -543,13 +576,49 @@ public partial class DesktopDashboard : Window
 
             // Tag, not Background/BorderBrush: the style's hover trigger has to be able to win.
             buttons[i].Tag = active ? "active" : null;
-            bars[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        MoveNavIndicator();
+    }
+
+    private bool _navIndicatorPlaced;
+
+    /// <summary>
+    /// The 2 px rail indicator travels to the active item instead of a bar blinking at each one.
+    /// Placed without animation the first time, because the rail has no layout yet on the first page.
+    /// </summary>
+    private void MoveNavIndicator()
+    {
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
+        if (_page < 0 || _page >= buttons.Length) return;
+
+        var button = buttons[_page];
+        if (button.ActualHeight < 1)
+        {
+            NavIndicator.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var top = button.TranslatePoint(new Point(0, 0), NavHost).Y + 8;
+        NavIndicator.Visibility = Visibility.Visible;
+        NavIndicator.Height = Math.Max(8, button.ActualHeight - 16);
+
+        if (!_navIndicatorPlaced)
+        {
+            _navIndicatorPlaced = true;
+            NavIndicatorShift.Y = top;
+            return;
+        }
+
+        NavIndicatorShift.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(NavIndicatorShift.Y, top, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
     }
 
     private void ScopeGpuTelemetry()
-    {
-        var live = IsVisible && WindowState != WindowState.Minimized;
+    {        var live = IsVisible && WindowState != WindowState.Minimized;
         Vm?.SetGpuTelemetryActive(live && _page is 0 or 1);
     }
 

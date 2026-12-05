@@ -170,10 +170,9 @@
 							<RowDefinition Height="Auto"/>
 						</Grid.RowDefinitions>
 
-						<StackPanel Grid.Row="0">
+						<Grid Grid.Row="0">
+						<StackPanel x:Name="NavHost">
 						<Grid Margin="0,0,0,4">
-							<Border x:Name="NavDashBar" Width="2" Panel.ZIndex="2" Margin="-6,8,0,8" HorizontalAlignment="Left"
-							        Background="{DynamicResource AccentBrush}" Visibility="Visible"/>
 							<Button x:Name="NavDashBtn" Style="{StaticResource RailButtonStyle}" Click="NavDashBtn_Click" ToolTip="Dashboard">
 								<StackPanel>
 									<Path x:Name="NavDashIcon" Data="{StaticResource IconDash}" Stretch="Uniform" Width="17" Height="17"
@@ -185,8 +184,6 @@
 								</StackPanel>
 							</Button>
 						</Grid>						<Grid Margin="0,0,0,4">
-							<Border x:Name="NavGpuBar" Width="2" Panel.ZIndex="2" Margin="-6,8,0,8" HorizontalAlignment="Left"
-							        Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 							<Button x:Name="NavGpuBtn" Style="{StaticResource RailButtonStyle}" Click="NavGpuBtn_Click" ToolTip="Processor and graphics">
 								<StackPanel>
 									<Path x:Name="NavGpuIcon" Data="{StaticResource IconChip}" Stretch="Uniform" Width="17" Height="17"
@@ -198,8 +195,6 @@
 								</StackPanel>
 							</Button>
 						</Grid>						<Grid Margin="0,0,0,4">
-							<Border x:Name="NavKeyboardBar" Width="2" Panel.ZIndex="2" Margin="-6,8,0,8" HorizontalAlignment="Left"
-							        Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 							<Button x:Name="NavKeyboardBtn" Style="{StaticResource RailButtonStyle}" Click="NavKeyboardBtn_Click" ToolTip="Lighting">
 								<StackPanel>
 									<Path x:Name="NavKeyboardIcon" Data="{StaticResource IconKeyboard}" Stretch="Uniform" Width="17" Height="17"
@@ -211,8 +206,6 @@
 								</StackPanel>
 							</Button>
 						</Grid>						<Grid Margin="0,0,0,4">
-							<Border x:Name="NavSetBar" Width="2" Panel.ZIndex="2" Margin="-6,8,0,8" HorizontalAlignment="Left"
-							        Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 							<Button x:Name="NavSetBtn" Style="{StaticResource RailButtonStyle}" Click="NavSetBtn_Click" ToolTip="Setup">
 								<StackPanel>
 									<Path x:Name="NavSetIcon" Data="{StaticResource IconGear}" Stretch="Uniform" Width="17" Height="17"
@@ -225,13 +218,24 @@
 							</Button>
 						</Grid>
 						</StackPanel>
+
+						<!-- One 2 px indicator at the rail's edge that travels to the active item,
+						     instead of four bars blinking between them. -->
+						<Border x:Name="NavIndicator" Width="2" HorizontalAlignment="Left" VerticalAlignment="Top"
+						        Margin="-6,0,0,0" Background="{DynamicResource AccentBrush}"
+						        IsHitTestVisible="False">
+							<Border.RenderTransform>
+								<TranslateTransform x:Name="NavIndicatorShift"/>
+							</Border.RenderTransform>
+						</Border>
+					</Grid>
 					</Grid>
 				</Border>
 
 				<!-- The pages share one host. Capped and centred: the blueprint is a 1280 px design and
 				     cards stretched across a 2560 px screen stop reading as the design. -->
 				<!-- The pages share one host and fill the space between the rail and the window edge. -->
-				<Grid Grid.Column="1">
+				<Grid Grid.Column="1" ClipToBounds="True">
 			<ScrollViewer x:Name="DashPage" Visibility="Visible"
 			              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
 			              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
