@@ -111,6 +111,9 @@ public partial class NitrousDashboard : Window
         DashVersionText.Text = GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text =
             $"Nitrous {UpdateManager.CurrentVersion}";
 
+        AboutVersionText.Text = $"Nitrous {UpdateManager.CurrentVersion}";
+        AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : $"Build {AppVersion.Commit}";
+
         _autoOffRearmTimer.Tick += (_, _) => RearmKeyboardAutoOff();
         _fnBrightnessTimer.Tick += (_, _) => FlushFnBrightness();
 
@@ -598,6 +601,7 @@ public partial class NitrousDashboard : Window
                 : key.Contains("keys") || key.Contains("keyboard") || key.Contains("hotkey") ? "Keyboard"
                 : key.Contains("sound") || key.Contains("mic") ? "Sound"
                 : key.Contains("appearance") || key.Contains("theme") ? "Appearance"
+                : key.Contains("about") ? "About"
                 : "Power");
         }
 
@@ -1998,7 +2002,10 @@ public partial class NitrousDashboard : Window
     private void NavKeyboardBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(2);
     private void NavSetBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(3);
 
-    private void GitHub_Click(object sender, RoutedEventArgs e) => AppLinks.OpenRepository();
+    private void OpenLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string url }) AppLinks.Open(url);
+    }
 
     private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
@@ -2273,12 +2280,14 @@ public partial class NitrousDashboard : Window
         var system = SetupSystemTab.IsChecked == true;
         var keyboard = SetupKeyboardTab.IsChecked == true;
         var sound = SetupSoundTab.IsChecked == true;
+        var about = SetupAboutTab.IsChecked == true;
 
         SetupPowerPanel.Visibility = power ? Visibility.Visible : Visibility.Collapsed;
         SetupSystemPanel.Visibility = system ? Visibility.Visible : Visibility.Collapsed;
         SetupKeyboardPanel.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
         SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
-        SetupAppearancePanel.Visibility = !power && !system && !keyboard && !sound
+        SetupAboutPanel.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
+        SetupAppearancePanel.Visibility = !power && !system && !keyboard && !sound && !about
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -2289,7 +2298,7 @@ public partial class NitrousDashboard : Window
         if (!_captureMode)
         {
             SettingsManager.Save("SetupTab",
-                power ? "Power" : system ? "System" : keyboard ? "Keyboard" : sound ? "Sound" : "Appearance");
+                power ? "Power" : system ? "System" : keyboard ? "Keyboard" : sound ? "Sound" : about ? "About" : "Appearance");
         }
     }
 
@@ -2301,6 +2310,7 @@ public partial class NitrousDashboard : Window
             "Keyboard" or "Keys" => SetupKeyboardTab,
             "Sound" or "Microphone" => SetupSoundTab,
             "Appearance" or "Theme" => SetupAppearanceTab,
+            "About" => SetupAboutTab,
             _ => SetupPowerTab
         };
 

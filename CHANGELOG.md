@@ -3,6 +3,19 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.2 - 2026-12-05
+
+### Added
+
+- **An About category in SETUP**, in both dashboards. It carries the version and the build hash, the
+  MIT licence and copyright, and links to the repository, the issue tracker, releases, the changelog,
+  the licence text, the third-party notices and the Discord server. The "what leaves the machine"
+  note moved here from the bottom of System.
+
+### Changed
+
+- The GitHub button that sat beside the version now lives in About, and the compact SETUP header is
+  back to its plain logo and tagline.
 ## 0.22.0-test.1 - 2026-12-05
 
 ### Added

@@ -783,7 +783,7 @@
 							</Border>
 							<StackPanel VerticalAlignment="Center">
 								<TextBlock x:Name="DashVersionText" Text="Nitrous" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
-								<TextBlock Text="Pure hardware control for Acer Nitro laptops." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="250" Margin="0,2,0,0"/>
+								    <TextBlock Text="Pure hardware control for Acer Nitro laptops." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="250" Margin="0,2,0,0"/>
 							</StackPanel>
 						</StackPanel>
 					</Border>
@@ -1106,36 +1106,32 @@
 								<ColumnDefinition Width="*"/>
 								<ColumnDefinition Width="Auto"/>
 							</Grid.ColumnDefinitions>
-							<Grid Grid.Column="0" VerticalAlignment="Center">
-								<Grid.ColumnDefinitions>
-									<ColumnDefinition Width="Auto"/>
-									<ColumnDefinition Width="*"/>
-								</Grid.ColumnDefinitions>
+						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
 								<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 							</Border>
-							<StackPanel Grid.Column="1" VerticalAlignment="Center">
+							<StackPanel VerticalAlignment="Center">
 								<TextBlock x:Name="SettingsVersionText" Text="Nitrous" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
-								<TextBlock Text="Pure hardware control for Acer Nitro laptops." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+								    <TextBlock Text="Pure hardware control for Acer Nitro laptops." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="250" Margin="0,2,0,0"/>
 							</StackPanel>
-							</Grid>
-							<Button Grid.Column="1" x:Name="BtnGitHub" Cursor="Hand" VerticalAlignment="Center"
-								        Margin="8,0,0,0" ToolTip="Open the Nitrous repository on GitHub" Click="GitHub_Click">
-								    <Button.Template>
-								        <ControlTemplate TargetType="Button">
-								            <Grid Background="Transparent" Width="26" Height="26">
-								                <Path x:Name="GitHubIcon" Fill="{DynamicResource TextMutedBrush}" Stretch="Uniform"
-								                      Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
-								                      Data="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/>
-								            </Grid>
-								            <ControlTemplate.Triggers>
-								                <Trigger Property="IsMouseOver" Value="True">
-								                    <Setter TargetName="GitHubIcon" Property="Fill" Value="{DynamicResource AccentBrush}"/>
-								                </Trigger>
-								            </ControlTemplate.Triggers>
-								        </ControlTemplate>
-								    </Button.Template>
-							</Button>
+						</StackPanel>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 						</Grid>
 					</Border>
 					<!-- One category at a time; the same tab strip the LIGHT page uses. -->
@@ -1152,6 +1148,7 @@
 							<RadioButton x:Name="SetupKeyboardTab" TabIndex="2" GroupName="Setup" Content="Keyboard" ToolTip="Hotkeys, sticky keys, backlight and sound sync" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 							<RadioButton x:Name="SetupSoundTab" TabIndex="3" GroupName="Setup" Content="Sound" ToolTip="Microphone level and lock for each input device" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 							<RadioButton x:Name="SetupAppearanceTab" TabIndex="4" GroupName="Setup" Content="Theme" ToolTip="Accent, background, font and scrollbars" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupAboutTab" TabIndex="5" GroupName="Setup" Content="About" ToolTip="Version, licence and links" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 						</UniformGrid>
 					</Border>
 
@@ -1989,7 +1986,118 @@
 
 							</StackPanel>
 
-			<StackPanel x:Name="SetupSoundPanel" Visibility="Collapsed">
+										<StackPanel x:Name="SetupAboutPanel" Visibility="Collapsed">
+								<TextBlock Text="ABOUT" Style="{StaticResource SetupSectionLabelStyle}"/>
+
+								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
+									<StackPanel>
+										<TextBlock x:Name="AboutVersionText" Text="Nitrous" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
+										<TextBlock x:Name="AboutBuildText" Text="" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,2,0,0"/>
+										<TextBlock Text="MIT License, Copyright (c) 2026 Jeremy Aliparo. Free and open source: use it, change it and ship it, keeping the copyright notice."
+											           Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0"/>
+									</StackPanel>
+								</Border>
+
+								<TextBlock Text="LINKS" Style="{StaticResource SetupSectionLabelStyle}"/>
+								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
+									<StackPanel>
+										<Grid>
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Source code" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="The repository on GitHub." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="OPEN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://github.com/jeremyaliparo/nitrous" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Report an issue" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="A bug, a log, or a machine read wrongly." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="OPEN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/issues" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Releases" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Every version, test builds included." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="OPEN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/releases" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Changelog" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="What changed, release by release." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="OPEN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Licence (MIT)" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="The full licence text." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="OPEN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Third-party notices" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Licences of the bundled components." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="OPEN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/THIRD-PARTY-NOTICES.md" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+												<TextBlock Text="Discord community" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Questions and tester builds." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="JOIN" Style="{StaticResource SetupActionButtonStyle}"
+												        Tag="https://discord.gg/PGWzb3mHbG" Click="OpenLink_Click"/>
+										</Grid>
+									</StackPanel>
+								</Border>
+
+								<TextBlock Text="PRIVACY" Style="{StaticResource SetupSectionLabelStyle}"/>
+								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
+									<StackPanel>
+										<TextBlock Text="Nothing leaves the machine, unless you ask." Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="Bold"/>
+										<TextBlock Text="No telemetry, no analytics and no network calls. The update check only runs when you press it, and a diagnostics export is a zip you choose to share."
+											           Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+									</StackPanel>
+								</Border>
+							</StackPanel>
+<StackPanel x:Name="SetupSoundPanel" Visibility="Collapsed">
 				<TextBlock Text="MICROPHONE" Style="{StaticResource SetupSectionLabelStyle}"/>
 				<TextBlock Text="Windows keeps a separate input level for every capture device, and nothing puts it back when another program writes it. Lock a level here and the tray restores it within milliseconds, logging what it found." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
 				<Border x:Name="MicCard" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="12,10" Margin="0,0,0,16">

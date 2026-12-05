@@ -13,10 +13,21 @@ internal static class AppLinks
     /// <summary>The project's GitHub page, which is where issues and releases live.</summary>
     public const string Repository = "https://github.com/jeremyaliparo/nitrous";
 
+    public const string Issues = Repository + "/issues";
+    public const string Releases = Repository + "/releases";
+    public const string Changelog = Repository + "/blob/master/CHANGELOG.md";
+    public const string License = Repository + "/blob/master/LICENSE";
+    public const string ThirdPartyNotices = Repository + "/blob/master/THIRD-PARTY-NOTICES.md";
+
+    /// <summary>The community server linked from the site and the README.</summary>
+    public const string Discord = "https://discord.gg/PGWzb3mHbG";
+
     public static bool OpenRepository() => Open(Repository);
 
-    public static bool Open(string url)
+    public static bool Open(string? url)
     {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+
         try
         {
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });

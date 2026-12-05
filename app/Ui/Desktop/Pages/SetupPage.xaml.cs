@@ -47,9 +47,13 @@ public partial class SetupPage : UserControl
             : ScrollBarVisibility.Hidden;
 
         AboutVersionText.Text = $"Nitrous {UpdateManager.CurrentVersion}";
+        AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : $"Build {AppVersion.Commit}";
     }
 
-    private void GitHub_Click(object sender, RoutedEventArgs e) => AppLinks.OpenRepository();
+    private void OpenLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string url }) AppLinks.Open(url);
+    }
 
     private DashboardViewModel? Vm => DataContext as DashboardViewModel;
 
@@ -71,7 +75,8 @@ public partial class SetupPage : UserControl
     /// <summary>Opens a category by name, for the capture path.</summary>
     internal void SelectCategory(string name)
     {
-        if (name == "theme") SetupThemeTab.IsChecked = true;
+        if (name == "about") SetupAboutTab.IsChecked = true;
+        else if (name == "theme") SetupThemeTab.IsChecked = true;
         else if (name == "sound") SetupSoundTab.IsChecked = true;
         else if (name == "keys") SetupKeysTab.IsChecked = true;
         else if (name == "system") SetupSystemTab.IsChecked = true;
@@ -1537,7 +1542,8 @@ public partial class SetupPage : UserControl
     {
         foreach (var panel in new FrameworkElement[]
                  {
-                     SetupPowerPanel, SetupSystemPanel, SetupKeysPanel, SetupThemePanel, SetupSoundPanel
+                     SetupPowerPanel, SetupSystemPanel, SetupKeysPanel, SetupThemePanel, SetupSoundPanel,
+                     SetupAboutPanel
                  })
         {
             Slide(panel, from);
@@ -1555,16 +1561,18 @@ public partial class SetupPage : UserControl
         var keys = SetupKeysTab.IsChecked == true;
         var theme = SetupThemeTab.IsChecked == true;
         var sound = SetupSoundTab.IsChecked == true;
+        var about = SetupAboutTab.IsChecked == true;
 
         SetupPowerPanel.Visibility = power ? Visibility.Visible : Visibility.Collapsed;
         SetupSystemPanel.Visibility = system ? Visibility.Visible : Visibility.Collapsed;
         SetupKeysPanel.Visibility = keys ? Visibility.Visible : Visibility.Collapsed;
         SetupThemePanel.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
         SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
+        SetupAboutPanel.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
 
         // The category that just appeared eases in from the direction of travel. Horizontal, to
         // match the page slides: the rail is static, so only the content reads as moving.
-        var category = power ? 0 : system ? 1 : keys ? 2 : theme ? 3 : 4;
+        var category = power ? 0 : system ? 1 : keys ? 2 : theme ? 3 : sound ? 4 : 5;
         var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
         _categoryIndex = category;
 
@@ -1586,7 +1594,8 @@ public partial class SetupPage : UserControl
                 : system ? SetupSystemPanel
                 : keys ? SetupKeysPanel
                 : theme ? SetupThemePanel
-                : SetupSoundPanel, from);
+                : sound ? SetupSoundPanel
+                : SetupAboutPanel, from);
         }
     }
 

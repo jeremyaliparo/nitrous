@@ -26,6 +26,8 @@
 							             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
 							<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="Theme" Style="{StaticResource SetupNavStyle}"
 							             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
+							<RadioButton x:Name="SetupAboutTab" GroupName="SetupNav" Content="About" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconInfo}" Checked="SetupNav_Checked"/>
 						</StackPanel>
 					</Border>
 
@@ -332,57 +334,6 @@
 									</StackPanel>
 								</controls:ChamferedBorder>
 
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="WHAT LEAVES THE MACHINE"/>
-											</StackPanel>
-										</Grid>
-
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="16"/>
-												<ColumnDefinition Width="*"/>
-											</Grid.ColumnDefinitions>
-
-											<StackPanel Grid.Column="0">
-												<TextBlock Text="Nothing, unless you ask" FontSize="10" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-												           Foreground="{DynamicResource TextDimBrush}"
-												           Text="No telemetry, no analytics, no network calls. The update check only runs when you press it."/>
-											</StackPanel>
-
-											<StackPanel Grid.Column="2">
-												<TextBlock Text="What an export contains" FontSize="10" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-												           Foreground="{DynamicResource TextDimBrush}"
-												           Text="The log, the model and firmware identifiers, the battery and EC answers. Review the zip before sharing it."/>
-											</StackPanel>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
-									<Grid>
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="*"/>
-											<ColumnDefinition Width="Auto"/>
-										</Grid.ColumnDefinitions>
-										<StackPanel Grid.Column="0" VerticalAlignment="Center">
-											<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ABOUT"/>
-											<TextBlock x:Name="AboutVersionText" Text="Nitrous" Margin="0,6,0,0" FontSize="10"
-											           Foreground="{DynamicResource TextSecondaryBrush}"/>
-											<TextBlock Text="Source, releases and issues live on GitHub." Margin="0,2,0,0" FontSize="9"
-											           Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap"/>
-										</StackPanel>
-										<Button Grid.Column="1" Content="GitHub" Style="{StaticResource SmallButton}"
-											        VerticalAlignment="Center" Margin="12,0,0,0" Click="GitHub_Click"/>
-									</Grid>
-								</controls:ChamferedBorder>
 							</StackPanel>
 
 							<!-- ===================================================== KEYS -->
@@ -850,6 +801,167 @@
 											<CheckBox x:Name="TogCardFans" Content="FAN CONTROL" Style="{StaticResource SharpCheckBox}"
 											          Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
 										</UniformGrid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+							</StackPanel>
+
+							<!-- ===================================================== ABOUT -->
+							<StackPanel x:Name="SetupAboutPanel" Visibility="Collapsed">
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="NITROUS"/>
+											</StackPanel>
+											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
+												        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+												        BorderThickness="1">
+												<TextBlock x:Name="AboutVersionText" Text="Nitrous" Style="{StaticResource TagText}"/>
+											</Border>
+										</Grid>
+										<TextBlock x:Name="AboutBuildText" Text="" Margin="0,10,0,0" FontSize="9"
+											           Foreground="{DynamicResource TextDimBrush}"/>
+										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+											           Foreground="{DynamicResource TextDimBrush}"
+											           Text="MIT License, Copyright (c) 2026 Jeremy Aliparo. Nitrous is free and open source: use it, change it and ship it, keeping the copyright notice."/>
+										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+											           Foreground="{DynamicResource TextDimBrush}"
+											           Text="Pure hardware control for Acer Nitro laptops. No OEM service stack and no telemetry daemon."/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="PROJECT"/>
+											</StackPanel>
+										</Grid>
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Source code" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="The repository, the issues and the pull requests." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Open" Style="{StaticResource SmallButton}"
+												        Tag="https://github.com/jeremyaliparo/nitrous" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Report an issue" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="A bug, a log, or a machine Nitrous reads wrongly." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Open" Style="{StaticResource SmallButton}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/issues" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Releases" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Every version, including the test builds." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Open" Style="{StaticResource SmallButton}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/releases" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Changelog" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="What changed, release by release." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Open" Style="{StaticResource SmallButton}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Licence (MIT)" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Read the full text of the licence." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Open" Style="{StaticResource SmallButton}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Third-party notices" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="The licences of the components Nitrous ships with." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Open" Style="{StaticResource SmallButton}"
+												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/THIRD-PARTY-NOTICES.md" Click="OpenLink_Click"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+												<TextBlock Text="Discord community" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Questions, tester builds and other Nitro owners." FontSize="9" Margin="0,2,0,0"
+													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<Button Grid.Column="1" Content="Join" Style="{StaticResource SmallButton}"
+												        Tag="https://discord.gg/PGWzb3mHbG" Click="OpenLink_Click"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="WHAT LEAVES THE MACHINE"/>
+											</StackPanel>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="16"/>
+												<ColumnDefinition Width="*"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0">
+												<TextBlock Text="Nothing, unless you ask" FontSize="10" FontWeight="Bold"
+													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           Text="No telemetry, no analytics, no network calls. The update check only runs when you press it."/>
+											</StackPanel>
+											<StackPanel Grid.Column="2">
+												<TextBlock Text="What an export contains" FontSize="10" FontWeight="Bold"
+													           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+													           Foreground="{DynamicResource TextDimBrush}"
+													           Text="The log, the model and firmware identifiers, the battery and EC answers. Review the zip before sharing it."/>
+											</StackPanel>
+										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>
 							</StackPanel>

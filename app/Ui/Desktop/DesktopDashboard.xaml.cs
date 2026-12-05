@@ -163,6 +163,7 @@ public partial class DesktopDashboard : Window
         {
             setup.SelectCategory(
                 key.Contains("theme") ? "theme" :
+                key.Contains("about") ? "about" :
                 key.Contains("sound") ? "sound" :
                 key.Contains("keys") ? "keys" :
                 key.Contains("system") ? "system" : "power");

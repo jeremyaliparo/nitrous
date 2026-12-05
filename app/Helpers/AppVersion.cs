@@ -15,6 +15,12 @@ public static class AppVersion
 {
     public static string Display { get; } = Read();
 
+    /// <summary>
+    /// The <c>+&lt;sha&gt;</c> part of the informational version, or empty when the build had none.
+    /// The About page shows it so a tester can say exactly which build they are on.
+    /// </summary>
+    public static string Commit { get; } = ReadCommit();
+
     private static string Read()
     {
         var informational = typeof(AppVersion).Assembly
@@ -28,5 +34,18 @@ public static class AppVersion
 
         var version = typeof(AppVersion).Assembly.GetName().Version;
         return version == null ? "0.0.0" : $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
+    }
+
+    private static string ReadCommit()
+    {
+        var informational = typeof(AppVersion).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(informational)) return string.Empty;
+
+        var plus = informational.IndexOf('+');
+        return plus >= 0 && plus + 1 < informational.Length
+            ? informational[(plus + 1)..]
+            : string.Empty;
     }
 }
