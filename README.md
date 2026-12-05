@@ -13,16 +13,53 @@
 
 [**Features**](#key-features) • [**Quick Start**](#quick-start) • [**Compatibility**](#compatibility) • [**Safety & Design**](#safety--non-destructive-design) • [**Troubleshooting**](#troubleshooting) • [**Build**](#building-from-source)
 
-<br>
+</div>
+
+---
+
+## Two dashboards, one app
+
+The **compact card** is what ships by default: a 375 px panel that lives in the tray and opens over
+whatever you are doing. The **desktop window** is the same telemetry and the same controls in the
+full window - DASH, SILICON, LIGHT and SETUP, with a navigation rail and room for the charts.
+
+Choose between them in **Setup → Theme → Dashboard**. The tray opens whichever you ran last, and
+each mode keeps its own accent, theme, scale, opacity and pin, so picking one never restyles the
+other.
+
+|  | Compact card | Desktop window |
+| :--- | :--- | :--- |
+| **Shape** | 375 x 660, always on top, one page per tab | 1280 x 820, or full screen, four pages on a rail |
+| **Good for** | A glance while gaming | Sitting down with the machine |
+| **Layout** | Four tabs along the bottom | DASH, SILICON, LIGHT, SETUP, with a category rail inside SETUP |
+| **Chosen in** | Setup → Theme → Dashboard | Setup → Theme → Dashboard |
+
+### The desktop window
 
 <p align="center">
-  <a href="assets/dashboard.png"><img src="assets/dashboard.png" alt="Dashboard" width="23%" /></a>&nbsp;
-  <a href="assets/gpu.png"><img src="assets/gpu.png" alt="GPU" width="23%" /></a>&nbsp;
-  <a href="assets/keyboard.png"><img src="assets/keyboard.png" alt="Lighting" width="23%" /></a>&nbsp;
-  <a href="assets/settings.png"><img src="assets/settings.png" alt="Setup" width="23%" /></a>
+  <a href="assets/desktop-dash.png"><img src="assets/desktop-dash.png" alt="Desktop dashboard: processor and graphics gauges, airflow, the power profile, the thermal history and the display cards" width="100%" /></a>
 </p>
+<p align="center"><sub>DASH - gauges, airflow, the power profile, the thermal history and the display</sub></p>
 
-</div>
+<p align="center">
+  <a href="assets/desktop-silicon.png"><img src="assets/desktop-silicon.png" alt="SILICON page: processor and graphics columns with CPU power limits and GPU tuning" width="49%" /></a>&nbsp;
+  <a href="assets/desktop-light.png"><img src="assets/desktop-light.png" alt="LIGHT page: keyboard preview, presets and the sync card" width="49%" /></a>
+</p>
+<p align="center"><sub>SILICON - processor and graphics, CPU limits and GPU tuning &nbsp;·&nbsp; LIGHT - preview, presets and sync</sub></p>
+
+<p align="center">
+  <a href="assets/desktop-setup.png"><img src="assets/desktop-setup.png" alt="SETUP page: the category rail and the Theme category" width="49%" /></a>
+</p>
+<p align="center"><sub>SETUP - Power, System, Keyboard, Sound and Theme, including this window's own appearance</sub></p>
+
+### The compact card
+
+<p align="center">
+  <a href="assets/dashboard.png"><img src="assets/dashboard.png" alt="Compact dashboard: CPU and GPU temperatures, fan speeds and the thermal history" width="23%" /></a>&nbsp;
+  <a href="assets/gpu.png"><img src="assets/gpu.png" alt="Compact GPU page: clocks, the power chart and GPU tuning" width="23%" /></a>&nbsp;
+  <a href="assets/keyboard.png"><img src="assets/keyboard.png" alt="Compact LIGHT page: presets, effects and the sync card" width="23%" /></a>&nbsp;
+  <a href="assets/settings.png"><img src="assets/settings.png" alt="Compact SETUP page: CPU power limits and the battery" width="23%" /></a>
+</p>
 
 ---
 
@@ -35,6 +72,11 @@ OEM control centers install heavy background service stacks, telemetry daemons, 
 - **Portable & Lightweight:** Ships as a single framework-dependent `.exe` with silent tray boot, configurable global hotkeys, and SHA-256 verified updates.
 
 ## Key Features
+
+**Two dashboards**<br>
+The compact card and the desktop window are the same app: same telemetry, same controls, same
+firmware. Switch in **Setup → Theme → Dashboard**. Each mode keeps its own accent, theme, scale,
+opacity and pin, and the tray opens whichever you ran last.
 
 ### Power and Thermals
 
@@ -106,7 +148,10 @@ One effect across the keyboard and lid, or four per-zone colours with brightness
 Follow the screen's colours, run the active effect on audio, or combine screen colours with an audio beat—with four-band Spectrum, bass Beat, the five-step Vibe engine, saturation control, and a silence floor.
 
 **Cover logo**<br>
-Dedicated lid logo control with Static, Breathing, and Neon effects.
+Dedicated lid logo control with Static, Breathing, and Neon effects, plus a test that writes a conspicuous colour to the lid so you can confirm it responds.
+
+**Sync target**<br>
+Choose whether a sync drives the keyboard alone or the lid with it, and which sound style it follows - four-band Spectrum, bass Beat, or the five-step Vibe.
 
 **Mode flash**<br>
 Acknowledges a power-profile change in the mode's colour, matching the OEM software.
@@ -131,7 +176,7 @@ Choose a mode or follow the Windows app theme. The two palettes are independent,
 A font list built strictly from families installed on your PC, plus a whole-dashboard UI scale (90–125 %) that grows the window and every card, not just the text.
 
 **Shape, light, and height**<br>
-Rounded, Soft, or Square corners across the dashboard and the fan-curve editor, compact navigation that drops the bottom-bar labels, 92–100 % window opacity, and a bottom grip that changes only the window height and remembers it.
+Rounded, Soft, or Square corners across the dashboard and the fan-curve editor, compact navigation that drops the bottom-bar labels, 92-100 % window opacity, and a bottom grip that changes only the window height and remembers it. The desktop window keeps its own size, UI scale and opacity under **Theme → This window**, so the card and the window can look nothing alike.
 
 **Dashboard cards**<br>
 Show or hide the temperature graph, power modes, display controls, and fans individually. Hidden cards keep working; only their place on the page goes.
@@ -178,7 +223,7 @@ Nitrous is completely portable and requires no installer.
 3. Move `Nitrous.exe` to a permanent folder (e.g., `C:\Tools\Nitrous`) and launch it.
 
 > [!TIP]
-> Nitrous runs silently in your system tray. Click the tray icon or press your dashboard hotkey (**Ctrl + Home** by default, rebindable on the Setup page) to summon the dashboard. Configure AC/battery automation rules under **Setup**.
+> Nitrous runs silently in your system tray. Click the tray icon or press your dashboard hotkey (**Ctrl + Home** by default, rebindable on the Setup page) to summon the dashboard. Configure AC/battery automation rules under **Setup**. Prefer the full window? Switch to the desktop dashboard in **Setup → Theme → Dashboard**.
 
 ---
 
