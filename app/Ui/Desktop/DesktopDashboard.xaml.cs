@@ -357,7 +357,14 @@ public partial class DesktopDashboard : Window
         var maximized = WindowState == WindowState.Maximized;
 
         if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { } chrome)
+        {
             chrome.CaptionHeight = maximized ? 0 : 46;
+
+            // At the screen edge there is nothing to resize, and a 6 px resize border is exactly the
+            // corner a pointer flung at the top right lands on - where the close button has to be
+            // reachable, as it is on a standard frame.
+            chrome.ResizeBorderThickness = new Thickness(maximized ? 0 : 6);
+        }
 
         if (BtnMaximize is not null)
             BtnMaximize.ToolTip = maximized ? "Restore" : "Maximise";
@@ -371,8 +378,6 @@ public partial class DesktopDashboard : Window
     /// <summary>This window's own pin, so the card and the desktop can be pinned apart.</summary>
     private void Pin_Toggled(object sender, RoutedEventArgs e) =>
         SettingsManager.Save("DesktopIsPinned", Topmost ? 1 : 0);
-
-    private void TrayButton_Click(object sender, RoutedEventArgs e) => Close();
 
     private void RestoreWindow()
     {
@@ -561,7 +566,6 @@ public partial class DesktopDashboard : Window
             : $"last sample {(DateTime.Now - vm.LastSampleAt).TotalSeconds:0.0} s";
 
         StatusGpuText.Text = vm.GpuAsleep ? "dGPU D3" : "dGPU awake";
-        StatusProfileText.Text = vm.ActivePowerProfile.ToString();
     }
 
     /// <summary>

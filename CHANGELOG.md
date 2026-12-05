@@ -3,6 +3,24 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.54 - 2026-12-05
+
+### Changed
+
+- **The title bar carries the Nitrous mark.** The accent tile with the white bolt is replaced by
+  the logo itself, beside the wordmark and version.
+
+- **The status bar ends with the telemetry it reports.** The profile name and the "N" hide-to-tray
+  button on the right are gone: the profile is already in the title-bar pill, and the tray icon is
+  in the taskbar where the button pointed.
+
+### Fixed
+
+- **The close button is reachable in the top-right corner when maximised.** It sat 10 px in from
+  the edge, and the frame kept a 6 px resize border, so a pointer flung at the corner landed on
+  the resize grip. The window buttons now fill the title bar and sit flush with the edge, and the
+  resize border is dropped while maximised.
+
 ## 0.21.0-test.53 - 2026-12-05
 
 ### Fixed
