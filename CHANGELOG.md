@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.1-test.4 - 2026-12-05
+
+### Fixed
+
+- **The keyboard card disappeared on the ANV15-41.** test.3 read the WMI method's own return code
+  from its out parameters, but `System.Management` throws `ManagementException: Not found` when the
+  provider does not publish a `ReturnValue` property. That exception was caught by the caller as a
+  failed `GetFunction`, so the brightness read, the brightness box and the auto-off read all
+  reported "not available" and the whole card hid itself in both dashboards. The status is now
+  looked up without the throwing indexer and a missing status is treated as 0.
 ## 0.21.1-test.3 - 2026-12-05
 
 ### Changed

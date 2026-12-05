@@ -746,13 +746,29 @@ public static class AcerWmiManager
     }
 
     /// <summary>
-    /// The method's own return code. Every call used to be judged by "did we get an out
-    /// parameters object", which cannot tell an accepted write from a refused one.
+    /// The method's own return code, or 0 when the provider does not expose one. The indexer
+    /// throws <c>ManagementException: Not found</c> for a missing property, which must not be
+    /// mistaken for a failed call.
     /// </summary>
     private static uint ActionStatus(ManagementBaseObject? outParams)
     {
-        var value = outParams?.Properties["ReturnValue"]?.Value;
-        return value is null ? 0u : Convert.ToUInt32(value);
+        if (outParams is null) return 0;
+
+        try
+        {
+            foreach (PropertyData property in outParams.Properties)
+            {
+                if (!string.Equals(property.Name, "ReturnValue", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                return property.Value is null ? 0u : Convert.ToUInt32(property.Value);
+            }
+        }
+        catch
+        {
+            // No status to report: the call itself still stands.
+        }
+
+        return 0;
     }
 
     private static readonly HashSet<string> ActionStatusLogged = new(StringComparer.Ordinal);
