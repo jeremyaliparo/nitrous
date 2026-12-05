@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.1-test.2 - 2026-12-05
+
+### Fixed
+
+- **Sound sync opens the audio device again.** The app imported the Windows audio device
+  enumerator three times - `MMDeviceEnumeratorClass` in the microphone code and
+  `MMDeviceEnumeratorComObject` in the lighting sync and DTS code - all with the same COM class id.
+  The runtime maps a class id to one managed class, so whichever import was loaded first decided
+  the type of every instance; `new` through another import then threw `InvalidCastException`, which
+  the sync reported as "could not open WASAPI loopback". That is why it worked on some machines and
+  not others, and why it looked unchanged from 0.20.0: the lighting code never changed, the
+  microphone watcher simply started winning the race. There is now one import, used by all four
+  call sites.
+
 ## 0.21.1-test.1 - 2026-12-05
 
 ### Fixed

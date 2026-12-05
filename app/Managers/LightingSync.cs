@@ -869,7 +869,7 @@ internal static class LightingSync
         IMMDeviceEnumerator? enumerator = null;
         try
         {
-            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
             if (enumerator.GetDefaultAudioEndpoint(0, 0, out var preferred) == 0 && preferred != null)
             {
                 preferred.GetId(out var id);
@@ -926,11 +926,6 @@ internal static class LightingSync
         {
             try { Marshal.ReleaseComObject(instance); } catch { }
         }
-    }
-
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    private class MMDeviceEnumeratorComObject
-    {
     }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
