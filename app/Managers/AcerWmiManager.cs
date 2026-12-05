@@ -453,26 +453,55 @@ public static class AcerWmiManager
 
         var original = GetWmiKeyboardBacklight()?.Brightness;
         var accepted = new List<int>();
+        var reported = new List<int>();
+        var writes = 0;
 
         foreach (var candidate in DefaultKeyboardBrightnessLevels)
         {
-            if (SetWmiKeyboardBrightness(candidate, verify: true))
-                accepted.Add(candidate);
+            if (!SetWmiKeyboardBrightness(candidate, verify: false))
+            {
+                reported.Add(-1);
+                continue;
+            }
+
+            writes++;
+            var seen = GetWmiKeyboardBacklight()?.Brightness ?? -1;
+            reported.Add(seen);
+            if (seen == candidate) accepted.Add(candidate);
         }
 
+        // A firmware that answers the same level for every write cannot confirm a step: the
+        // read-back is blind rather than the steps being refused (gaurav's ANV15-41 answers 0
+        // whatever is written). Fall back to the steps the model was measured to keep.
+        var tracked = reported.Where(value => value >= 0).Distinct().Count() > 1;
+        var blind = writes > 0 && !tracked && accepted.Count < 2;
+        BacklightLevelReadbackBlind = blind;
+
+        var levels = accepted;
+        if (accepted.Count < 2)
+        {
+            var known = AcerModelProfile.For(SystemInfoManager.GetSystemModel()).KeyboardBrightnessLevels;
+            if (blind && known is { Length: >= 2 })
+                levels = [.. known];
+            else
+                BacklightLevelsUnverified = true;
+        }
+
+        // With a blind read-back the original level is unknown, and restoring "0" leaves a lit
+        // keyboard dark after a sweep that was only meant to learn its steps.
         if (original is { } restore)
-            SetWmiKeyboardBrightness(restore, verify: false);
+            SetWmiKeyboardBrightness(tracked ? restore : DefaultKeyboardBrightnessLevels[^1], verify: false);
 
         // One sweep per process even when it finds nothing, so a refused model is not swept again
         // every time the dashboard opens.
         _keyboardBrightnessLevelsProbed = true;
 
-        if (accepted.Count >= 2)
+        if (levels.Count >= 2)
         {
-            _keyboardBrightnessLevels = accepted;
-            _keyboardBrightnessLevelsProbed = true;
-            SettingsManager.Save("KbBrightnessLevels", string.Join(",", accepted));
-            Logger.Info($"Keyboard: brightness steps are [{string.Join(", ", accepted)}].");
+            _keyboardBrightnessLevels = levels;
+            SettingsManager.Save("KbBrightnessLevels", string.Join(",", levels));
+            Logger.Info($"Keyboard: brightness steps are [{string.Join(", ", levels)}]" +
+                        (tracked ? "." : " (from the model; the firmware does not report the level)."));
         }
 
         return _keyboardBrightnessLevels;
@@ -483,6 +512,12 @@ public static class AcerWmiManager
     /// this is the only signal that the control may do nothing on this model.
     /// </summary>
     public static bool BacklightLevelsUnverified { get; private set; }
+
+    /// <summary>
+    /// Whether the firmware answers the same level whatever is written (gaurav's ANV15-41 answers
+    /// 0), so its read-back cannot be trusted as the current level. Set by the step sweep.
+    /// </summary>
+    public static bool BacklightLevelReadbackBlind { get; private set; }
 
     /// <summary>Where the backlight brightness can be set on this model.</summary>
     public enum KeyboardBacklightPath
@@ -529,8 +564,10 @@ public static class AcerWmiManager
         }
 
         // The read-back is a third ACPI round-trip. Callers driving an animation at several levels
-        // per second can skip it; a level the firmware refused is corrected by the next step.
-        if (!verify) return true;
+        // per second can skip it; a level the firmware refused is corrected by the next step. A
+        // firmware whose read-back never tracks the write (it answers 0 for everything) cannot
+        // confirm anything either, so it is skipped rather than reported as a refusal.
+        if (!verify || BacklightLevelReadbackBlind) return true;
 
         var after = GetWmiKeyboardBacklight();
         if (after is { } report && report.Brightness == level) return true;

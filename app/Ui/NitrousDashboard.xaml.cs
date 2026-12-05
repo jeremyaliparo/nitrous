@@ -3466,7 +3466,8 @@ public partial class NitrousDashboard : Window
             AcerWmiManager.ProbeKeyboardBrightnessLevels();
 
         var savedBrightness = SettingsManager.Get("KbBrightLevel", 100);
-        if (_keyboardBrightnessViaWmi && wmiBrightness is { } wmiReported &&
+        if (_keyboardBrightnessViaWmi && !AcerWmiManager.BacklightLevelReadbackBlind &&
+            wmiBrightness is { } wmiReported &&
             AcerWmiManager.KeyboardBrightnessLevels.Contains(wmiReported.Brightness))
         {
             // The firmware's own level is the truth where it reports one of the steps.

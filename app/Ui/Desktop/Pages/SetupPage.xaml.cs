@@ -1689,7 +1689,8 @@ public partial class SetupPage : UserControl
         try
         {
             var saved = SettingsManager.Get("KbBrightLevel", 100);
-            if (_brightnessViaWmi && wmiBrightness is { } reported &&
+            if (_brightnessViaWmi && !AcerWmiManager.BacklightLevelReadbackBlind &&
+                wmiBrightness is { } reported &&
                 AcerWmiManager.KeyboardBrightnessLevels.Contains(reported.Brightness))
             {
                 saved = reported.Brightness;

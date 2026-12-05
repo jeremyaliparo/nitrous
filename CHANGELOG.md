@@ -3,6 +3,27 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.1-test.1 - 2026-12-05
+
+### Fixed
+
+- **The desktop CPU POWER card drew Reset on top of Apply.** Both were right-aligned in the same
+  cell, so only a sliver of Reset showed; they now sit side by side like the GPU tuning pair. The
+  boost status line and its Restore button were in one cell too and could overlap, so each has its
+  own column.
+- **Sound sync no longer stops when the default output cannot be captured.** A virtual or Bluetooth
+  output can be the default render endpoint and refuse WASAPI loopback; the sync now tries the
+  default first and then every other active output, and falls back to the endpoint's peak meter
+  (a single-level pulse) instead of stopping. The device failure is logged once with its full
+  exception, and a failed start waits 10 s before the tray retries, instead of reopening the device
+  twice a second.
+- **A three-step ANV15-41 keyboard offers its three steps.** Its firmware answers 0 for every
+  brightness written, so the one-time sweep could not learn that it keeps off/50/100 and the box
+  offered 25 % and 75 % that do nothing. When the read-back does not track the write, the steps now
+  come from the measured model profile, and the write is no longer reported as refused. A sweep that
+  cannot verify the level leaves the backlight at its top step instead of at the 0 the read-back
+  claims.
+
 ## 0.21.0 - 2026-12-05
 
 The desktop dashboard. The compact card stays the default; the full window is opt-in from

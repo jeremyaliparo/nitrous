@@ -14,7 +14,10 @@ namespace Nitrous.Managers;
 /// A model that is not listed gets <see cref="Unknown"/>, which assumes nothing beyond the
 /// protocol itself.
 /// </summary>
-internal sealed record AcerModelProfile(string? ModelCode, bool RequiresBalancedModeReset)
+internal sealed record AcerModelProfile(
+    string? ModelCode,
+    bool RequiresBalancedModeReset,
+    int[]? KeyboardBrightnessLevels = null)
 {
     /// <summary>No known deviation: every decision comes from probing.</summary>
     public static AcerModelProfile Unknown { get; } = new(null, RequiresBalancedModeReset: false);
@@ -25,7 +28,13 @@ internal sealed record AcerModelProfile(string? ModelCode, bool RequiresBalanced
             // Measured: the mode is set through the EC HID interface, and writing Balanced first
             // makes no difference to the enforced limit. Recorded so the WMI fallback never
             // inserts an extra write on this model.
-            ["AN16S-61"] = new("AN16S-61", RequiresBalancedModeReset: false)
+            ["AN16S-61"] = new("AN16S-61", RequiresBalancedModeReset: false),
+
+            // Henry's ANV15-41 keeps off/50/100 and silently discards 25 and 75 (probed 31 Oct
+            // 2026). Gaurav's has the same steps but reports 0 for every write, so the probe can
+            // never learn them; the table is what stops the box offering levels that do nothing.
+            ["ANV15-41"] = new("ANV15-41", RequiresBalancedModeReset: false,
+                KeyboardBrightnessLevels: [0, 50, 100])
         };
 
     /// <summary>

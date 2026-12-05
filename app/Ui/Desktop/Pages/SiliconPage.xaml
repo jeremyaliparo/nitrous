@@ -196,10 +196,14 @@
 										</Grid>
 
 										<Grid Margin="0,8,0,0">
-											<TextBlock Text="{Binding BoostStatusText}" FontSize="9" TextWrapping="Wrap"
-											           VerticalAlignment="Center" MaxWidth="300" HorizontalAlignment="Left"
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Grid.Column="0" Text="{Binding BoostStatusText}" FontSize="9" TextWrapping="Wrap"
+											           VerticalAlignment="Center" Margin="0,0,10,0"
 											           Foreground="{DynamicResource TextDimBrush}"/>
-											<Button Content="Restore" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+											<Button Grid.Column="1" Content="Restore" Style="{StaticResource SmallButton}"
 											        Command="{Binding RestoreBoostCommand}" IsEnabled="{Binding IsBoostSupported}"/>
 										</Grid>
 
@@ -260,14 +264,13 @@
 												           TextWrapping="Wrap" LineHeight="14"
 												           Foreground="{DynamicResource TextDimBrush}"/>
 
-												<Grid Margin="0,8,0,0">
+												<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 													<Button x:Name="CpuPowerCapResetButton" Content="Reset" Style="{StaticResource SmallButton}"
-													        HorizontalAlignment="Right" Margin="0,0,6,0"
 													        Click="CpuPowerCapReset_Click"/>
 													<Button x:Name="CpuPowerCapApplyButton" Content="Apply" Style="{StaticResource AccentButton}"
-													        Height="22" Padding="10,0" FontSize="8" HorizontalAlignment="Right"
+													        Height="22" Padding="10,0" FontSize="8" Margin="6,0,0,0"
 													        Click="CpuPowerCapApply_Click"/>
-												</Grid>
+												</StackPanel>
 											</StackPanel>
 										</Border>
 
