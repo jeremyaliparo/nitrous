@@ -484,9 +484,26 @@
 									</Grid>
 								</controls:ChamferedBorder>
 
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8" Margin="0,6,0,0">
+									<Grid>
+										<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+											<TextBlock Text="Backlight auto-off" FontSize="10.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="Turns the keyboard backlight off after a period of inactivity." FontSize="9"
+											           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											<TextBlock x:Name="KeyboardTimeoutStatus" FontSize="9" Margin="0,2,0,0"
+											           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
+										</StackPanel>
+										<ComboBox x:Name="KeyboardTimeoutBox" Width="130" HorizontalAlignment="Right"
+										          VerticalAlignment="Center" Style="{StaticResource DarkComboBox}"
+										          ToolTipService.ShowOnDisabled="True"
+										          SelectionChanged="KeyboardTimeout_Changed"/>
+									</Grid>
+								</controls:ChamferedBorder>
+
 								<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
 								           Foreground="{DynamicResource TextDimBrush}"
-								           Text="Backlight auto-off and the no-controller brightness controls stay on the compact page for now."/>
+								           Text="The no-controller brightness controls stay on the compact page for now."/>
 							</StackPanel>
 
 							<!-- ===================================================== THEME -->

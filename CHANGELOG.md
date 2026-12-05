@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.61 - 2026-12-05
+
+### Added
+
+- **The desktop now carries the compact page's remaining controls.** SETUP > Keys gains the
+  backlight auto-off - probed the same way, EC HID first and then the 30 s/never firmware timeout,
+  with the write read back - and LIGHT gains the sync's sound mode and "Follow" target plus the
+  "Test lid logo" check. Both dashboards now expose the same features.
+
+### Known difference
+
+- On models with no lighting controller, the compact page's firmware backlight brightness and
+  "Pulse with sound" controls are still compact-only: the desktop hides LIGHT on those models, and
+  there is no such machine here to test a port against.
+
 ## 0.21.0-test.60 - 2026-12-05
 
 ### Fixed

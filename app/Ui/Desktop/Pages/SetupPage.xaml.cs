@@ -1566,6 +1566,7 @@ public partial class SetupPage : UserControl
 
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
+        if (keys) RefreshKeyboardTimeout();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
 
@@ -1601,6 +1602,143 @@ public partial class SetupPage : UserControl
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
     }
+
+    /// <summary>
+    /// The auto-off lives on the embedded controller, not the lighting controller, so it can be
+    /// missing even where the zones work. Probed when the category first opens: the probe opens the
+    /// HID device, which is not something to repeat per visit.
+    /// </summary>
+    private void RefreshKeyboardTimeout()
+    {
+        if (_timeoutLoaded) return;
+        _timeoutLoaded = true;
+
+        _timeoutLoading = true;
+        try
+        {
+            var refused = SettingsManager.Get("KbTimeoutRefused", 0) == 1;
+            var controller = refused ? null : AcerWmiManager.GetKeyboardBacklightTimeout();
+            _timeoutAvailable = controller is not null;
+
+            // Where there is no EC HID, the same setting is a firmware timeout reachable over
+            // APGeAction, and it only offers 30 seconds or never.
+            bool? firmware = null;
+            if (!_timeoutAvailable)
+            {
+                firmware = AcerWmiManager.GetKeyboardAutoOff();
+                _timeoutViaWmi = firmware.HasValue;
+            }
+
+            var usable = _timeoutAvailable || _timeoutViaWmi;
+            var offered = _timeoutViaWmi ? KeyboardTimeouts.Take(2).ToArray() : KeyboardTimeouts;
+
+            KeyboardTimeoutBox.Items.Clear();
+            foreach (var (name, _) in offered)
+                KeyboardTimeoutBox.Items.Add(name);
+
+            // The controller is the truth: NitroSense or a firmware reset can change the auto-off
+            // without Nitrous knowing, and showing the saved value would claim a state it is not in.
+            var saved = SettingsManager.Get("KbBacklightTimeout", 0);
+            if (controller is { } reported &&
+                Array.Exists(KeyboardTimeouts, t => t.Seconds == reported.TimeoutSeconds))
+            {
+                saved = reported.TimeoutSeconds;
+            }
+            else if (firmware is { } on)
+            {
+                saved = on ? 30 : 0;
+            }
+
+            var index = Array.FindIndex(KeyboardTimeouts, t => t.Seconds == saved);
+            KeyboardTimeoutBox.SelectedIndex = index >= 0 && index < offered.Length ? index : 0;
+            KeyboardTimeoutBox.IsEnabled = usable;
+            KeyboardTimeoutBox.ToolTip = usable
+                ? null
+                : "Nitrous cannot reach this setting on this model; the OEM software may still offer it.";
+        }
+        finally
+        {
+            _timeoutLoading = false;
+        }
+    }
+
+    private async void KeyboardTimeout_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_timeoutLoading || KeyboardTimeoutBox.SelectedIndex < 0) return;
+
+        var seconds = KeyboardTimeouts[KeyboardTimeoutBox.SelectedIndex].Seconds;
+        SettingsManager.Save("KbBacklightTimeout", seconds);
+
+        if (!_timeoutAvailable)
+        {
+            if (!_timeoutViaWmi) return;
+
+            // This model keeps the setting as a firmware timeout over APGeAction, which only offers
+            // 30 seconds or never. The write is read back, so a refusal is reported, not claimed.
+            if (AcerWmiManager.SetKeyboardAutoOff(seconds != 0)) KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
+            else ShowTimeoutStatus("Auto-off refused");
+            return;
+        }
+
+        try
+        {
+            if (!AcerWmiManager.SetKeyboardBacklightTimeout(seconds))
+            {
+                ShowTimeoutStatus("Auto-off refused");
+                return;
+            }
+
+            // The controller answers "done" even where it has nowhere to store an auto-off, so the
+            // value it reports afterwards is the only proof the change was applied.
+            var applied = await ReadKeyboardTimeoutAsync(seconds);
+            if (applied is { } state && state.TimeoutSeconds == seconds)
+            {
+                KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            ShowTimeoutStatus("This controller did not store the value.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: the auto-off could not be applied.", ex);
+            ShowTimeoutStatus("Auto-off failed. See the log.");
+        }
+    }
+
+    private static async Task<(int Brightness, int TimeoutSeconds)?> ReadKeyboardTimeoutAsync(int wanted)
+    {
+        (int Brightness, int TimeoutSeconds)? last = null;
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var state = AcerWmiManager.GetKeyboardBacklightTimeout();
+            if (state is { } value && value.TimeoutSeconds == wanted) return state;
+            if (state != null) last = state;
+            if (attempt < 2) await Task.Delay(80);
+        }
+
+        return last;
+    }
+
+    private void ShowTimeoutStatus(string message)
+    {
+        KeyboardTimeoutStatus.Text = message;
+        KeyboardTimeoutStatus.Visibility = Visibility.Visible;
+    }
+
+    private static readonly (string Name, int Seconds)[] KeyboardTimeouts =
+    {
+        ("Never", 0),
+        ("30 seconds", 30),
+        ("1 minute", 60),
+        ("5 minutes", 300)
+    };
+
+    private bool _timeoutLoading;
+    private bool _timeoutLoaded;
+    private bool _timeoutAvailable;
+    private bool _timeoutViaWmi;
 
     /// <summary>
     /// Sticky Keys is a Windows accessibility setting, not firmware. The flags carry other

@@ -44,6 +44,16 @@ public partial class LightPage : UserControl
     {
         InitializeComponent();
 
+        // The sound styles the tray's sync uses, and which device the sync drives. Both are
+        // settings the tray reads; the page only offers them.
+        SoundModeBox.Items.Add("Peak");
+        SoundModeBox.Items.Add("Spectrum");
+        SoundModeBox.Items.Add("Beat");
+        SoundModeBox.Items.Add("Vibe");
+
+        SyncTargetBox.Items.Add("Keyboard");
+        SyncTargetBox.Items.Add("Keyboard + lid logo");
+
         Scroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
@@ -164,8 +174,17 @@ public partial class LightPage : UserControl
                 : "This keyboard has a single colour, so one colour applies to the whole keyboard.";
 
             // The lid panel is replaced by a notice where the model has no addressable logo.
-            AreaLogoPanel.Visibility = _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
-            LogoUnavailablePanel.Visibility = _light.LogoAvailable ? Visibility.Collapsed : Visibility.Visible;
+            UpdateLogoPanels();
+
+            var soundMode = SettingsManager.Get("KbSoundMode", LightingSync.SoundModeSpectrum);
+            SoundModeBox.SelectedIndex = soundMode == LightingSync.SoundModePeak ? 0
+                : soundMode == LightingSync.SoundModeBeat ? 2
+                : soundMode == LightingSync.SoundModeVibe ? 3
+                : 1;
+
+            var target = LightingSync.NormalizeTarget(
+                SettingsManager.Get("KbSyncTarget", LightingSync.TargetBoth));
+            SyncTargetBox.SelectedIndex = target == LightingSync.TargetKeyboard ? 0 : 1;
 
             UpdateLightingPanels();
             UpdateSyncPanels();
@@ -606,8 +625,76 @@ public partial class LightPage : UserControl
 
     private void UpdateSyncPanels()
     {
-        SaturationPanel.Visibility = TogScreenSync.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        SoundPanel.Visibility = TogSoundSync.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        var screen = TogScreenSync.IsChecked == true;
+        var sound = TogSoundSync.IsChecked == true;
+
+        SaturationPanel.Visibility = screen ? Visibility.Visible : Visibility.Collapsed;
+        SoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
+        SyncTargetRow.Visibility = screen || sound ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The lid panel is replaced by a notice where the model has no addressable logo.</summary>
+    private void UpdateLogoPanels()
+    {
+        AreaLogoPanel.Visibility = _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
+        LogoUnavailablePanel.Visibility = _light.LogoAvailable ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SoundMode_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_lightLoading || SoundModeBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("KbSoundMode", SoundModeBox.SelectedIndex switch
+        {
+            0 => LightingSync.SoundModePeak,
+            2 => LightingSync.SoundModeBeat,
+            3 => LightingSync.SoundModeVibe,
+            _ => LightingSync.SoundModeSpectrum
+        });
+    }
+
+    /// <summary>Which devices the sync drives: the keyboard alone, or the lid with it.</summary>
+    private void SyncTarget_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_lightLoading || SyncTargetBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("KbSyncTarget", SyncTargetBox.SelectedIndex == 0
+            ? LightingSync.TargetKeyboard
+            : LightingSync.TargetBoth);
+    }
+
+    private const int LogoCheckRevision = 2;
+
+    /// <summary>
+    /// The one question the protocol cannot answer: does this model have a separately addressable
+    /// lid logo? Writes a conspicuous colour to the lid device and asks. The answer is remembered,
+    /// exactly as the compact page does it.
+    /// </summary>
+    private void LogoCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_light.Available) return;
+
+        AcerKeyboard.SetEffect(
+            KeyboardEffect.Static, 100, 0, leftwards: false,
+            new KeyboardColor(0, 255, 0), AcerKeyboard.LidDevice);
+
+        var answer = MessageBox.Show(
+            "Did the 'N' logo on the lid change to green (or another colour that is not the power " +
+            "mode's colour)?\n\n" +
+            "The power mode colours the logo white, orange, red or violet. If it stayed on the " +
+            "power mode's colour, choose No.",
+            "Lid logo",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question);
+
+        if (answer == MessageBoxResult.Cancel) return;
+
+        SettingsManager.Save("KbLogoAvailable", answer == MessageBoxResult.Yes ? 1 : 0);
+        SettingsManager.Save("KbLogoCheckRevision", LogoCheckRevision);
+
+        _light.Load();
+        UpdateLogoPanels();
+        if (_light.LogoAvailable) ApplyLogo();
     }
 
     private void Saturation_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
