@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.55 - 2026-12-05
+
+### Fixed
+
+- **The close button is reachable in the very corner of a maximised window.** Full-height,
+  flush buttons were not enough: the window's own 1 px frame was still in the input path, so at the
+  exact corner the hit test landed on that border and the button neither hovered nor received the
+  click. The frame is dropped while maximised - the screen edge is the frame there - and kept when
+  the window is restored.
+
 ## 0.21.0-test.54 - 2026-12-05
 
 ### Changed

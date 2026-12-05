@@ -366,6 +366,10 @@ public partial class DesktopDashboard : Window
             chrome.ResizeBorderThickness = new Thickness(maximized ? 0 : 6);
         }
 
+        // The 1 px frame is part of the window when restored. Maximised it sits on the screen edge,
+        // where all it does is own the corner pixel the close button needs.
+        Root.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+
         if (BtnMaximize is not null)
             BtnMaximize.ToolTip = maximized ? "Restore" : "Maximise";
 
