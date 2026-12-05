@@ -58,7 +58,17 @@
                                         Stretch="Uniform"
                                         Width="14" Height="14"
                                         Margin="0,0,6,0"
-                                        VerticalAlignment="Center"/>
+                                        VerticalAlignment="Center">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+									</Path>
 									<TextBlock Text="{TemplateBinding Content}"
                                             Foreground="{TemplateBinding Foreground}"
                                             FontSize="{TemplateBinding FontSize}"
@@ -1091,15 +1101,42 @@
 						<RowDefinition Height="*"/>
 					</Grid.RowDefinitions>
 					<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,10" Padding="12">
-						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+						<Grid VerticalAlignment="Center">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="Auto"/>
+							</Grid.ColumnDefinitions>
+							<Grid Grid.Column="0" VerticalAlignment="Center">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="Auto"/>
+									<ColumnDefinition Width="*"/>
+								</Grid.ColumnDefinitions>
 							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
 								<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 							</Border>
-							<StackPanel VerticalAlignment="Center">
+							<StackPanel Grid.Column="1" VerticalAlignment="Center">
 								<TextBlock x:Name="SettingsVersionText" Text="Nitrous" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
-								<TextBlock Text="Pure hardware control for Acer Nitro laptops." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="250" Margin="0,2,0,0"/>
+								<TextBlock Text="Pure hardware control for Acer Nitro laptops." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
 							</StackPanel>
-						</StackPanel>
+							</Grid>
+							<Button Grid.Column="1" x:Name="BtnGitHub" Cursor="Hand" VerticalAlignment="Center"
+								        Margin="8,0,0,0" ToolTip="Open the Nitrous repository on GitHub" Click="GitHub_Click">
+								    <Button.Template>
+								        <ControlTemplate TargetType="Button">
+								            <Grid Background="Transparent" Width="26" Height="26">
+								                <Path x:Name="GitHubIcon" Fill="{DynamicResource TextMutedBrush}" Stretch="Uniform"
+								                      Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+								                      Data="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/>
+								            </Grid>
+								            <ControlTemplate.Triggers>
+								                <Trigger Property="IsMouseOver" Value="True">
+								                    <Setter TargetName="GitHubIcon" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+								                </Trigger>
+								            </ControlTemplate.Triggers>
+								        </ControlTemplate>
+								    </Button.Template>
+							</Button>
+						</Grid>
 					</Border>
 					<!-- One category at a time; the same tab strip the LIGHT page uses. -->
 					<Border Grid.Row="1" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3" Margin="0,0,0,10">
@@ -1110,11 +1147,11 @@
 							</Style>
 						</Border.Resources>
 						<UniformGrid Rows="1" Height="32">
-							<RadioButton x:Name="SetupPowerTab" Tag="M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M11,3V13H13V3H11Z" TabIndex="0" GroupName="Setup" Content="Power" ToolTip="CPU power limits and battery" IsChecked="True" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupSystemTab" Tag="M9,3V5H7A2,2 0 0,0 5,7V9H3V11H5V13H3V15H5V17A2,2 0 0,0 7,19H9V21H11V19H13V21H15V19H17A2,2 0 0,0 19,17V15H21V13H19V11H21V9H19V7A2,2 0 0,0 17,5H15V3H13V5H11V3H9M7,7H17V17H7V7M9,9V15H15V9H9Z" TabIndex="1" GroupName="Setup" Content="System" ToolTip="Telemetry, startup, boot logo, Acer services, diagnostics" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupKeyboardTab" Tag="{StaticResource IconKeyboard}" TabIndex="2" GroupName="Setup" Content="Keyboard" ToolTip="Hotkeys, sticky keys, backlight and sound sync" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupSoundTab" Tag="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" TabIndex="3" GroupName="Setup" Content="Sound" ToolTip="Microphone level and lock for each input device" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
-							<RadioButton x:Name="SetupAppearanceTab" Tag="M21,16H3V4H21M21,2H3C1.89,2 1,2.89 1,4V16A2,2 0 0,0 3,18H10V20H8V22H16V20H14V18H21A2,2 0 0,0 23,16V4C23,2.89 22.1,2 21,2Z" TabIndex="4" GroupName="Setup" Content="Theme" ToolTip="Accent, background, font and scrollbars" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupPowerTab" TabIndex="0" GroupName="Setup" Content="Power" ToolTip="CPU power limits and battery" IsChecked="True" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupSystemTab" TabIndex="1" GroupName="Setup" Content="System" ToolTip="Telemetry, startup, boot logo, Acer services, diagnostics" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupKeyboardTab" TabIndex="2" GroupName="Setup" Content="Keyboard" ToolTip="Hotkeys, sticky keys, backlight and sound sync" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupSoundTab" TabIndex="3" GroupName="Setup" Content="Sound" ToolTip="Microphone level and lock for each input device" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
+							<RadioButton x:Name="SetupAppearanceTab" TabIndex="4" GroupName="Setup" Content="Theme" ToolTip="Accent, background, font and scrollbars" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 						</UniformGrid>
 					</Border>
 
@@ -1543,6 +1580,19 @@
 												<TextBlock Text="The vendor's driver settings and per-app profiles." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
 											</StackPanel>
 											<TextBox Grid.Column="1" x:Name="TxtHkNvidia" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_NvidiaApp"/>
+										</Grid>
+										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,0" />
+										<TextBlock Margin="0,10,0,0" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Text="SYSTEM" />
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+												<TextBlock Text="Mute Microphone" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Mutes the default input device; the same key brings it back." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<TextBox Grid.Column="1" x:Name="TxtHkMute" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_MuteMic"/>
 										</Grid>
 										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,0" />
 										<TextBlock Margin="0,10,0,0" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Text="LIGHT PAGE" />

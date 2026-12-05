@@ -1998,6 +1998,8 @@ public partial class NitrousDashboard : Window
     private void NavKeyboardBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(2);
     private void NavSetBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(3);
 
+    private void GitHub_Click(object sender, RoutedEventArgs e) => AppLinks.OpenRepository();
+
     private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (DataContext is DashboardViewModel vm)
@@ -2064,6 +2066,7 @@ public partial class NitrousDashboard : Window
             TxtHkScreenSync.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_ScreenSync", ""));
             TxtHkSoundSync.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_SoundSync", ""));
             TxtHkEffect.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_NextEffect", ""));
+            TxtHkMute.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_MuteMic", ""));
 
             var nvidiaBinding = SettingsManager.Get("Hotkey_NvidiaApp", "");
             TxtHkNvidia.Text = HotkeyBinding.Format(nvidiaBinding);

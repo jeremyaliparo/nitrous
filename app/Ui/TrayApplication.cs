@@ -134,6 +134,7 @@ public class TrayApplication : ApplicationContext
     private const int HK_NEXT_EFFECT = 5;
     private const int HK_NVIDIA_APP = 6;
     private const int HK_APP_PROFILES = 7;
+    private const int HK_MUTE_MIC = 8;
     private const int HK_DASHBOARD = 99;
 
     private static readonly (string Name, KeyboardEffect Effect)[] GlobalEffectCycle =
@@ -1368,13 +1369,14 @@ public class TrayApplication : ApplicationContext
 
         _hotkeys.UnregisterAll(
             HK_CYCLE_POWER, HK_CYCLE_FAN, HK_SCREEN_SYNC, HK_SOUND_SYNC, HK_NEXT_EFFECT,
-            HK_NVIDIA_APP, HK_APP_PROFILES, HK_DASHBOARD);
+            HK_NVIDIA_APP, HK_APP_PROFILES, HK_MUTE_MIC, HK_DASHBOARD);
 
         RegisterSavedHotkey("Hotkey_CyclePower", HK_CYCLE_POWER);
         RegisterSavedHotkey("Hotkey_Dashboard", HK_DASHBOARD);
         RegisterSavedHotkey("Hotkey_CycleFan", HK_CYCLE_FAN);
         RegisterSavedHotkey("Hotkey_NvidiaApp", HK_NVIDIA_APP);
         RegisterSavedHotkey("Hotkey_AppProfiles", HK_APP_PROFILES);
+        RegisterSavedHotkey("Hotkey_MuteMic", HK_MUTE_MIC);
         // Registered whether or not a vendor tool was found: detection can fail at logon, when the
         // Start apps list is not populated yet, and the press resolves it then. It also must not
         // live inside a lighting branch - a single-colour keyboard has no zones and would skip it.
@@ -1398,7 +1400,7 @@ public class TrayApplication : ApplicationContext
         string[] keys =
         {
             "Hotkey_CyclePower", "Hotkey_CycleFan", "Hotkey_ScreenSync",
-            "Hotkey_SoundSync", "Hotkey_NextEffect"
+            "Hotkey_SoundSync", "Hotkey_NextEffect", "Hotkey_MuteMic"
         };
 
         foreach (var key in keys)
@@ -1452,6 +1454,9 @@ public class TrayApplication : ApplicationContext
                 break;
             case HK_APP_PROFILES:
                 _ = ToggleAppProfilesAsync();
+                break;
+            case HK_MUTE_MIC:
+                ToggleMicrophoneMute();
                 break;
         }
     }
@@ -1618,6 +1623,36 @@ public class TrayApplication : ApplicationContext
     {
         if (_shuttingDown) return;
         RunOnUi(() => EnsureOsd()?.ShowStatus(color, caption, title));
+    }
+
+    /// <summary>
+    /// Mutes or unmutes the default input device, which is what a call or a game records from. The
+    /// OSD is the only confirmation: the state lives in Windows, not in Nitrous.
+    /// </summary>
+    private void ToggleMicrophoneMute()
+    {
+        if (_shuttingDown) return;
+
+        var mic = MicrophoneManager.Read();
+        if (mic is null)
+        {
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONE", "NO INPUT DEVICE");
+            return;
+        }
+
+        var mute = !mic.Muted;
+        if (!MicrophoneManager.SetMute(mic.Id, mute))
+        {
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONE", "COULD NOT CHANGE");
+            return;
+        }
+
+        Logger.Info($"Microphone: {mic.Name} is now {(mute ? "muted" : "live")} from the hotkey.");
+
+        ShowStatusOsd(
+            mute ? Color.FromArgb(255, 69, 58) : Color.FromArgb(167, 139, 250),
+            "MICROPHONE",
+            mute ? "MUTED" : "ON");
     }
 
     private async Task CycleFanModeAsync()

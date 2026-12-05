@@ -45,7 +45,11 @@ public partial class SetupPage : UserControl
         SetupScroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
+
+        AboutVersionText.Text = $"Nitrous {UpdateManager.CurrentVersion}";
     }
+
+    private void GitHub_Click(object sender, RoutedEventArgs e) => AppLinks.OpenRepository();
 
     private DashboardViewModel? Vm => DataContext as DashboardViewModel;
 

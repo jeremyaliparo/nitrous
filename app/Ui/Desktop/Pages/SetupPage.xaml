@@ -366,6 +366,23 @@
 										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Padding="10,8">
+									<Grid>
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto"/>
+										</Grid.ColumnDefinitions>
+										<StackPanel Grid.Column="0" VerticalAlignment="Center">
+											<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="ABOUT"/>
+											<TextBlock x:Name="AboutVersionText" Text="Nitrous" Margin="0,6,0,0" FontSize="10"
+											           Foreground="{DynamicResource TextSecondaryBrush}"/>
+											<TextBlock Text="Source, releases and issues live on GitHub." Margin="0,2,0,0" FontSize="9"
+											           Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap"/>
+										</StackPanel>
+										<Button Grid.Column="1" Content="GitHub" Style="{StaticResource SmallButton}"
+											        VerticalAlignment="Center" Margin="12,0,0,0" Click="GitHub_Click"/>
+									</Grid>
+								</controls:ChamferedBorder>
 							</StackPanel>
 
 							<!-- ===================================================== KEYS -->
@@ -436,6 +453,20 @@
 												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
 											</StackPanel>
 											<controls:HotkeyCaptureBox SettingKey="Hotkey_NvidiaApp" Width="130" HorizontalAlignment="Right"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<controls:TrackedTextBlock Text="SYSTEM" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
+										                           Foreground="{DynamicResource TextDimBrush}"/>
+										<Grid>
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Mute Microphone" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Mutes the default input device; the same key brings it back." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_MuteMic" Width="158" HorizontalAlignment="Right"/>
 										</Grid>
 
 										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
