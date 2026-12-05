@@ -39,6 +39,9 @@ public partial class SiliconPage : UserControl
     {
         InitializeComponent();
 
+        // A new sample eases into the plot; the view model itself does no animation.
+        DataContextChanged += OnDataContextChanged;
+
         _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
             CpuPowerLimitsCard,
             CpuPowerCapSlider,
@@ -152,6 +155,42 @@ public partial class SiliconPage : UserControl
     private void GpuPowerPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
         Vm?.SetGpuPowerChartSize(e.NewSize.Width, e.NewSize.Height);
 
+    private DateTime _gpuSampleAt;
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is DashboardViewModel old) old.PropertyChanged -= OnViewModelPropertyChanged;
+        if (e.NewValue is DashboardViewModel added) added.PropertyChanged += OnViewModelPropertyChanged;
+    }
+
+    /// <summary>
+    /// Slides the power plot the one sample distance into place when a new sample lands. Only a new
+    /// sample counts, and only while the window is being looked at: the page polls power only when
+    /// it is open, and an unwatched window keeps its old idle cost.
+    /// </summary>
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DashboardViewModel.GpuPowerSamples) || Vm is not { } vm) return;
+
+        var samples = vm.GpuPowerSamples;
+        if (samples.Count < 2) return;
+
+        var last = samples[^1].At;
+        var previous = _gpuSampleAt;
+        _gpuSampleAt = last;
+        if (previous == default) return;
+
+        var interval = last - previous;
+        if (interval <= TimeSpan.Zero || interval > TimeSpan.FromSeconds(6)) return;
+
+        if (!IsVisible) return;
+        if (Window.GetWindow(this) is not { } host || (!host.IsActive && !host.IsMouseOver)) return;
+
+        var step = UiMotion.Step(GpuPowerPlot.ActualWidth, interval, vm.GpuChartSpanMinutes);
+        UiMotion.SlideIn(GpuPowerScroll, step);
+        UiMotion.SlideIn(GpuPowerAreaScroll, step);
+    }
+
     private void GpuPowerPlot_MouseMove(object sender, MouseEventArgs e)
     {
         if (Vm is not { } vm) return;
@@ -163,7 +202,10 @@ public partial class SiliconPage : UserControl
             return;
         }
 
-        var x = e.GetPosition(GpuPowerPlot).X;
+        // The series is drawn under a slide, so the pointer is read in its authored space and the
+        // readout placed where the line is now.
+        var offset = GpuPowerScroll.X;
+        var x = e.GetPosition(GpuPowerPlot).X - offset;
 
         var nearest = samples[0];
         var best = double.MaxValue;
@@ -175,12 +217,12 @@ public partial class SiliconPage : UserControl
             nearest = sample;
         }
 
-        var column = Math.Round(nearest.X) + 0.5;
+        var column = Math.Round(nearest.X + offset) + 0.5;
         GpuPowerHoverLine.X1 = column;
         GpuPowerHoverLine.X2 = column;
         GpuPowerHoverLine.Visibility = Visibility.Visible;
 
-        Canvas.SetLeft(GpuPowerHoverDot, nearest.X - 3);
+        Canvas.SetLeft(GpuPowerHoverDot, nearest.X + offset - 3);
         Canvas.SetTop(GpuPowerHoverDot, nearest.Y - 3);
         GpuPowerHoverDot.Visibility = Visibility.Visible;
 

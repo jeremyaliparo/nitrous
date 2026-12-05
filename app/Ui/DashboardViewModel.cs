@@ -2394,6 +2394,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         bool showGpu = _showGpuChart;
 
         var visible = new List<HistorySample>(_chartSpanMinutes * 30);
+        var lead = new List<HistorySample>(2);
         Geometry cpuGeometry;
         Geometry gpuGeometry;
         int yMin, yMax;
@@ -2401,12 +2402,33 @@ public class DashboardViewModel : ObservableObject, IDisposable
         lock (_historyGate)
         {
             foreach (var sample in _history)
+            {
                 if (sample.At >= begin)
+                {
                     visible.Add(sample);
+                    continue;
+                }
+
+                // The view slides the series right by up to one sample as each new one lands, so
+                // two samples before the window keep the left edge filled while it moves. One is
+                // not enough: the phase between `begin` and the sample grid can leave it just
+                // inside the edge.
+                lead.Add(sample);
+                if (lead.Count > 2) lead.RemoveAt(0);
+            }
 
             (yMin, yMax) = ChooseRange(visible, showCpu, showGpu);
-            cpuGeometry = BuildLine(visible, begin, span, yMin, yMax, cpu: true, _thermalWidth, _thermalHeight);
-            gpuGeometry = BuildLine(visible, begin, span, yMin, yMax, cpu: false, _thermalWidth, _thermalHeight);
+
+            List<HistorySample> drawn = visible;
+            if (lead.Count > 0)
+            {
+                drawn = new List<HistorySample>(lead.Count + visible.Count);
+                drawn.AddRange(lead);
+                drawn.AddRange(visible);
+            }
+
+            cpuGeometry = BuildLine(drawn, begin, span, yMin, yMax, cpu: true, _thermalWidth, _thermalHeight);
+            gpuGeometry = BuildLine(drawn, begin, span, yMin, yMax, cpu: false, _thermalWidth, _thermalHeight);
         }
 
         var samples = new List<ChartSample>(visible.Count);
@@ -2451,11 +2473,22 @@ public class DashboardViewModel : ObservableObject, IDisposable
         DateTime begin = end - span;
 
         var samples = new List<HistorySample>(_gpuChartSpanMinutes * 30);
+        var lead = new List<HistorySample>(2);
         lock (_historyGate)
         {
             foreach (var sample in _history)
-                if (sample.At >= begin && sample.GpuPower > 0)
-                    samples.Add(sample);
+            {
+                if (sample.GpuPower <= 0) continue;
+
+                if (sample.At < begin)
+                {
+                    lead.Add(sample);
+                    if (lead.Count > 2) lead.RemoveAt(0);
+                    continue;
+                }
+
+                samples.Add(sample);
+            }
         }
 
         var limit = samples.Count > 0 ? samples[^1].GpuPowerLimit : 0;
@@ -2473,10 +2506,20 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 sample.At,
                 sample.GpuPower));
 
+        // Same as the thermal plot: two samples before the window fill the left edge while the
+        // series slides right as each new sample lands.
+        List<HistorySample> drawn = samples;
+        if (lead.Count > 0)
+        {
+            drawn = new List<HistorySample>(lead.Count + samples.Count);
+            drawn.AddRange(lead);
+            drawn.AddRange(samples);
+        }
+
         GpuPowerLineGeometry = BuildPowerGeometry(
-            samples, begin, span, yMax, area: false, _gpuChartWidth, _gpuChartHeight);
+            drawn, begin, span, yMax, area: false, _gpuChartWidth, _gpuChartHeight);
         GpuPowerAreaGeometry = BuildPowerGeometry(
-            samples, begin, span, yMax, area: true, _gpuChartWidth, _gpuChartHeight);
+            drawn, begin, span, yMax, area: true, _gpuChartWidth, _gpuChartHeight);
         GpuPowerSamples = points;
         HasGpuPowerLimit = limit > 0;
         // Keep the 1 px dashed line inside the plot when the limit is the top of the scale.

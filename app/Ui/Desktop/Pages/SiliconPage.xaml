@@ -411,6 +411,7 @@
 										</Grid>
 
 										<Grid x:Name="GpuPowerPlot" Height="112" Background="Transparent"
+										      ClipToBounds="True"
 										      SizeChanged="GpuPowerPlot_SizeChanged"
 										      MouseMove="GpuPowerPlot_MouseMove" MouseLeave="GpuPowerPlot_MouseLeave">
 											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="0.5" Y2="0.5"
@@ -419,10 +420,18 @@
 											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
 											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="111.5" Y2="111.5"
 											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-											<Path Data="{Binding GpuPowerAreaGeometry}" Fill="{DynamicResource AccentBrush}" Opacity="0.12"
-											      Stretch="None" IsHitTestVisible="False"/>
-											<Path Data="{Binding GpuPowerLineGeometry}" Stroke="{DynamicResource AccentBrush}"
-											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False"/>
+											<Path x:Name="GpuPowerArea" Data="{Binding GpuPowerAreaGeometry}" Fill="{DynamicResource AccentBrush}" Opacity="0.12"
+											      Stretch="None" IsHitTestVisible="False">
+												<Path.RenderTransform>
+													<TranslateTransform x:Name="GpuPowerAreaScroll"/>
+												</Path.RenderTransform>
+											</Path>
+											<Path x:Name="GpuPowerLine" Data="{Binding GpuPowerLineGeometry}" Stroke="{DynamicResource AccentBrush}"
+											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
+												<Path.RenderTransform>
+													<TranslateTransform x:Name="GpuPowerScroll"/>
+												</Path.RenderTransform>
+											</Path>
 											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="{Binding GpuPowerLimitY}"
 											      Y2="{Binding GpuPowerLimitY}" Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1"
 											      StrokeDashArray="3 3" IsHitTestVisible="False"

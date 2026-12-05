@@ -84,6 +84,10 @@ public partial class DesktopDashboard : Window
         // belong to the SETUP page, which fills them when it is first built.
         DataContext = new DashboardViewModel();
 
+        // A new sample eases into the plot; the view model itself does no animation.
+        if (DataContext is System.ComponentModel.INotifyPropertyChanged model)
+            model.PropertyChanged += OnViewModelPropertyChanged;
+
         _display = new DisplaySection(DisplaySelectBox, RefreshModeBox, DisplaySelectRow, DisplayCurrentText);
         _sound = new SoundSection(SoundPresetBox, SoundCurrentText, SoundOutputHint,
             shown => SoundCardHost.Visibility = shown ? Visibility.Visible : Visibility.Collapsed);
@@ -982,7 +986,7 @@ public partial class DesktopDashboard : Window
     private void TemperaturePlot_MouseMove(object sender, MouseEventArgs e)
     {
         if (Vm is { } vm)
-            UpdateTemperatureHover(vm, e.GetPosition(TemperaturePlot).X);
+            UpdateTemperatureHover(vm, e.GetPosition(TemperaturePlot).X - CpuHistoryScroll.X);
     }
 
     private void TemperaturePlot_MouseLeave(object sender, MouseEventArgs e) => ClearTemperatureHover();
@@ -1013,7 +1017,10 @@ public partial class DesktopDashboard : Window
         _hoverSampleIndex = index;
 
         var sample = samples[index];
-        var column = Math.Round(sample.X) + 0.5;
+
+        // The series is drawn under a slide, so the readout is placed where the line is now.
+        var offset = CpuHistoryScroll.X;
+        var column = Math.Round(sample.X + offset) + 0.5;
 
         TemperatureHoverLine.X1 = column;
         TemperatureHoverLine.X2 = column;
@@ -1022,7 +1029,7 @@ public partial class DesktopDashboard : Window
         var cpu = vm.ShowCpuChart && sample.Cpu > 0;
         if (cpu)
         {
-            Canvas.SetLeft(TemperatureHoverCpuDot, sample.X - 3);
+            Canvas.SetLeft(TemperatureHoverCpuDot, sample.X + offset - 3);
             Canvas.SetTop(TemperatureHoverCpuDot, sample.CpuY - 3);
         }
 
@@ -1031,7 +1038,7 @@ public partial class DesktopDashboard : Window
         var gpu = vm.ShowGpuChart && sample.Gpu > 0;
         if (gpu)
         {
-            Canvas.SetLeft(TemperatureHoverGpuDot, sample.X - 3);
+            Canvas.SetLeft(TemperatureHoverGpuDot, sample.X + offset - 3);
             Canvas.SetTop(TemperatureHoverGpuDot, sample.GpuY - 3);
         }
 
@@ -1062,5 +1069,35 @@ public partial class DesktopDashboard : Window
         TemperatureHoverCpuDot.Visibility = Visibility.Collapsed;
         TemperatureHoverGpuDot.Visibility = Visibility.Collapsed;
         TemperatureHoverChip.Visibility = Visibility.Collapsed;
+    }
+
+    private DateTime _chartSampleAt;
+
+    /// <summary>
+    /// Slides both series the one sample distance into place when a new sample lands, so the plot
+    /// moves with the data instead of jumping. Only a genuinely new sample counts: a rebuild for a
+    /// resize or a span change keeps the newest timestamp. Skipped while the window is in the
+    /// background, so an unwatched dashboard keeps its old idle cost.
+    /// </summary>
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DashboardViewModel.ChartSamples) || Vm is not { } vm) return;
+
+        var samples = vm.ChartSamples;
+        if (samples.Count < 2) return;
+
+        var last = samples[^1].At;
+        var previous = _chartSampleAt;
+        _chartSampleAt = last;
+        if (previous == default) return;
+
+        var interval = last - previous;
+        if (interval <= TimeSpan.Zero || interval > TimeSpan.FromSeconds(6)) return;
+
+        if (!IsActive && !IsMouseOver) return;
+
+        var step = UiMotion.Step(TemperaturePlot.ActualWidth, interval, vm.ChartSpanMinutes);
+        UiMotion.SlideIn(CpuHistoryScroll, step);
+        UiMotion.SlideIn(GpuHistoryScroll, step);
     }
 }

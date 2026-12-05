@@ -119,17 +119,58 @@
                     <Grid Background="Transparent">
                         <Border x:Name="St" Background="{DynamicResource WellBrush}"
                                 BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1"/>
-                        <Border x:Name="Kn" Width="11" Height="11" Margin="3,0,0,0"
-                                HorizontalAlignment="Left" VerticalAlignment="Center"
-                                Background="{DynamicResource TextDimBrush}"/>
+                        <!-- The checked fill and knob are overlays whose opacity is animated: a theme
+                             brush is frozen, so its colour cannot be animated in place. -->
+                        <Border x:Name="Ac" Background="{DynamicResource AccentSoftBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Opacity="0"/>
+                        <Grid x:Name="Knob" Width="11" Height="11" Margin="3,0,0,0"
+                              HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="KnShift"/>
+                            </Grid.RenderTransform>
+                            <Border Background="{DynamicResource TextDimBrush}"/>
+                            <Border x:Name="KnOn" Background="{DynamicResource TextPrimaryBrush}" Opacity="0"/>
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="St" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-                            <Setter TargetName="St" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Kn" Property="HorizontalAlignment" Value="Right"/>
-                            <Setter TargetName="Kn" Property="Margin" Value="0,0,3,0"/>
-                            <Setter TargetName="Kn" Property="Background" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <!-- Setters describe the resting state, so a control that starts checked
+                                 is drawn checked before any storyboard has run; the animations
+                                 override them while the thumb travels. -->
+                            <Setter TargetName="Ac" Property="Opacity" Value="1"/>
+                            <Setter TargetName="KnOn" Property="Opacity" Value="1"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Ac" Storyboard.TargetProperty="Opacity"
+                                                         From="0" To="1" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="KnOn" Storyboard.TargetProperty="Opacity"
+                                                         From="0" To="1" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="KnShift" Storyboard.TargetProperty="X"
+                                                         From="0" To="19" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Ac" Storyboard.TargetProperty="Opacity"
+                                                         From="1" To="0" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="KnOn" Storyboard.TargetProperty="Opacity"
+                                                         From="1" To="0" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="KnShift" Storyboard.TargetProperty="X"
+                                                         From="19" To="0" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="St" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>

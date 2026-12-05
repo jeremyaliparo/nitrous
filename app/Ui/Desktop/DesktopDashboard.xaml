@@ -608,6 +608,7 @@
 										           FontFamily="{DynamicResource NumFontFamily}" VerticalAlignment="Bottom" Margin="0,1,0,0"/>
 									</Grid>
 									<Grid Grid.Column="1" x:Name="TemperaturePlot" Height="150" Background="Transparent"
+									      ClipToBounds="True"
 									      SizeChanged="TemperaturePlot_SizeChanged"
 									      MouseMove="TemperaturePlot_MouseMove" MouseLeave="TemperaturePlot_MouseLeave">
 										<Line X1="0" X2="{Binding ActualWidth, ElementName=TemperaturePlot}" Y1="0.5" Y2="0.5"
@@ -620,10 +621,18 @@
 										      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
 										<Line X1="0" X2="{Binding ActualWidth, ElementName=TemperaturePlot}" Y1="149.5" Y2="149.5"
 										      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-										<Path Data="{Binding GpuHistoryGeometry}" Stroke="{DynamicResource SeriesGpuBrush}"
-										      StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
-										<Path Data="{Binding CpuHistoryGeometry}" Stroke="{DynamicResource AccentBrush}"
-										      StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
+										<Path x:Name="GpuHistoryLine" Data="{Binding GpuHistoryGeometry}" Stroke="{DynamicResource SeriesGpuBrush}"
+										      StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False">
+											<Path.RenderTransform>
+												<TranslateTransform x:Name="GpuHistoryScroll"/>
+											</Path.RenderTransform>
+										</Path>
+										<Path x:Name="CpuHistoryLine" Data="{Binding CpuHistoryGeometry}" Stroke="{DynamicResource AccentBrush}"
+										      StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False">
+											<Path.RenderTransform>
+												<TranslateTransform x:Name="CpuHistoryScroll"/>
+											</Path.RenderTransform>
+										</Path>
 										<Canvas IsHitTestVisible="False">
 											<Line x:Name="TemperatureHoverLine" Y1="0"
 											      Y2="{Binding ActualHeight, ElementName=TemperaturePlot}"

@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.56 - 2026-12-05
+
+### Changed
+
+- **The two line charts ease into place when a sample arrives.** Instead of jumping one sample
+  width every two seconds, the series travels that distance over 200 ms while the new point enters
+  from the right edge, then the plot sits still until the next sample. Cost on this machine: about
+  +0.25-0.3 s of CPU per 20 s while the dashboard is the active window, and nothing while it is in
+  the background, where the transition is skipped. Two samples drawn just outside the window keep
+  the left edge filled while it moves.
+
+- **Toggle switches animate.** The knob travels and the accent fill fades in over 160 ms instead of
+  snapping, and a switch that starts on is still drawn on before any animation runs.
+
 ## 0.21.0-test.55 - 2026-12-05
 
 ### Fixed
