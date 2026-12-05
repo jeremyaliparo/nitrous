@@ -82,7 +82,7 @@
           "downloadUrl": "https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Windows 10, Windows 11",
-          "softwareVersion": "0.20.0",
+          "softwareVersion": "0.21.0",
           "license": "https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE",
           "softwareHelp": "https://github.com/jeremyaliparo/nitrous#readme",
           "releaseNotes": "https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md",
@@ -220,7 +220,7 @@
       <a class="brand" href="#top">
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 8h12l24 34V8h12v48H44L20 22v34H8z" fill="url(#nitroGrad)"/></svg>
         <span class="brand-name">Nitrous</span>
-        <span class="brand-tag">v<span data-gh-version>0.20.0</span></span>
+        <span class="brand-tag">v<span data-gh-version>0.21.0</span></span>
       </a>
 
       <nav class="nav" id="primary-nav" aria-label="Primary">
@@ -282,7 +282,7 @@
           <div class="hero-cta reveal delay-3">
             <a class="btn btn-primary btn-lg" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
               <svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>
-              Download Nitrous <span class="btn-version" data-gh-version>0.20.0</span>
+              Download Nitrous <span class="btn-version" data-gh-version>0.21.0</span>
             </a>
             <a class="btn btn-ghost btn-lg" href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener">
               <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
@@ -657,7 +657,87 @@
                 <figcaption>Setup · App Profiles</figcaption>
               </figure>
             </div>
-            <p class="shot-hint"><span class="pulse-dot" aria-hidden="true"></span>Live app · v<span data-gh-version>0.20.0</span></p>
+            <p class="shot-hint"><span class="pulse-dot" aria-hidden="true"></span>Live app · v<span data-gh-version>0.21.0</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop dashboard -->
+    <section class="section" id="window">
+      <div class="shell">
+        <div class="section-head reveal">
+          <p class="eyebrow"><span class="eyebrow-line"></span>The same app, full window</p>
+          <h2>The card is the default.<br>The window is opt-in.</h2>
+          <p class="lede">
+            Switch in <strong>Setup &rarr; Theme &rarr; Dashboard</strong> and the compact card becomes a
+            full window: DASH, SILICON, LIGHT and SETUP on a navigation rail, with room for the gauges
+            and the charts. Same telemetry, same controls, same firmware. Each mode keeps its own
+            accent, theme, scale, opacity and pin, so picking one never restyles the other.
+          </p>
+        </div>
+
+        <div class="window-gallery reveal">
+          <div class="window-tabs" role="tablist" aria-label="Desktop dashboard pages">
+            <button class="window-tab is-active" type="button" id="wtab-dash" role="tab" aria-selected="true" aria-controls="wpanel-dash">
+              <span class="window-tab-name">DASH</span>
+              <span class="window-tab-desc">Temperatures, airflow, the mode you are in, the thermal history and the display.</span>
+            </button>
+            <button class="window-tab" type="button" id="wtab-silicon" role="tab" aria-selected="false" aria-controls="wpanel-silicon" tabindex="-1">
+              <span class="window-tab-name">SILICON</span>
+              <span class="window-tab-desc">Processor and graphics columns, CPU power limits, GPU tuning, MUX and Advanced Optimus.</span>
+            </button>
+            <button class="window-tab" type="button" id="wtab-light" role="tab" aria-selected="false" aria-controls="wpanel-light" tabindex="-1">
+              <span class="window-tab-name">LIGHT</span>
+              <span class="window-tab-desc">Preview, presets, per-zone colours, effects, screen and sound sync and the lid logo.</span>
+            </button>
+            <button class="window-tab" type="button" id="wtab-setup" role="tab" aria-selected="false" aria-controls="wpanel-setup" tabindex="-1">
+              <span class="window-tab-name">SETUP</span>
+              <span class="window-tab-desc">Power, System, Keyboard, Sound and Theme, including this window's own appearance.</span>
+            </button>
+          </div>
+
+          <div class="shot-stage window-stage">
+            <div class="shot-panel" id="wpanel-dash" role="tabpanel" aria-labelledby="wtab-dash">
+              <figure class="shot">
+                <a class="shot-link" href="assets/desktop-dash.png" target="_blank" rel="noopener">
+                  <div class="app-frame app-frame-wide">
+                    <img src="assets/desktop-dash.png" width="1280" height="820" alt="Nitrous desktop dashboard, DASH page: processor and graphics gauges, airflow, the Performance power profile, the temperature history chart and the display card" loading="lazy" decoding="async">
+                  </div>
+                </a>
+                <figcaption>DASH &mdash; AN16S-61</figcaption>
+              </figure>
+            </div>
+            <div class="shot-panel" id="wpanel-silicon" role="tabpanel" aria-labelledby="wtab-silicon" hidden>
+              <figure class="shot">
+                <a class="shot-link" href="assets/desktop-silicon.png" target="_blank" rel="noopener">
+                  <div class="app-frame app-frame-wide">
+                    <img src="assets/desktop-silicon.png" width="1280" height="820" alt="Nitrous desktop dashboard, SILICON page: processor and graphics columns with CPU sustained and burst power limits, GPU core and memory offsets, the thermal target and the clock cap" loading="lazy" decoding="async">
+                  </div>
+                </a>
+                <figcaption>SILICON &mdash; CPU limits and GPU tuning</figcaption>
+              </figure>
+            </div>
+            <div class="shot-panel" id="wpanel-light" role="tabpanel" aria-labelledby="wtab-light" hidden>
+              <figure class="shot">
+                <a class="shot-link" href="assets/desktop-light.png" target="_blank" rel="noopener">
+                  <div class="app-frame app-frame-wide">
+                    <img src="assets/desktop-light.png" width="1280" height="820" alt="Nitrous desktop dashboard, LIGHT page: the keyboard preview, Global and Area presets, effects, per-zone colours and the screen and sound sync card" loading="lazy" decoding="async">
+                  </div>
+                </a>
+                <figcaption>LIGHT &mdash; presets and sync</figcaption>
+              </figure>
+            </div>
+            <div class="shot-panel" id="wpanel-setup" role="tabpanel" aria-labelledby="wtab-setup" hidden>
+              <figure class="shot">
+                <a class="shot-link" href="assets/desktop-setup.png" target="_blank" rel="noopener">
+                  <div class="app-frame app-frame-wide">
+                    <img src="assets/desktop-setup.png" width="1280" height="820" alt="Nitrous desktop dashboard, SETUP page: the Power, System, Keyboard, Sound and Theme rail beside the Theme category with its own accent, background, scale and opacity" loading="lazy" decoding="async">
+                  </div>
+                </a>
+                <figcaption>SETUP &mdash; this window's own theme</figcaption>
+              </figure>
+            </div>
           </div>
         </div>
       </div>
@@ -853,8 +933,8 @@
               <span class="eyebrow">Latest release</span>
               <span class="release-badge">Stable</span>
             </div>
-            <p class="release-version">v<span data-gh-version>0.20.0</span></p>
-            <p class="release-date">Released <span data-gh-date>Nov 29, 2026</span></p>
+            <p class="release-version">v<span data-gh-version>0.21.0</span></p>
+            <p class="release-date">Released <span data-gh-date>Dec 5, 2026</span></p>
 
             <dl class="release-rows">
               <div><dt>Platform</dt><dd>Windows 10 / 11 x64</dd></div>
@@ -999,7 +1079,7 @@
               <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
             </a>
           </div>
-          <p class="cta-foot">v<span data-gh-version>0.20.0</span> · MIT · Windows 10/11 x64 · .NET 10 Desktop Runtime</p>
+          <p class="cta-foot">v<span data-gh-version>0.21.0</span> · MIT · Windows 10/11 x64 · .NET 10 Desktop Runtime</p>
         </div>
       </div>
     </section>
@@ -1024,7 +1104,7 @@
           </div>
           <p class="footer-status">
             <span class="pulse-dot" aria-hidden="true"></span>
-            Actively maintained · v<span data-gh-version>0.20.0</span> · <span data-gh-date>Nov 29, 2026</span>
+            Actively maintained · v<span data-gh-version>0.21.0</span> · <span data-gh-date>Dec 5, 2026</span>
           </p>
         </div>
 

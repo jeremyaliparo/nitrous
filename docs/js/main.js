@@ -139,8 +139,8 @@
 
   /* ------------------------------- Tabs ---------------------------------- */
 
-  var tablist = $(".screen-tabs");
-  if (tablist) {
+  var tablists = $$("[role='tablist']");
+  tablists.forEach(function (tablist) {
     var tabs = $$("[role='tab']", tablist);
     var panels = tabs.map(function (tab) {
       return document.getElementById(tab.getAttribute("aria-controls"));
@@ -180,7 +180,7 @@
         }
       });
     });
-  }
+  });
 
   /* ------------------------------- Copy ---------------------------------- */
 

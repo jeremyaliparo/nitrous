@@ -8,7 +8,7 @@
 <!--
   NITROUS DASHBOARD — SINGLE-FILE UX BLUEPRINT
   ============================================
-  Companion to jeremyaliparo/nitrous 0.20.0 (net10.0-windows, WPF).
+  Companion to jeremyaliparo/nitrous 0.21.0 (net10.0-windows, WPF).
   Every control below maps to a member discovered in:
     app/Ui/NitrousDashboard.xaml        (layout, 2,475 lines)
     app/Ui/DashboardViewModel.cs        (state, 2,710 lines)
@@ -26,10 +26,10 @@
 
   DELIBERATELY NOT SURFACED
     - RefreshAutoSwitch (DashboardViewModel.cs:1561) persists but has no
-      XAML binding in 0.20.0; no dead control is drawn for it.
+      XAML binding in 0.21.0; no dead control is drawn for it.
     - FanProfile.Quiet (25) exists in the enum but no UI selects it.
     - GpuDdsNoticeVisible / LogoUnavailablePanel / the Backlight-Brightness
-      cards are conditional branches: documented in SETUP > Keys and
+      cards are conditional branches: documented in SETUP > Keyboard and
       represented by hidden markup, not a fake always-on control.
 -->
 <style>
@@ -870,7 +870,7 @@ body.light .statusbar,body.light .previewbar{background:#F8F9FC}
         <div class="brand">
           <span class="brand-glyph"><svg><use href="#i-bolt"/></svg></span>
           <span class="brand-name">NITROUS</span>
-          <span class="brand-ver">0.20.0</span>
+          <span class="brand-ver">0.21.0</span>
         </div>
         <span class="title-sep"></span>
         <span class="model-text" id="modelText">The Nitro AN515-58</span>
@@ -1900,7 +1900,7 @@ body.light .statusbar,body.light .previewbar{background:#F8F9FC}
                 <button class="sn-btn" data-sub="system"><svg><use href="#i-gear"/></svg> System</button>
                 <button class="sn-btn" data-sub="keys"><svg><use href="#i-key"/></svg> Keys</button>
                 <button class="sn-btn" data-sub="theme"><svg><use href="#i-screen"/></svg> Theme</button>
-                <div class="sn-foot">Nitrous 0.20.0<br>net10.0-windows</div>
+                <div class="sn-foot">Nitrous 0.21.0<br>net10.0-windows</div>
               </aside>
 
               <div class="setup-body">
@@ -2394,7 +2394,7 @@ body.light .statusbar,body.light .previewbar{background:#F8F9FC}
 
       <!-- ==================================================== TRAY MENU -->
       <div class="tray-menu" id="trayMenu" role="menu" aria-label="Tray menu">
-        <div class="tray-head">Nitrous 0.20.0</div>
+        <div class="tray-head">Nitrous 0.21.0</div>
         <button class="tray-item" data-tray="open"><svg><use href="#i-dash"/></svg>Open Nitrous</button>
         <button class="tray-item" data-tray="nvidia"><svg><use href="#i-gpu"/></svg>Open NVIDIA App</button>
         <button class="tray-item" data-tray="position"><svg><use href="#i-screen"/></svg>Reset dashboard position</button>
@@ -3968,7 +3968,7 @@ function bind() {
     if (action === 'open') setPage('dash');
     else if (action === 'nvidia') showToast('NVIDIA App', 'Prototype — vendor app not launched', 'var(--accent)');
     else if (action === 'position') showToast('Dashboard position', 'Reset to centre (prototype)', 'var(--accent)');
-    else if (action === 'update') showToast('Updates', 'Nitrous 0.20.0 is current', 'var(--emerald)');
+    else if (action === 'update') showToast('Updates', 'Nitrous 0.21.0 is current', 'var(--emerald)');
     else if (action === 'restart') showToast('Restart', 'Prototype — process not restarted', 'var(--amber)');
     else showToast('Exit', 'Prototype — process stays open', 'var(--amber)');
   }));

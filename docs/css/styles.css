@@ -1502,6 +1502,102 @@ body.nav-open .nav-toggle-close {
   color: var(--faint);
 }
 
+/* --------------------------- Desktop window ------------------------------ */
+
+.window-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(14px, 2vw, 20px);
+}
+
+.window-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.window-tab {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.018);
+  text-align: left;
+  transition: background-color 0.25s, border-color 0.25s;
+}
+
+.window-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.window-tab.is-active {
+  border-color: rgba(167, 139, 250, 0.32);
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.11), rgba(167, 139, 250, 0.02));
+}
+
+.window-tab-name {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+  transition: color 0.25s;
+}
+
+.window-tab.is-active .window-tab-name {
+  color: var(--violet-soft);
+}
+
+.window-tab-desc {
+  display: block;
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
+.window-stage {
+  min-height: 0;
+  padding: clamp(16px, 3vw, 34px);
+}
+
+.window-stage .shot-panel,
+.window-stage .shot {
+  width: 100%;
+  min-width: 0;
+}
+
+.shot-link {
+  display: block;
+  width: 100%;
+  max-width: 1000px;
+  border-radius: 18px;
+  transition: transform 0.3s var(--ease);
+}
+
+.shot-link:hover {
+  transform: translateY(-2px);
+}
+
+.shot-link:focus-visible {
+  outline: 2px solid var(--violet-soft);
+  outline-offset: 4px;
+}
+
+.app-frame-wide {
+  width: 100%;
+  max-width: 1000px;
+  padding: 8px;
+  border-radius: 18px;
+}
+
+.app-frame-wide img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
 /* -------------------------------- Safety --------------------------------- */
 
 .safety-grid {
@@ -2432,6 +2528,9 @@ kbd {
     min-height: 0;
     padding: 26px;
   }
+  .window-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .safety-grid {
     grid-template-columns: 1fr;
   }
@@ -2535,6 +2634,14 @@ kbd {
   }
   .tab-desc {
     display: none;
+  }
+  .window-tab {
+    padding: 12px 14px;
+  }
+  .window-tab-desc {
+    margin-top: 5px;
+    font-size: 12px;
+    line-height: 1.45;
   }
   .models {
     grid-template-columns: 1fr;
