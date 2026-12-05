@@ -1517,6 +1517,9 @@ public partial class SetupPage : UserControl
     /// One SETUP category at a time. The Theme category is filled from settings when it opens, not
     /// on every visit to SETUP, because building the preset list and the swatches costs a frame.
     /// </summary>
+    /// <summary>Which category is on screen, so the next one slides in from the right side.</summary>
+    private int _categoryIndex = -1;
+
     internal void ShowCategory()
     {
         if (SetupPowerPanel is null) return;
@@ -1533,12 +1536,17 @@ public partial class SetupPage : UserControl
         SetupThemePanel.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
         SetupSoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
 
-        // The category that just appeared eases into place instead of being swapped in.
+        // The category that just appeared eases in from the direction of travel. Horizontal, to
+        // match the page slides: the rail is static, so only the content reads as moving.
+        var category = power ? 0 : system ? 1 : keys ? 2 : theme ? 3 : 4;
+        var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
+        _categoryIndex = category;
+
         SlidePanelIn(power ? SetupPowerPanel
             : system ? SetupSystemPanel
             : keys ? SetupKeysPanel
             : theme ? SetupThemePanel
-            : SetupSoundPanel);
+            : SetupSoundPanel, from);
 
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
@@ -1546,18 +1554,18 @@ public partial class SetupPage : UserControl
         if (sound) OnSoundShown();
     }
 
-    /// <summary>A transform, not a fade: 8 px of travel reads as a transition with no layer cost.</summary>
-    private static void SlidePanelIn(FrameworkElement? panel)
+    /// <summary>A transform, not a fade: 14 px of travel reads as a transition with no layer cost.</summary>
+    private static void SlidePanelIn(FrameworkElement? panel, double from)
     {
         if (panel is null) return;
 
         if (panel.RenderTransform is not TranslateTransform shift)
             panel.RenderTransform = shift = new TranslateTransform();
 
-        shift.BeginAnimation(TranslateTransform.YProperty, null);
-        shift.Y = 8;
-        shift.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(140))
+        shift.BeginAnimation(TranslateTransform.XProperty, null);
+        shift.X = from;
+        shift.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(150))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });

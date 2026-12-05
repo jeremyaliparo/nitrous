@@ -529,8 +529,10 @@ public partial class DesktopDashboard : Window
         ScopeGpuTelemetry();
 
         // The incoming page slides the short way from the direction of travel; the outgoing page is
-        // gone, so this reads as the content moving rather than a hard swap.
-        if (index != previous) SlidePageIn(PageAt(index), index > previous ? 14 : -14);
+        // gone, so this reads as the content moving rather than a hard swap. SETUP is the exception:
+        // its category rail is part of the page and must not travel, so only the category's content
+        // animates, inside ShowCategory.
+        if (index != previous && index != 3) SlidePageIn(PageAt(index), index > previous ? 14 : -14);
 
         // Leaving LIGHT is just stopping a timer; everything that reads or builds waits until the
         // new page has painted, so a slow firmware or NVML read can never hold up the click.

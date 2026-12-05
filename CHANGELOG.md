@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.59 - 2026-12-05
+
+### Fixed
+
+- **The SETUP category rail no longer moves.** Entering SETUP used to slide the whole page, so the
+  category column travelled with it. The column is now static and only the category's content eases
+  in, horizontally (14 px, 150 ms) in the direction of travel instead of rising from below - the
+  same motion the pages use.
+
 ## 0.21.0-test.58 - 2026-12-05
 
 ### Changed
