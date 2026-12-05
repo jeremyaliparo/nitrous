@@ -3,6 +3,24 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.57 - 2026-12-05
+
+### Added
+
+- **The physical power-mode key now works with Acer's background services off.** On the
+  AN16S-61 the key sends a raw HID report (`04 85 FF`, report id `04`, on the Acer gaming
+  collection) instead of a firmware event. `NitroKeyHook` raises that as `ModeKeyPressed` and the
+  tray runs the same cycle as the hotkey, with the existing 400 ms press/release merge taken under
+  a lock now that the HID and WMI paths arrive on different threads. Verified on this machine: four
+  presses stepped Performance, Turbo, Quiet, Balanced - one step each. Contributed by Steakbomb90
+  (#4).
+
+### Fixed
+
+- The HID mode key only steps the mode when NitroSense is not running. NitroSense applies this
+  key itself on this generation and the report arrives either way, so without the guard one press
+  would have moved the mode twice.
+
 ## 0.21.0-test.56 - 2026-12-05
 
 ### Changed

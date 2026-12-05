@@ -12,9 +12,10 @@ namespace Nitrous.Managers;
 /// The class is <c>APGeEvent</c> in root\WMI, and each event's <c>EventDetail</c> starts with the
 /// kind and its value. Kind 7 with value 4 or 5 is the Mode key - the AN515 family sends
 /// <c>07 04 01</c> - and switching the mode is left to software, which is why the key does nothing
-/// on such a machine with no Acer app running. Elsewhere the key never reaches here: on the
-/// AN16S-61 it is applied inside the embedded controller and only the mode register moves
-/// (§23.30.2), so this watcher stays idle rather than reporting a press that did not happen.
+/// on such a machine with no Acer app running. The AN16S-61 does not raise this event at all: its
+/// key arrives as a raw HID report (<c>04 85 FF</c> on the Acer gaming collection), which
+/// <see cref="Nitrous.Hooks.NitroKeyHook"/> carries, so this watcher stays idle rather than
+/// reporting a press that did not happen.
 ///
 /// WMI ends the subscription when its service restarts, so it is re-established.
 /// </summary>

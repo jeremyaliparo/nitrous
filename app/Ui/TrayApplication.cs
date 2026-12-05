@@ -199,6 +199,11 @@ public class TrayApplication : ApplicationContext
         _nitroHook = new NitroKeyHook();
         _nitroHook.NitroKeyPressed += (s, e) => ShowDashboard();
 
+        // The power-mode key on models that send it over the Acer gaming collection instead of a
+        // firmware event (the AN16S-61 does; measured). NitroSense applies the same key itself, so
+        // this only steps the mode when it is not running.
+        _nitroHook.ModeKeyPressed += OnHidModeKeyPressed;
+
         // The physical Mode key, on the models whose firmware raises an event for it and applies
         // nothing itself. It walks the same cycle as Nitrous' own hotkey.
         FirmwareEvents.ModeKeyPressed += OnModeKeyPressed;
@@ -1453,28 +1458,70 @@ public class TrayApplication : ApplicationContext
 
     /// <summary>Last Mode-key press, so the firmware's press-and-release pair is one step.</summary>
     private DateTime _lastModeKey;
+    private readonly object _modeKeyGate = new();
 
     /// <summary>
-    /// The physical Mode key. A worker thread raises it, and the cycle is the one the hotkey uses,
-    /// so the two never disagree about the mode.
+    /// The physical Mode key, raised by the firmware event on the WMI models and by the raw HID
+    /// report on models like the AN16S-61. The cycle is the one the hotkey uses, so the two never
+    /// disagree about the mode.
     ///
     /// The firmware sends the press and its release (values 4 and 5); a press that arrives within
-    /// 400 ms of the last is the same one. A model whose firmware applies the key itself never
-    /// raises the event, so this cannot double-step where the key already worked.
+    /// 400 ms of the last is the same one, which also merges the two transports on a model that
+    /// raises both. The HID path checks for NitroSense before calling this, because NitroSense
+    /// applies the key itself and the mode must not move twice.
     /// </summary>
     private void OnModeKeyPressed()
     {
         if (_shuttingDown) return;
 
-        var now = DateTime.UtcNow;
-        if (now - _lastModeKey < TimeSpan.FromMilliseconds(400)) return;
-        _lastModeKey = now;
+        lock (_modeKeyGate)
+        {
+            var now = DateTime.UtcNow;
+            if (now - _lastModeKey < TimeSpan.FromMilliseconds(400)) return;
+            _lastModeKey = now;
+        }
 
         _ = Task.Run(async () =>
         {
             try { await CyclePowerModeAsync(); }
             catch (Exception ex) { Logger.Warn("Power: the mode key could not change the mode.", ex); }
         });
+    }
+
+    /// <summary>
+    /// The raw-HID Mode key. NitroSense applies the same key on this generation, and the report
+    /// arrives whether or not it is running, so stepping here too would move the mode twice for one
+    /// press. Only act when the OEM app is not there to do it.
+    /// </summary>
+    private void OnHidModeKeyPressed(object? sender, EventArgs e)
+    {
+        if (IsOemSenseRunning())
+        {
+            Logger.Info("Mode key: NitroSense is running; leaving the step to it.");
+            return;
+        }
+
+        OnModeKeyPressed();
+    }
+
+    private static bool IsOemSenseRunning()
+    {
+        foreach (var name in new[] { "NitroSense", "PredatorSense" })
+        {
+            Process[] processes;
+            try
+            {
+                processes = Process.GetProcessesByName(name);
+            }
+            catch (InvalidOperationException) { continue; }
+            catch (System.ComponentModel.Win32Exception) { continue; }
+
+            if (processes.Length == 0) continue;
+            foreach (var process in processes) process.Dispose();
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -2160,6 +2207,7 @@ public class TrayApplication : ApplicationContext
         _microphoneWatcher = null;
         LightingSync.Stop();
         FirmwareEvents.Stop();
+        _nitroHook.ModeKeyPressed -= OnHidModeKeyPressed;
         _nitroHook.Dispose();
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;

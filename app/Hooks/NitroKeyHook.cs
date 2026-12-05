@@ -20,6 +20,10 @@ namespace Nitrous.Hooks;
 ///
 /// Both arrive while another app has focus: the hook is global, and the raw-input registration uses
 /// <c>RIDEV_INPUTSINK</c>.
+///
+/// The power-mode key rides the same collection with bytes 1-2 <c>85 FF</c> (report id <c>04</c>,
+/// measured on the AN16S-61 with every Acer service stopped). The firmware applies nothing itself
+/// on that model, so the key is only useful where the mode is stepped in software.
 /// </summary>
 public partial class NitroKeyHook : IDisposable
 {
@@ -43,6 +47,7 @@ public partial class NitroKeyHook : IDisposable
     private readonly HidReportWindow? _window;
 
     public event EventHandler? NitroKeyPressed;
+    public event EventHandler? ModeKeyPressed;
 
     private static readonly FrozenSet<uint> NitroScanCodes = new[] { 117u, 175u, 236u }.ToFrozenSet();
 
@@ -136,6 +141,12 @@ public partial class NitroKeyHook : IDisposable
         {
             Logger.Info("Nitro key: pressed (Acer HID report).");
             Raise();
+        }
+        else if (buffer[report] == 0x04 && buffer[report + 1] == 0x85 && buffer[report + 2] == 0xFF)
+        {
+            Logger.Info("Mode key: pressed (Acer HID report).");
+            try { ModeKeyPressed?.Invoke(this, EventArgs.Empty); }
+            catch (Exception ex) { Logger.Warn("Mode key: handler failed.", ex); }
         }
     }
 
