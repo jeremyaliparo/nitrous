@@ -3,6 +3,31 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.1 - 2026-12-05
+
+A patch release for the 0.21.0 dashboard.
+
+### Fixed
+
+- **Sound sync works again when the default output is a virtual or Bluetooth device.** The app
+  imported the Windows audio device enumerator three times - once in the microphone code and twice
+  in the lighting and DTS code - all with the same COM class id. The runtime maps a class id to one
+  managed class, so whichever import loaded first decided the type of every instance and `new`
+  through another import threw `InvalidCastException`; the sync reported that as "could not open
+  WASAPI loopback" and stopped. One import now serves all four call sites.
+- **The brightness box on a three-step keyboard offers the three steps it keeps.** An ANV15-41 takes
+  off, 50 % and 100 % and silently discards the rest, but its firmware reports no level back, so the
+  one-time sweep could not learn that and the box offered values that did nothing. When the
+  read-back does not track the write, the steps now come from the measured model profile, a write is
+  no longer reported as refused, and a sweep that cannot verify the level leaves the backlight at
+  its top step instead of at the 0 it read.
+- **The desktop CPU POWER card no longer draws Reset on top of Apply.** Both were right-aligned in
+  the same cell, so only a sliver of Reset showed; they now sit side by side like the GPU tuning
+  pair, and the boost status line and its Restore button have a column each.
+- **Sound sync no longer stops at the first output it cannot open.** It tries every active render
+  output, falls back to the endpoint's peak meter when no loopback is available at all, and retries
+  a failed start after 10 s instead of twice a second.
+
 ## 0.21.0 - 2026-12-05
 
 The desktop dashboard. The compact card stays the default; the full window is opt-in from

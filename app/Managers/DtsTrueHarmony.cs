@@ -538,7 +538,7 @@ internal static class DtsTrueHarmony
     {
         try
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
 
             // eRender = 0, eConsole = 0.
             if (enumerator.GetDefaultAudioEndpoint(0, 0, out var device) != 0 || device is null)
@@ -574,11 +574,6 @@ internal static class DtsTrueHarmony
             Logger.Warn("TrueHarmony: could not read the default playback device.", ex);
             return (null, null);
         }
-    }
-
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    private class MMDeviceEnumeratorComObject
-    {
     }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

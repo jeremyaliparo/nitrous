@@ -51,6 +51,8 @@ internal static class LightingSync
     private static bool _brightnessUnavailable;
     private static int _lastBrightness = -1;
     private static DateTime _lastBrightnessWrite = DateTime.MinValue;
+    private static DateTime _failedAt = DateTime.MinValue;
+    private static readonly HashSet<string> LoggedSourceFailures = new(StringComparer.Ordinal);
 
     public static bool IsRunning => _running;
 
@@ -75,6 +77,10 @@ internal static class LightingSync
                 _running = false;
                 try { _thread?.Join(1200); } catch { }
             }
+
+            // A failed start leaves the light unowned and the tray retries every half second. Give
+            // a device that would not open a cooldown instead of reopening it 120 times a minute.
+            if (DateTime.UtcNow - _failedAt < TimeSpan.FromSeconds(10)) return;
 
             var hasLighting = KeyboardLighting.IsAvailable();
             var hasBrightness = !hasLighting
@@ -253,6 +259,7 @@ internal static class LightingSync
         {
             Logger.Warn($"Lighting sync: the {_source} worker stopped.", ex);
             _running = false;
+            _failedAt = DateTime.UtcNow;
             RestoreSavedPreset();
         }
     }
@@ -367,6 +374,7 @@ internal static class LightingSync
         var pulse = 0f;
         var frame = 0;
         var mode = "";
+        var heard = SoundModePeak;
         var logoWritten = false;
         AudioMeter? meter = null;
         SpectrumSource? spectrum = null;
@@ -422,16 +430,25 @@ internal static class LightingSync
                     logoWritten = false;
 
                     spectrum = SpectrumSource.TryCreate();
-                    if (spectrum == null && mode == SoundModePeak)
+                    if (spectrum == null)
+                    {
+                        // A virtual or Bluetooth output can be the default and still refuse loopback
+                        // capture, but it keeps reporting its peak. Follow that instead of going dark.
                         meter = AudioMeter.TryCreate();
+                        if (meter != null && mode != SoundModePeak)
+                            Logger.Info($"Sound sync: no loopback capture; {mode} follows the peak meter.");
+                    }
 
                     if (meter == null && spectrum == null)
                     {
                         Logger.Warn($"Sound sync: no audio source for {mode}.");
                         _running = false;
+                        _failedAt = DateTime.UtcNow;
                         RestoreSavedPreset();
                         return;
                     }
+
+                    heard = spectrum != null ? mode : SoundModePeak;
 
                     if (spectrum != null) envelope.Configure(spectrum.SampleRate);
                 }
@@ -455,7 +472,7 @@ internal static class LightingSync
 
                 var haveSamples = spectrum?.Read(samples) == true;
 
-                if (mode == SoundModePeak)
+                if (heard == SoundModePeak)
                 {
                     int brightness;
 
@@ -492,7 +509,7 @@ internal static class LightingSync
 
                     for (var i = 0; i < levels.Length; i++) levels[i] = brightness;
                 }
-                else if (mode == SoundModeBeat && spectrum != null)
+                else if (heard == SoundModeBeat && spectrum != null)
                 {
                     float bass = 0f, mid = 0f, full = 0f;
                     if (haveSamples) envelope.Analyze(samples, out bass, out mid, out full);
@@ -504,7 +521,7 @@ internal static class LightingSync
                         Logger.Info($"Sound sync (Beat): bass={bass:0.000} mid={mid:0.000} " +
                                     $"level={level:0.00} brightness={brightness}");
                 }
-                else if (mode == SoundModeVibe && spectrum != null)
+                else if (heard == SoundModeVibe && spectrum != null)
                 {
                     float bass = 0f, mid = 0f, full = 0f, high = 0f, voiceLow = 0f, voiceHigh = 0f;
                     if (haveSamples)
@@ -841,39 +858,185 @@ internal static class LightingSync
     }
 
     /// <summary>
+    /// Active render endpoints, the default first. A machine can make a virtual output the default
+    /// (FxSound, a Bluetooth stack) and that device may refuse loopback capture, so the capture and
+    /// the meter walk the list instead of giving up on the first refusal. The caller owns the
+    /// returned device interfaces.
+    /// </summary>
+    private static List<(IMMDevice Device, string Id)> RenderEndpoints()
+    {
+        var found = new List<(IMMDevice Device, string Id)>();
+        IMMDeviceEnumerator? enumerator = null;
+        try
+        {
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
+            if (enumerator.GetDefaultAudioEndpoint(0, 0, out var preferred) == 0 && preferred != null)
+            {
+                preferred.GetId(out var id);
+                found.Add((preferred, id ?? "default output"));
+            }
+
+            if (enumerator.EnumAudioEndpoints(0, 1, out var devices) == 0 && devices != null)
+            {
+                try
+                {
+                    devices.GetCount(out var count);
+                    for (var index = 0; index < count; index++)
+                    {
+                        if (devices.Item(index, out var device) != 0 || device == null) continue;
+                        device.GetId(out var id);
+                        var key = id ?? $"output #{index}";
+                        if (found.Any(entry => string.Equals(entry.Id, key, StringComparison.OrdinalIgnoreCase)))
+                            continue;
+                        found.Add((device, key));
+                    }
+                }
+                finally
+                {
+                    ReleaseCom(devices);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Sound sync: could not list the output devices.", ex);
+        }
+        finally
+        {
+            ReleaseCom(enumerator);
+        }
+
+        return found;
+    }
+
+    /// <summary>Posts a device failure once per session; the tray retries a failed sync every 10 s.</summary>
+    private static void WarnOnce(string key, string message, Exception? exception = null)
+    {
+        lock (LoggedSourceFailures)
+        {
+            if (!LoggedSourceFailures.Add(key)) return;
+        }
+
+        Logger.Warn(message, exception);
+    }
+
+    private static void ReleaseCom(object? instance)
+    {
+        if (instance != null && Marshal.IsComObject(instance))
+        {
+            try { Marshal.ReleaseComObject(instance); } catch { }
+        }
+    }
+
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceEnumerator
+    {
+        [PreserveSig] int EnumAudioEndpoints(
+            int dataFlow, int stateMask,
+            [MarshalAs(UnmanagedType.Interface)] out IMMDeviceCollection devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(
+            int dataFlow, int role, [MarshalAs(UnmanagedType.Interface)] out IMMDevice endpoint);
+        [PreserveSig] int GetDevice(
+            [MarshalAs(UnmanagedType.LPWStr)] string id,
+            [MarshalAs(UnmanagedType.Interface)] out IMMDevice device);
+        [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr client);
+        [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr client);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int Item(int index, [MarshalAs(UnmanagedType.Interface)] out IMMDevice device);
+    }
+
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDevice
+    {
+        [PreserveSig] int Activate(
+            ref Guid iid, int clsCtx, IntPtr activationParams,
+            [MarshalAs(UnmanagedType.IUnknown)] out object instance);
+        [PreserveSig] int OpenPropertyStore(int access, out IntPtr properties);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetState(out int state);
+    }
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
+        [PreserveSig] int GetMeteringChannelCount(out int channelCount);
+        [PreserveSig] int GetChannelsPeakValues(int channelCount, [Out] float[] peakValues);
+        [PreserveSig] int QueryHardwareSupport(out int hardwareSupportMask);
+    }
+
+    [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioClient
+    {
+        [PreserveSig] int Initialize(
+            int shareMode, uint streamFlags, long bufferDuration, long periodicity,
+            IntPtr format, IntPtr sessionGuid);
+        [PreserveSig] int GetBufferSize(out uint bufferFrames);
+        [PreserveSig] int GetStreamLatency(out long latency);
+        [PreserveSig] int GetCurrentPadding(out uint padding);
+        [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
+        [PreserveSig] int GetMixFormat(out IntPtr format);
+        [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
+        [PreserveSig] int Start();
+        [PreserveSig] int Stop();
+        [PreserveSig] int Reset();
+        [PreserveSig] int SetEventHandle(IntPtr handle);
+        [PreserveSig] int GetService(
+            ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IAudioCaptureClient service);
+    }
+
+    [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioCaptureClient
+    {
+        [PreserveSig] int GetBuffer(
+            out IntPtr data, out uint frameCount, out uint flags,
+            out ulong devicePosition, out ulong qpcPosition);
+        [PreserveSig] int ReleaseBuffer(uint frameCount);
+        [PreserveSig] int GetNextPacketSize(out uint frameCount);
+    }
+
+    /// <summary>
     /// The default render endpoint's peak meter (system audio, not the microphone). The peak is
     /// square-rooted so quiet passages still move, and clamped after a modest gain.
     /// </summary>
     private sealed class AudioMeter : IDisposable
     {
-        private IMMDeviceEnumerator? _enumerator;
         private IMMDevice? _device;
         private IAudioMeterInformation? _meter;
 
         public static AudioMeter? TryCreate()
         {
-            var meter = new AudioMeter();
-            try
+            var endpoints = RenderEndpoints();
+            for (var index = 0; index < endpoints.Count; index++)
             {
-                meter._enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
-                if (meter._enumerator.GetDefaultAudioEndpoint(0, 0, out var device) != 0 || device == null)
-                    throw new InvalidOperationException("No default audio endpoint.");
-
-                meter._device = device;
+                var (device, id) = endpoints[index];
+                var meter = new AudioMeter { _device = device };
                 var iid = typeof(IAudioMeterInformation).GUID;
-                if (device.Activate(ref iid, 23, IntPtr.Zero, out var instance) != 0 ||
-                    instance is not IAudioMeterInformation audio)
-                    throw new InvalidOperationException("The endpoint has no meter.");
+                if (device.Activate(ref iid, 23, IntPtr.Zero, out var instance) == 0 &&
+                    instance is IAudioMeterInformation audio)
+                {
+                    meter._meter = audio;
+                    for (var rest = index + 1; rest < endpoints.Count; rest++)
+                        ReleaseCom(endpoints[rest].Device);
+                    return meter;
+                }
 
-                meter._meter = audio;
-                return meter;
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Sound sync: could not open the audio meter ({ex.GetType().Name}).");
+                WarnOnce("meter:" + id, $"Sound sync: {id} has no peak meter.");
                 meter.Dispose();
-                return null;
             }
+
+            return null;
         }
 
         public float Peak()
@@ -886,10 +1049,8 @@ internal static class LightingSync
         {
             Release(_meter);
             Release(_device);
-            Release(_enumerator);
             _meter = null;
             _device = null;
-            _enumerator = null;
         }
 
         private static void Release(object? instance)
@@ -900,46 +1061,6 @@ internal static class LightingSync
             }
         }
 
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        private class MMDeviceEnumeratorComObject
-        {
-        }
-
-        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IMMDeviceEnumerator
-        {
-            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
-            [PreserveSig] int GetDefaultAudioEndpoint(
-                int dataFlow, int role, [MarshalAs(UnmanagedType.Interface)] out IMMDevice endpoint);
-            [PreserveSig] int GetDevice(
-                [MarshalAs(UnmanagedType.LPWStr)] string id,
-                [MarshalAs(UnmanagedType.Interface)] out IMMDevice device);
-            [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr client);
-            [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr client);
-        }
-
-        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IMMDevice
-        {
-            [PreserveSig] int Activate(
-                ref Guid iid, int clsCtx, IntPtr activationParams,
-                [MarshalAs(UnmanagedType.IUnknown)] out object instance);
-            [PreserveSig] int OpenPropertyStore(int access, out IntPtr properties);
-            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-            [PreserveSig] int GetState(out int state);
-        }
-
-        [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IAudioMeterInformation
-        {
-            [PreserveSig] int GetPeakValue(out float peak);
-            [PreserveSig] int GetMeteringChannelCount(out int channelCount);
-            [PreserveSig] int GetChannelsPeakValues(int channelCount, [Out] float[] peakValues);
-            [PreserveSig] int QueryHardwareSupport(out int hardwareSupportMask);
-        }
     }
 
     /// <summary>
@@ -1447,8 +1568,7 @@ internal static class LightingSync
         private const uint Silent = 0x0002;
         private const int RingLength = SpectrumAnalyzer.Size * 2;
 
-        private IMMDeviceEnumerator2? _enumerator;
-        private IMMDevice2? _device;
+        private IMMDevice? _device;
         private IAudioClient? _client;
         private IAudioCaptureClient? _capture;
         private IntPtr _format;
@@ -1465,14 +1585,26 @@ internal static class LightingSync
 
         public static SpectrumSource? TryCreate()
         {
-            var source = new SpectrumSource();
+            var endpoints = RenderEndpoints();
+            for (var index = 0; index < endpoints.Count; index++)
+            {
+                var source = TryOpen(endpoints[index].Device, endpoints[index].Id);
+                if (source == null) continue;
+
+                for (var rest = index + 1; rest < endpoints.Count; rest++)
+                    ReleaseCom(endpoints[rest].Device);
+                return source;
+            }
+
+            return null;
+        }
+
+        /// <summary>Opens loopback capture on one endpoint; a successful source owns the device.</summary>
+        private static SpectrumSource? TryOpen(IMMDevice device, string id)
+        {
+            var source = new SpectrumSource { _device = device };
             try
             {
-                source._enumerator = (IMMDeviceEnumerator2)new MMDeviceEnumerator2ComObject();
-                if (source._enumerator.GetDefaultAudioEndpoint(0, 0, out var device) != 0 || device == null)
-                    throw new InvalidOperationException("No default audio endpoint.");
-
-                source._device = device;
                 var iid = typeof(IAudioClient).GUID;
                 if (device.Activate(ref iid, 23, IntPtr.Zero, out var instance) != 0 ||
                     instance is not IAudioClient client)
@@ -1494,12 +1626,10 @@ internal static class LightingSync
                     throw new InvalidOperationException("Loopback initialise failed.");
 
                 var captureIid = typeof(IAudioCaptureClient).GUID;
-                if (client.GetService(ref captureIid, out var capturePointer) != 0 ||
-                    capturePointer == IntPtr.Zero)
+                if (client.GetService(ref captureIid, out var capture) != 0 || capture == null)
                     throw new InvalidOperationException("No capture client.");
 
-                source._capture = (IAudioCaptureClient)Marshal.GetObjectForIUnknown(capturePointer);
-                Marshal.Release(capturePointer);
+                source._capture = capture;
 
                 if (client.Start() != 0)
                     throw new InvalidOperationException("Loopback start failed.");
@@ -1508,7 +1638,11 @@ internal static class LightingSync
             }
             catch (Exception ex)
             {
-                Logger.Warn($"Spectrum sync: could not open WASAPI loopback ({ex.GetType().Name}).");
+                // Keep the full exception once: the type alone does not say which call failed.
+                WarnOnce(
+                    "loopback:" + id + ":" + ex.Message,
+                    $"Spectrum sync: {id} refused loopback capture ({ex.GetType().Name}: {ex.Message}).",
+                    ex);
                 source.Dispose();
                 return null;
             }
@@ -1603,11 +1737,9 @@ internal static class LightingSync
             Release(_capture);
             Release(_client);
             Release(_device);
-            Release(_enumerator);
             _capture = null;
             _client = null;
             _device = null;
-            _enumerator = null;
 
             if (_format != IntPtr.Zero)
             {
@@ -1636,67 +1768,6 @@ internal static class LightingSync
             public ushort ExtraSize;
         }
 
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        private class MMDeviceEnumerator2ComObject
-        {
-        }
-
-        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IMMDeviceEnumerator2
-        {
-            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
-            [PreserveSig] int GetDefaultAudioEndpoint(
-                int dataFlow, int role, [MarshalAs(UnmanagedType.Interface)] out IMMDevice2 endpoint);
-            [PreserveSig] int GetDevice(
-                [MarshalAs(UnmanagedType.LPWStr)] string id,
-                [MarshalAs(UnmanagedType.Interface)] out IMMDevice2 device);
-            [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr client);
-            [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr client);
-        }
-
-        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IMMDevice2
-        {
-            [PreserveSig] int Activate(
-                ref Guid iid, int clsCtx, IntPtr activationParams,
-                [MarshalAs(UnmanagedType.IUnknown)] out object instance);
-            [PreserveSig] int OpenPropertyStore(int access, out IntPtr properties);
-            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-            [PreserveSig] int GetState(out int state);
-        }
-
-        [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IAudioClient
-        {
-            [PreserveSig] int Initialize(
-                int shareMode, uint streamFlags, long bufferDuration, long periodicity,
-                IntPtr format, IntPtr sessionGuid);
-            [PreserveSig] int GetBufferSize(out uint bufferFrames);
-            [PreserveSig] int GetStreamLatency(out long latency);
-            [PreserveSig] int GetCurrentPadding(out uint padding);
-            [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
-            [PreserveSig] int GetMixFormat(out IntPtr format);
-            [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
-            [PreserveSig] int Start();
-            [PreserveSig] int Stop();
-            [PreserveSig] int Reset();
-            [PreserveSig] int SetEventHandle(IntPtr handle);
-            [PreserveSig] int GetService(ref Guid iid, out IntPtr service);
-        }
-
-        [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"),
-         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IAudioCaptureClient
-        {
-            [PreserveSig] int GetBuffer(
-                out IntPtr data, out uint frameCount, out uint flags,
-                out ulong devicePosition, out ulong qpcPosition);
-            [PreserveSig] int ReleaseBuffer(uint frameCount);
-            [PreserveSig] int GetNextPacketSize(out uint frameCount);
-        }
     }
 
     private sealed class ScreenCapture : IDisposable
