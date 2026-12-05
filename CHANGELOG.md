@@ -3,62 +3,30 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
-## 0.21.1-test.4 - 2026-12-05
+## 0.21.1 - 2026-12-05
+
+A patch release for the 0.21.0 dashboard.
 
 ### Fixed
 
-- **The keyboard card disappeared on the ANV15-41.** test.3 read the WMI method's own return code
-  from its out parameters, but `System.Management` throws `ManagementException: Not found` when the
-  provider does not publish a `ReturnValue` property. That exception was caught by the caller as a
-  failed `GetFunction`, so the brightness read, the brightness box and the auto-off read all
-  reported "not available" and the whole card hid itself in both dashboards. The status is now
-  looked up without the throwing indexer and a missing status is treated as 0.
-## 0.21.1-test.3 - 2026-12-05
-
-### Changed
-
-- **The keyboard brightness sweep now records what it needs to diagnose a silent firmware.** One
-  line names the levels written, what the firmware answered for each (decoded and raw), the hotkey
-  byte, the timeout and how many writes answered. `APGeAction`'s own return code is logged when it
-  is non-zero; until now a write was judged only by whether WMI returned an out-parameters object,
-  which cannot tell an accepted write from a refused one. This is for gaurav's ANV15-41, where the
-  sweep learns the right three steps but the keyboard still does not change.
-- The "this firmware does not report the brightness back" verdict is stored in settings and read by
-  both processes, so the tray no longer reports a failed restore on such a machine.
-## 0.21.1-test.2 - 2026-12-05
-
-### Fixed
-
-- **Sound sync opens the audio device again.** The app imported the Windows audio device
-  enumerator three times - `MMDeviceEnumeratorClass` in the microphone code and
-  `MMDeviceEnumeratorComObject` in the lighting sync and DTS code - all with the same COM class id.
-  The runtime maps a class id to one managed class, so whichever import was loaded first decided
-  the type of every instance; `new` through another import then threw `InvalidCastException`, which
-  the sync reported as "could not open WASAPI loopback". That is why it worked on some machines and
-  not others, and why it looked unchanged from 0.20.0: the lighting code never changed, the
-  microphone watcher simply started winning the race. There is now one import, used by all four
-  call sites.
-
-## 0.21.1-test.1 - 2026-12-05
-
-### Fixed
-
-- **The desktop CPU POWER card drew Reset on top of Apply.** Both were right-aligned in the same
-  cell, so only a sliver of Reset showed; they now sit side by side like the GPU tuning pair. The
-  boost status line and its Restore button were in one cell too and could overlap, so each has its
-  own column.
-- **Sound sync no longer stops when the default output cannot be captured.** A virtual or Bluetooth
-  output can be the default render endpoint and refuse WASAPI loopback; the sync now tries the
-  default first and then every other active output, and falls back to the endpoint's peak meter
-  (a single-level pulse) instead of stopping. The device failure is logged once with its full
-  exception, and a failed start waits 10 s before the tray retries, instead of reopening the device
-  twice a second.
-- **A three-step ANV15-41 keyboard offers its three steps.** Its firmware answers 0 for every
-  brightness written, so the one-time sweep could not learn that it keeps off/50/100 and the box
-  offered 25 % and 75 % that do nothing. When the read-back does not track the write, the steps now
-  come from the measured model profile, and the write is no longer reported as refused. A sweep that
-  cannot verify the level leaves the backlight at its top step instead of at the 0 the read-back
-  claims.
+- **Sound sync works again when the default output is a virtual or Bluetooth device.** The app
+  imported the Windows audio device enumerator three times - once in the microphone code and twice
+  in the lighting and DTS code - all with the same COM class id. The runtime maps a class id to one
+  managed class, so whichever import loaded first decided the type of every instance and `new`
+  through another import threw `InvalidCastException`; the sync reported that as "could not open
+  WASAPI loopback" and stopped. One import now serves all four call sites.
+- **The brightness box on a three-step keyboard offers the three steps it keeps.** An ANV15-41 takes
+  off, 50 % and 100 % and silently discards the rest, but its firmware reports no level back, so the
+  one-time sweep could not learn that and the box offered values that did nothing. When the
+  read-back does not track the write, the steps now come from the measured model profile, a write is
+  no longer reported as refused, and a sweep that cannot verify the level leaves the backlight at
+  its top step instead of at the 0 it read.
+- **The desktop CPU POWER card no longer draws Reset on top of Apply.** Both were right-aligned in
+  the same cell, so only a sliver of Reset showed; they now sit side by side like the GPU tuning
+  pair, and the boost status line and its Restore button have a column each.
+- **Sound sync no longer stops at the first output it cannot open.** It tries every active render
+  output, falls back to the endpoint's peak meter when no loopback is available at all, and retries
+  a failed start after 10 s instead of twice a second.
 
 ## 0.21.0 - 2026-12-05
 
