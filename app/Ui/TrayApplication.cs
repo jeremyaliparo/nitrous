@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -1461,9 +1462,11 @@ public class TrayApplication : ApplicationContext
         }
     }
 
+    /// <summary>The inputs this hotkey muted, so the next press restores only those.</summary>
+    private static readonly HashSet<string> MicMutedByHotkey = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Last Mode-key press, so the firmware's press-and-release pair is one step.</summary>
-    private DateTime _lastModeKey;
-    private readonly object _modeKeyGate = new();
+    private DateTime _lastModeKey;    private readonly object _modeKeyGate = new();
 
     /// <summary>
     /// The physical Mode key, raised by the firmware event on the WMI models and by the raw HID
@@ -1626,33 +1629,65 @@ public class TrayApplication : ApplicationContext
     }
 
     /// <summary>
-    /// Mutes or unmutes the default input device, which is what a call or a game records from. The
-    /// OSD is the only confirmation: the state lives in Windows, not in Nitrous.
+    /// Mutes every input device, because a call, a game or a recorder can each pick a different
+    /// one. The ids changed here are remembered so the next press restores exactly those and leaves
+    /// a device the user had already muted alone. The OSD is the only confirmation: the state lives
+    /// in Windows, not in Nitrous.
     /// </summary>
     private void ToggleMicrophoneMute()
     {
         if (_shuttingDown) return;
 
-        var mic = MicrophoneManager.Read();
-        if (mic is null)
+        var devices = MicrophoneManager.Enumerate();
+        if (devices.Count == 0)
         {
-            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONE", "NO INPUT DEVICE");
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES", "NO INPUT DEVICE");
             return;
         }
 
-        var mute = !mic.Muted;
-        if (!MicrophoneManager.SetMute(mic.Id, mute))
+        var live = devices.Where(device => !device.Muted).ToList();
+        if (live.Count > 0)
         {
-            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONE", "COULD NOT CHANGE");
+            var muted = 0;
+            foreach (var device in live)
+            {
+                if (!MicrophoneManager.SetMute(device.Id, true)) continue;
+                MicMutedByHotkey.Add(device.Id);
+                muted++;
+            }
+
+            if (muted == 0)
+            {
+                ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES", "COULD NOT CHANGE");
+                return;
+            }
+
+            Logger.Info($"Microphone: muted {muted} input(s) from the hotkey " +
+                        $"({string.Join(", ", live.Take(muted).Select(device => device.Name))}).");
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES",
+                muted > 1 ? $"MUTED ({muted})" : "MUTED");
             return;
         }
 
-        Logger.Info($"Microphone: {mic.Name} is now {(mute ? "muted" : "live")} from the hotkey.");
+        // With no snapshot (a tray that restarted while everything was muted) every muted input is
+        // restored, which is the only reading of "unmute" that leaves the machine usable.
+        var restored = 0;
+        foreach (var device in devices)
+        {
+            var ours = MicMutedByHotkey.Count > 0 ? MicMutedByHotkey.Contains(device.Id) : device.Muted;
+            if (!ours || !MicrophoneManager.SetMute(device.Id, false)) continue;
+            restored++;
+        }
 
-        ShowStatusOsd(
-            mute ? Color.FromArgb(255, 69, 58) : Color.FromArgb(167, 139, 250),
-            "MICROPHONE",
-            mute ? "MUTED" : "ON");
+        MicMutedByHotkey.Clear();
+        if (restored == 0)
+        {
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES", "COULD NOT CHANGE");
+            return;
+        }
+
+        Logger.Info($"Microphone: restored {restored} input(s) from the hotkey.");
+        ShowStatusOsd(Color.FromArgb(167, 139, 250), "MICROPHONES", "LIVE");
     }
 
     private async Task CycleFanModeAsync()

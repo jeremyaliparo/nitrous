@@ -1589,8 +1589,8 @@
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
 											<StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
-												<TextBlock Text="Mute Microphone" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="Mutes the default input device; the same key brings it back." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+												<TextBlock Text="Global mute" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Mutes every input device; the same key brings them back." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
 											</StackPanel>
 											<TextBox Grid.Column="1" x:Name="TxtHkMute" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_MuteMic"/>
 										</Grid>

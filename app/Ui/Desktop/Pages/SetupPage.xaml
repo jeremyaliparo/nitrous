@@ -462,8 +462,8 @@
 										                           Foreground="{DynamicResource TextDimBrush}"/>
 										<Grid>
 											<StackPanel VerticalAlignment="Center">
-												<TextBlock Text="Mute Microphone" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="Mutes the default input device; the same key brings it back." FontSize="9"
+												<TextBlock Text="Global mute" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Mutes every input device; the same key brings them back." FontSize="9"
 												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
 											</StackPanel>
 											<controls:HotkeyCaptureBox SettingKey="Hotkey_MuteMic" Width="158" HorizontalAlignment="Right"/>
