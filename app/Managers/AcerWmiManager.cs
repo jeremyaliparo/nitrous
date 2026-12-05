@@ -422,6 +422,11 @@ public static class AcerWmiManager
     {
         if (_keyboardBrightnessLevelsProbed) return _keyboardBrightnessLevels;
 
+        // The dashboard runs the sweep and saves the result; the tray only reads it. Carry the
+        // "the firmware does not report the level" verdict across processes too, or the tray keeps
+        // treating a blind read-back as a refusal.
+        BacklightLevelReadbackBlind = SettingsManager.Get("KbBrightnessReadBlind", 0) == 1;
+
         var saved = SettingsManager.Get("KbBrightnessLevels", "");
         var parsed = saved.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(part => int.TryParse(part, out var value) ? value : -1)
@@ -454,20 +459,35 @@ public static class AcerWmiManager
         var original = GetWmiKeyboardBacklight()?.Brightness;
         var accepted = new List<int>();
         var reported = new List<int>();
+        var written = new List<int>();
+        var raw = new List<string>();
         var writes = 0;
+        var hotkey = KeyboardAutoOffHotkey();
+        var readInput = (uint)((hotkey << 8) | 0x80001);
 
         foreach (var candidate in DefaultKeyboardBrightnessLevels)
         {
-            if (!SetWmiKeyboardBrightness(candidate, verify: false))
+            var level = NearestKeyboardBrightness(candidate);
+            written.Add(level);
+
+            if (!SetWmiKeyboardBrightness(level, verify: false))
             {
                 reported.Add(-1);
                 continue;
             }
 
             writes++;
-            var seen = GetWmiKeyboardBacklight()?.Brightness ?? -1;
+            if (!TryReadActionFunction(readInput, out var answer))
+            {
+                reported.Add(-1);
+                raw.Add("none");
+                continue;
+            }
+
+            var seen = (int)((answer >> 32) & 0xFF);
             reported.Add(seen);
-            if (seen == candidate) accepted.Add(candidate);
+            raw.Add($"0x{answer:X16}");
+            if (seen == level) accepted.Add(level);
         }
 
         // A firmware that answers the same level for every write cannot confirm a step: the
@@ -476,6 +496,14 @@ public static class AcerWmiManager
         var tracked = reported.Where(value => value >= 0).Distinct().Count() > 1;
         var blind = writes > 0 && !tracked && accepted.Count < 2;
         BacklightLevelReadbackBlind = blind;
+        SettingsManager.Save("KbBrightnessReadBlind", blind ? 1 : 0);
+
+        // A blind read-back is the one case where a working write cannot be confirmed, so record
+        // what the firmware actually answered and what was sent. One line per sweep.
+        Logger.Info($"Keyboard: brightness sweep wrote [{string.Join(", ", written)}], " +
+                    $"read back [{string.Join(", ", reported.Select(value => value < 0 ? "none" : value + "%"))}], " +
+                    $"raw [{string.Join(", ", raw)}], hotkey 0x{hotkey:X2}, " +
+                    $"timeout {CachedBacklightTimeout()} s, {writes}/{written.Count} writes answered.");
 
         var levels = accepted;
         if (accepted.Count < 2)
@@ -672,6 +700,7 @@ public static class AcerWmiManager
                     using var inParams = instance.GetMethodParameters("GetFunction");
                     inParams["uiInput"] = input;
                     using var outParams = instance.InvokeMethod("GetFunction", inParams, null);
+                    LogActionStatus("GetFunction", input, ActionStatus(outParams));
 
                     var raw = outParams?.Properties["uiOutput"]?.Value;
                     if (raw == null) return false;
@@ -703,6 +732,7 @@ public static class AcerWmiManager
                     using var inParams = instance.GetMethodParameters("SetFunction");
                     inParams["uiInput"] = value;
                     using var outParams = instance.InvokeMethod("SetFunction", inParams, null);
+                    LogActionStatus("SetFunction", value, ActionStatus(outParams));
                     return outParams != null;
                 }
             }
@@ -713,6 +743,31 @@ public static class AcerWmiManager
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The method's own return code. Every call used to be judged by "did we get an out
+    /// parameters object", which cannot tell an accepted write from a refused one.
+    /// </summary>
+    private static uint ActionStatus(ManagementBaseObject? outParams)
+    {
+        var value = outParams?.Properties["ReturnValue"]?.Value;
+        return value is null ? 0u : Convert.ToUInt32(value);
+    }
+
+    private static readonly HashSet<string> ActionStatusLogged = new(StringComparer.Ordinal);
+
+    /// <summary>Records a non-zero method status once, so a refusal is visible without spam.</summary>
+    private static void LogActionStatus(string operation, ulong input, uint status)
+    {
+        if (status == 0) return;
+
+        lock (ActionStatusLogged)
+        {
+            if (!ActionStatusLogged.Add($"{operation}:{input:X16}:{status:X8}")) return;
+        }
+
+        Logger.Warn($"WMI: {operation}(0x{input:X16}) answered status 0x{status:X8}.");
     }
 
     /// <summary>Enables or disables power-off USB charging, stopping at the given battery level.</summary>

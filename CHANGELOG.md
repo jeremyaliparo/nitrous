@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.1-test.3 - 2026-12-05
+
+### Changed
+
+- **The keyboard brightness sweep now records what it needs to diagnose a silent firmware.** One
+  line names the levels written, what the firmware answered for each (decoded and raw), the hotkey
+  byte, the timeout and how many writes answered. `APGeAction`'s own return code is logged when it
+  is non-zero; until now a write was judged only by whether WMI returned an out-parameters object,
+  which cannot tell an accepted write from a refused one. This is for gaurav's ANV15-41, where the
+  sweep learns the right three steps but the keyboard still does not change.
+- The "this firmware does not report the brightness back" verdict is stored in settings and read by
+  both processes, so the tray no longer reports a failed restore on such a machine.
 ## 0.21.1-test.2 - 2026-12-05
 
 ### Fixed
