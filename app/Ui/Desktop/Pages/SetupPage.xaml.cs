@@ -1520,6 +1520,28 @@ public partial class SetupPage : UserControl
     /// <summary>Which category is on screen, so the next one slides in from the right side.</summary>
     private int _categoryIndex = -1;
 
+    /// <summary>True while the slide started by <see cref="PrepareSlide"/> is still owed to ShowCategory.</summary>
+    private bool _entrySlidePending;
+
+    /// <summary>
+    /// Starts the entry slide for every category panel in the same frame the page becomes visible.
+    /// <see cref="ShowCategory"/> is deferred so its firmware reads never hold up the click; starting
+    /// the slide there instead left the content parked at the offset for ~60 ms, which reads as a pop
+    /// followed by a slide - a bounce.
+    /// </summary>
+    internal void PrepareSlide(double from)
+    {
+        foreach (var panel in new FrameworkElement[]
+                 {
+                     SetupPowerPanel, SetupSystemPanel, SetupKeysPanel, SetupThemePanel, SetupSoundPanel
+                 })
+        {
+            Slide(panel, from);
+        }
+
+        _entrySlidePending = true;
+    }
+
     internal void ShowCategory()
     {
         if (SetupPowerPanel is null) return;
@@ -1542,20 +1564,29 @@ public partial class SetupPage : UserControl
         var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
         _categoryIndex = category;
 
-        SlidePanelIn(power ? SetupPowerPanel
-            : system ? SetupSystemPanel
-            : keys ? SetupKeysPanel
-            : theme ? SetupThemePanel
-            : SetupSoundPanel, from);
-
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
+
+        // On entry the slide is already running from PrepareSlide, started in the click frame.
+        // Elsewhere it starts here, after the category's data, so a list or scrollbar appearing
+        // under a running animation cannot reflow it mid-flight.
+        var entry = _entrySlidePending;
+        _entrySlidePending = false;
+
+        if (!entry)
+        {
+            Slide(power ? SetupPowerPanel
+                : system ? SetupSystemPanel
+                : keys ? SetupKeysPanel
+                : theme ? SetupThemePanel
+                : SetupSoundPanel, from);
+        }
     }
 
     /// <summary>A transform, not a fade: 14 px of travel reads as a transition with no layer cost.</summary>
-    private static void SlidePanelIn(FrameworkElement? panel, double from)
+    private static void Slide(FrameworkElement? panel, double from)
     {
         if (panel is null) return;
 

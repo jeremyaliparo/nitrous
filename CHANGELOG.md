@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.60 - 2026-12-05
+
+### Fixed
+
+- **Opening SETUP no longer bounces.** The category content was placed at the slide's starting
+  offset and then waited about 60 ms for the deferred category load before it began to move, so it
+  appeared shifted right and then slid - a pop, then a slide. The slide now starts in the same
+  frame as the click, and the deferred load no longer restarts it.
+
 ## 0.21.0-test.59 - 2026-12-05
 
 ### Fixed

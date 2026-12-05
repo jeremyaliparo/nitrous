@@ -525,6 +525,10 @@ public partial class DesktopDashboard : Window
         if (index == 3) Setup.Visibility = Visibility.Visible;
         else if (_setup is not null) _setup.Visibility = Visibility.Collapsed;
 
+        // The category slide starts in this frame. ShowCategory is deferred for its firmware reads,
+        // and starting the slide there instead left the content parked at the offset for ~60 ms -
+        // a pop and then a slide, which reads as a bounce.
+        if (index == 3) _setup?.PrepareSlide(14);
         ApplyNavColours();
         ScopeGpuTelemetry();
 
