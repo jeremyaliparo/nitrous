@@ -53,6 +53,14 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         nameof(LidColor), typeof(Color), typeof(KeyboardPreviewControl),
         new FrameworkPropertyMetadata(Colors.White, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>
+    /// The cover logo's own level, 0..1. It is separate from <see cref="Brightness"/> because the
+    /// lid has its own slider in the Area preset; the Global preset passes the global level.
+    /// </summary>
+    public static readonly DependencyProperty LidBrightnessProperty = DependencyProperty.Register(
+        nameof(LidBrightness), typeof(double), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty ShowLidProperty = DependencyProperty.Register(
         nameof(ShowLid), typeof(bool), typeof(KeyboardPreviewControl),
         new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -90,6 +98,12 @@ public sealed class KeyboardPreviewControl : FrameworkElement
     {
         get => (Color)GetValue(LidColorProperty);
         set => SetValue(LidColorProperty, value);
+    }
+
+    public double LidBrightness
+    {
+        get => (double)GetValue(LidBrightnessProperty);
+        set => SetValue(LidBrightnessProperty, value);
     }
 
     public bool ShowLid
@@ -221,12 +235,22 @@ public sealed class KeyboardPreviewControl : FrameworkElement
 
         if (!ShowLid) return;
 
-        // The lid's N: a wide, tracked initial with the logo colour behind it.
+        // The lid's N: a wide, tracked initial with the logo colour behind it. Its level is the
+        // cover logo's own slider - a logo at 0% is off, and the preview has to say so.
         var lidTop = stage + 6;
         var lid = new Rect((width - 46) / 2, lidTop, 46, 26);
+        var lidLevel = Math.Clamp(LidBrightness, 0, 1);
 
-        var glow = new SolidColorBrush(Color.FromArgb(28, LidColor.R, LidColor.G, LidColor.B));
-        dc.DrawRoundedRectangle(glow, new Pen(new SolidColorBrush(Color.FromArgb(90, LidColor.R, LidColor.G, LidColor.B)), 1), lid, 2, 2);
+        var lidInk = Color.FromRgb(
+            (byte)Math.Clamp(LidColor.R * lidLevel, 0, 255),
+            (byte)Math.Clamp(LidColor.G * lidLevel, 0, 255),
+            (byte)Math.Clamp(LidColor.B * lidLevel, 0, 255));
+
+        var glow = new SolidColorBrush(Color.FromArgb((byte)(28 * lidLevel), LidColor.R, LidColor.G, LidColor.B));
+        dc.DrawRoundedRectangle(
+            glow,
+            new Pen(new SolidColorBrush(Color.FromArgb((byte)(90 * lidLevel), LidColor.R, LidColor.G, LidColor.B)), 1),
+            lid, 2, 2);
 
         var text = new FormattedText(
             "N",
@@ -234,7 +258,7 @@ public sealed class KeyboardPreviewControl : FrameworkElement
             System.Windows.FlowDirection.LeftToRight,
             new Typeface(new FontFamily("Bahnschrift"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
             16,
-            new SolidColorBrush(LidColor),
+            new SolidColorBrush(lidInk),
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
         dc.DrawText(text, new Point(lid.X + ((lid.Width - text.Width) / 2), lid.Y + ((lid.Height - text.Height) / 2)));

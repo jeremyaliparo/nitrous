@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -224,6 +225,86 @@ public partial class DesktopDashboard : Window
         if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
             RefreshGpuThermal();
 
+    }
+
+    // --- window geometry ----------------------------------------------------------------------
+
+    /// <summary>
+    /// A WindowChrome window is maximised to the monitor inflated by the resize border, not to the
+    /// work area: at 125% that put the client at (-7,-7)-(2567,1447), so the 2 px rail indicator fell
+    /// off the left edge and the status bar sat behind the taskbar. Clamping the maximised rect to
+    /// the monitor's work area is what the default window frame does.
+    /// </summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WindowMessage);
+    }
+
+    private const int WmGetMinMaxInfo = 0x0024;
+    private const int MonitorDefaultToNearest = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MaxPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public MaxPoint Reserved;
+        public MaxPoint MaxSize;
+        public MaxPoint MaxPosition;
+        public MaxPoint MinTrackSize;
+        public MaxPoint MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public MonitorRect Monitor;
+        public MonitorRect Work;
+        public int Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != WmGetMinMaxInfo) return IntPtr.Zero;
+
+        var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero) return IntPtr.Zero;
+
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+
+        var minMax = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        minMax.MaxPosition.X = info.Work.Left - info.Monitor.Left;
+        minMax.MaxPosition.Y = info.Work.Top - info.Monitor.Top;
+        minMax.MaxSize.X = info.Work.Right - info.Work.Left;
+        minMax.MaxSize.Y = info.Work.Bottom - info.Work.Top;
+        Marshal.StructureToPtr(minMax, lParam, false);
+
+        // Handled: WindowChrome's own hook would inflate the rect again.
+        handled = true;
+        return IntPtr.Zero;
     }
 
     private void OnClosed(object? sender, EventArgs e)

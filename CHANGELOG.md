@@ -3,6 +3,23 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.53 - 2026-12-05
+
+### Fixed
+
+- **The lid logo in the LIGHT preview follows its own brightness.** The `N` was drawn at full
+  colour whatever the slider said; it now dims with the cover-logo slider in the Area preset,
+  with the shared level in Global, and is off at 0%.
+
+- **The zone colour chips under the keyboard preview are gone.** The Z1..Z4 buttons in the preset
+  card already name and colour the zones; the second row was a duplicate the blueprint does not
+  have.
+
+- **A maximised dashboard no longer runs off the screen.** The custom frame sized the window to
+  the monitor plus its resize border, which at 125% put the client at (-7,-7)-(2567,1447): the 2 px
+  page indicator fell off the left edge and the whole status bar sat behind the taskbar. The
+  maximised rect is clamped to the monitor work area, so both are on screen.
+
 ## 0.21.0-test.52 - 2026-12-04
 
 ### Fixed

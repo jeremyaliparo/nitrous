@@ -82,25 +82,9 @@
 
 									<controls:KeyboardPreviewControl x:Name="KeyboardPreview" Height="196" Margin="0,10,0,0"/>
 
-
-									<Grid Margin="0,8,0,0">
-										<StackPanel Orientation="Horizontal">
-											<Border x:Name="Zone1Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
-											<TextBlock Text="Z1" FontSize="8" Margin="0,0,10,0" Foreground="{DynamicResource TextDimBrush}"
-											           FontFamily="{DynamicResource NumFontFamily}"/>
-											<Border x:Name="Zone2Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
-											<TextBlock Text="Z2" FontSize="8" Margin="0,0,10,0" Foreground="{DynamicResource TextDimBrush}"
-											           FontFamily="{DynamicResource NumFontFamily}"/>
-											<Border x:Name="Zone3Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
-											<TextBlock Text="Z3" FontSize="8" Margin="0,0,10,0" Foreground="{DynamicResource TextDimBrush}"
-											           FontFamily="{DynamicResource NumFontFamily}"/>
-											<Border x:Name="Zone4Chip" Width="9" Height="9" Margin="0,0,4,0" Background="#B388FF"/>
-											<TextBlock Text="Z4" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
-											           FontFamily="{DynamicResource NumFontFamily}"/>
-										</StackPanel>
-										<TextBlock VerticalAlignment="Center" Text="The tray keeps the lighting running while this window is closed." FontSize="9"
-										           HorizontalAlignment="Right" Foreground="{DynamicResource TextDimBrush}"/>
-									</Grid>
+									<TextBlock Margin="0,8,0,0" FontSize="9" HorizontalAlignment="Right"
+									           Text="The tray keeps the lighting running while this window is closed."
+									           Foreground="{DynamicResource TextDimBrush}"/>
 								</StackPanel>
 							</controls:ChamferedBorder>
 

@@ -222,6 +222,7 @@ public partial class LightPage : UserControl
             KeyboardPreview.Brightness = 0.55;
             KeyboardPreview.Speed = 4;
             KeyboardPreview.LidColor = LogoColour(_logoColour);
+            KeyboardPreview.LidBrightness = 0.55;
 
             LightEffectTag.Text = _light.SyncSource == LightingSync.SourceSound ? "Sound sync" : "Screen sync";
             LightBrightnessTag.Text = "sync";
@@ -241,6 +242,9 @@ public partial class LightPage : UserControl
             KeyboardPreview.Speed = LightingSection.KeyboardSpeedFor((int)Math.Round(GlobalSpeedSlider.Value));
             KeyboardPreview.LidColor = colour;
 
+            // Global drives both devices with the one level, as the firmware write does.
+            KeyboardPreview.LidBrightness = Math.Clamp(GlobalBrightnessSlider.Value / 100, 0, 1);
+
             LightEffectTag.Text = KeyboardPreview.EffectName;
             LightBrightnessTag.Text = $"{GlobalBrightnessSlider.Value:0}%";
         }
@@ -254,6 +258,7 @@ public partial class LightPage : UserControl
             KeyboardPreview.Brightness = Math.Clamp(KbBrightnessSlider.Value / 100, 0, 1);
             KeyboardPreview.Speed = (int)Math.Round(KbSpeedSlider.Value);
             KeyboardPreview.LidColor = LogoColour(_logoColour);
+            KeyboardPreview.LidBrightness = Math.Clamp(LogoBrightnessSlider.Value / 100, 0, 1);
 
             LightEffectTag.Text = KeyboardPreview.EffectName;
             LightBrightnessTag.Text = $"{KbBrightnessSlider.Value:0}%";
@@ -279,13 +284,6 @@ public partial class LightPage : UserControl
 
     private void PaintZoneChips()
     {
-        var chips = new[] { Zone1Chip, Zone2Chip, Zone3Chip, Zone4Chip };
-        for (var i = 0; i < chips.Length; i++)
-        {
-            var zone = _light.Zone(i);
-            chips[i].Background = new SolidColorBrush(Color.FromRgb(zone.R, zone.G, zone.B));
-        }
-
         var buttons = new[] { Zone1Btn, Zone2Btn, Zone3Btn, Zone4Btn };
         for (var i = 0; i < buttons.Length; i++)
         {
@@ -524,6 +522,7 @@ public partial class LightPage : UserControl
             (int)Math.Round(LogoSpeedSlider.Value));
 
         KeyboardPreview.LidColor = LogoColour(_logoColour);
+        KeyboardPreview.LidBrightness = Math.Clamp(LogoBrightnessSlider.Value / 100, 0, 1);
         ShowLightingStatus();
     }
 
