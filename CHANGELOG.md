@@ -3,6 +3,27 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.1 - 2026-12-05
+
+### Added
+
+- **Global mute.** Ctrl + Alt + Shift + M mutes every input device, because a call, a game and a
+  recorder can each pick a different one. The same press restores the devices it muted and leaves
+  one you had already muted alone, with a MICROPHONES MUTED / LIVE overlay. The row is in SETUP >
+  Keyboard in both dashboards; Escape clears it and any other combination can be bound.
+- **A GitHub link by the version.** The compact SETUP header carries the GitHub mark next to the
+  version, and the desktop SETUP > System has an ABOUT row with the version and a GitHub button.
+  Both open the repository in the default browser.
+
+### Changed
+
+- The compact SETUP category tabs - Power, System, Keyboard, Sound, Theme - are labels only. Their
+  icons were taking the width the five labels need at 375 px.
+
+### Fixed
+
+- The compact SETUP header tagline wraps instead of clipping now that the GitHub mark shares its row.
+
 ## 0.21.1 - 2026-12-05
 
 A patch release for the 0.21.0 dashboard.
