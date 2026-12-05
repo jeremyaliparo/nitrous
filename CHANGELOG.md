@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.21.0-test.62 - 2026-12-05
+
+### Changed
+
+- **SETUP's "Keys" category is now "Keyboard"** in both dashboards, with a keyboard icon. On
+  models with no lighting controller it also carries the firmware backlight controls that used to
+  be compact-only: backlight brightness and Pulse with sound (style and sensitivity). Those appear
+  only where no lighting controller is reachable - on those models LIGHT is hidden, so this is the
+  only place the keyboard is controlled.
+
 ## 0.21.0-test.61 - 2026-12-05
 
 ### Added

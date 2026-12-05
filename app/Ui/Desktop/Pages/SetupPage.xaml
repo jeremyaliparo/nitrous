@@ -20,8 +20,8 @@
 							             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
 							<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="System" Style="{StaticResource SetupNavStyle}"
 							             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
-							<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="Keys" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconKey}" Checked="SetupNav_Checked"/>
+							<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="Keyboard" Style="{StaticResource SetupNavStyle}"
+							             Tag="{StaticResource IconKeyboard}" Checked="SetupNav_Checked"/>
 							<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="Sound" Style="{StaticResource SetupNavStyle}"
 							             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
 							<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="Theme" Style="{StaticResource SetupNavStyle}"
@@ -501,9 +501,70 @@
 									</Grid>
 								</controls:ChamferedBorder>
 
-								<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
-								           Foreground="{DynamicResource TextDimBrush}"
-								           Text="The no-controller brightness controls stay on the compact page for now."/>
+								<!-- Firmware keyboard controls, only where no lighting controller is reachable.
+								     On a model with a controller these live on the LIGHT page instead. -->
+								<controls:ChamferedBorder x:Name="KeyboardFirmwareCard" Style="{StaticResource DashPanel}"
+								                          Padding="10,8" Margin="0,6,0,0" Visibility="Collapsed">
+									<StackPanel>
+										<Grid>
+											<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+												<TextBlock Text="Backlight brightness" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Sets the keyboard backlight where no lighting controller is reachable." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock x:Name="KeyboardBrightnessStatus" FontSize="9" Margin="0,2,0,0"
+												           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
+											</StackPanel>
+											<ComboBox x:Name="KeyboardBrightnessBox" Width="130" HorizontalAlignment="Right"
+											          VerticalAlignment="Center" Style="{StaticResource DarkComboBox}"
+											          ToolTipService.ShowOnDisabled="True"
+											          SelectionChanged="KeyboardBrightness_Changed"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+												<TextBlock Text="Pulse with sound" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Pulses the backlight with the system audio. Uses the five brightness steps; no colour control on this keyboard."
+												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock x:Name="BrightnessSyncStatus" FontSize="9" Margin="0,2,0,0"
+												           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock x:Name="BrightnessSyncLatencyHint" FontSize="9" Margin="0,2,0,0"
+												           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"
+												           Text="Drives the backlight through the firmware: on some Acer laptops that traffic causes audio crackle. Leave it off if you hear it."/>
+											</StackPanel>
+											<CheckBox x:Name="TogBrightnessSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="BrightnessSync_Toggled" Unchecked="BrightnessSync_Toggled"/>
+										</Grid>
+
+										<StackPanel x:Name="BrightnessSyncOptions" Margin="0,10,0,0" Visibility="Collapsed">
+											<Grid Margin="0,0,0,4">
+												<TextBlock VerticalAlignment="Center" Text="Sound style" FontSize="9.5"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<ComboBox x:Name="BrightnessSyncModeBox" Width="130" HorizontalAlignment="Right"
+												          Style="{StaticResource DarkComboBox}" SelectionChanged="BrightnessSyncMode_Changed">
+													<ComboBoxItem Content="Vibe"/>
+													<ComboBoxItem Content="Beat"/>
+													<ComboBoxItem Content="Peak"/>
+												</ComboBox>
+											</Grid>
+											<Grid Margin="0,0,0,2">
+												<TextBlock VerticalAlignment="Center" Text="Sound sensitivity" FontSize="9.5"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock x:Name="BrightnessSyncSensitivityText" Text="4" HorizontalAlignment="Right"
+												           FontSize="9.5" FontFamily="{DynamicResource NumFontFamily}"
+												           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+											</Grid>
+											<Slider x:Name="BrightnessSyncSensitivity" Style="{StaticResource DiamondSlider}"
+											        Minimum="1" Maximum="10" Value="4" TickFrequency="1" IsSnapToTickEnabled="True"
+											        ValueChanged="BrightnessSyncSensitivity_Changed"/>
+										</StackPanel>
+									</StackPanel>
+								</controls:ChamferedBorder>
 							</StackPanel>
 
 							<!-- ===================================================== THEME -->

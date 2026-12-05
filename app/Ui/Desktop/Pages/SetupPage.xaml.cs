@@ -1660,7 +1660,170 @@ public partial class SetupPage : UserControl
         {
             _timeoutLoading = false;
         }
+
+        RefreshKeyboardFirmware();
     }
+
+    /// <summary>
+    /// The firmware backlight and its sound pulse, for models with no lighting controller: the EC
+    /// HID keeps the level on the newer units, APGeAction on the WMI-only ones. Keyboards with a
+    /// controller have both on the LIGHT page, so this stays collapsed there.
+    /// </summary>
+    private void RefreshKeyboardFirmware()
+    {
+        if (KeyboardLighting.IsAvailable()) return;
+
+        var wmiBrightness = _timeoutAvailable ? null : AcerWmiManager.GetWmiKeyboardBacklight();
+        _brightnessViaWmi = wmiBrightness is not null;
+        _brightnessAvailable = _timeoutAvailable || _brightnessViaWmi;
+
+        KeyboardFirmwareCard.Visibility = _brightnessAvailable ? Visibility.Visible : Visibility.Collapsed;
+        if (!_brightnessAvailable) return;
+
+        // Learn which steps this keyboard keeps, once: some take only off/50/100 and silently
+        // discard the rest, so the box and the pulse must not offer levels it ignores.
+        if (_brightnessViaWmi)
+            AcerWmiManager.ProbeKeyboardBrightnessLevels();
+
+        _brightnessSyncUpdating = true;
+        try
+        {
+            var saved = SettingsManager.Get("KbBrightLevel", 100);
+            if (_brightnessViaWmi && wmiBrightness is { } reported &&
+                AcerWmiManager.KeyboardBrightnessLevels.Contains(reported.Brightness))
+            {
+                saved = reported.Brightness;
+            }
+
+            _brightnessLevel = AcerWmiManager.NearestKeyboardBrightness(saved);
+
+            var levels = AcerWmiManager.KeyboardBrightnessLevels;
+            KeyboardBrightnessBox.Items.Clear();
+            foreach (var level in levels)
+                KeyboardBrightnessBox.Items.Add(level == 0 ? "Off" : $"{level}%");
+
+            for (var index = 0; index < levels.Count; index++)
+            {
+                if (levels[index] != _brightnessLevel) continue;
+                KeyboardBrightnessBox.SelectedIndex = index;
+                break;
+            }
+
+            var syncOn = SettingsManager.Get("KbSyncEnabled", 0) == 1 &&
+                         string.Equals(SettingsManager.Get("KbSyncSource", ""), LightingSync.SourceSound,
+                             StringComparison.OrdinalIgnoreCase);
+
+            TogBrightnessSync.IsChecked = syncOn;
+
+            var mode = SettingsManager.Get("KbBrightSyncMode", LightingSync.SoundModeVibe);
+            BrightnessSyncModeBox.SelectedIndex =
+                string.Equals(mode, LightingSync.SoundModePeak, StringComparison.OrdinalIgnoreCase) ? 2
+                : string.Equals(mode, LightingSync.SoundModeBeat, StringComparison.OrdinalIgnoreCase) ? 1
+                : 0;
+
+            var sensitivity = Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
+            BrightnessSyncSensitivity.Value = sensitivity;
+            BrightnessSyncSensitivityText.Text = sensitivity.ToString();
+        }
+        finally
+        {
+            _brightnessSyncUpdating = false;
+        }
+
+        UpdateBrightnessSyncUi();
+    }
+
+    private void KeyboardBrightness_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_brightnessSyncUpdating || KeyboardBrightnessBox.SelectedIndex < 0) return;
+
+        var levels = AcerWmiManager.KeyboardBrightnessLevels;
+        var index = Math.Clamp(KeyboardBrightnessBox.SelectedIndex, 0, levels.Count - 1);
+        _brightnessLevel = levels[index];
+        SettingsManager.Save("KbBrightLevel", _brightnessLevel);
+
+        if (AcerWmiManager.SetKeyboardBrightness(_brightnessLevel))
+        {
+            KeyboardBrightnessStatus.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        KeyboardBrightnessStatus.Text = "Brightness refused";
+        KeyboardBrightnessStatus.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// The sound pulse on a model whose only backlight control is the firmware brightness path. The
+    /// tray worker owns the writes; this is the switch and its options.
+    /// </summary>
+    private void BrightnessSync_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_brightnessSyncUpdating || !_brightnessAvailable) return;
+
+        var on = TogBrightnessSync.IsChecked == true;
+
+        if (on && _brightnessLevel == 0)
+        {
+            // A zero backlight would make the pulse invisible; 100 is also the level restored later.
+            _brightnessLevel = 100;
+            SettingsManager.Save("KbBrightLevel", 100);
+
+            _brightnessSyncUpdating = true;
+            try { KeyboardBrightnessBox.SelectedIndex = AcerWmiManager.KeyboardBrightnessLevels.Count - 1; }
+            finally { _brightnessSyncUpdating = false; }
+        }
+
+        SettingsManager.Save("KbSyncEnabled", on ? 1 : 0);
+        if (on) SettingsManager.Save("KbSyncSource", LightingSync.SourceSound);
+
+        UpdateBrightnessSyncUi();
+    }
+
+    private void BrightnessSyncMode_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_brightnessSyncUpdating || BrightnessSyncModeBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("KbBrightSyncMode", BrightnessSyncModeBox.SelectedIndex switch
+        {
+            2 => LightingSync.SoundModePeak,
+            1 => LightingSync.SoundModeBeat,
+            _ => LightingSync.SoundModeVibe
+        });
+    }
+
+    private void BrightnessSyncSensitivity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        var value = (int)Math.Round(e.NewValue);
+        if (BrightnessSyncSensitivityText is not null) BrightnessSyncSensitivityText.Text = value.ToString();
+        if (_brightnessSyncUpdating) return;
+
+        SettingsManager.Save("KbSoundSensitivity", value);
+    }
+
+    private void UpdateBrightnessSyncUi()
+    {
+        var on = _brightnessAvailable && TogBrightnessSync.IsChecked == true;
+
+        BrightnessSyncOptions.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        KeyboardBrightnessBox.IsEnabled = _brightnessAvailable && !on;
+        BrightnessSyncStatus.Text = on ? "The tray is pulsing the backlight with the system audio." : string.Empty;
+
+        // Some Acer units drive the backlight through ACPI, where this traffic has caused audio
+        // latency; say so rather than making the toggle a trap.
+        BrightnessSyncLatencyHint.Visibility = BrightnessBacklightIsAcpi()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private bool? _brightnessBacklightIsAcpi;
+
+    private bool BrightnessBacklightIsAcpi() => _brightnessBacklightIsAcpi ??=
+        AcerWmiManager.GetKeyboardBacklightPath() == AcerWmiManager.KeyboardBacklightPath.Wmi;
+
+    private bool _brightnessAvailable;
+    private bool _brightnessViaWmi;
+    private int _brightnessLevel = 100;
+    private bool _brightnessSyncUpdating;
 
     private async void KeyboardTimeout_Changed(object sender, SelectionChangedEventArgs e)
     {
