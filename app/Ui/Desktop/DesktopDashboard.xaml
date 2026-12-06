@@ -95,6 +95,16 @@
 				           Foreground="{DynamicResource TextMutedBrush}" FontSize="11"/>
 				<StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,0"
 				            WindowChrome.IsHitTestVisibleInChrome="True">
+					<Border x:Name="TitleSceneChip" Height="22" Padding="9,0" Margin="0,0,8,0" Visibility="Collapsed"
+					        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+					        CornerRadius="{DynamicResource ChipCornerRadius}"
+					        ToolTip="The scene applied in this session. Change or clear it on SCENES.">
+						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+							<TextBlock Text="SCENE" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+							<TextBlock x:Name="TitleSceneText" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+							           VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
+						</StackPanel>
+					</Border>
 					<controls:ChamferedBorder x:Name="DashPowerPillBorder" Height="22" CutSize="5" Padding="8,0"
 					                          Margin="0,0,12,0" BorderBrush="{DynamicResource DangerBrush}"
 					                          Background="{DynamicResource DangerSoftBrush}"
@@ -553,12 +563,6 @@
 									           FontFamily="{DynamicResource NumFontFamily}"
 									           Foreground="{DynamicResource TextPrimaryBrush}"
 									           Text="{Binding Text, ElementName=DashPowerPillText}" Margin="0,1,0,0"/>
-								</Grid>
-								<Grid x:Name="DashActiveSceneRow" Margin="0,3,0,0" Visibility="Collapsed">
-									<TextBlock VerticalAlignment="Center" Text="Scene" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-									<TextBlock x:Name="DashActiveSceneName" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"
-									           FontFamily="{DynamicResource NumFontFamily}" TextTrimming="CharacterEllipsis" Margin="8,1,0,0"
-									           Foreground="{DynamicResource AccentBrush}"/>
 								</Grid>
 								<Grid Margin="0,3,0,0">
 									<Grid.ColumnDefinitions>

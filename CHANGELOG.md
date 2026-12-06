@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.10 - 2026-12-06
+
+### Changed
+
+- The compact DASH puts the applied scene above POWER, and the desktop window header carries it as
+  a SCENE chip beside the power badge, so it is visible on every page.
+
+- The scene editor's button row is separated from the GPU tuning toggle, which was touching it when
+  the GPU fields were collapsed.
+
+### Added
+
+- The lighting-sync snapshot now records the current default output beside the captured endpoint,
+  and opening the capture logs both, so a device-switch report can be settled from one export.
+
 ## 0.22.0-test.9 - 2026-12-06
 
 ### Added

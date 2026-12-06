@@ -746,12 +746,12 @@ public partial class DesktopDashboard : Window
         if (!string.Equals(sceneId, _lastActiveSceneId, StringComparison.Ordinal))
         {
             _lastActiveSceneId = sceneId;
-            DashActiveSceneName.Text = sceneId.Length == 0
+            TitleSceneText.Text = sceneId.Length == 0
                 ? ""
                 : SceneStore.Load().FirstOrDefault(scene => scene.Id == sceneId)?.Name ?? "";
         }
 
-        DashActiveSceneRow.Visibility = string.IsNullOrEmpty(DashActiveSceneName.Text)
+        TitleSceneChip.Visibility = string.IsNullOrEmpty(TitleSceneText.Text)
             ? Visibility.Collapsed
             : Visibility.Visible;
         RampRow.Opacity = custom ? 1.0 : 0.5;

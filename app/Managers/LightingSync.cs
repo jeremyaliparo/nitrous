@@ -466,7 +466,8 @@ internal static class LightingSync
                     {
                         envelope.Configure(spectrum.SampleRate);
                         _lastEndpoint = spectrum.EndpointId;
-                        Logger.Info($"Sound sync: capturing {spectrum.EndpointId}.");
+                        Logger.Info($"Sound sync: capturing {spectrum.EndpointId} " +
+                                    $"(default {DefaultRenderEndpointId()}).");
                     }
                 }
 
@@ -938,22 +939,31 @@ internal static class LightingSync
         return BuildSnapshot();
     }
 
-    private static Dictionary<string, object?> BuildSnapshot() => new()
+    private static Dictionary<string, object?> BuildSnapshot()
     {
-        ["running"] = _running,
-        ["source"] = _source,
-        ["soundMode"] = SettingsManager.Get("KbSoundMode", SoundModeSpectrum),
-        ["lightingSource"] = SettingsManager.Get("KbLightingSource", "Global"),
-        ["style"] = SettingsManager.Get("KbStyle", "Static"),
-        ["endpointCaptured"] = _lastEndpoint,
-        ["bands"] = LastBands.ToArray(),
-        ["peakBand"] = _lastPeak,
-        ["rms"] = Math.Round(_lastRms, 5),
-        ["lastFrameWritten"] = _lastFrameWritten,
-        ["keyboard"] = AcerKeyboard.IsAvailable() ? "Enek" : KeyboardLighting.IsAvailable() ? "Wmi" : "none",
-        ["effectsWritable"] = KeyboardLighting.EffectsWritable,
-        ["writtenAt"] = DateTime.Now.ToString("O")
-    };
+        // One enumerator call, used for both fields, so the two cannot disagree.
+        var defaultEndpoint = DefaultRenderEndpointId();
+
+        return new Dictionary<string, object?>
+        {
+            ["running"] = _running,
+            ["source"] = _source,
+            ["soundMode"] = SettingsManager.Get("KbSoundMode", SoundModeSpectrum),
+            ["lightingSource"] = SettingsManager.Get("KbLightingSource", "Global"),
+            ["style"] = SettingsManager.Get("KbStyle", "Static"),
+            ["endpointCaptured"] = _lastEndpoint,
+            ["defaultEndpoint"] = defaultEndpoint,
+            ["captureMatchesDefault"] = _lastEndpoint.Length > 0 &&
+                string.Equals(_lastEndpoint, defaultEndpoint, StringComparison.OrdinalIgnoreCase),
+            ["bands"] = LastBands.ToArray(),
+            ["peakBand"] = _lastPeak,
+            ["rms"] = Math.Round(_lastRms, 5),
+            ["lastFrameWritten"] = _lastFrameWritten,
+            ["keyboard"] = AcerKeyboard.IsAvailable() ? "Enek" : KeyboardLighting.IsAvailable() ? "Wmi" : "none",
+            ["effectsWritable"] = KeyboardLighting.EffectsWritable,
+            ["writtenAt"] = DateTime.Now.ToString("O")
+        };
+    }
 
     private static string SnapshotPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
