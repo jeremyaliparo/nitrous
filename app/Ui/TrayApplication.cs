@@ -97,6 +97,12 @@ public class TrayApplication : ApplicationContext
     /// <summary>The CoolBoost state before a scene rule took it; null when the scene did not set it.</summary>
     private bool? _appRestoreCoolBoost;
 
+    /// <summary>The boost a rule last applied, -1 when none; a manual change is compared with it.</summary>
+    private int _appAppliedBoost = -1;
+
+    /// <summary>The CoolBoost value a rule last applied, null when it did not set one.</summary>
+    private bool? _appAppliedCoolBoost;
+
     // Microphone level guard: Core Audio notifications for the endpoints, the coalescing flag for a
     // burst of them, and the last correction per device (a repeated fight logs once a minute).
     private MicrophoneWatcher? _microphoneWatcher;
@@ -783,6 +789,30 @@ public class TrayApplication : ApplicationContext
             }
         }
 
+        // Boost and CoolBoost have no profile of their own, so a manual change is compared with the
+        // value the rule applied; like the mode and fans it then becomes the restore target.
+        if (_appAppliedBoost >= 0)
+        {
+            var boostNow = CpuPowerManager.GetBoostModeSnapshot();
+            var currentBoost = isOnline ? boostNow.AcValue : boostNow.DcValue;
+            if (currentBoost.HasValue && currentBoost.Value != _appAppliedBoost)
+            {
+                _appRestoreBoost = currentBoost.Value;
+                _appAppliedBoost = currentBoost.Value;
+                SettingsManager.Save(AppProfileStore.BoostRestoreKey, _appRestoreBoost);
+                Logger.Info($"App profiles: manual boost {currentBoost.Value} wins until the active app changes.");
+            }
+        }
+
+        if (_appAppliedCoolBoost is { } appliedCool && AcerWmiManager.CoolBoostSupported &&
+            AcerWmiManager.GetCoolBoost() is { } coolNow && coolNow != appliedCool)
+        {
+            _appRestoreCoolBoost = coolNow;
+            _appAppliedCoolBoost = coolNow;
+            SettingsManager.Save(AppProfileStore.CoolBoostRestoreKey, coolNow ? 1 : 0);
+            Logger.Info($"App profiles: manual CoolBoost {(coolNow ? "on" : "off")} wins until the active app changes.");
+        }
+
         HashSet<string> running;
         try
         {
@@ -1075,6 +1105,9 @@ public class TrayApplication : ApplicationContext
             if (scene.SetCpu) await ApplySceneCpuAsync(scene, isOnline);
             if (scene.SetGpu) await ApplySceneGpuAsync(scene);
             if (scene.SetCoolBoost) ApplySceneCoolBoost(scene);
+
+            _appAppliedBoost = scene.SetCpu && scene.CpuBoost >= 0 ? scene.CpuBoost : -1;
+            _appAppliedCoolBoost = scene.SetCoolBoost ? scene.CoolBoostOn : null;
         }
 
         // Keep the active label current for fan-only changes and name edits.
@@ -1188,6 +1221,7 @@ public class TrayApplication : ApplicationContext
         }
 
         _appRestoreCoolBoost = null;
+        _appAppliedCoolBoost = null;
         SettingsManager.Delete(AppProfileStore.CoolBoostRestoreKey);
 
         if (_appRestoreBoost >= 0)
@@ -1198,6 +1232,7 @@ public class TrayApplication : ApplicationContext
         }
 
         _appRestoreBoost = -1;
+        _appAppliedBoost = -1;
         SettingsManager.Delete(AppProfileStore.BoostRestoreKey);
     }
 
@@ -1750,6 +1785,8 @@ public class TrayApplication : ApplicationContext
         SettingsManager.Delete(AppProfileStore.AudioRestoreKey);
         SettingsManager.Delete(AppProfileStore.BoostRestoreKey);
         SettingsManager.Delete(AppProfileStore.CoolBoostRestoreKey);
+        _appAppliedBoost = -1;
+        _appAppliedCoolBoost = null;
         // A previous tray may have been killed while a rule was active; the new tray has no
         // matching app, so the label must not keep claiming one.
         SettingsManager.Save(AppProfileStore.ActiveKey, "");

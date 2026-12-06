@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.17 - 2026-12-06
+
+### Changed
+
+- **A manual processor-boost or CoolBoost change during an app rule now sticks.** It becomes the
+  restore target the way the mode, fans and sound already did, so leaving the app keeps the value
+  you chose instead of putting back the one from before the rule. The scene still applies again the
+  next time the rule starts.
+
 ## 0.22.0-test.16 - 2026-12-06
 
 ### Changed
