@@ -1225,6 +1225,92 @@ public static class AcerWmiManager
         });
     }
 
+    /// <summary>
+    /// Whether the first battery can calibrate and whether it is doing so now, or null when the
+    /// model does not answer. The function list carries one bit per feature: bit 0 is the 80 %
+    /// charge limit and bit 1 is calibration. Calibration itself runs in the embedded controller:
+    /// enabling it drains the pack to empty and charges it back to full, which relearns capacity.
+    /// </summary>
+    public static (bool Supported, bool Active)? GetBatteryCalibration()
+    {
+        lock (Gate)
+        {
+            try
+            {
+                var instance = GetBatteryInstanceLocked();
+                if (instance == null) return null;
+
+                using var inParams = instance.GetMethodParameters(
+                    AcerWmiProtocol.GetBatteryHealthControlStatus);
+                inParams["uBatteryNo"] = AcerWmiProtocol.BatteryNumber;
+                inParams["uFunctionQuery"] = (byte)1;
+                inParams["uReserved"] = new byte[] { 0, 0 };
+
+                using var outParams = instance.InvokeMethod(
+                    AcerWmiProtocol.GetBatteryHealthControlStatus, inParams, null);
+
+                var list = outParams?.Properties["uFunctionList"]?.Value;
+                if (list == null) return null;
+
+                var statuses = outParams?.Properties["uFunctionStatus"]?.Value as byte[];
+                var supported = (Convert.ToByte(list) & AcerWmiProtocol.BatteryCalibrationMask) != 0;
+                var active = statuses is { Length: > 1 } && statuses[1] > 0;
+                return (supported, active);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("WMI: could not read the battery calibration state.", ex);
+                InvalidateBatteryLocked();
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Starts or stops the controller's own calibration. The write is the same call as the
+    /// charge limit, with the calibration bit instead of the health bit.</summary>
+    public static Task<bool> SetBatteryCalibrationAsync(bool enable)
+    {
+        return Task.Run(() =>
+        {
+            lock (Gate)
+            {
+                try
+                {
+                    var instance = GetBatteryInstanceLocked();
+                    if (instance == null)
+                    {
+                        if (!_batteryFailureLogged)
+                        {
+                            Logger.Warn("WMI: BatteryControl is not available; calibration was not applied.");
+                            _batteryFailureLogged = true;
+                        }
+                        return false;
+                    }
+
+                    using var inParams = instance.GetMethodParameters(AcerWmiProtocol.SetBatteryHealthControl);
+                    inParams["uBatteryNo"] = AcerWmiProtocol.BatteryNumber;
+                    inParams["uFunctionMask"] = AcerWmiProtocol.BatteryCalibrationMask;
+                    inParams["uFunctionStatus"] = (byte)(enable ? 1 : 0);
+                    inParams["uReservedIn"] = new byte[] { 0, 0, 0, 0, 0 };
+
+                    using var outParams = instance.InvokeMethod(
+                        AcerWmiProtocol.SetBatteryHealthControl, inParams, null);
+
+                    var rawStatus = outParams?.Properties["uReturn"]?.Value;
+                    var status = rawStatus == null ? 0 : Convert.ToUInt16(rawStatus);
+                    Logger.Info($"Battery calibration: {(enable ? "started" : "stopped")}" +
+                                (status == 0 ? "." : $"; the EC answered {status}."));
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("WMI: failed to change the battery calibration state.", ex);
+                    InvalidateBatteryLocked();
+                    return false;
+                }
+            }
+        });
+    }
     private static bool InvokeFanSpeedLocked(ulong deviceMask, int percent)
     {
         var payload = AcerWmiProtocol.FanSpeedPayload(deviceMask, percent).ToString();

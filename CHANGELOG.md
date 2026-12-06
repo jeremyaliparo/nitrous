@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.5 - 2026-12-06
+
+### Added
+
+- **Battery calibration**, in SETUP > Power on both dashboards. It turns on the controller's own
+  calibration mode: the pack is drained to empty and charged back to full once, which relearns its
+  capacity. The card appears only where the battery controller reports the function, asks for
+  confirmation first, requires the adapter, and offers Stop while the mode is on. The write is the
+  same `SetBatteryHealthControl` call as the 80 % limit, with the calibration function instead of the
+  health function (`uFunctionMask` 2 rather than 1).
 ## 0.22.0-test.4 - 2026-12-06
 
 ### Added

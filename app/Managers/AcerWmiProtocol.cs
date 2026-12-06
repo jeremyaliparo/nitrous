@@ -18,6 +18,7 @@ internal static class AcerWmiProtocol
     public const string SetGamingFanSpeed = "SetGamingFanSpeed";
     public const string GetGamingSysInfo = "GetGamingSysInfo";
     public const string SetBatteryHealthControl = "SetBatteryHealthControl";
+    public const string GetBatteryHealthControlStatus = "GetBatteryHealthControlStatus";
 
     // GetGamingSysInfo addresses. The GPU temperature addresses differ between BIOS versions.
     public const uint CpuTemperature = 0x0101;
@@ -63,6 +64,9 @@ internal static class AcerWmiProtocol
     // BatteryControl payload.
     public const byte BatteryNumber = 1;
     public const byte BatteryFunctionMask = 1;
+
+    /// <summary>The second function of the same call: the calibration mode the controller runs itself.</summary>
+    public const byte BatteryCalibrationMask = 2;
 
     // SetGamingProfile: the gaming profile settings (Windows key lock, LCD overdrive).
     public const string SetGamingProfile = "SetGamingProfile";

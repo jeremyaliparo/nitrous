@@ -88,6 +88,27 @@
 									</StackPanel>
 								</controls:ChamferedBorder>
 
+								<controls:ChamferedBorder x:Name="BatteryCalibrationCard" Style="{StaticResource DashPanel}" Margin="0,0,0,6" Visibility="Collapsed">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="BATTERY CALIBRATION"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock x:Name="BatteryCalibrationStatus" Margin="0,8,0,0" FontSize="9.5" TextWrapping="Wrap" LineHeight="14"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+
+										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+											           Foreground="{DynamicResource TextDimBrush}"
+											           Text="Drains the pack to empty and charges it back to full once, so the controller relearns its capacity. Plug in the adapter and leave the machine idle: the cycle takes several hours, runs in the controller and must not be interrupted. Turn the 80% limit off first so the pack can reach full."/>
+
+										<Button x:Name="BatteryCalibrationButton" Content="Start calibration" Style="{StaticResource SmallButton}"
+											        HorizontalAlignment="Left" Margin="0,10,0,0" Click="BatteryCalibration_Click"/>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
 								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
 									<StackPanel>
 										<Grid>

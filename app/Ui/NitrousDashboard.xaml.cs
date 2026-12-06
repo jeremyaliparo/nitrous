@@ -214,6 +214,13 @@ public partial class NitrousDashboard : Window
         if (!IsVisible || WindowState == WindowState.Minimized || DataContext is not DashboardViewModel)
             return;
 
+        if (SettingsPage.Visibility == Visibility.Visible && SetupPowerTab.IsChecked == true &&
+            ++_calibrationTick >= 40)
+        {
+            _calibrationTick = 0;
+            RefreshBatteryCalibration();
+        }
+
         // The tray, a hotkey or another process may have asked for (or released) WhisperMode
         // without changing the mode, fan or refresh. That request is a registry flag, so follow
         // it every tick rather than only when one of the other values moves. The label only ever
@@ -2291,6 +2298,8 @@ public partial class NitrousDashboard : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+        if (power) RefreshBatteryCalibration();
+
         if (_setupTabLoading) return;
 
         SettingsScroller.ScrollToTop();
@@ -2302,6 +2311,55 @@ public partial class NitrousDashboard : Window
         }
     }
 
+    private int _calibrationTick;
+
+    /// <summary>
+    /// Shows the calibration card only where the controller reports the function. The mode runs in
+    /// the controller: it drains the pack to empty and charges it back to full, then clears the flag.
+    /// </summary>
+    private void RefreshBatteryCalibration()
+    {
+        if (BatteryCalibrationCard is null) return;
+
+        if (AcerWmiManager.GetBatteryCalibration() is not { Supported: true } calibration)
+        {
+            BatteryCalibrationCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var onAc = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                   System.Windows.Forms.PowerLineStatus.Online;
+
+        BatteryCalibrationCard.Visibility = Visibility.Visible;
+        BatteryCalibrationButton.Content = calibration.Active ? "STOP CALIBRATION" : "START CALIBRATION";
+        BatteryCalibrationButton.IsEnabled = calibration.Active || onAc;
+        BatteryCalibrationStatus.Text = calibration.Active
+            ? "Running. The controller stops on its own once the pack is full."
+            : onAc
+                ? "Not running. Start it when the machine can be left alone."
+                : "Not running. Plug in the adapter to start a calibration.";
+    }
+
+    private async void BatteryCalibration_Click(object sender, RoutedEventArgs e)
+    {
+        if (AcerWmiManager.GetBatteryCalibration() is not { Supported: true } calibration) return;
+
+        if (!calibration.Active)
+        {
+            var answer = MessageBox.Show(
+                "Calibration drains the battery to empty and charges it back to full, then stops on its own. " +
+                "It takes several hours, the adapter must stay connected and the machine should be left idle.\n\n" +
+                "Start the calibration now?",
+                "Battery calibration", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+
+        BatteryCalibrationButton.IsEnabled = false;
+        BatteryCalibrationStatus.Text = calibration.Active ? "Stopping..." : "Starting...";
+        if (!await AcerWmiManager.SetBatteryCalibrationAsync(!calibration.Active))
+            BatteryCalibrationStatus.Text = "The controller refused the request.";
+        RefreshBatteryCalibration();
+    }
     private void SelectSetupTab(string? name)
     {
         var tab = name switch

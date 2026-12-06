@@ -69,7 +69,15 @@ public partial class SetupPage : UserControl
     internal void Tick()
     {
         if (SetupSoundTab.IsChecked == true) RefreshMicrophones();
-        if (SetupPowerTab.IsChecked == true) UpdateAppProfileActiveText();
+        if (SetupPowerTab.IsChecked == true)
+        {
+            UpdateAppProfileActiveText();
+            if (++_calibrationTick >= 10)
+            {
+                _calibrationTick = 0;
+                RefreshBatteryCalibration();
+            }
+        }
     }
 
     /// <summary>Opens a category by name, for the capture path.</summary>
@@ -785,8 +793,59 @@ public partial class SetupPage : UserControl
         BuildNewAppChoices();
         BuildAppRuleList();
         UpdateAppProfileActiveText();
+        RefreshBatteryCalibration();
     }
 
+    private int _calibrationTick;
+
+    /// <summary>
+    /// Shows the calibration card only where the controller reports the function, because a write
+    /// to a model that does not implement it cannot be verified. The mode runs in the controller:
+    /// it drains the pack to empty and charges it back to full, then clears the flag itself.
+    /// </summary>
+    private void RefreshBatteryCalibration()
+    {
+        if (BatteryCalibrationCard is null) return;
+
+        if (AcerWmiManager.GetBatteryCalibration() is not { Supported: true } calibration)
+        {
+            BatteryCalibrationCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var onAc = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                   System.Windows.Forms.PowerLineStatus.Online;
+
+        BatteryCalibrationCard.Visibility = Visibility.Visible;
+        BatteryCalibrationButton.Content = calibration.Active ? "Stop calibration" : "Start calibration";
+        BatteryCalibrationButton.IsEnabled = calibration.Active || onAc;
+        BatteryCalibrationStatus.Text = calibration.Active
+            ? "Running. The controller stops on its own once the pack is full."
+            : onAc
+                ? "Not running. Start it when the machine can be left alone."
+                : "Not running. Plug in the adapter to start a calibration.";
+    }
+
+    private async void BatteryCalibration_Click(object sender, RoutedEventArgs e)
+    {
+        if (AcerWmiManager.GetBatteryCalibration() is not { Supported: true } calibration) return;
+
+        if (!calibration.Active)
+        {
+            var answer = MessageBox.Show(
+                "Calibration drains the battery to empty and charges it back to full, then stops on its own. " +
+                "It takes several hours, the adapter must stay connected and the machine should be left idle.\n\n" +
+                "Start the calibration now?",
+                "Battery calibration", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+
+        BatteryCalibrationButton.IsEnabled = false;
+        BatteryCalibrationStatus.Text = calibration.Active ? "Stopping..." : "Starting...";
+        if (!await AcerWmiManager.SetBatteryCalibrationAsync(!calibration.Active))
+            BatteryCalibrationStatus.Text = "The controller refused the request.";
+        RefreshBatteryCalibration();
+    }
     /// <summary>Turbo is omitted where the firmware does not expose it, matching the mode buttons.</summary>
     private static PowerProfile[] AppProfileChoices() =>
         AcerWmiManager.IsTurboModeSupported()
