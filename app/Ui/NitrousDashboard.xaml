@@ -2466,6 +2466,11 @@
 								<TextBlock Text="Custom follows the fan curve saved for the power mode this scene sets."
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
+								<StackPanel x:Name="CompactSceneCoolBoostRow" Margin="0,0,0,8" Visibility="Collapsed">
+									<TextBlock Text="CoolBoost" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+									<ComboBox x:Name="CompactSceneCoolBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>
+								</StackPanel>
+
 								<TextBlock Text="Sound preset" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneAudioBox" Margin="0,3,0,10" Style="{StaticResource CompactComboBoxStyle}"/>
 

@@ -72,6 +72,15 @@ public partial class ScenesPage : UserControl
         SceneFanBox.Items.Add(new ComboBoxItem { Content = "Max", Tag = AppFanMode.Max });
         SceneFanBox.Items.Add(new ComboBoxItem { Content = "Custom (saved speeds)", Tag = AppFanMode.Custom });
 
+        // CoolBoost exists only where the firmware function is CoolBoost.
+        SceneCoolBoostBox.Items.Clear();
+        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "On", Tag = 1 });
+        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Off", Tag = 0 });
+        SceneCoolBoostRow.Visibility = AcerWmiManager.CoolBoostSupported
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
         // Boost is offered on every board; the package power limits only where PawnIo can read an
         // Intel MSR, so a machine without them simply has nothing to set.
         _boostModes = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
@@ -332,6 +341,7 @@ public partial class ScenesPage : UserControl
             SceneNameBox.Text = scene.Name;
             SelectTag(SceneProfileBox, scene.Profile);
             SelectTag(SceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
+            SelectTag(SceneCoolBoostBox, scene.SetCoolBoost ? (scene.CoolBoostOn ? 1 : 0) : -1);
             SelectTag(SceneCpuBoostBox, scene.CpuBoost);
             SelectTag(SceneAudioBox, scene.SetAudio ? scene.Audio : "");
 
@@ -410,6 +420,10 @@ public partial class ScenesPage : UserControl
 
         _editing.Fan = TagOf<AppFanMode>(SceneFanBox);
         _editing.SetFan = _editing.Fan != AppFanMode.Leave;
+
+        var coolBoost = TagOf<int>(SceneCoolBoostBox);
+        _editing.SetCoolBoost = coolBoost >= 0;
+        _editing.CoolBoostOn = coolBoost == 1;
 
         _editing.SetCpu = SceneCpuToggle.IsChecked == true;
         _editing.CpuBoost = TagOf<int>(SceneCpuBoostBox);

@@ -28,6 +28,13 @@ public sealed class Scene
     public AppFanMode Fan { get; set; } = AppFanMode.Auto;
 
     /// <summary>
+    /// CoolBoost, where APGeAction function 7 is CoolBoost. Off means "leave it alone"; the editor
+    /// only offers the choice on a model that reports the function.
+    /// </summary>
+    public bool SetCoolBoost { get; set; }
+    public bool CoolBoostOn { get; set; }
+
+    /// <summary>
     /// CPU tuning: the processor boost mode on every board, plus the package power limits on an Intel
     /// board where PawnIo is present. The min/max state is not here; it is a property of the profile.
     /// </summary>
@@ -63,6 +70,7 @@ public sealed class Scene
             var parts = new List<string>();
             if (SetProfile) parts.Add(Profile.ToString());
             if (SetFan) parts.Add($"{Fan} fans");
+            if (SetCoolBoost) parts.Add(CoolBoostOn ? "CoolBoost on" : "CoolBoost off");
             if (SetCpu) parts.Add(CpuSummary());
             if (SetGpu) parts.Add(GpuSummary());
             if (SetAudio && !string.IsNullOrWhiteSpace(Audio)) parts.Add(DtsTrueHarmony.LabelFor(Audio));
@@ -238,6 +246,8 @@ public static class SceneStore
                 profile = scene.SetProfile ? scene.Profile.ToString() : null,
                 scene.SetFan,
                 fan = scene.SetFan ? scene.Fan.ToString() : null,
+                scene.SetCoolBoost,
+                coolBoost = scene.SetCoolBoost ? scene.CoolBoostOn : (bool?)null,
                 scene.SetCpu,
                 cpuBoost = scene.SetCpu ? (int?)scene.CpuBoost : null,
                 cpuBoostName = scene.SetCpu ? scene.CpuBoostName : null,

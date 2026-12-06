@@ -21,6 +21,12 @@ public sealed class AppProfileRule
     /// <summary>TrueHarmony preset applied while the app runs; empty leaves the sound alone.</summary>
     public string Audio { get; set; } = "";
 
+    /// <summary>
+    /// A scene to apply while the app runs; empty keeps this rule's own mode, fans and sound. The
+    /// scene's parts replace the rule's fields, so a rule can switch the CPU, GPU and CoolBoost too.
+    /// </summary>
+    public string SceneId { get; set; } = "";
+
     public bool Enabled { get; set; } = true;
 
     [JsonIgnore]
@@ -39,6 +45,8 @@ public static class AppProfileStore
     public const string RestoreKey = "AppProfileRestoreMode";
     public const string FanRestoreKey = "AppFanRestoreMode";
     public const string AudioRestoreKey = "AppAudioRestoreMode";
+    public const string BoostRestoreKey = "AppBoostRestoreMode";
+    public const string CoolBoostRestoreKey = "AppCoolBoostRestore";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

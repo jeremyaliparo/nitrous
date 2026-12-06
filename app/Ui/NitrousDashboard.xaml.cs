@@ -1440,6 +1440,16 @@ public partial class NitrousDashboard : Window
         CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Max", Tag = AppFanMode.Max });
         CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Custom (saved speeds)", Tag = AppFanMode.Custom });
 
+        // CoolBoost exists only where the firmware function is CoolBoost; elsewhere the row stays
+        // hidden rather than offering a switch the model cannot honour.
+        CompactSceneCoolBoostBox.Items.Clear();
+        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "On", Tag = 1 });
+        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Off", Tag = 0 });
+        CompactSceneCoolBoostRow.Visibility = AcerWmiManager.CoolBoostSupported
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
         // Boost is offered on every board; the package power limits only where PawnIo can read an
         // Intel MSR, so a machine without them simply has nothing to set.
         _compactBoostModes = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
@@ -1713,6 +1723,8 @@ public partial class NitrousDashboard : Window
             CompactSceneNameBox.Text = scene.Name;
             CompactSceneSelectTag(CompactSceneProfileBox, scene.Profile);
             CompactSceneSelectTag(CompactSceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
+            CompactSceneSelectTag(CompactSceneCoolBoostBox,
+                scene.SetCoolBoost ? (scene.CoolBoostOn ? 1 : 0) : -1);
             CompactSceneSelectTag(CompactSceneCpuBoostBox, scene.CpuBoost);
             CompactSceneSelectTag(CompactSceneAudioBox, scene.SetAudio ? scene.Audio : "");
 
@@ -1793,6 +1805,10 @@ public partial class NitrousDashboard : Window
 
         _compactEditing.Fan = CompactSceneTagOf<AppFanMode>(CompactSceneFanBox);
         _compactEditing.SetFan = _compactEditing.Fan != AppFanMode.Leave;
+
+        var coolBoost = CompactSceneTagOf<int>(CompactSceneCoolBoostBox);
+        _compactEditing.SetCoolBoost = coolBoost >= 0;
+        _compactEditing.CoolBoostOn = coolBoost == 1;
 
         _compactEditing.SetCpu = CompactSceneCpuToggle.IsChecked == true;
         _compactEditing.CpuBoost = CompactSceneTagOf<int>(CompactSceneCpuBoostBox);
@@ -1975,15 +1991,20 @@ public partial class NitrousDashboard : Window
 
     private Border CreateAppProfileRow(AppProfileRule rule, int index)
     {
-        var name = new TextBlock
+        var name = new TextBox
         {
             Text = rule.DisplayName,
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0, 0, 4, 0),
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Rename this rule; the executable stays the same."
         };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
+        name.LostFocus += AppRuleName_LostFocus;
 
         var executable = new TextBlock
         {
@@ -2018,6 +2039,22 @@ public partial class NitrousDashboard : Window
             ToolTip = "Remove this rule."
         };
         remove.Click += AppRuleRemove_Click;
+
+        var sceneChoices = SceneChoices();
+        var scene = new ComboBox
+        {
+            Width = 190,
+            Style = (Style)FindResource("CompactComboBoxStyle"),
+            Tag = index,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Apply a scene while this app runs. The mode, fans and sound below are ignored then."
+        };
+        foreach (var (id, label) in sceneChoices)
+            scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
+        scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
+
+        var sceneRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        sceneRow.Children.Add(scene);
 
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -2078,6 +2115,11 @@ public partial class NitrousDashboard : Window
             string.Equals(c.Key, rule.Audio, StringComparison.OrdinalIgnoreCase)));
         sound.SelectionChanged += AppRuleSound_Changed;
 
+        var sceneBound = !string.IsNullOrEmpty(rule.SceneId);
+        profile.IsEnabled = !sceneBound;
+        fan.IsEnabled = !sceneBound;
+        sound.IsEnabled = !sceneBound;
+
         var bottom = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -2094,6 +2136,7 @@ public partial class NitrousDashboard : Window
 
         var content = new StackPanel();
         content.Children.Add(top);
+        content.Children.Add(sceneRow);
         content.Children.Add(bottom);
         content.Children.Add(soundRow);
 
@@ -2113,6 +2156,42 @@ public partial class NitrousDashboard : Window
         if (_appProfilesLoading) return;
         AppProfileStore.SetEnabled(TogAppProfiles.IsChecked == true);
         AppProfileChangeSignal.Notify();
+    }
+
+    /// <summary>The rule list's scene picker: empty means the rule's own mode, fans and sound.</summary>
+    private static List<(string Id, string Label)> SceneChoices()
+    {
+        var choices = new List<(string Id, string Label)> { ("", "Own settings") };
+        foreach (var scene in SceneStore.Load())
+            choices.Add((scene.Id, scene.Name));
+        return choices;
+    }
+
+    private void AppRuleScene_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_appProfilesLoading || sender is not ComboBox { Tag: int index } combo) return;
+        if (index < 0 || index >= _appRules.Count) return;
+        if (combo.SelectedItem is not ComboBoxItem { Tag: string sceneId }) return;
+
+        _appRules[index].SceneId = sceneId;
+        SaveAppRules();
+        BuildAppProfileList();
+    }
+
+    private void AppRuleName_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_appProfilesLoading || sender is not TextBox { Tag: int index } box) return;
+        if (index < 0 || index >= _appRules.Count) return;
+
+        var name = (box.Text ?? "").Trim();
+        if (name.Length == 0 || string.Equals(name, _appRules[index].DisplayName, StringComparison.Ordinal))
+        {
+            box.Text = _appRules[index].DisplayName;
+            return;
+        }
+
+        _appRules[index].DisplayName = name;
+        SaveAppRules();
     }
 
     private void AppRuleProfile_Changed(object sender, SelectionChangedEventArgs e)

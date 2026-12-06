@@ -3,6 +3,23 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.14 - 2026-12-06
+
+### Added
+
+- **CoolBoost belongs to a scene** where the model reports the function: Leave unchanged, On or Off.
+  The row stays hidden on a model whose Acer function 7 is not CoolBoost.
+
+- **An app profile can apply a scene.** Each rule has a scene picker next to its executable;
+  "Own settings" keeps the previous behaviour, and a scene rule applies the scene's mode, fans,
+  sound, CPU, GPU and CoolBoost together. Rules can also be renamed, so a card can read "Cyberpunk"
+  instead of "cyberpunk2077".
+
+### Changed
+
+- Leaving an app undoes what its scene set: the mode, fans and sound come back, and the processor
+  boost and CoolBoost are put back from the values taken before the rule started.
+
 ## 0.22.0-test.13 - 2026-12-06
 
 ### Fixed

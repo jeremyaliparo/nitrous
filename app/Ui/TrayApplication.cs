@@ -91,6 +91,12 @@ public class TrayApplication : ApplicationContext
     private string _appRestoreAudio = "";
     private string _appAppliedAudio = "";
 
+    /// <summary>The processor boost before a scene rule took it, -1 when there is nothing to restore.</summary>
+    private int _appRestoreBoost = -1;
+
+    /// <summary>The CoolBoost state before a scene rule took it; null when the scene did not set it.</summary>
+    private bool? _appRestoreCoolBoost;
+
     // Microphone level guard: Core Audio notifications for the endpoints, the coalescing flag for a
     // burst of them, and the last correction per device (a repeated fight logs once a minute).
     private MicrophoneWatcher? _microphoneWatcher;
@@ -797,8 +803,23 @@ public class TrayApplication : ApplicationContext
         }
 
         var rule = rules[index];
-        var target = AppProfileStore.ClampForThisMachine(rule.Profile);
-        var targetFan = FanFor(rule.Fan);
+
+        // A rule may name a scene: its parts replace the rule's own mode, fans and sound, and carry
+        // the CPU, GPU and CoolBoost settings the rule fields cannot express.
+        var scene = string.IsNullOrEmpty(rule.SceneId)
+            ? null
+            : SceneStore.Load().FirstOrDefault(candidate => candidate.Id == rule.SceneId);
+
+        var target = scene is null
+            ? AppProfileStore.ClampForThisMachine(rule.Profile)
+            : scene.SetProfile ? AppProfileStore.ClampForThisMachine(scene.Profile) : (PowerProfile?)null;
+        var targetFan = scene is null
+            ? FanFor(rule.Fan)
+            : scene.SetFan ? FanFor(scene.Fan) : null;
+        var targetAudio = scene is null
+            ? (string.IsNullOrWhiteSpace(rule.Audio) ? null : rule.Audio)
+            : scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio) ? scene.Audio : null;
+
         var newSession = !_appRuleOwned && !_appFanOwned && !_appAudioOwned;
         var winnerChanged = !newSession && _appRuleIndex != index;
 
@@ -833,11 +854,39 @@ public class TrayApplication : ApplicationContext
             {
                 _appRestoreAudio = savedAudio;
             }
-            else if (!string.IsNullOrWhiteSpace(rule.Audio))
+            else if (!string.IsNullOrWhiteSpace(targetAudio))
             {
                 // Start the read beside the power switch; the sound is untouched until the audio
                 // block runs, so the value is still the pre-rule one and nothing waits for it.
                 audioBase = Task.Run(() => DtsTrueHarmony.Read()?.CurrentBase ?? "");
+            }
+
+            var savedBoost = SettingsManager.Get(AppProfileStore.BoostRestoreKey, -1);
+            _appRestoreBoost = savedBoost >= 0 ? savedBoost : -1;
+
+            var savedCoolBoost = SettingsManager.Get(AppProfileStore.CoolBoostRestoreKey, -1);
+            _appRestoreCoolBoost = savedCoolBoost >= 0 ? savedCoolBoost == 1 : null;
+
+            if (scene is not null)
+            {
+                // Take the live values the scene is about to change, so leaving the app puts them back.
+                if (scene.SetCoolBoost && AcerWmiManager.CoolBoostSupported &&
+                    AcerWmiManager.GetCoolBoost() is { } coolBoost)
+                {
+                    _appRestoreCoolBoost ??= coolBoost;
+                    SettingsManager.Save(AppProfileStore.CoolBoostRestoreKey, coolBoost ? 1 : 0);
+                }
+
+                if (scene.SetCpu && scene.CpuBoost >= 0)
+                {
+                    var boostSnapshot = CpuPowerManager.GetBoostModeSnapshot();
+                    var currentBoost = isOnline ? boostSnapshot.AcValue : boostSnapshot.DcValue;
+                    if (currentBoost.HasValue)
+                    {
+                        _appRestoreBoost = currentBoost.Value;
+                        SettingsManager.Save(AppProfileStore.BoostRestoreKey, _appRestoreBoost);
+                    }
+                }
             }
 
             _appStartupSweepDone = true;
@@ -846,23 +895,51 @@ public class TrayApplication : ApplicationContext
         _appRuleIndex = index;
         _appActiveName = rule.DisplayName;
 
-        // --- power --------------------------------------------------------------------------
-        if (!_appManualOverride && (!_appRuleOwned || target != _appAppliedProfile))
+        // --- power --------------------------------------------------------------------------]
+        if (target is { } profileTarget)
         {
-            _appRuleOwned = true;
-            _appRuleProfileValue = (int)target;
-            _appAppliedProfile = target;
+            if (!_appManualOverride && (!_appRuleOwned || profileTarget != _appAppliedProfile))
+            {
+                _appRuleOwned = true;
+                _appRuleProfileValue = (int)profileTarget;
+                _appAppliedProfile = profileTarget;
 
-            Logger.Info($"App profiles: {rule.Executable} -> {target}.");
+                Logger.Info($"App profiles: {rule.Executable} -> {profileTarget}.");
+                _appProfileApplying = true;
+                try
+                {
+                    await ApplyAppRuleProfileAsync(profileTarget, "app-rule");
+                    if (newSession) ShowRuleOsd(rule.DisplayName, profileTarget);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("App profiles: the mode switch failed.", ex);
+                }
+                finally
+                {
+                    _appProfileApplying = false;
+                }
+            }
+        }
+        else if (_appRuleOwned)
+        {
+            // The scene does not set the mode: hand it back rather than leaving the previous rule's
+            // mode in place with ownership cleared.
+            _appRuleOwned = false;
+            _appRuleProfileValue = -1;
+            _appManualOverride = false;
+            SettingsManager.Delete(AppProfileStore.RestoreKey);
+
+            var baseProfile = GetBasePowerProfile(isOnline);
             _appProfileApplying = true;
             try
             {
-                await ApplyAppRuleProfileAsync(target, "app-rule");
-                if (newSession) ShowRuleOsd(rule.DisplayName, target);
+                await ApplyAppRuleProfileAsync(baseProfile, "app-rule-restore");
+                _appAppliedProfile = baseProfile;
             }
             catch (Exception ex)
             {
-                Logger.Error("App profiles: the mode switch failed.", ex);
+                Logger.Error("App profiles: the mode release failed.", ex);
             }
             finally
             {
@@ -945,7 +1022,6 @@ public class TrayApplication : ApplicationContext
                 SettingsManager.Save(AppProfileStore.AudioRestoreKey, _appRestoreAudio);
         }
 
-        var targetAudio = string.IsNullOrWhiteSpace(rule.Audio) ? null : rule.Audio;
         if (targetAudio is null)
         {
             if (_appAudioOwned)
@@ -990,6 +1066,14 @@ public class TrayApplication : ApplicationContext
                     _appAudioApplying = false;
                 }
             }
+        }
+
+        // --- scene tuning --------------------------------------------------------------------]
+        if (scene is not null && (newSession || winnerChanged))
+        {
+            if (scene.SetCpu) await ApplySceneCpuAsync(scene, isOnline);
+            if (scene.SetGpu) await ApplySceneGpuAsync(scene);
+            if (scene.SetCoolBoost) ApplySceneCoolBoost(scene);
         }
 
         // Keep the active label current for fan-only changes and name edits.
@@ -1095,6 +1179,25 @@ public class TrayApplication : ApplicationContext
             if (await ApplyAppRuleAudioAsync(audio, "app-rule-restore"))
                 _appAppliedAudio = audio;
         }
+
+        if (_appRestoreCoolBoost is { } coolBoostRestore)
+        {
+            if (AcerWmiManager.CoolBoostSupported && AcerWmiManager.SetCoolBoost(coolBoostRestore))
+                Logger.Info($"App profiles: CoolBoost restored to {(coolBoostRestore ? "on" : "off")}.");
+        }
+
+        _appRestoreCoolBoost = null;
+        SettingsManager.Delete(AppProfileStore.CoolBoostRestoreKey);
+
+        if (_appRestoreBoost >= 0)
+        {
+            var boostRestore = await CpuPowerManager.ApplyBoostModeAsync(isOnline, _appRestoreBoost);
+            if (!boostRestore.Success)
+                Logger.Warn($"App profiles: processor boost not restored: {boostRestore.Message}");
+        }
+
+        _appRestoreBoost = -1;
+        SettingsManager.Delete(AppProfileStore.BoostRestoreKey);
     }
 
     private async Task ApplyAppRuleFanAsync(FanProfile fan)
@@ -1339,6 +1442,9 @@ public class TrayApplication : ApplicationContext
             if (scene.SetGpu)
                 await ApplySceneGpuAsync(scene);
 
+            if (scene.SetCoolBoost)
+                ApplySceneCoolBoost(scene);
+
             if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
                 await ApplyAppRuleAudioAsync(scene.Audio, "scene");
 
@@ -1492,6 +1598,19 @@ public class TrayApplication : ApplicationContext
         if (!clock.Ok) Logger.Warn($"Scene: GPU clock cap not applied: {clock.Message}");
     }
 
+    /// <summary>CoolBoost where APGeAction function 7 is it; nothing on a model without the function.</summary>
+    private static void ApplySceneCoolBoost(Scene scene)
+    {
+        if (!AcerWmiManager.CoolBoostSupported)
+        {
+            Logger.Info("Scene: CoolBoost is not on this model; skipping.");
+            return;
+        }
+
+        if (!AcerWmiManager.SetCoolBoost(scene.CoolBoostOn))
+            Logger.Warn("Scene: the firmware refused the CoolBoost change.");
+    }
+
 
     private void StartAppProfilePollingFallback()
     {
@@ -1608,9 +1727,13 @@ public class TrayApplication : ApplicationContext
             $"APP PROFILE \u00b7 {profile.ToString().ToUpperInvariant()}", title);
     }
 
-    private static string ActiveRuleText(AppProfileRule rule, PowerProfile profile)
+    private static string ActiveRuleText(AppProfileRule rule, PowerProfile? profile)
     {
-        var text = $"{rule.DisplayName} \u2192 {profile}";
+        var text = profile is { } active ? $"{rule.DisplayName} \u2192 {active}" : rule.DisplayName;
+
+        if (!string.IsNullOrEmpty(rule.SceneId))
+            return text + " \u00b7 scene";
+
         if (rule.Fan != AppFanMode.Leave) text += $" \u00b7 {rule.Fan} fans";
         if (!string.IsNullOrWhiteSpace(rule.Audio)) text += $" \u00b7 {DtsTrueHarmony.LabelFor(rule.Audio)} sound";
         return text;
@@ -1624,6 +1747,8 @@ public class TrayApplication : ApplicationContext
         SettingsManager.Delete(AppProfileStore.RestoreKey);
         SettingsManager.Delete(AppProfileStore.FanRestoreKey);
         SettingsManager.Delete(AppProfileStore.AudioRestoreKey);
+        SettingsManager.Delete(AppProfileStore.BoostRestoreKey);
+        SettingsManager.Delete(AppProfileStore.CoolBoostRestoreKey);
         // A previous tray may have been killed while a rule was active; the new tray has no
         // matching app, so the label must not keep claiming one.
         SettingsManager.Save(AppProfileStore.ActiveKey, "");
