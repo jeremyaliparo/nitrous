@@ -794,7 +794,10 @@ public class TrayApplication : ApplicationContext
             return;
         }
 
-        var index = rules.FindIndex(rule => rule.Enabled && running.Contains(rule.MatchName));
+        // A rule is a scene: one without a scene (or whose scene was deleted) is inactive rather
+        // than falling back to its old mode/fan/sound fields.
+        var index = rules.FindIndex(rule =>
+            rule.Enabled && !string.IsNullOrEmpty(rule.SceneId) && running.Contains(rule.MatchName));
         if (index < 0)
         {
             if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("app closed");
@@ -806,19 +809,17 @@ public class TrayApplication : ApplicationContext
 
         // A rule may name a scene: its parts replace the rule's own mode, fans and sound, and carry
         // the CPU, GPU and CoolBoost settings the rule fields cannot express.
-        var scene = string.IsNullOrEmpty(rule.SceneId)
-            ? null
-            : SceneStore.Load().FirstOrDefault(candidate => candidate.Id == rule.SceneId);
+        var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == rule.SceneId);
+        if (scene is null)
+        {
+            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("scene missing");
+            else ClearStaleRestore();
+            return;
+        }
 
-        var target = scene is null
-            ? AppProfileStore.ClampForThisMachine(rule.Profile)
-            : scene.SetProfile ? AppProfileStore.ClampForThisMachine(scene.Profile) : (PowerProfile?)null;
-        var targetFan = scene is null
-            ? FanFor(rule.Fan)
-            : scene.SetFan ? FanFor(scene.Fan) : null;
-        var targetAudio = scene is null
-            ? (string.IsNullOrWhiteSpace(rule.Audio) ? null : rule.Audio)
-            : scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio) ? scene.Audio : null;
+        var target = scene.SetProfile ? AppProfileStore.ClampForThisMachine(scene.Profile) : (PowerProfile?)null;
+        var targetFan = scene.SetFan ? FanFor(scene.Fan) : null;
+        var targetAudio = scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio) ? scene.Audio : null;
 
         var newSession = !_appRuleOwned && !_appFanOwned && !_appAudioOwned;
         var winnerChanged = !newSession && _appRuleIndex != index;

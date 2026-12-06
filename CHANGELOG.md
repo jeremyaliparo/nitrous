@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.15 - 2026-12-06
+
+### Changed
+
+- **App profiles are scenes only.** A rule maps one app to one scene; the mode, fans and sound
+  pickers are gone, and a rule without a scene does nothing. The rule keeps its editable name, so a
+  list reads "Cyberpunk → Gaming occasion" instead of "cyberpunk2077".
+
 ## 0.22.0-test.14 - 2026-12-06
 
 ### Added

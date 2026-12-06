@@ -177,21 +177,15 @@
 
 										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
 										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="Switch the power mode, the fans and the sound while a chosen app runs. The first matching rule wins, and the previous settings come back when it closes."/>
+										           Text="Apply a scene while a chosen app runs. The first matching rule wins, and the previous settings come back when it closes."/>
 
 										<Grid Margin="0,10,0,0">
 											<TextBlock Text="New rule" FontSize="10" VerticalAlignment="Center"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-												<TextBlock Text="mode" FontSize="9" VerticalAlignment="Center" Margin="0,0,6,0"
+												<TextBlock Text="scene" FontSize="9" VerticalAlignment="Center" Margin="0,0,6,0"
 												           Foreground="{DynamicResource TextDimBrush}"/>
-												<ComboBox x:Name="NewAppProfileBox" Width="120" Style="{StaticResource DarkComboBox}"/>
-												<TextBlock Text="fans" FontSize="9" VerticalAlignment="Center" Margin="14,0,6,0"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<ComboBox x:Name="NewAppFanBox" Width="110" Style="{StaticResource DarkComboBox}"/>
-												<TextBlock Text="sound" FontSize="9" VerticalAlignment="Center" Margin="14,0,6,0"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<ComboBox x:Name="NewAppSoundBox" Width="150" Style="{StaticResource DarkComboBox}"/>
+												<ComboBox x:Name="NewAppSceneBox" Width="190" Style="{StaticResource DarkComboBox}"/>
 											</StackPanel>
 										</Grid>
 

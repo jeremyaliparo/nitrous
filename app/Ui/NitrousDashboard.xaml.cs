@@ -1886,9 +1886,7 @@ public partial class NitrousDashboard : Window
         try
         {
             TogAppProfiles.IsChecked = AppProfileStore.Enabled;
-            BuildNewAppProfileChoices();
-            BuildNewAppSoundChoices();
-            AppRunningBox.Items.Clear();
+        BuildNewAppSceneChoices();
             AppRunningBox.Items.Add(new ComboBoxItem
             {
                 Content = "Choose a running app",
@@ -1915,51 +1913,21 @@ public partial class NitrousDashboard : Window
             : [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance];
     }
 
-    private PowerProfile SelectedNewProfile() =>
-        NewAppProfileBox.SelectedItem is ComboBoxItem { Tag: PowerProfile profile }
-            ? profile
-            : PowerProfile.Performance;
+    /// <summary>The scene a new rule applies; empty means the user has not picked one yet.</summary>
+    private string SelectedNewScene() =>
+        NewAppSceneBox.SelectedItem is ComboBoxItem { Tag: string sceneId } ? sceneId : "";
 
-    private AppFanMode SelectedNewFan() =>
-        NewAppFanBox.SelectedItem is ComboBoxItem { Tag: AppFanMode fan }
-            ? fan
-            : AppFanMode.Leave;
-
-    private void BuildNewAppProfileChoices()
+    private void BuildNewAppSceneChoices()
     {
-        NewAppProfileBox.Items.Clear();
-        foreach (var profile in AppProfileChoices())
-            NewAppProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
+        NewAppSceneBox.Items.Clear();
+        NewAppSceneBox.Items.Add(new ComboBoxItem { Content = "Choose a scene", Tag = "" });
+        foreach (var scene in SceneStore.Load())
+            NewAppSceneBox.Items.Add(new ComboBoxItem { Content = scene.Name, Tag = scene.Id });
 
-        NewAppProfileBox.SelectedIndex = Math.Min(2, NewAppProfileBox.Items.Count - 1);
-
-        NewAppFanBox.Items.Clear();
-        foreach (var mode in FanChoices)
-            NewAppFanBox.Items.Add(new ComboBoxItem { Content = mode.ToString(), Tag = mode });
-
-        NewAppFanBox.SelectedIndex = 0;
+        // Default to the first saved scene so Add is one click, and never to the placeholder unless
+        // the list is empty.
+        NewAppSceneBox.SelectedIndex = NewAppSceneBox.Items.Count > 1 ? 1 : 0;
     }
-
-    /// <summary>TrueHarmony presets a rule can ask for; "Leave" keeps the current sound.</summary>
-    private static List<(string Key, string Label)> AppSoundChoices()
-    {
-        var choices = new List<(string Key, string Label)> { ("", "Sound: Leave") };
-        foreach (var (key, label) in DtsTrueHarmony.Presets)
-            choices.Add((key, $"Sound: {label}"));
-        return choices;
-    }
-
-    private void BuildNewAppSoundChoices()
-    {
-        NewAppSoundBox.Items.Clear();
-        foreach (var (key, label) in AppSoundChoices())
-            NewAppSoundBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
-        NewAppSoundBox.SelectedIndex = 0;
-    }
-
-    private string SelectedNewSound() =>
-        NewAppSoundBox.SelectedItem is ComboBoxItem { Tag: string audio } ? audio : "";
-
     private void BuildAppProfileList()
     {
         _appProfilesLoading = true;
@@ -2011,8 +1979,7 @@ public partial class NitrousDashboard : Window
             Text = rule.Executable,
             FontSize = 8.5,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0)
+            VerticalAlignment = VerticalAlignment.Center
         };
         executable.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
 
@@ -2047,11 +2014,12 @@ public partial class NitrousDashboard : Window
             Style = (Style)FindResource("CompactComboBoxStyle"),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Apply a scene while this app runs. The mode, fans and sound below are ignored then."
+            ToolTip = "The scene this app applies while it runs."
         };
         foreach (var (id, label) in sceneChoices)
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
         scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
+        scene.SelectionChanged += AppRuleScene_Changed;
 
         var sceneRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         sceneRow.Children.Add(scene);
@@ -2067,78 +2035,13 @@ public partial class NitrousDashboard : Window
         top.Children.Add(toggle);
         top.Children.Add(remove);
 
-        var choices = AppProfileChoices();
-        var profile = new ComboBox
-        {
-            Width = 100,
-            Style = (Style)FindResource("CompactComboBoxStyle"),
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0),
-            ToolTip = "The power mode this app switches to."
-        };
-        foreach (var choice in choices)
-            profile.Items.Add(new ComboBoxItem { Content = choice.ToString(), Tag = choice });
-
-        profile.SelectedIndex = Math.Max(0,
-            Array.IndexOf(choices, AppProfileStore.ClampForThisMachine(rule.Profile)));
-        profile.SelectionChanged += AppRuleProfile_Changed;
-
-        var fan = new ComboBox
-        {
-            Width = 108,
-            Style = (Style)FindResource("CompactComboBoxStyle"),
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "What this app does to the fans."
-        };
-        foreach (var mode in FanChoices)
-            fan.Items.Add(new ComboBoxItem { Content = $"Fans: {mode}", Tag = mode });
-
-        fan.SelectedIndex = Math.Max(0, Array.IndexOf(FanChoices, rule.Fan));
-        fan.SelectionChanged += AppRuleFan_Changed;
-
-        var soundChoices = AppSoundChoices();
-        var sound = new ComboBox
-        {
-            Width = 150,
-            Style = (Style)FindResource("CompactComboBoxStyle"),
-            Tag = index,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            VerticalAlignment = System.Windows.VerticalAlignment.Center,
-            ToolTip = "TrueHarmony preset while this app runs."
-        };
-        foreach (var (key, label) in soundChoices)
-            sound.Items.Add(new ComboBoxItem { Content = label, Tag = key });
-
-        sound.SelectedIndex = Math.Max(0, soundChoices.FindIndex(c =>
-            string.Equals(c.Key, rule.Audio, StringComparison.OrdinalIgnoreCase)));
-        sound.SelectionChanged += AppRuleSound_Changed;
-
-        var sceneBound = !string.IsNullOrEmpty(rule.SceneId);
-        profile.IsEnabled = !sceneBound;
-        fan.IsEnabled = !sceneBound;
-        sound.IsEnabled = !sceneBound;
-
-        var bottom = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(executable, 0);
-        Grid.SetColumn(profile, 1);
-        Grid.SetColumn(fan, 2);
-        bottom.Children.Add(executable);
-        bottom.Children.Add(profile);
-        bottom.Children.Add(fan);
-
-        var soundRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-        soundRow.Children.Add(sound);
+        var fileRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        fileRow.Children.Add(executable);
 
         var content = new StackPanel();
         content.Children.Add(top);
         content.Children.Add(sceneRow);
-        content.Children.Add(bottom);
-        content.Children.Add(soundRow);
+        content.Children.Add(fileRow);
 
         var border = new Border
         {
@@ -2161,7 +2064,7 @@ public partial class NitrousDashboard : Window
     /// <summary>The rule list's scene picker: empty means the rule's own mode, fans and sound.</summary>
     private static List<(string Id, string Label)> SceneChoices()
     {
-        var choices = new List<(string Id, string Label)> { ("", "Own settings") };
+        var choices = new List<(string Id, string Label)> { ("", "Choose a scene") };
         foreach (var scene in SceneStore.Load())
             choices.Add((scene.Id, scene.Name));
         return choices;
@@ -2194,35 +2097,8 @@ public partial class NitrousDashboard : Window
         SaveAppRules();
     }
 
-    private void AppRuleProfile_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appProfilesLoading || sender is not ComboBox { Tag: int index } combo) return;
-        if (index < 0 || index >= _appRules.Count) return;
-        if (combo.SelectedItem is not ComboBoxItem { Tag: PowerProfile profile }) return;
 
-        _appRules[index].Profile = profile;
-        SaveAppRules();
-    }
 
-    private void AppRuleFan_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appProfilesLoading || sender is not ComboBox { Tag: int index } combo) return;
-        if (index < 0 || index >= _appRules.Count) return;
-        if (combo.SelectedItem is not ComboBoxItem { Tag: AppFanMode fan }) return;
-
-        _appRules[index].Fan = fan;
-        SaveAppRules();
-    }
-
-    private void AppRuleSound_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appProfilesLoading || sender is not ComboBox { Tag: int index } combo) return;
-        if (index < 0 || index >= _appRules.Count) return;
-        if (combo.SelectedItem is not ComboBoxItem { Tag: string audio }) return;
-
-        _appRules[index].Audio = audio;
-        SaveAppRules();
-    }
 
     private void AppRuleEnabled_Toggled(object sender, RoutedEventArgs e)
     {
@@ -2260,7 +2136,7 @@ public partial class NitrousDashboard : Window
         try { display = System.Diagnostics.FileVersionInfo.GetVersionInfo(dialog.FileName).ProductName; }
         catch { }
 
-        AddAppRule(executable, display, SelectedNewProfile(), SelectedNewFan(), SelectedNewSound());
+        AddAppRule(executable, display, SelectedNewScene());
     }
 
     private void AppRunningBox_DropDownOpened(object? sender, EventArgs e)
@@ -2321,14 +2197,19 @@ public partial class NitrousDashboard : Window
             return;
         }
 
-        AddAppRule(app.Executable, app.Title, SelectedNewProfile(), SelectedNewFan(), SelectedNewSound());
+        AddAppRule(app.Executable, app.Title, SelectedNewScene());
     }
 
-    private void AddAppRule(string executable, string? displayName, PowerProfile profile, AppFanMode fan,
-        string audio = "")
+    private void AddAppRule(string executable, string? displayName, string sceneId)
     {
         executable = System.IO.Path.GetFileName(executable);
         if (string.IsNullOrWhiteSpace(executable)) return;
+
+        if (string.IsNullOrEmpty(sceneId))
+        {
+            UpdateAppProfileStatus("Pick a scene for the rule first.", warn: true);
+            return;
+        }
 
         if (_appRules.Exists(r => string.Equals(r.Executable, executable, StringComparison.OrdinalIgnoreCase)))
         {
@@ -2342,9 +2223,7 @@ public partial class NitrousDashboard : Window
             DisplayName = string.IsNullOrWhiteSpace(displayName)
                 ? System.IO.Path.GetFileNameWithoutExtension(executable)
                 : displayName.Trim(),
-            Profile = AppProfileStore.ClampForThisMachine(profile),
-            Fan = fan,
-            Audio = audio,
+            SceneId = sceneId,
             Enabled = true
         });
 

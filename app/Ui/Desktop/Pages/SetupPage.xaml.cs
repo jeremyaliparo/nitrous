@@ -867,20 +867,11 @@ public partial class SetupPage : UserControl
         _appLoading = true;
         try
         {
-            NewAppProfileBox.Items.Clear();
-            foreach (var profile in AppProfileChoices())
-                NewAppProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
-            NewAppProfileBox.SelectedIndex = Math.Min(2, NewAppProfileBox.Items.Count - 1);
-
-            NewAppFanBox.Items.Clear();
-            foreach (var mode in AppFanChoices)
-                NewAppFanBox.Items.Add(new ComboBoxItem { Content = mode.ToString(), Tag = mode });
-            NewAppFanBox.SelectedIndex = 0;
-
-            NewAppSoundBox.Items.Clear();
-            foreach (var (key, label) in AppSoundChoices())
-                NewAppSoundBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
-            NewAppSoundBox.SelectedIndex = 0;
+            NewAppSceneBox.Items.Clear();
+            NewAppSceneBox.Items.Add(new ComboBoxItem { Content = "Choose a scene", Tag = "" });
+            foreach (var scene in SceneStore.Load())
+                NewAppSceneBox.Items.Add(new ComboBoxItem { Content = scene.Name, Tag = scene.Id });
+            NewAppSceneBox.SelectedIndex = NewAppSceneBox.Items.Count > 1 ? 1 : 0;
 
             AppEnabledToggle.IsChecked = AppProfileStore.Enabled;
         }
@@ -959,50 +950,6 @@ public partial class SetupPage : UserControl
         left.Children.Add(name);
         left.Children.Add(executable);
 
-        var choices = AppProfileChoices();
-        var profile = new ComboBox
-        {
-            Width = 118,
-            Style = (Style)FindResource("DarkComboBox"),
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0),
-            ToolTip = "The power mode this app switches to."
-        };
-        foreach (var choice in choices)
-            profile.Items.Add(new ComboBoxItem { Content = choice.ToString(), Tag = choice });
-        profile.SelectedIndex = Math.Max(0, Array.IndexOf(choices, AppProfileStore.ClampForThisMachine(rule.Profile)));
-        profile.SelectionChanged += AppRuleProfile_Changed;
-
-        var fan = new ComboBox
-        {
-            Width = 108,
-            Style = (Style)FindResource("DarkComboBox"),
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0),
-            ToolTip = "What this app does to the fans."
-        };
-        foreach (var mode in AppFanChoices)
-            fan.Items.Add(new ComboBoxItem { Content = mode.ToString(), Tag = mode });
-        fan.SelectedIndex = Math.Max(0, Array.IndexOf(AppFanChoices, rule.Fan));
-        fan.SelectionChanged += AppRuleFan_Changed;
-
-        var soundChoices = AppSoundChoices();
-        var sound = new ComboBox
-        {
-            Width = 150,
-            Style = (Style)FindResource("DarkComboBox"),
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "TrueHarmony preset while this app runs."
-        };
-        foreach (var (key, label) in soundChoices)
-            sound.Items.Add(new ComboBoxItem { Content = label, Tag = key });
-        sound.SelectedIndex = Math.Max(0, soundChoices.FindIndex(
-            choice => string.Equals(choice.Key, rule.Audio, StringComparison.OrdinalIgnoreCase)));
-        sound.SelectionChanged += AppRuleSound_Changed;
-
         var sceneChoices = SceneChoices();
         var scene = new ComboBox
         {
@@ -1017,11 +964,6 @@ public partial class SetupPage : UserControl
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
         scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
         scene.SelectionChanged += AppRuleScene_Changed;
-
-        var sceneBound = !string.IsNullOrEmpty(rule.SceneId);
-        profile.IsEnabled = !sceneBound;
-        fan.IsEnabled = !sceneBound;
-        sound.IsEnabled = !sceneBound;
 
         var toggle = new CheckBox
         {
@@ -1048,16 +990,13 @@ public partial class SetupPage : UserControl
 
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var column = 0; column < 6; column++)
+        for (var column = 0; column < 3; column++)
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         row.Children.Add(left);
         Grid.SetColumn(scene, 1); row.Children.Add(scene);
-        Grid.SetColumn(profile, 2); row.Children.Add(profile);
-        Grid.SetColumn(fan, 3); row.Children.Add(fan);
-        Grid.SetColumn(sound, 4); row.Children.Add(sound);
-        Grid.SetColumn(toggle, 5); row.Children.Add(toggle);
-        Grid.SetColumn(remove, 6); row.Children.Add(remove);
+        Grid.SetColumn(toggle, 2); row.Children.Add(toggle);
+        Grid.SetColumn(remove, 3); row.Children.Add(remove);
         return row;
     }
 
@@ -1072,7 +1011,7 @@ public partial class SetupPage : UserControl
     /// <summary>The rule list's scene picker: empty means the rule's own mode, fans and sound.</summary>
     private static List<(string Id, string Label)> SceneChoices()
     {
-        var choices = new List<(string Id, string Label)> { ("", "Own settings") };
+        var choices = new List<(string Id, string Label)> { ("", "Choose a scene") };
         foreach (var scene in SceneStore.Load())
             choices.Add((scene.Id, scene.Name));
         return choices;
@@ -1105,35 +1044,8 @@ public partial class SetupPage : UserControl
         SaveAppRules();
     }
 
-    private void AppRuleProfile_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appLoading || sender is not ComboBox { Tag: int index } combo) return;
-        if (index < 0 || index >= _appRules.Count) return;
-        if (combo.SelectedItem is not ComboBoxItem { Tag: PowerProfile profile }) return;
 
-        _appRules[index].Profile = profile;
-        SaveAppRules();
-    }
 
-    private void AppRuleFan_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appLoading || sender is not ComboBox { Tag: int index } combo) return;
-        if (index < 0 || index >= _appRules.Count) return;
-        if (combo.SelectedItem is not ComboBoxItem { Tag: AppFanMode fan }) return;
-
-        _appRules[index].Fan = fan;
-        SaveAppRules();
-    }
-
-    private void AppRuleSound_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appLoading || sender is not ComboBox { Tag: int index } combo) return;
-        if (index < 0 || index >= _appRules.Count) return;
-        if (combo.SelectedItem is not ComboBoxItem { Tag: string audio }) return;
-
-        _appRules[index].Audio = audio;
-        SaveAppRules();
-    }
 
     private void AppRuleEnabled_Toggled(object sender, RoutedEventArgs e)
     {
@@ -1242,13 +1154,12 @@ public partial class SetupPage : UserControl
             return;
         }
 
-        var profile = NewAppProfileBox.SelectedItem is ComboBoxItem { Tag: PowerProfile chosen }
-            ? chosen
-            : PowerProfile.Performance;
-        var fan = NewAppFanBox.SelectedItem is ComboBoxItem { Tag: AppFanMode chosenFan }
-            ? chosenFan
-            : AppFanMode.Leave;
-        var audio = NewAppSoundBox.SelectedItem is ComboBoxItem { Tag: string chosenAudio } ? chosenAudio : "";
+        var sceneId = NewAppSceneBox.SelectedItem is ComboBoxItem { Tag: string chosenScene } ? chosenScene : "";
+        if (string.IsNullOrEmpty(sceneId))
+        {
+            UpdateAppProfileStatus("Pick a scene for the rule first.", warn: true);
+            return;
+        }
 
         _appRules.Add(new AppProfileRule
         {
@@ -1256,9 +1167,7 @@ public partial class SetupPage : UserControl
             DisplayName = string.IsNullOrWhiteSpace(displayName)
                 ? System.IO.Path.GetFileNameWithoutExtension(executable)
                 : displayName.Trim(),
-            Profile = AppProfileStore.ClampForThisMachine(profile),
-            Fan = fan,
-            Audio = audio,
+            SceneId = sceneId,
             Enabled = true
         });
 
