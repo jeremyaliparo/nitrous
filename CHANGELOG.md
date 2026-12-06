@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.13 - 2026-12-06
+
+### Fixed
+
+- **The desktop LIGHT page finished loading its sync sliders after writing their labels**, so the
+  sensitivity number could read 1 while its handle sat at 7 (Silence floor and Saturation were read
+  the same way). The values are assigned before the labels now; the stored setting was correct all
+  along, only the number was stale.
+
 ## 0.22.0-test.12 - 2026-12-06
 
 ### Fixed

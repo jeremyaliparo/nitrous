@@ -122,6 +122,9 @@ public partial class LightPage : UserControl
             KbSpeedSlider.Value = Math.Clamp(SettingsManager.Get("KbSpeed", 4), 1, 9);
             LogoBrightnessSlider.Value = Math.Clamp(SettingsManager.Get("KbLogo_Brightness", 100), 0, 100);
             LogoSpeedSlider.Value = Math.Clamp(SettingsManager.Get("KbLogo_Speed", 3), 1, 5);
+            SaturationSlider.Value = _light.Saturation;
+            FloorSlider.Value = _light.SyncFloor;
+            SensitivitySlider.Value = _light.SoundSensitivity;
 
             // The change handlers are guarded during load, so the labels are written here.
             GlobalBrightnessText.Text = $"{GlobalBrightnessSlider.Value:0}%";
@@ -136,9 +139,6 @@ public partial class LightPage : UserControl
 
             TogScreenSync.IsChecked = _light.SyncEnabled && _light.SyncSource != LightingSync.SourceSound;
             TogSoundSync.IsChecked = _light.SyncEnabled && _light.SyncSource == LightingSync.SourceSound;
-            SaturationSlider.Value = _light.Saturation;
-            FloorSlider.Value = _light.SyncFloor;
-            SensitivitySlider.Value = _light.SoundSensitivity;
             TogBlinkOnMode.IsChecked = _light.BlinkOnMode;
             TogScreenPulse.IsChecked = _light.ScreenPulse;
             if (_pendingPreset == "sync") TogScreenSync.IsChecked = true;
