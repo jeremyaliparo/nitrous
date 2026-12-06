@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.12 - 2026-12-06
+
+### Fixed
+
+- **Opening SETUP no longer overwrites the sound sensitivity.** The slider's first layout pass ran its
+  change handler as if the user had moved it, writing the markup default over the saved value (10
+  became 4; a first-run default could land on 1). The handler now ignores events raised before the
+  page is loaded.
+
+- The desktop scene editor's "off leaves it unchanged" hint is no longer clipped by the label column.
+
 ## 0.22.0-test.11 - 2026-12-06
 
 ### Changed

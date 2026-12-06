@@ -1868,7 +1868,7 @@ public partial class SetupPage : UserControl
     {
         var value = (int)Math.Round(e.NewValue);
         if (BrightnessSyncSensitivityText is not null) BrightnessSyncSensitivityText.Text = value.ToString();
-        if (_brightnessSyncUpdating) return;
+        if (!IsLoaded || _brightnessSyncUpdating) return;
 
         SettingsManager.Save("KbSoundSensitivity", value);
     }
