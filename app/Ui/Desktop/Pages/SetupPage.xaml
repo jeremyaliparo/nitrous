@@ -376,7 +376,7 @@
 										<Grid>
 											<StackPanel VerticalAlignment="Center">
 												<TextBlock Text="Cycle Power Mode" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="Quiet, Balanced, Performance, Turbo - with the mode flash." FontSize="9"
+												<TextBlock Text="Quiet and Balanced on battery; the full cycle on AC - with the mode flash." FontSize="9"
 												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
 											</StackPanel>
 											<controls:HotkeyCaptureBox SettingKey="Hotkey_CyclePower" Width="130" HorizontalAlignment="Right"/>

@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.3 - 2026-12-06
+
+### Changed
+
+- **The power-mode cycle follows the power source.** On battery the cycle hotkey and the physical
+  Mode key step between Quiet and Balanced only; plugged in they walk the full cycle - Quiet,
+  Balanced, Performance and Turbo where the model has it. A machine that is already in Performance
+  or Turbo on battery (an app rule, or just unplugged) steps down to Quiet on the first press.
+
 ## 0.22.0-test.2 - 2026-12-05
 
 ### Added

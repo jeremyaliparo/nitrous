@@ -1566,13 +1566,20 @@ public class TrayApplication : ApplicationContext
             var acDcKey = isOnline ? "LastAcPowerMode" : "LastDcPowerMode";
 
             var currentProfile = GetActivePowerProfile(isOnline);
-            var nextProfile = currentProfile switch
-            {
-                PowerProfile.Quiet => PowerProfile.Balanced,
-                PowerProfile.Balanced => PowerProfile.Performance,
-                PowerProfile.Performance => AcerWmiManager.IsTurboModeSupported() ? PowerProfile.Turbo : PowerProfile.Quiet,
-                _ => PowerProfile.Quiet
-            };
+
+            // On battery the cycle stays inside Quiet and Balanced: the louder modes are not what an
+            // unplugged machine should reach by tapping the key, and those two are what a battery
+            // profile is chosen between. A machine that arrives here already in Performance or Turbo
+            // (an app rule, or just unplugged) steps down to Quiet.
+            var nextProfile = isOnline
+                ? currentProfile switch
+                {
+                    PowerProfile.Quiet => PowerProfile.Balanced,
+                    PowerProfile.Balanced => PowerProfile.Performance,
+                    PowerProfile.Performance => AcerWmiManager.IsTurboModeSupported() ? PowerProfile.Turbo : PowerProfile.Quiet,
+                    _ => PowerProfile.Quiet
+                }
+                : currentProfile == PowerProfile.Quiet ? PowerProfile.Balanced : PowerProfile.Quiet;
 
             SettingsManager.Save("LastPowerMode", (int)nextProfile);
             SettingsManager.Save(acDcKey, (int)nextProfile);
