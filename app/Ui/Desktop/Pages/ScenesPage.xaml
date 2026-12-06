@@ -113,8 +113,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="CPU tuning" VerticalAlignment="Center" FontSize="10"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="CPU tuning" VerticalAlignment="Center" FontSize="10"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="off leaves it unchanged" VerticalAlignment="Center" FontSize="9"
+                                           Foreground="{DynamicResource TextDimBrush}" Margin="6,0,0,0"/>
+                            </StackPanel>
                             <CheckBox x:Name="SceneCpuToggle" Grid.Column="2" Style="{StaticResource SharpCheckBox}"
                                       VerticalAlignment="Center" Checked="SceneCpu_Changed" Unchecked="SceneCpu_Changed"/>
                         </Grid>
@@ -147,8 +151,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="GPU tuning" VerticalAlignment="Center" FontSize="10"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="GPU tuning" VerticalAlignment="Center" FontSize="10"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="off leaves it unchanged" VerticalAlignment="Center" FontSize="9"
+                                           Foreground="{DynamicResource TextDimBrush}" Margin="6,0,0,0"/>
+                            </StackPanel>
                             <CheckBox x:Name="SceneGpuToggle" Grid.Column="2" Style="{StaticResource SharpCheckBox}"
                                       VerticalAlignment="Center" Checked="SceneGpu_Changed" Unchecked="SceneGpu_Changed"/>
                         </Grid>

@@ -520,6 +520,26 @@ internal static class LightingSync
 
                 var haveSamples = spectrum?.Read(samples) == true;
 
+                // A capture can be invalidated without the default moving - a headset that drops and
+                // is immediately replaced by the same virtual device is the reported case. The client
+                // then returns an error instead of silence; rebuild it rather than pulse nothing.
+                if (spectrum is { ReadFailed: true })
+                {
+                    Logger.Info("Sound sync: the capture was invalidated; reopening.");
+
+                    spectrum.Dispose();
+                    spectrum = null;
+                    meter?.Dispose();
+                    meter = null;
+
+                    mode = "";
+                    lastReopenTarget = "";
+                    Array.Clear(levels);
+                    envelope.Reset();
+                    logoWritten = false;
+                    continue;
+                }
+
                 if (heard == SoundModePeak)
                 {
                     int brightness;
@@ -1758,6 +1778,9 @@ internal static class LightingSync
         /// <summary>The endpoint the capture opened, for the diagnostics bundle.</summary>
         public string EndpointId { get; private set; } = "";
 
+        /// <summary>True when the last <see cref="Read"/> met an error rather than silence.</summary>
+        public bool ReadFailed { get; private set; }
+
         public static SpectrumSource? TryCreate()
         {
             var endpoints = RenderEndpoints();
@@ -1828,11 +1851,25 @@ internal static class LightingSync
         {
             if (_capture == null) return false;
 
+            ReadFailed = false;
             var appended = false;
-            while (_capture.GetNextPacketSize(out var frameCount) == 0 && frameCount > 0)
+            while (true)
             {
-                if (_capture.GetBuffer(out var data, out var count, out var flags, out _, out _) != 0)
+                if (_capture.GetNextPacketSize(out var frameCount) != 0)
+                {
+                    // A disconnected endpoint invalidates the client; the HRESULT stays until it is
+                    // reopened, so the caller needs to know rather than read silence for ever.
+                    ReadFailed = true;
                     break;
+                }
+
+                if (frameCount == 0) break;
+
+                if (_capture.GetBuffer(out var data, out var count, out var flags, out _, out _) != 0)
+                {
+                    ReadFailed = true;
+                    break;
+                }
 
                 try
                 {

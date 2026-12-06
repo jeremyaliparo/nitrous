@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.11 - 2026-12-06
+
+### Changed
+
+- The scene editor labels both tuning toggles with "off leaves it unchanged", so a disabled CPU or
+  GPU section is not read as "set to stock".
+
+### Fixed
+
+- **Sound sync recovers when a capture is invalidated.** A headset or controller that disconnects
+  invalidates the audio client even when Windows keeps the same virtual endpoint as the default, so
+  the old capture returned an error instead of audio and the lighting stalled until sync was toggled
+  off and on. The loop now sees that error and rebuilds the capture; measured at 35 ms on the dev
+  machine when the captured endpoint was removed.
+
 ## 0.22.0-test.10 - 2026-12-06
 
 ### Changed
