@@ -2,9 +2,12 @@
 
 ## Keep the notes current
 
-Findings belong in `D:\Users\Jeremy\Software Engineering\personal\nitrosense-investigations\TGP-NOTES.md`, not in the
-conversation. When a session produces something worth keeping — a protocol detail, a measurement,
-a firmware quirk, a rejected hypothesis, or a UI constraint found by testing — append it before
+Findings belong in the investigations folder, not in the conversation:
+`D:\Users\Jeremy\Software Engineering\personal\nitrosense-investigations\TGP-NOTES.md` is the index,
+and the evidence lives in the matching `notes\<topic>.md` file. Open the index, pick the topic file
+for the subject, and append with the next section number; update the index only when a current
+answer changes. When a session produces something worth keeping - a protocol detail, a measurement,
+a firmware quirk, a rejected hypothesis, or a UI constraint found by testing - write it before
 the session ends. Do not wait to be asked: a reboot loses the chat, and re-deriving a result costs
 another round trip with a tester.
 

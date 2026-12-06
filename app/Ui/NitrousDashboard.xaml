@@ -2404,6 +2404,69 @@
 					</Border>
 				</StackPanel>
 				</ScrollViewer>
+				<!-- 5. SCENES PAGE -->
+				<ScrollViewer x:Name="ScenesPage" Visibility="Collapsed" Margin="20,10,20,0"
+					              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+					              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
+					<ScrollViewer.Resources>
+						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource SlimScrollBarStyle}"/>
+					</ScrollViewer.Resources>
+					<StackPanel Margin="0,0,4,16">
+						<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
+							<Grid>
+								<StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
+									<TextBlock Text="SCENES" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
+									<TextBlock Text="One click sets the mode, the fans, the display rate and the sound preset together."
+										           Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,0"/>
+								</StackPanel>
+								<Button x:Name="CompactNewSceneButton" Content="NEW" Style="{StaticResource SetupActionButtonStyle}"
+									        HorizontalAlignment="Right" VerticalAlignment="Center" Click="CompactNewScene_Click"/>
+							</Grid>
+						</Border>
+
+						<StackPanel x:Name="CompactSceneList"/>
+						<TextBlock x:Name="CompactScenesEmpty" Text="No scenes yet. NEW creates the first one."
+							           Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextWrapping="Wrap"
+							           Visibility="Collapsed"/>
+
+						<Border x:Name="CompactSceneEditor" Visibility="Collapsed" Margin="0,10,0,0"
+							        Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+							        CornerRadius="{DynamicResource CardCornerRadius}" Padding="12">
+							<StackPanel>
+								<Grid Margin="0,0,0,8">
+									<TextBlock Text="SCENE EDITOR" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+									<TextBlock x:Name="CompactSceneEditorTitle" Foreground="{DynamicResource AccentBrush}" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+								</Grid>
+
+								<TextBlock Text="Name" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<TextBox x:Name="CompactSceneNameBox" Margin="0,3,0,8" MaxLength="28" FontSize="11" Padding="7,4"
+									         Background="{DynamicResource SurfaceRaisedBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+									         BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CaretBrush="{DynamicResource AccentBrush}"/>
+
+								<TextBlock Text="Power mode" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+
+								<TextBlock Text="Fans" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<ComboBox x:Name="CompactSceneFanBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+
+								<TextBlock Text="Display rate" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<ComboBox x:Name="CompactSceneRefreshBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+
+								<TextBlock Text="Sound preset" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<ComboBox x:Name="CompactSceneAudioBox" Margin="0,3,0,10" Style="{StaticResource CompactComboBoxStyle}"/>
+
+								<Grid>
+									<Button x:Name="CompactSceneDeleteButton" Content="DELETE" Style="{StaticResource GhostBtn}" Padding="10,0" Height="28" HorizontalAlignment="Left" Click="CompactDeleteScene_Click"/>
+									<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+										<Button Content="CANCEL" Style="{StaticResource GhostBtn}" Padding="12,0" Height="28" Margin="0,0,6,0" Click="CompactCancelScene_Click"/>
+										<Button Content="SAVE" Style="{StaticResource AccentBtn}" Background="{DynamicResource AccentDeepBrush}" Foreground="{DynamicResource OnAccentBrush}" FontSize="9" FontWeight="Bold" Padding="14,0" Height="28" Click="CompactSaveScene_Click"/>
+									</StackPanel>
+								</Grid>
+							</StackPanel>
+						</Border>
+					</StackPanel>
+					</ScrollViewer>
+				
 
 				<!-- 4. LIGHTING PAGE -->
                 <ScrollViewer x:Name="KeyboardPage" Visibility="Collapsed" Margin="20,10,20,0"
@@ -2665,6 +2728,7 @@
 						<ColumnDefinition Width="*"/>
 						<ColumnDefinition Width="*"/>
 						<ColumnDefinition x:Name="NavKeyboardColumn" Width="*"/>
+						<ColumnDefinition x:Name="NavScenesColumn" Width="*"/>
 						<ColumnDefinition Width="*"/>
 					</Grid.ColumnDefinitions>
 					<!-- Dash Nav -->
@@ -2687,8 +2751,15 @@
                             <TextBlock x:Name="NavKeyboardText" Text="LIGHT" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" Margin="0,4,0,0" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+					<!-- Scenes Nav -->
+					<Button x:Name="NavScenesBtn" Tag="0,0,0,0" Style="{StaticResource NavButtonStyle}" Grid.Column="3" Click="NavScenesBtn_Click">
+						<StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0">
+							<Path x:Name="NavScenesIcon" Data="M12,16L19.36,10.58L21,12L12,19L3,12L4.64,10.58L12,16M12,2L21,9L12,16L3,9L12,2Z" Fill="{DynamicResource TextMutedBrush}" Stretch="Uniform" Width="15" Height="15" HorizontalAlignment="Center"/>
+							<TextBlock x:Name="NavScenesText" Text="SCENES" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+						</StackPanel>
+					</Button>
 					<!-- Settings Nav -->
-					<Button x:Name="NavSetBtn" Tag="0,0,15,0" Style="{StaticResource NavButtonStyle}" Grid.Column="3" Click="NavSetBtn_Click">
+					<Button x:Name="NavSetBtn" Tag="0,0,15,0" Style="{StaticResource NavButtonStyle}" Grid.Column="4" Click="NavSetBtn_Click">
 						<StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0">
 							<Path x:Name="NavSetIcon" Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.98C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.98L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.98Z" Fill="{DynamicResource TextMutedBrush}" Stretch="Uniform" Width="15" Height="15" HorizontalAlignment="Center"/>
 							<TextBlock x:Name="NavSetText" Text="SETUP" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" Margin="0,4,0,0" HorizontalAlignment="Center"/>

@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.6 - 2026-12-06
+
+### Added
+
+- **Scenes**, on their own page in both dashboards: a named bundle of power mode, fans, display
+  rate and TrueHarmony preset, applied in one click. Only the parts a scene sets are changed, so a
+  scene that just silences the fans leaves the mode and the display alone. Applying the same scene
+  again re-runs it, which puts an undocked or resumed machine back where it was. The GPU tuning that
+  belongs to the power mode follows it, and the per-app rules keep their own triggers.
+
+### Changed
+
+- The compact card is five tabs: DASH, GPU, LIGHT, SCENES and SETUP, and the desktop rail gains a
+  SCENES page between LIGHT and SETUP.
+
 ## 0.22.0-test.5 - 2026-12-06
 
 ### Added
@@ -13,6 +28,7 @@ published from the matching section of this file.
   confirmation first, requires the adapter, and offers Stop while the mode is on. The write is the
   same `SetBatteryHealthControl` call as the 80 % limit, with the calibration function instead of the
   health function (`uFunctionMask` 2 rather than 1).
+
 ## 0.22.0-test.4 - 2026-12-06
 
 ### Added

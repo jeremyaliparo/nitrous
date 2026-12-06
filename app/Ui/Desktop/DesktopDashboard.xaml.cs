@@ -52,6 +52,7 @@ public partial class DesktopDashboard : Window
     private SiliconPage? _silicon;
     private LightPage? _light;
     private SetupPage? _setup;
+    private ScenesPage? _scenes;
 
     private int _page;
     private bool _keyboardAvailable;
@@ -111,7 +112,7 @@ public partial class DesktopDashboard : Window
 
             // The SETUP categories that follow state another process can change (the microphone
             // guard and the app rule the tray applied) are refreshed only while they are open.
-            if (_page == 3) _setup?.Tick();
+            if (_page == 4) _setup?.Tick();
         };
 
         // Everything that costs CPU starts once the first frame is on screen: the tick, the
@@ -149,7 +150,10 @@ public partial class DesktopDashboard : Window
         // "desktop-dash-windowed" restores the window so the windowed chrome can be checked.
         if (key.Contains("windowed")) WindowState = WindowState.Normal;
 
-        ShowPage(key.Contains("silicon") ? 1 : key.Contains("light") ? 2 : key.Contains("setup") ? 3 : 0);
+        ShowPage(key.Contains("silicon") ? 1 : key.Contains("light") ? 2 : key.Contains("scene") ? 3 : key.Contains("setup") ? 4 : 0);
+
+        // "desktop-scenes-editor" opens the editor on the first scene, for the site shot.
+        if (key.Contains("editor")) _scenes?.ShowEditorForCapture();
 
         // "desktop-light-area" opens the Area preset, which is otherwise a click away.
         if (_light is { } light)
@@ -471,18 +475,20 @@ public partial class DesktopDashboard : Window
     private void NavDashBtn_Click(object sender, RoutedEventArgs e) => ShowPage(0);
     private void NavGpuBtn_Click(object sender, RoutedEventArgs e) => ShowPage(1);
     private void NavKeyboardBtn_Click(object sender, RoutedEventArgs e) => ShowPage(2);
-    private void NavSetBtn_Click(object sender, RoutedEventArgs e) => ShowPage(3);
+    private void NavScenesBtn_Click(object sender, RoutedEventArgs e) => ShowPage(3);
+    private void NavSetBtn_Click(object sender, RoutedEventArgs e) => ShowPage(4);
 
     private void GotoSilicon_Click(object sender, RoutedEventArgs e) => ShowPage(1);
 
     /// <summary>The SILICON anchor chips scroll the page to the column they name.</summary>
-    private void GotoBattery_Click(object sender, RoutedEventArgs e) => ShowPage(3);
+    private void GotoBattery_Click(object sender, RoutedEventArgs e) => ShowPage(4);
 
     private UIElement PageAt(int index) => index switch
     {
         1 => Silicon,
         2 => Lighting,
-        3 => Setup,
+        3 => Scenes,
+        4 => Setup,
         _ => DashPage
     };
 
@@ -523,13 +529,16 @@ public partial class DesktopDashboard : Window
         if (index == 2) Lighting.Visibility = Visibility.Visible;
         else if (_light is not null) _light.Visibility = Visibility.Collapsed;
 
-        if (index == 3) Setup.Visibility = Visibility.Visible;
+        if (index == 3) Scenes.Visibility = Visibility.Visible;
+        else if (_scenes is not null) _scenes.Visibility = Visibility.Collapsed;
+
+        if (index == 4) Setup.Visibility = Visibility.Visible;
         else if (_setup is not null) _setup.Visibility = Visibility.Collapsed;
 
         // The category slide starts in this frame. ShowCategory is deferred for its firmware reads,
         // and starting the slide there instead left the content parked at the offset for ~60 ms -
         // a pop and then a slide, which reads as a bounce.
-        if (index == 3) _setup?.PrepareSlide(14);
+        if (index == 4) _setup?.PrepareSlide(14);
         ApplyNavColours();
         ScopeGpuTelemetry();
 
@@ -537,7 +546,7 @@ public partial class DesktopDashboard : Window
         // gone, so this reads as the content moving rather than a hard swap. SETUP is the exception:
         // its category rail is part of the page and must not travel, so only the category's content
         // animates, inside ShowCategory.
-        if (index != previous && index != 3) SlidePageIn(PageAt(index), index > previous ? 14 : -14);
+        if (index != previous && index != 4) SlidePageIn(PageAt(index), index > previous ? 14 : -14);
 
         // Leaving LIGHT is just stopping a timer; everything that reads or builds waits until the
         // new page has painted, so a slow firmware or NVML read can never hold up the click.
@@ -550,7 +559,8 @@ public partial class DesktopDashboard : Window
 
             if (target == 1) _silicon?.OnShown();
             if (target == 2) _light?.OnShown();
-            if (target == 3) _setup?.ShowCategory();
+            if (target == 3) _scenes?.OnShown();
+            if (target == 4) _setup?.ShowCategory();
 
             if (target != 0) return;
 
@@ -566,9 +576,9 @@ public partial class DesktopDashboard : Window
 
     private void ApplyNavColours()
     {
-        var icons = new[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavSetIcon };
-        var labels = new[] { NavDashText, NavGpuText, NavKeyboardText, NavSetText };
-        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
+        var icons = new[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavScenesIcon, NavSetIcon };
+        var labels = new[] { NavDashText, NavGpuText, NavKeyboardText, NavScenesText, NavSetText };
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavScenesBtn, NavSetBtn };
 
         var activeBrush = (Brush)FindResource("AccentBrush");
         var inactiveBrush = (Brush)FindResource("TextMutedBrush");
@@ -596,7 +606,7 @@ public partial class DesktopDashboard : Window
     /// </summary>
     private void MoveNavIndicator()
     {
-        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavSetBtn };
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavScenesBtn, NavSetBtn };
         if (_page < 0 || _page >= buttons.Length) return;
 
         var button = buttons[_page];
@@ -959,6 +969,7 @@ public partial class DesktopDashboard : Window
     private SiliconPage Silicon => _silicon ??= Add(new SiliconPage());
     private LightPage Lighting => _light ??= Add(new LightPage());
     private SetupPage Setup => _setup ??= Add(new SetupPage());
+    private ScenesPage Scenes => _scenes ??= Add(new ScenesPage());
 
     private T Add<T>(T page) where T : UIElement
     {

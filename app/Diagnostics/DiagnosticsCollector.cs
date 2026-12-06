@@ -91,6 +91,19 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "nitrous-settings.json", settings);
             }
 
+            // Scenes are plain settings; writing them beside the settings dump keeps a report
+            // self-explanatory without another collector.
+            try
+            {
+                var scenes = SceneStore.GetDiagnosticsSnapshot();
+                report["scenes"] = scenes;
+                WriteJson(temporaryDirectory, "scenes.json", scenes);
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"scenes: {ex.GetType().Name}: {ex.Message}");
+            }
+
             progress?.Report("Probing Acer WMI...");
             var acer = await CollectSectionAsync(
                 "acer-wmi",

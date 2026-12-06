@@ -93,6 +93,7 @@ public partial class NitrousDashboard : Window
         ApplyScrollbarMode(showScrollbars);
         Loaded += (_, _) => ApplyScrollbarMode(SettingsManager.Get("ShowScrollbars", 1) == 1);
         InitializeAppProfiles();
+        InitializeCompactScenes();
 
         _setupTabLoading = true;
         SelectSetupTab(SettingsManager.Get("SetupTab", "Power"));
@@ -616,17 +617,26 @@ public partial class NitrousDashboard : Window
         {
             _ when key.StartsWith("gpu") => 1,
             "kb" or "keyboard" => 2,
-            "setup" or "settings" or "setup-hotkeys" or "setup-limits" => 3,
+            _ when key.StartsWith("scenes") => 3,
+            "setup" or "settings" or "setup-hotkeys" or "setup-limits" => 4,
             _ => 0
         };
 
         // Any setup-<category> token is the SETUP page; the category decides which tab.
-        if (key.StartsWith("setup")) index = 3;
+        if (key.StartsWith("setup")) index = 4;
 
         // "lighting-area", "lighting-logo", "lighting-area-dynamic" all open the same page.
         if (key.StartsWith("lighting")) index = 2;
 
         SetActiveNav(index);
+
+        // "scenes-editor" opens the editor on the first scene, for the site shot.
+        if (key.Contains("editor"))
+        {
+            UpdateLayout();
+            OpenCompactSceneEditor(_compactScenes.FirstOrDefault() ?? new Scene { Name = "Gaming" });
+            CompactSceneEditor.BringIntoView();
+        }
 
         if (key == "gpu-thermal")
         {
@@ -686,7 +696,8 @@ public partial class NitrousDashboard : Window
             {
                 1 => GpuPage,
                 2 => KeyboardPage,
-                3 => SettingsScroller,
+                3 => ScenesPage,
+                4 => SettingsScroller,
                 _ => DashPage
             };
             scroller.ScrollToEnd();
@@ -696,7 +707,7 @@ public partial class NitrousDashboard : Window
     private void SetActiveNav(int index)
     {        _activeNavIndex = index;
 
-        var pages = new UIElement[] { DashPage, GpuPage, KeyboardPage, SettingsPage };
+        var pages = new UIElement[] { DashPage, GpuPage, KeyboardPage, ScenesPage, SettingsPage };
 
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
@@ -723,6 +734,8 @@ public partial class NitrousDashboard : Window
 
         // First visit to Lighting on a model whose lid logo has never been confirmed: settle it
         // before any more writes are sent to device 0x83.
+        if (index == 3) RefreshCompactScenes();
+
         if (index == 2 && !_keyboardLoading && !_captureMode && _keyboardAvailable &&
             AcerKeyboard.IsAvailable() && LogoAvailability < 0)
             Dispatcher.BeginInvoke(new Action(RunLogoCheck), DispatcherPriority.Background);
@@ -734,8 +747,8 @@ public partial class NitrousDashboard : Window
     /// </summary>
     private void ApplyNavColours()
     {
-        var icons = new Shape[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavSetIcon };
-        var labels = new TextBlock[] { NavDashText, NavGpuText, NavKeyboardText, NavSetText };
+        var icons = new Shape[] { NavDashIcon, NavGpuIcon, NavKeyboardIcon, NavScenesIcon, NavSetIcon };
+        var labels = new TextBlock[] { NavDashText, NavGpuText, NavKeyboardText, NavScenesText, NavSetText };
 
         // Resolved from the palette rather than hard-coded so the rail follows the accent.
         var activeBrush = (Brush)FindResource("AccentBrush");
@@ -1173,6 +1186,7 @@ public partial class NitrousDashboard : Window
         NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
         NavGpuBtn.Tag = "0,0,0,0";
         NavKeyboardBtn.Tag = "0,0,0,0";
+        NavScenesBtn.Tag = "0,0,0,0";
         NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
     }
 
@@ -1182,6 +1196,7 @@ public partial class NitrousDashboard : Window
         NavDashText.Visibility = visibility;
         NavGpuText.Visibility = visibility;
         NavKeyboardText.Visibility = visibility;
+        NavScenesText.Visibility = visibility;
         NavSetText.Visibility = visibility;
         NavRow.Height = new GridLength(compact ? 42 : 54);
     }
@@ -1368,6 +1383,244 @@ public partial class NitrousDashboard : Window
         AppearanceChangeSignal.Notify();
     }
 
+    // --- scenes -------------------------------------------------------------------------------
+
+    private List<Scene> _compactScenes = new();
+    private Scene? _compactEditing;
+
+    /// <summary>The card list and the editor choices; called beside the app profiles on startup.</summary>
+    private void InitializeCompactScenes()
+    {
+        BuildCompactSceneChoices();
+        _compactScenes = SceneStore.Load();
+        BuildCompactSceneList();
+    }
+
+    private void BuildCompactSceneChoices()
+    {
+        CompactSceneProfileBox.Items.Clear();
+        foreach (var profile in AppProfileChoices())
+            CompactSceneProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
+
+        CompactSceneFanBox.Items.Clear();
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = AppFanMode.Leave });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Auto", Tag = AppFanMode.Auto });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Max", Tag = AppFanMode.Max });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Custom (saved speeds)", Tag = AppFanMode.Custom });
+
+        CompactSceneRefreshBox.Items.Clear();
+        CompactSceneRefreshBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+        CompactSceneRefreshBox.Items.Add(new ComboBoxItem { Content = "Auto (follow the display)", Tag = 0 });
+        foreach (var hz in DisplayManager.GetSupportedRefreshRates().OrderByDescending(rate => rate))
+            CompactSceneRefreshBox.Items.Add(new ComboBoxItem { Content = $"{hz} Hz", Tag = hz });
+
+        CompactSceneAudioBox.Items.Clear();
+        CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = "Leave the sound alone", Tag = "" });
+        foreach (var (key, label) in DtsTrueHarmony.Presets)
+            CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+    }
+
+    private void RefreshCompactScenes()
+    {
+        _compactScenes = SceneStore.Load();
+        BuildCompactSceneList();
+    }
+
+    private void BuildCompactSceneList()
+    {
+        CompactSceneList.Children.Clear();
+        CompactScenesEmpty.Visibility = _compactScenes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var active = SceneStore.ActiveId;
+        foreach (var scene in _compactScenes)
+        {
+            var name = new TextBlock
+            {
+                Text = scene.Name.ToUpperInvariant(),
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            name.SetResourceReference(TextBlock.ForegroundProperty, scene.Id == active ? "AccentBrush" : "TextPrimaryBrush");
+
+            var summary = new TextBlock
+            {
+                Text = scene.Summary,
+                FontSize = 9,
+                Margin = new Thickness(0, 3, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            };
+            summary.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+
+            var edit = new Button
+            {
+                Content = "EDIT",
+                Style = (Style)FindResource("GhostBtn"),
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Height = 28,
+                Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            edit.Click += (_, _) => OpenCompactSceneEditor(scene);
+
+            var apply = new Button
+            {
+                Content = scene.Id == active ? "APPLIED" : "APPLY",
+                Style = (Style)FindResource("SetupActionButtonStyle"),
+                IsEnabled = scene.Id != active,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "Set every part of this scene now."
+            };
+            apply.Click += (_, _) =>
+            {
+                SceneStore.SetActive(scene.Id);
+                RefreshCompactScenes();
+            };
+
+            var actions = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            actions.Children.Add(edit);
+            actions.Children.Add(apply);
+
+            var body = new StackPanel();
+            body.Children.Add(name);
+            body.Children.Add(summary);
+            body.Children.Add(actions);
+
+            CompactSceneList.Children.Add(new Border
+            {
+                Style = (Style)FindResource("SetupCardStyle"),
+                Padding = new Thickness(10, 8, 10, 8),
+                Child = body
+            });
+        }
+    }
+
+    private void CompactNewScene_Click(object sender, RoutedEventArgs e)
+    {
+        var name = "Scene";
+        for (var i = 1; i < 50; i++)
+        {
+            var candidate = $"Scene {i}";
+            if (_compactScenes.All(scene => !string.Equals(scene.Name, candidate, StringComparison.OrdinalIgnoreCase)))
+            {
+                name = candidate;
+                break;
+            }
+        }
+
+        OpenCompactSceneEditor(new Scene { Name = name });
+    }
+
+    private void OpenCompactSceneEditor(Scene scene)
+    {
+        _compactEditing = scene;
+        var saved = _compactScenes.Any(candidate => candidate.Id == scene.Id);
+
+        CompactSceneEditor.Visibility = Visibility.Visible;
+        CompactSceneEditorTitle.Text = saved ? "Editing a saved scene" : "A new scene";
+        CompactSceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+
+        CompactSceneNameBox.Text = scene.Name;
+        CompactSceneSelectTag(CompactSceneProfileBox, scene.Profile);
+        CompactSceneSelectTag(CompactSceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
+        CompactSceneSelectTag(CompactSceneRefreshBox, scene.SetRefresh ? (scene.RefreshAuto ? 0 : scene.RefreshHz) : -1);
+        CompactSceneSelectTag(CompactSceneAudioBox, scene.SetAudio ? scene.Audio : "");
+
+        CompactSceneNameBox.Focus();
+        CompactSceneNameBox.SelectAll();
+    }
+
+    private static void CompactSceneSelectTag(ComboBox box, object? tag)
+    {
+        box.SelectedIndex = -1;
+        foreach (var item in box.Items.OfType<ComboBoxItem>())
+        {
+            if (Equals(item.Tag, tag))
+            {
+                box.SelectedItem = item;
+                return;
+            }
+        }
+
+        if (box.Items.Count > 0) box.SelectedIndex = 0;
+    }
+
+    private static T? CompactSceneTagOf<T>(ComboBox box) =>
+        box.SelectedItem is ComboBoxItem { Tag: T value } ? value : default;
+
+    private void CompactSaveScene_Click(object sender, RoutedEventArgs e)
+    {
+        if (_compactEditing is null) return;
+
+        var name = (CompactSceneNameBox.Text ?? "").Trim();
+        if (name.Length == 0)
+        {
+            CompactSceneEditorTitle.Text = "A scene needs a name";
+            CompactSceneNameBox.Focus();
+            return;
+        }
+
+        if (_compactScenes.Any(scene => scene.Id != _compactEditing.Id &&
+                                        string.Equals(scene.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            CompactSceneEditorTitle.Text = "That name is already taken";
+            CompactSceneNameBox.Focus();
+            return;
+        }
+
+        _compactEditing.Name = name;
+        _compactEditing.SetProfile = true;
+        _compactEditing.Profile = CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox);
+        _compactEditing.Fan = CompactSceneTagOf<AppFanMode>(CompactSceneFanBox);
+        _compactEditing.SetFan = _compactEditing.Fan != AppFanMode.Leave;
+
+        var hz = CompactSceneTagOf<int>(CompactSceneRefreshBox);
+        _compactEditing.SetRefresh = hz >= 0;
+        _compactEditing.RefreshAuto = hz <= 0;
+        _compactEditing.RefreshHz = Math.Max(0, hz);
+
+        var audio = CompactSceneTagOf<string>(CompactSceneAudioBox) ?? "";
+        _compactEditing.SetAudio = audio.Length > 0;
+        _compactEditing.Audio = audio;
+
+        if (_compactScenes.All(scene => scene.Id != _compactEditing.Id))
+            _compactScenes.Add(_compactEditing);
+
+        SceneStore.Save(_compactScenes);
+        CompactSceneEditor.Visibility = Visibility.Collapsed;
+        _compactEditing = null;
+        RefreshCompactScenes();
+    }
+
+    private void CompactCancelScene_Click(object sender, RoutedEventArgs e)
+    {
+        CompactSceneEditor.Visibility = Visibility.Collapsed;
+        _compactEditing = null;
+    }
+
+    private void CompactDeleteScene_Click(object sender, RoutedEventArgs e)
+    {
+        if (_compactEditing is null) return;
+
+        var answer = MessageBox.Show(
+            $"Delete the scene \"{_compactEditing.Name}\"?",
+            "Scenes", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        _compactScenes.RemoveAll(scene => scene.Id == _compactEditing.Id);
+        SceneStore.Save(_compactScenes);
+        CompactSceneEditor.Visibility = Visibility.Collapsed;
+        _compactEditing = null;
+        RefreshCompactScenes();
+    }
     private void InitializeAppProfiles()
     {
         _appProfilesLoading = true;
@@ -2007,7 +2260,8 @@ public partial class NitrousDashboard : Window
     private void NavDashBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(0);
     private void NavGpuBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(1);
     private void NavKeyboardBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(2);
-    private void NavSetBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(3);
+    private void NavScenesBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(3);
+    private void NavSetBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(4);
 
     private void OpenLink_Click(object sender, RoutedEventArgs e)
     {

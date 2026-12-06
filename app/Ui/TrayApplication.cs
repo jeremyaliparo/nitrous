@@ -1228,6 +1228,86 @@ public class TrayApplication : ApplicationContext
         });
     }
 
+    private string _lastSceneRequest = "";
+
+    /// <summary>
+    /// Follows the scene the dashboards ask for. One setting is polled twice a second instead of
+    /// adding another cross-process event: it is a registry read and the response has to feel like a
+    /// click. The id is remembered so a scene applies once, not on every tick.
+    /// </summary>
+    private void StartSceneWatcher()
+    {
+        _lastSceneRequest = SceneStore.Request;
+
+        Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
+            try
+            {
+                while (!_engineCts.Token.IsCancellationRequested)
+                {
+                    await timer.WaitForNextTickAsync(_engineCts.Token);
+
+                    // The request changes on every click; the active id only when the choice does,
+                    // so applying the same scene again still re-runs the bundle.
+                    var request = SceneStore.Request;
+                    if (string.Equals(request, _lastSceneRequest, StringComparison.Ordinal)) continue;
+                    _lastSceneRequest = request;
+                    var id = request.Split('|')[0];
+                    if (string.IsNullOrEmpty(id)) continue;
+
+                    try
+                    {
+                        await ApplySceneAsync(id);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Warn("Scenes: applying one failed.", ex);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    /// <summary>
+    /// Applies one scene as a bundle: the profile first (it owns the GPU tuning and the CPU limits),
+    /// then the fans, the display rate and the sound preset, each only when the scene sets it.
+    /// </summary>
+    private async Task ApplySceneAsync(string id)
+    {
+        if (_shuttingDown) return;
+
+        var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == id);
+        if (scene is null) return;
+
+        Logger.Info($"Scene: applying '{scene.Name}'.");
+
+        if (scene.SetProfile)
+            await ApplyAppRuleProfileAsync(AppProfileStore.ClampForThisMachine(scene.Profile), "scene");
+
+        if (scene.SetFan && FanFor(scene.Fan) is { } fan)
+            await ApplyAppRuleFanAsync(fan);
+
+        if (scene.SetRefresh)
+        {
+            if (scene.RefreshAuto)
+                DisplayManager.SetAuto();
+            else
+                DisplayManager.SetFixedRate(scene.RefreshHz > 0
+                    ? scene.RefreshHz
+                    : DisplayManager.GetPrimaryMaxRefreshRate());
+        }
+
+        if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
+            await ApplyAppRuleAudioAsync(scene.Audio, "scene");
+
+        ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name.ToUpperInvariant());
+    }
     private void StartAppProfilePollingFallback()
     {
         Task.Run(async () =>
@@ -2156,6 +2236,8 @@ public class TrayApplication : ApplicationContext
         StartAppProfileEngine();
 
         StartMicrophoneGuard();
+
+        StartSceneWatcher();
     }
 
     /// <summary>
