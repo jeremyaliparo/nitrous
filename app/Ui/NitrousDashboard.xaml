@@ -2457,18 +2457,15 @@
 								<TextBlock Text="Custom follows the fan curve saved for the power mode this scene sets."
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-								<StackPanel x:Name="CompactSceneCpuBoostRow" Margin="0,0,0,8">
-									<TextBlock Text="CPU boost" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<Grid>
+									<TextBlock Text="CPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+									<CheckBox x:Name="CompactSceneCpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
+										          VerticalAlignment="Center" Checked="CompactSceneCpu_Changed" Unchecked="CompactSceneCpu_Changed"/>
+								</Grid>
+								<StackPanel x:Name="CompactSceneCpuFields" Visibility="Collapsed" Margin="0,6,0,8">
+									<TextBlock Text="Processor boost" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
 									<ComboBox x:Name="CompactSceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>
-								</StackPanel>
-
-								<StackPanel x:Name="CompactSceneCpuLimitsRow" Margin="0,0,0,8" Visibility="Collapsed">
-									<Grid>
-										<TextBlock Text="CPU power limits" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-										<CheckBox x:Name="CompactSceneCpuLimitsToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
-											          VerticalAlignment="Center" Checked="CompactSceneCpuLimits_Changed" Unchecked="CompactSceneCpuLimits_Changed"/>
-									</Grid>
-									<StackPanel x:Name="CompactSceneCpuLimitsFields" Visibility="Collapsed" Margin="0,6,0,0">
+									<StackPanel x:Name="CompactSceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
 										<Grid>
 											<TextBlock Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
 											<TextBlock x:Name="CompactScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
@@ -2504,7 +2501,19 @@
 									</Grid>
 									<Slider x:Name="CompactSceneGpuMemorySlider" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="1000" TickFrequency="10"
 										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuMemory_Changed"/>
-									<TextBlock Text="These offsets are saved onto the power mode this scene sets."
+									<Grid Margin="0,6,0,0">
+										<TextBlock Text="Thermal target" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+										<TextBlock x:Name="CompactSceneGpuThermalText" Text="Default" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+									</Grid>
+									<Slider x:Name="CompactSceneGpuThermalSlider" Style="{StaticResource ModernSliderStyle}" Minimum="70" Maximum="90" TickFrequency="1"
+										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuThermal_Changed"/>
+									<Grid Margin="0,6,0,0">
+										<TextBlock Text="Clock cap" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+										<TextBlock x:Name="CompactSceneGpuClockText" Text="No cap" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+									</Grid>
+									<Slider x:Name="CompactSceneGpuClockSlider" Style="{StaticResource ModernSliderStyle}" Minimum="400" Maximum="2500" TickFrequency="25"
+										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuClock_Changed"/>
+									<TextBlock Text="These settings are saved onto the power mode this scene sets."
 										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
 								</StackPanel>
 

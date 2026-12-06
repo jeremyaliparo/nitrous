@@ -1389,8 +1389,8 @@ public partial class NitrousDashboard : Window
     private Scene? _compactEditing;
     private bool _compactSceneFieldsLoading;
 
-    /// <summary>The processor boost modes a scene may set, with the values Windows reported.</summary>
-    private List<(int Value, string Label)> _compactBoostChoices = new();
+    /// <summary>Every processor boost mode Windows reports, with the value it stores.</summary>
+    private List<CpuPowerManager.BoostModeOption> _compactBoostModes = new();
 
     /// <summary>The card list and the editor choices; called beside the app profiles on startup.</summary>
     private void InitializeCompactScenes()
@@ -1416,20 +1416,22 @@ public partial class NitrousDashboard : Window
         CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Max", Tag = AppFanMode.Max });
         CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Custom (saved speeds)", Tag = AppFanMode.Custom });
 
-        // An Intel board carries package power limits; elsewhere the CPU part is processor boost,
-        // because the min/max state already belongs to the power mode.
-        _compactBoostChoices = PawnIo.HasIntelCpu ? new() : BoostChoices();
-        var cpuAvailable = PawnIo.HasIntelCpu || _compactBoostChoices.Count > 0;
-
-        CompactSceneCpuBoostRow.Visibility = !PawnIo.HasIntelCpu && _compactBoostChoices.Count > 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        CompactSceneCpuLimitsRow.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+        // Boost is offered on every board; the package power limits only where PawnIo can read an
+        // Intel MSR, so a machine without them simply has nothing to set.
+        _compactBoostModes = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
 
         CompactSceneCpuBoostBox.Items.Clear();
         CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
-        foreach (var (value, label) in _compactBoostChoices)
-            CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+        foreach (var mode in _compactBoostModes)
+            CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
+
+        CompactSceneCpuLimitsFields.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+
+        var cpuAvailable = _compactBoostModes.Count > 0 || PawnIo.HasIntelCpu;
+        CompactSceneCpuToggle.IsEnabled = cpuAvailable;
+        CompactSceneCpuToggle.ToolTip = cpuAvailable
+            ? "Set processor boost and, on an Intel board, the package power limits."
+            : "This machine exposes no processor boost modes.";
 
         var gpuReady = NvidiaGpuManager.IsClockManagementEnabled();
         CompactSceneGpuToggle.IsEnabled = gpuReady;
@@ -1439,32 +1441,12 @@ public partial class NitrousDashboard : Window
         CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = "Leave the sound alone", Tag = "" });
         foreach (var (key, label) in DtsTrueHarmony.Presets)
             CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
-
-        if (!cpuAvailable && !PawnIo.HasIntelCpu)
-        {
-            CompactSceneCpuBoostRow.Visibility = Visibility.Collapsed;
-            CompactSceneCpuLimitsRow.Visibility = Visibility.Collapsed;
-        }
     }
 
-    /// <summary>Boost modes a scene may set: off and aggressive, from the values Windows reported.</summary>
-    private static List<(int Value, string Label)> BoostChoices()
-    {
-        var choices = new List<(int Value, string Label)>();
-        var snapshot = CpuPowerManager.GetBoostModeSnapshot();
-
-        foreach (var (name, label) in new[] { ("Disabled", "Disabled"), ("Aggressive", "Aggressive") })
-        {
-            var option = snapshot.Options.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
-
-            // The documented fallback list puts Disabled at 0 and Aggressive at 2.
-            choices.Add((option?.Value ?? (name == "Disabled" ? 0 : 2), label));
-        }
-
-        return choices;
-    }
-
+    /// <summary>
+    /// The package limits belong to a mode, so their sliders are bounded by that mode's ceilings. The
+    /// ceilings only exist once the machine has switched into the mode at least once.
+    /// </summary>
     private void UpdateCompactSceneCpuLimits()
     {
         if (!PawnIo.HasIntelCpu) return;
@@ -1472,13 +1454,14 @@ public partial class NitrousDashboard : Window
         var profile = CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox);
         var ceilings = CpuPowerCap.Ceilings(profile);
 
-        CompactSceneCpuLimitsToggle.IsEnabled = ceilings is not null;
+        CompactSceneCpuLimitsFields.IsEnabled = ceilings is not null;
         if (ceilings is not { } mode)
         {
-            CompactSceneCpuLimitsToggle.IsChecked = false;
             CompactSceneCpuLimitsFields.Visibility = Visibility.Collapsed;
             return;
         }
+
+        CompactSceneCpuLimitsFields.Visibility = Visibility.Visible;
 
         _compactSceneFieldsLoading = true;
         try
@@ -1494,35 +1477,62 @@ public partial class NitrousDashboard : Window
         }
     }
 
-    private void CompactSceneCpuLimits_Changed(object sender, RoutedEventArgs e)
+    private void CompactSceneCpu_Changed(object sender, RoutedEventArgs e)
     {
         if (_compactSceneFieldsLoading) return;
 
-        var on = CompactSceneCpuLimitsToggle.IsChecked == true;
-        CompactSceneCpuLimitsFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        var on = CompactSceneCpuToggle.IsChecked == true;
+        CompactSceneCpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCompactSceneCpuLimits();
+        UpdateCompactSceneSliderLabels();
+    }
 
-        if (on && CompactScenePl1Slider.Value <= CompactScenePl1Slider.Minimum &&
-            CpuPowerCap.Ceilings(CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox)) is { } mode)
+    private void CompactSceneGpu_Changed(object sender, RoutedEventArgs e)
+    {
+        var on = CompactSceneGpuToggle.IsChecked == true;
+        CompactSceneGpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+
+        if (on) UpdateCompactSceneGpuBounds();
+    }
+
+    /// <summary>
+    /// The thermal target and the clock cap are bounded by what the driver reports, and both reads
+    /// return null rather than waking a sleeping GPU.
+    /// </summary>
+    private void UpdateCompactSceneGpuBounds()
+    {
+        _compactSceneFieldsLoading = true;
+        try
         {
-            _compactSceneFieldsLoading = true;
-            try
+            if (GpuThermalTarget.Read() is { } thermal)
             {
-                CompactScenePl1Slider.Value = Math.Min(mode.Pl1, CompactScenePl1Slider.Maximum);
-                CompactScenePl2Slider.Value = Math.Min(mode.Pl2, CompactScenePl2Slider.Maximum);
+                CompactSceneGpuThermalSlider.Minimum = thermal.Min;
+                CompactSceneGpuThermalSlider.Maximum = thermal.Default;
+                CompactSceneGpuThermalSlider.IsEnabled = true;
             }
-            finally
+            else
             {
-                _compactSceneFieldsLoading = false;
+                CompactSceneGpuThermalSlider.IsEnabled = false;
             }
+
+            if (GpuClockLimit.MaximumMhz() is { } maxClock)
+            {
+                CompactSceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
+                CompactSceneGpuClockSlider.Maximum = maxClock;
+                CompactSceneGpuClockSlider.IsEnabled = true;
+            }
+            else
+            {
+                CompactSceneGpuClockSlider.IsEnabled = false;
+            }
+        }
+        finally
+        {
+            _compactSceneFieldsLoading = false;
         }
 
         UpdateCompactSceneSliderLabels();
     }
-
-    private void CompactSceneGpu_Changed(object sender, RoutedEventArgs e) =>
-        CompactSceneGpuFields.Visibility = CompactSceneGpuToggle.IsChecked == true
-            ? Visibility.Visible
-            : Visibility.Collapsed;
 
     private void CompactScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateCompactSceneSliderLabels();
@@ -1536,17 +1546,34 @@ public partial class NitrousDashboard : Window
     private void CompactSceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateCompactSceneSliderLabels();
 
+    private void CompactSceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateCompactSceneSliderLabels();
+
+    private void CompactSceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateCompactSceneSliderLabels();
+
     private void UpdateCompactSceneSliderLabels()
     {
         // The sliders raise ValueChanged while the page is still being parsed.
-        if (CompactScenePl1Text is null || CompactScenePl2Text is null ||
-            CompactSceneGpuCoreText is null || CompactSceneGpuMemoryText is null) return;
+        if (CompactScenePl1Text is null || CompactScenePl2Text is null || CompactSceneGpuCoreText is null ||
+            CompactSceneGpuMemoryText is null || CompactSceneGpuThermalText is null || CompactSceneGpuClockText is null)
+            return;
 
         CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
         CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} W";
         CompactSceneGpuCoreText.Text = $"+{(int)Math.Round(CompactSceneGpuCoreSlider.Value)} MHz";
         CompactSceneGpuMemoryText.Text = $"+{(int)Math.Round(CompactSceneGpuMemorySlider.Value)} MHz";
+        CompactSceneGpuThermalText.Text = AtSliderMaximum(CompactSceneGpuThermalSlider)
+            ? "Default"
+            : $"{(int)Math.Round(CompactSceneGpuThermalSlider.Value)} °C";
+        CompactSceneGpuClockText.Text = AtSliderMaximum(CompactSceneGpuClockSlider)
+            ? "No cap"
+            : $"{(int)Math.Round(CompactSceneGpuClockSlider.Value)} MHz";
     }
+
+    /// <summary>The top of a bounded range means "leave it to the driver", which is stored as zero.</summary>
+    private static bool AtSliderMaximum(Slider slider) =>
+        Math.Abs(slider.Value - slider.Maximum) < 0.5;
 
     private void RefreshCompactScenes()
     {
@@ -1662,14 +1689,14 @@ public partial class NitrousDashboard : Window
             CompactSceneNameBox.Text = scene.Name;
             CompactSceneSelectTag(CompactSceneProfileBox, scene.Profile);
             CompactSceneSelectTag(CompactSceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
-            CompactSceneSelectTag(CompactSceneCpuBoostBox, scene.SetCpu ? scene.CpuBoost : -1);
+            CompactSceneSelectTag(CompactSceneCpuBoostBox, scene.CpuBoost);
             CompactSceneSelectTag(CompactSceneAudioBox, scene.SetAudio ? scene.Audio : "");
 
+            CompactSceneCpuToggle.IsChecked = scene.SetCpu;
             CompactSceneGpuToggle.IsChecked = scene.SetGpu;
+
             CompactSceneGpuCoreSlider.Value = scene.GpuCore;
             CompactSceneGpuMemorySlider.Value = scene.GpuMemory;
-
-            CompactSceneCpuLimitsToggle.IsChecked = scene.SetCpu && PawnIo.HasIntelCpu;
             CompactScenePl1Slider.Value = scene.CpuPl1 > 0 ? scene.CpuPl1 : CompactScenePl1Slider.Minimum;
             CompactScenePl2Slider.Value = scene.CpuPl2 > 0 ? scene.CpuPl2 : CompactScenePl2Slider.Minimum;
         }
@@ -1678,21 +1705,19 @@ public partial class NitrousDashboard : Window
             _compactSceneFieldsLoading = false;
         }
 
-        // The ceilings belong to the selected mode, so they are read after the profile is chosen.
-        _compactSceneFieldsLoading = true;
-        try
-        {
-            UpdateCompactSceneCpuLimits();
-        }
-        finally
-        {
-            _compactSceneFieldsLoading = false;
-        }
+        // The ceilings and the driver's ranges are read after the toggles are set.
+        UpdateCompactSceneCpuLimits();
+        UpdateCompactSceneGpuBounds();
 
+        CompactSceneGpuThermalSlider.Value = scene.GpuThermal > 0
+            ? scene.GpuThermal
+            : CompactSceneGpuThermalSlider.Maximum;
+        CompactSceneGpuClockSlider.Value = scene.GpuClock > 0
+            ? scene.GpuClock
+            : CompactSceneGpuClockSlider.Maximum;
+
+        CompactSceneCpuFields.Visibility = scene.SetCpu ? Visibility.Visible : Visibility.Collapsed;
         CompactSceneGpuFields.Visibility = scene.SetGpu ? Visibility.Visible : Visibility.Collapsed;
-        CompactSceneCpuLimitsFields.Visibility = CompactSceneCpuLimitsToggle.IsChecked == true
-            ? Visibility.Visible
-            : Visibility.Collapsed;
         UpdateCompactSceneSliderLabels();
 
         CompactSceneEditor.BringIntoView();
@@ -1745,22 +1770,23 @@ public partial class NitrousDashboard : Window
         _compactEditing.Fan = CompactSceneTagOf<AppFanMode>(CompactSceneFanBox);
         _compactEditing.SetFan = _compactEditing.Fan != AppFanMode.Leave;
 
+        _compactEditing.SetCpu = CompactSceneCpuToggle.IsChecked == true;
+        _compactEditing.CpuBoost = CompactSceneTagOf<int>(CompactSceneCpuBoostBox);
+        _compactEditing.CpuBoostName = (CompactSceneCpuBoostBox.SelectedItem as ComboBoxItem)?.Content?.ToString() is { } label &&
+                                       _compactEditing.CpuBoost >= 0
+            ? label
+            : "";
+
         if (PawnIo.HasIntelCpu)
         {
-            var on = CompactSceneCpuLimitsToggle.IsChecked == true;
             var pl2 = (int)Math.Round(CompactScenePl2Slider.Value);
             var pl1 = Math.Min((int)Math.Round(CompactScenePl1Slider.Value), pl2);
 
-            _compactEditing.SetCpu = on;
-            _compactEditing.CpuBoost = -1;
-            _compactEditing.CpuPl1 = on ? pl1 : 0;
-            _compactEditing.CpuPl2 = on ? pl2 : 0;
+            _compactEditing.CpuPl1 = _compactEditing.SetCpu ? pl1 : 0;
+            _compactEditing.CpuPl2 = _compactEditing.SetCpu ? pl2 : 0;
         }
         else
         {
-            var boost = CompactSceneTagOf<int>(CompactSceneCpuBoostBox);
-            _compactEditing.SetCpu = boost >= 0;
-            _compactEditing.CpuBoost = boost;
             _compactEditing.CpuPl1 = 0;
             _compactEditing.CpuPl2 = 0;
         }
@@ -1769,6 +1795,16 @@ public partial class NitrousDashboard : Window
         _compactEditing.SetGpu = gpuOn;
         _compactEditing.GpuCore = gpuOn ? (int)Math.Round(CompactSceneGpuCoreSlider.Value) : 0;
         _compactEditing.GpuMemory = gpuOn ? (int)Math.Round(CompactSceneGpuMemorySlider.Value) : 0;
+
+        if (gpuOn && CompactSceneGpuThermalSlider.IsEnabled)
+            _compactEditing.GpuThermal = AtSliderMaximum(CompactSceneGpuThermalSlider)
+                ? 0
+                : (int)Math.Round(CompactSceneGpuThermalSlider.Value);
+
+        if (gpuOn && CompactSceneGpuClockSlider.IsEnabled)
+            _compactEditing.GpuClock = AtSliderMaximum(CompactSceneGpuClockSlider)
+                ? 0
+                : (int)Math.Round(CompactSceneGpuClockSlider.Value);
 
         var audio = CompactSceneTagOf<string>(CompactSceneAudioBox) ?? "";
         _compactEditing.SetAudio = audio.Length > 0;
@@ -1804,7 +1840,6 @@ public partial class NitrousDashboard : Window
         _compactEditing = null;
         RefreshCompactScenes();
     }
-
     private void InitializeAppProfiles()
     {
         _appProfilesLoading = true;

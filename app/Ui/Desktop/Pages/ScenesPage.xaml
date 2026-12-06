@@ -99,32 +99,23 @@
                                    Foreground="{DynamicResource TextDimBrush}"
                                    Text="Custom follows the fan curve saved for the power mode this scene sets."/>
 
-                        <StackPanel x:Name="SceneCpuBoostRow" Margin="0,8,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU boost" VerticalAlignment="Center" FontSize="10"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                <ComboBox x:Name="SceneCpuBoostBox" Grid.Column="1" Style="{StaticResource DarkComboBox}"/>
-                            </Grid>
-                        </StackPanel>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="CPU tuning" VerticalAlignment="Center" FontSize="10"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <CheckBox x:Name="SceneCpuToggle" Grid.Column="2" Style="{StaticResource SharpCheckBox}"
+                                      VerticalAlignment="Center" Checked="SceneCpu_Changed" Unchecked="SceneCpu_Changed"/>
+                        </Grid>
 
-                        <StackPanel x:Name="SceneCpuLimitsRow" Margin="0,8,0,0" Visibility="Collapsed">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU power limits" VerticalAlignment="Center" FontSize="10"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                <CheckBox x:Name="SceneCpuLimitsToggle" Grid.Column="2" Style="{StaticResource SharpCheckBox}"
-                                          VerticalAlignment="Center" Checked="SceneCpuLimits_Changed" Unchecked="SceneCpuLimits_Changed"/>
-                            </Grid>
+                        <StackPanel x:Name="SceneCpuFields" Visibility="Collapsed" Margin="120,6,0,0">
+                            <TextBlock Text="Processor boost" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <ComboBox x:Name="SceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource DarkComboBox}"/>
 
-                            <StackPanel x:Name="SceneCpuLimitsFields" Visibility="Collapsed" Margin="120,6,0,0">
+                            <StackPanel x:Name="SceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
                                 <Grid>
                                     <TextBlock Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
                                     <TextBlock x:Name="ScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
@@ -142,7 +133,7 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Grid Margin="0,8,0,0">
+                        <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>
                                 <ColumnDefinition Width="*"/>
@@ -155,7 +146,7 @@
                         </Grid>
                         <TextBlock x:Name="SceneGpuNote" Margin="120,4,0,0" FontSize="9" TextWrapping="Wrap" Visibility="Collapsed"
                                    Foreground="{DynamicResource TextDimBrush}"
-                                   Text="Turn on GPU clock management on the GPU page first; without it a scene cannot set offsets."/>
+                                   Text="Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning."/>
 
                         <StackPanel x:Name="SceneGpuFields" Visibility="Collapsed" Margin="120,6,0,0">
                             <Grid>
@@ -172,9 +163,23 @@
                             </Grid>
                             <Slider x:Name="SceneGpuMemorySlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
                                     TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="SceneGpuMemory_Changed"/>
+                            <Grid Margin="0,6,0,0">
+                                <TextBlock Text="Thermal target" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                <TextBlock x:Name="SceneGpuThermalText" Text="Default" Foreground="{DynamicResource AccentBrush}"
+                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider x:Name="SceneGpuThermalSlider" Style="{StaticResource DiamondSlider}" Minimum="70" Maximum="90"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SceneGpuThermal_Changed"/>
+                            <Grid Margin="0,6,0,0">
+                                <TextBlock Text="Clock cap" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                <TextBlock x:Name="SceneGpuClockText" Text="No cap" Foreground="{DynamicResource AccentBrush}"
+                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider x:Name="SceneGpuClockSlider" Style="{StaticResource DiamondSlider}" Minimum="400" Maximum="2500"
+                                    TickFrequency="25" IsSnapToTickEnabled="True" ValueChanged="SceneGpuClock_Changed"/>
                             <TextBlock Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextDimBrush}"
-                                       Text="These offsets are saved onto the power mode this scene sets."/>
+                                       Text="These settings are saved onto the power mode this scene sets."/>
                         </StackPanel>
 
                         <Grid Margin="0,8,0,0">
@@ -189,7 +194,7 @@
 
                         <TextBlock Margin="0,10,0,0" FontSize="9" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextDimBrush}"
-                                   Text="App rules still apply on their own triggers while a scene is active. A scene that does not set the fans, the CPU or the GPU leaves them alone."/>
+                                   Text="App rules still apply on their own triggers while a scene is active. A scene that does not set the fans, the CPU or the GPU leaves them alone, and changing one of its settings by hand updates the scene."/>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                             <Button x:Name="SceneDeleteButton" Content="Delete" Style="{StaticResource SmallButton}"

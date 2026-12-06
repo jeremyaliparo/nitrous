@@ -606,6 +606,8 @@ public class TrayApplication : ApplicationContext
         try
         {
             if (_shuttingDown) return;
+            _baseApplying = true;
+
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
 
@@ -686,6 +688,7 @@ public class TrayApplication : ApplicationContext
         }
         finally
         {
+            _baseApplying = false;
             _powerGate.Release();
         }
     }
@@ -1230,6 +1233,18 @@ public class TrayApplication : ApplicationContext
 
     private string _lastSceneRequest = "";
 
+    /// <summary>True while a scene is being applied, so its own writes are not read as a manual edit.</summary>
+    private bool _sceneApplying;
+
+    /// <summary>True while the tray applies the base profile, which is not a user edit either.</summary>
+    private bool _baseApplying;
+
+    /// <summary>When the active scene was last compared with the live settings.</summary>
+    private DateTime _lastSceneSyncUtc = DateTime.MinValue;
+
+    /// <summary>Reading processor boost costs a power-scheme query, so it is compared less often.</summary>
+    private DateTime _lastSceneBoostSyncUtc = DateTime.MinValue;
+
     /// <summary>
     /// Follows the scene the dashboards ask for. One setting is polled twice a second instead of
     /// adding another cross-process event: it is a registry read and the response has to feel like a
@@ -1237,6 +1252,11 @@ public class TrayApplication : ApplicationContext
     /// </summary>
     private void StartSceneWatcher()
     {
+        // "Active" means applied in this session. After a restart the hardware holds the base
+        // profile, not the scene, and a stale marker would let the tracker record that base as an
+        // edit a few seconds later.
+        SettingsManager.Save(SceneStore.ActiveKey, "");
+
         _lastSceneRequest = SceneStore.Request;
 
         Task.Run(async () =>
@@ -1247,6 +1267,21 @@ public class TrayApplication : ApplicationContext
                 while (!_engineCts.Token.IsCancellationRequested)
                 {
                     await timer.WaitForNextTickAsync(_engineCts.Token);
+
+                    // A manual change to a setting the active scene owns becomes the scene's new
+                    // value. Cheap registry reads, throttled to every two seconds.
+                    if (DateTime.UtcNow - _lastSceneSyncUtc >= TimeSpan.FromSeconds(2))
+                    {
+                        _lastSceneSyncUtc = DateTime.UtcNow;
+                        try
+                        {
+                            SyncActiveSceneFromManualChanges();
+                        }
+                        catch (Exception ex)
+                        {
+                            Logger.Warn("Scenes: tracking a manual change failed.", ex);
+                        }
+                    }
 
                     // The request changes on every click; the active id only when the choice does,
                     // so applying the same scene again still re-runs the bundle.
@@ -1286,55 +1321,154 @@ public class TrayApplication : ApplicationContext
         var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == id);
         if (scene is null) return;
 
-        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-        Logger.Info($"Scene: applying '{scene.Name}'.");
+        _sceneApplying = true;
+        try
+        {
+            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            Logger.Info($"Scene: applying '{scene.Name}'.");
 
-        if (scene.SetProfile)
-            await ApplyAppRuleProfileAsync(AppProfileStore.ClampForThisMachine(scene.Profile), "scene");
+            if (scene.SetProfile)
+                await ApplyAppRuleProfileAsync(AppProfileStore.ClampForThisMachine(scene.Profile), "scene");
 
-        if (scene.SetFan && FanFor(scene.Fan) is { } fan)
-            await ApplyAppRuleFanAsync(fan);
+            if (scene.SetFan && FanFor(scene.Fan) is { } fan)
+                await ApplyAppRuleFanAsync(fan);
 
-        if (scene.SetCpu)
-            await ApplySceneCpuAsync(scene, isOnline);
+            if (scene.SetCpu)
+                await ApplySceneCpuAsync(scene, isOnline);
 
-        if (scene.SetGpu)
-            await ApplySceneGpuAsync(scene);
+            if (scene.SetGpu)
+                await ApplySceneGpuAsync(scene);
 
-        if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
-            await ApplyAppRuleAudioAsync(scene.Audio, "scene");
+            if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
+                await ApplyAppRuleAudioAsync(scene.Audio, "scene");
 
-        ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name.ToUpperInvariant());
+            ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name.ToUpperInvariant());
+        }
+        finally
+        {
+            _sceneApplying = false;
+            _lastSceneSyncUtc = DateTime.UtcNow;
+        }
     }
 
     /// <summary>
-    /// A scene's CPU part. An Intel board takes the package power limits, saved onto the profile so a
-    /// later mode change or resume re-asserts them; every other board takes the processor boost mode,
-    /// because the min/max state is already a property of the profile.
+    /// Keeps the active scene truthful: a setting the scene owns that the user changed by hand - the
+    /// DASH mode pills, a fan mode, the GPU page - becomes the scene's new value, rather than being
+    /// reverted on the next apply. Transient app-rule ownership is not a user edit, so it is skipped.
+    /// </summary>
+    private void SyncActiveSceneFromManualChanges()
+    {
+        if (_sceneApplying || _baseApplying || _shuttingDown) return;
+        if (_appRuleOwned || _appFanOwned || _appAudioOwned) return;
+        if (_appProfileApplying || _appFanApplying || _appAudioApplying) return;
+
+        var active = SceneStore.ActiveId;
+        if (string.IsNullOrEmpty(active)) return;
+
+        var scenes = SceneStore.Load();
+        var scene = scenes.FirstOrDefault(candidate => candidate.Id == active);
+        if (scene is null) return;
+
+        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+        var changed = false;
+
+        if (scene.SetProfile)
+        {
+            var current = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)scene.Profile);
+            if (Enum.IsDefined(current) && current != scene.Profile)
+            {
+                scene.Profile = current;
+                changed = true;
+            }
+        }
+
+        if (scene.SetFan)
+        {
+            var current = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile fan)
+                ? fan
+                : FanProfile.Auto;
+            var mapped = current switch
+            {
+                FanProfile.Max => AppFanMode.Max,
+                FanProfile.Medium => AppFanMode.Custom,
+                _ => AppFanMode.Auto
+            };
+
+            if (mapped != scene.Fan)
+            {
+                scene.Fan = mapped;
+                changed = true;
+            }
+        }
+
+        var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)scene.Profile);
+
+        if (scene.SetGpu && NvidiaGpuManager.IsClockManagementEnabled())
+        {
+            var core = SettingsManager.Get($"GpuCore_{profile}", 0);
+            var memory = SettingsManager.Get($"GpuMemory_{profile}", 0);
+            var thermal = GpuThermalTarget.SavedFor(profile);
+            var clock = GpuClockLimit.SavedFor(profile);
+
+            if (core != scene.GpuCore || memory != scene.GpuMemory ||
+                thermal != scene.GpuThermal || clock != scene.GpuClock)
+            {
+                scene.GpuCore = core;
+                scene.GpuMemory = memory;
+                scene.GpuThermal = thermal;
+                scene.GpuClock = clock;
+                changed = true;
+            }
+        }
+
+        if (scene.SetCpu && scene.CpuBoost >= 0 &&
+            DateTime.UtcNow - _lastSceneBoostSyncUtc >= TimeSpan.FromSeconds(10))
+        {
+            _lastSceneBoostSyncUtc = DateTime.UtcNow;
+
+            var snapshot = CpuPowerManager.GetBoostModeSnapshot();
+            var current = isOnline ? snapshot.AcValue : snapshot.DcValue;
+
+            if (current.HasValue && current.Value != scene.CpuBoost)
+            {
+                scene.CpuBoost = current.Value;
+                scene.CpuBoostName = snapshot.Options
+                    .FirstOrDefault(option => option.Value == current.Value)?.Name ?? "";
+                changed = true;
+            }
+        }
+
+        if (!changed) return;
+
+        SceneStore.Save(scenes);
+        Logger.Info($"Scenes: '{scene.Name}' now records the changed setting.");
+    }
+    /// <summary>
+    /// A scene's CPU part: the processor boost mode on every board, plus the package power limits on an
+    /// Intel board where PawnIo is present. The limits are saved onto the profile because
+    /// <see cref="ApplyAppRuleProfileAsync"/> re-asserts the profile's caps 1.5 s after it runs.
     /// </summary>
     private async Task ApplySceneCpuAsync(Scene scene, bool isOnline)
     {
-        if (PawnIo.HasIntelCpu)
+        if (scene.CpuBoost >= 0)
         {
-            if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
-
-            var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
-            CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
-
-            var result = CpuPowerCap.Apply(profile, scene.CpuPl1, scene.CpuPl2);
-            if (!result.Ok) Logger.Warn($"Scene: CPU power limits not applied: {result.Message}");
-            return;
+            var boost = await CpuPowerManager.ApplyBoostModeAsync(isOnline, scene.CpuBoost);
+            if (!boost.Success) Logger.Warn($"Scene: processor boost not applied: {boost.Message}");
         }
 
-        if (scene.CpuBoost < 0) return;
+        if (!PawnIo.HasIntelCpu) return;
+        if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
 
-        var boost = await CpuPowerManager.ApplyBoostModeAsync(isOnline, scene.CpuBoost);
-        if (!boost.Success) Logger.Warn($"Scene: processor boost not applied: {boost.Message}");
+        var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
+
+        var result = CpuPowerCap.Apply(profile, scene.CpuPl1, scene.CpuPl2);
+        if (!result.Ok) Logger.Warn($"Scene: CPU power limits not applied: {result.Message}");
     }
 
     /// <summary>
-    /// A scene's GPU part. The offsets are saved onto the profile the scene leaves active, so the
-    /// watchdog and a later mode change keep them instead of reverting to the previous numbers.
+    /// A scene's GPU part. Everything is saved onto the profile the scene leaves active, so the
+    /// watchdog and a later mode change keep it instead of reverting to the previous numbers.
     /// </summary>
     private async Task ApplySceneGpuAsync(Scene scene)
     {
@@ -1345,9 +1479,19 @@ public class TrayApplication : ApplicationContext
         }
 
         var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+
         _gpuManager.SaveCustomProfileOc(profile, scene.GpuCore, scene.GpuMemory);
         await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "scene");
+
+        GpuThermalTarget.SaveFor(profile, scene.GpuThermal);
+        var thermal = GpuThermalTarget.Apply(scene.GpuThermal > 0 ? scene.GpuThermal : null);
+        if (!thermal.Ok) Logger.Warn($"Scene: GPU thermal target not applied: {thermal.Message}");
+
+        GpuClockLimit.SaveFor(profile, scene.GpuClock);
+        var clock = GpuClockLimit.Apply(scene.GpuClock > 0 ? scene.GpuClock : null);
+        if (!clock.Ok) Logger.Warn($"Scene: GPU clock cap not applied: {clock.Message}");
     }
+
 
     private void StartAppProfilePollingFallback()
     {

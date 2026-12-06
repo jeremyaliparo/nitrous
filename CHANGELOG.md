@@ -3,6 +3,25 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.8 - 2026-12-06
+
+### Changed
+
+- **CPU tuning**, renamed from CPU boost, is opt-in like GPU tuning. The toggle reveals every
+  processor boost mode Windows reports, and on an Intel board with PawnIo the package power limits
+  (PL1/PL2) as well. A board without PawnIo simply has no limit fields and leaves them alone.
+
+- **GPU tuning carries all four controls**: core and memory offsets, the thermal target and a clock
+  cap. The two new sliders take their range from the driver, and the top of each range means driver
+  default or no cap, which is what a scene stores as "not set". Both reads return without waking a
+  sleeping GPU; if the GPU is asleep the pair is disabled rather than guessed.
+
+- **Changing a setting a scene owns by hand updates the scene.** The tray compares the live power
+  mode, fans, boost and GPU tuning with the active scene twice a second and records a difference, so
+  switching the DASH pills after applying a scene no longer leaves the scene describing the old
+  state. The tray's own base re-apply (startup, resume, adapter change) is not treated as an edit,
+  and "active" now means applied in this session, so a restart cannot rewrite a scene.
+
 ## 0.22.0-test.7 - 2026-12-06
 
 ### Changed

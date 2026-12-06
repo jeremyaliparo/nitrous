@@ -28,18 +28,28 @@ public sealed class Scene
     public AppFanMode Fan { get; set; } = AppFanMode.Auto;
 
     /// <summary>
-    /// CPU tuning. On an Intel board it is the package power limits; elsewhere (AMD) it is the
-    /// processor boost mode, because the min/max state is already per profile.
+    /// CPU tuning: the processor boost mode on every board, plus the package power limits on an Intel
+    /// board where PawnIo is present. The min/max state is not here; it is a property of the profile.
     /// </summary>
     public bool SetCpu { get; set; }
     public int CpuBoost { get; set; } = -1;
+
+    /// <summary>The boost option's own name, so a card reads like the SETUP dropdown.</summary>
+    public string CpuBoostName { get; set; } = "";
+
     public int CpuPl1 { get; set; }
     public int CpuPl2 { get; set; }
 
-    /// <summary>Opt-in GPU offsets, saved onto the power mode the scene applies.</summary>
+    /// <summary>
+    /// Opt-in GPU tuning: offsets, the thermal target and a clock cap. All of it is saved onto the
+    /// power mode the scene applies, because the watchdog and a mode change re-assert that mode.
+    /// A zero thermal target or clock cap means the driver default / no cap.
+    /// </summary>
     public bool SetGpu { get; set; }
     public int GpuCore { get; set; }
     public int GpuMemory { get; set; }
+    public int GpuThermal { get; set; }
+    public int GpuClock { get; set; }
 
     public bool SetAudio { get; set; }
     public string Audio { get; set; } = "";
@@ -54,23 +64,33 @@ public sealed class Scene
             if (SetProfile) parts.Add(Profile.ToString());
             if (SetFan) parts.Add($"{Fan} fans");
             if (SetCpu) parts.Add(CpuSummary());
-            if (SetGpu) parts.Add($"GPU +{GpuCore}/+{GpuMemory} MHz");
+            if (SetGpu) parts.Add(GpuSummary());
             if (SetAudio && !string.IsNullOrWhiteSpace(Audio)) parts.Add(DtsTrueHarmony.LabelFor(Audio));
             return parts.Count == 0 ? "Changes nothing yet" : string.Join(" · ", parts);
         }
     }
 
-    private string CpuSummary() => CpuBoost switch
+    private string CpuSummary()
     {
-        0 => "CPU boost off",
-        2 => "CPU boost aggressive",
-        > 0 => $"CPU boost {CpuBoost}",
-        _ => CpuPl1 > 0 || CpuPl2 > 0 ? $"CPU {CpuPl1}/{CpuPl2} W" : "CPU"
-    };
+        var text = CpuBoost >= 0
+            ? $"CPU {CpuBoostName}".TrimEnd()
+            : "CPU";
+        if (CpuPl1 > 0 || CpuPl2 > 0) text += $" {CpuPl1}/{CpuPl2} W";
+        return text;
+    }
+
+    private string GpuSummary()
+    {
+        var text = $"GPU +{GpuCore}/+{GpuMemory}";
+        if (GpuThermal > 0) text += $" · {GpuThermal} °C";
+        if (GpuClock > 0) text += $" · {GpuClock} MHz";
+        return text;
 }
 
 /// <summary>
-/// The scene list, stored as one JSON value. The dashboards write it and bump <see cref="RequestKey"/>;
+}
+
+/// The scene list, stored as one JSON value. The dashboards write it and bump <see cref="SceneStore.RequestKey"/>;
 /// the tray watches that value and applies the scene. No cross-process signal is needed.
 /// </summary>
 public static class SceneStore
@@ -185,11 +205,14 @@ public static class SceneStore
             if (!Enum.IsDefined(scene.Fan) || scene.Fan == AppFanMode.Leave) scene.Fan = AppFanMode.Auto;
 
             scene.CpuBoost = scene.CpuBoost < 0 ? -1 : scene.CpuBoost;
+            scene.CpuBoostName = (scene.CpuBoostName ?? "").Trim();
             scene.CpuPl1 = Math.Clamp(scene.CpuPl1, 0, 500);
             scene.CpuPl2 = Math.Clamp(scene.CpuPl2, 0, 500);
 
             scene.GpuCore = Math.Clamp(scene.GpuCore, NvidiaGpuManager.MinCoreOffset, NvidiaGpuManager.MaxCoreOffset);
             scene.GpuMemory = Math.Clamp(scene.GpuMemory, NvidiaGpuManager.MinMemoryOffset, NvidiaGpuManager.MaxMemoryOffset);
+            scene.GpuThermal = Math.Clamp(scene.GpuThermal, 0, 120);
+            scene.GpuClock = Math.Clamp(scene.GpuClock, 0, 4000);
 
             scene.Audio = (scene.Audio ?? "").Trim();
 
@@ -217,11 +240,14 @@ public static class SceneStore
                 fan = scene.SetFan ? scene.Fan.ToString() : null,
                 scene.SetCpu,
                 cpuBoost = scene.SetCpu ? (int?)scene.CpuBoost : null,
+                cpuBoostName = scene.SetCpu ? scene.CpuBoostName : null,
                 cpuPl1 = scene.SetCpu ? (int?)scene.CpuPl1 : null,
                 cpuPl2 = scene.SetCpu ? (int?)scene.CpuPl2 : null,
                 scene.SetGpu,
                 gpuCore = scene.SetGpu ? (int?)scene.GpuCore : null,
                 gpuMemory = scene.SetGpu ? (int?)scene.GpuMemory : null,
+                gpuThermal = scene.SetGpu ? (int?)scene.GpuThermal : null,
+                gpuClock = scene.SetGpu ? (int?)scene.GpuClock : null,
                 scene.SetAudio,
                 audio = scene.SetAudio ? scene.Audio : null
             }).ToList()
