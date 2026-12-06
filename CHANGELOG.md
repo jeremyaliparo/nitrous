@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.4 - 2026-12-06
+
+### Added
+
+- **The diagnostics bundle carries the lighting sync.** `lighting-sync.json` records the endpoint the
+  sound capture opened, the four band levels of the last frame, the decoded peak, the raw RMS of the
+  captured signal, whether the last keyboard write was accepted and which backend the keyboard uses.
+  This is to settle why Spectrum can look silent on a machine whose log shows it running: the numbers
+  say whether the capture is quiet or the write is refused.
+
+### Changed
+
+- The sync logs the output endpoint it opened when it starts, so a log names the device instead of
+  only naming a failure.
 ## 0.22.0-test.3 - 2026-12-06
 
 ### Changed

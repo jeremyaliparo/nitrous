@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading;
 using Nitrous.Diagnostics;
 
@@ -52,6 +54,13 @@ internal static class LightingSync
     private static int _lastBrightness = -1;
     private static DateTime _lastBrightnessWrite = DateTime.MinValue;
     private static DateTime _failedAt = DateTime.MinValue;
+
+    // Last frame, for the diagnostics bundle: which output was captured and what came out of it.
+    private static string _lastEndpoint = "";
+    private static readonly int[] LastBands = new int[ZoneCount];
+    private static int _lastPeak;
+    private static float _lastRms;
+    private static bool _lastFrameWritten;
     private static readonly HashSet<string> LoggedSourceFailures = new(StringComparer.Ordinal);
 
     public static bool IsRunning => _running;
@@ -136,6 +145,7 @@ internal static class LightingSync
         try { thread?.Join(1500); } catch { }
 
         if (restorePreset) RestoreSavedPreset();
+        WriteSnapshot(force: true);
         Logger.Info(restorePreset
             ? "Lighting sync: stopped."
             : "Lighting sync: suspended for Area.");
@@ -450,7 +460,12 @@ internal static class LightingSync
 
                     heard = spectrum != null ? mode : SoundModePeak;
 
-                    if (spectrum != null) envelope.Configure(spectrum.SampleRate);
+                    if (spectrum != null)
+                    {
+                        envelope.Configure(spectrum.SampleRate);
+                        _lastEndpoint = spectrum.EndpointId;
+                        Logger.Info($"Sound sync: capturing {spectrum.EndpointId}.");
+                    }
                 }
 
                 if (frame % 25 == 0)
@@ -539,11 +554,18 @@ internal static class LightingSync
                 else if (spectrum != null)
                 {
                     if (haveSamples)
+                    {
                         analyzer.Analyze(samples, spectrum.SampleRate, sensitivity, ceiling, levels);
+                        _lastRms = Rms(samples);
+                        _lastPeak = levels.Max();
+                        Array.Copy(levels, LastBands, Math.Min(levels.Length, LastBands.Length));
+                    }
 
                     if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
                         Logger.Info($"Sound sync (Spectrum): {string.Join(",", levels)}");
                 }
+
+                WriteSnapshot();
 
                 // A bundle should say whether sound sync heard anything: silence is the commonest reason it
                 // looks broken, and the levels are otherwise only visible with the debug flag set.
@@ -614,7 +636,8 @@ internal static class LightingSync
     private static void WriteEffect(
         KeyboardEffect effect, int brightness, int speed, KeyboardColor color)
     {
-        if (!KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, color) &&
+        _lastFrameWritten = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, color);
+        if (!_lastFrameWritten &&
             !_writeWarned)
         {
             Logger.Warn("Lighting sync: the keyboard refused an effect frame.");
@@ -626,7 +649,8 @@ internal static class LightingSync
         IReadOnlyList<KeyboardColor> zones, IReadOnlyList<int> levels,
         KeyboardColor logo, int logoBrightness, bool writeLogo)
     {
-        if (!KeyboardLighting.SetZoneColors(zones, levels) && !_writeWarned)
+        _lastFrameWritten = KeyboardLighting.SetZoneColors(zones, levels);
+        if (!_lastFrameWritten && !_writeWarned)
         {
             Logger.Warn("Lighting sync: the keyboard refused a frame.");
             _writeWarned = true;
@@ -855,6 +879,82 @@ internal static class LightingSync
                 KeyboardColor.FromHex(SettingsManager.Get("KbLogo_Color", "#B388FF")),
                 AcerKeyboard.LidDevice);
         }
+    }
+
+    /// <summary>What the sound sync last saw, for the diagnostics bundle.</summary>
+    internal static Dictionary<string, object?> GetDiagnosticsSnapshot()
+    {
+        // The sync runs in the tray and the export button is in the dashboard, so the tray leaves
+        // the last frame in a small file and the export reads that when its own state is empty.
+        if (_lastEndpoint.Length == 0)
+        {
+            try
+            {
+                if (File.Exists(SnapshotPath) &&
+                    JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(SnapshotPath))
+                        is { } saved)
+                {
+                    return saved;
+                }
+            }
+            catch
+            {
+                // A missing or half-written file just means no live state to report.
+            }
+        }
+
+        return BuildSnapshot();
+    }
+
+    private static Dictionary<string, object?> BuildSnapshot() => new()
+    {
+        ["running"] = _running,
+        ["source"] = _source,
+        ["soundMode"] = SettingsManager.Get("KbSoundMode", SoundModeSpectrum),
+        ["lightingSource"] = SettingsManager.Get("KbLightingSource", "Global"),
+        ["style"] = SettingsManager.Get("KbStyle", "Static"),
+        ["endpointCaptured"] = _lastEndpoint,
+        ["bands"] = LastBands.ToArray(),
+        ["peakBand"] = _lastPeak,
+        ["rms"] = Math.Round(_lastRms, 5),
+        ["lastFrameWritten"] = _lastFrameWritten,
+        ["keyboard"] = AcerKeyboard.IsAvailable() ? "Enek" : KeyboardLighting.IsAvailable() ? "Wmi" : "none",
+        ["effectsWritable"] = KeyboardLighting.EffectsWritable,
+        ["writtenAt"] = DateTime.Now.ToString("O")
+    };
+
+    private static string SnapshotPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Nitrous", "lighting-sync.json");
+
+    private static readonly object SnapshotGate = new();
+    private static DateTime _snapshotWrittenAt = DateTime.MinValue;
+
+    /// <summary>Leaves the last frame for the diagnostics export, at most once a second.</summary>
+    private static void WriteSnapshot(bool force = false)
+    {
+        lock (SnapshotGate)
+        {
+            if (!force && (DateTime.UtcNow - _snapshotWrittenAt).TotalSeconds < 1) return;
+            _snapshotWrittenAt = DateTime.UtcNow;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SnapshotPath)!);
+            File.WriteAllText(SnapshotPath, JsonSerializer.Serialize(BuildSnapshot()));
+        }
+        catch
+        {
+            // Diagnostics must never disturb the lighting.
+        }
+    }
+
+    private static float Rms(float[] samples)
+    {
+        var sum = 0f;
+        foreach (var sample in samples) sum += sample * sample;
+        return samples.Length == 0 ? 0f : MathF.Sqrt(sum / samples.Length);
     }
 
     /// <summary>
@@ -1583,6 +1683,9 @@ internal static class LightingSync
 
         public int SampleRate { get; private set; }
 
+        /// <summary>The endpoint the capture opened, for the diagnostics bundle.</summary>
+        public string EndpointId { get; private set; } = "";
+
         public static SpectrumSource? TryCreate()
         {
             var endpoints = RenderEndpoints();
@@ -1602,7 +1705,7 @@ internal static class LightingSync
         /// <summary>Opens loopback capture on one endpoint; a successful source owns the device.</summary>
         private static SpectrumSource? TryOpen(IMMDevice device, string id)
         {
-            var source = new SpectrumSource { _device = device };
+            var source = new SpectrumSource { _device = device, EndpointId = id };
             try
             {
                 var iid = typeof(IAudioClient).GUID;

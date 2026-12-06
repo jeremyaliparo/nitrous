@@ -175,6 +175,20 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "microphone.json", microphone);
             }
 
+            progress?.Report("Reading the lighting sync...");
+            var lightingSync = await CollectSectionAsync(
+                "lighting-sync",
+                () => Task.Run(LightingSync.GetDiagnosticsSnapshot, cancellationToken),
+                DisplayTimeout,
+                errors,
+                cancellationToken).ConfigureAwait(false);
+
+            if (lightingSync != null)
+            {
+                report["lighting-sync"] = lightingSync;
+                WriteJson(temporaryDirectory, "lighting-sync.json", lightingSync);
+            }
+
             progress?.Report("Querying startup task...");
             var startup = await CollectSectionAsync(
                 "startup",
