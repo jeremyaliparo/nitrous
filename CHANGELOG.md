@@ -3,6 +3,26 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.7 - 2026-12-06
+
+### Changed
+
+- **A scene no longer sets the display rate.** Per-monitor rates already belong to the display's own
+  AC/DC setting, and a scene carrying one would fight an undock.
+
+- **A scene can carry CPU and GPU tuning.** The CPU part is processor boost, Disabled or Aggressive,
+  on an AMD board; on Intel it is the package power limits (PL1/PL2) where the board reports them.
+  GPU offsets are opt-in behind a toggle, offered only when Nitrous manages GPU clocks, and are
+  saved onto the power mode the scene sets so the watchdog keeps them. A "Custom" scene fan follows
+  the fan curve saved for that mode, and the editor says so.
+
+- The SCENES page on the compact card now opens with the Nitrous header the other pages have.
+
+### Added
+
+- **Three starter scenes**: Quiet occasion, Daily occasion and Gaming occasion. They are written
+  once, on the first load after the upgrade; deleting one does not bring it back.
+
 ## 0.22.0-test.6 - 2026-12-06
 
 ### Added

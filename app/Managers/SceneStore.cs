@@ -12,6 +12,9 @@ namespace Nitrous.Managers;
 /// One named bundle of settings. Every part is optional: a scene that only changes the fans must not
 /// also move the power mode, so each field has a toggle. The tray applies a scene in one pass; the
 /// dashboards only write the request.
+///
+/// The display rate is deliberately not part of a scene. Per-monitor rates already belong to the
+/// display's own AC/DC setting, and a scene that carried one would fight an undock.
 /// </summary>
 public sealed class Scene
 {
@@ -24,10 +27,19 @@ public sealed class Scene
     public bool SetFan { get; set; } = true;
     public AppFanMode Fan { get; set; } = AppFanMode.Auto;
 
-    /// <summary>True to follow the display's own rate (the saved Auto behaviour), false to fix it.</summary>
-    public bool SetRefresh { get; set; } = true;
-    public bool RefreshAuto { get; set; } = true;
-    public int RefreshHz { get; set; } = 0;
+    /// <summary>
+    /// CPU tuning. On an Intel board it is the package power limits; elsewhere (AMD) it is the
+    /// processor boost mode, because the min/max state is already per profile.
+    /// </summary>
+    public bool SetCpu { get; set; }
+    public int CpuBoost { get; set; } = -1;
+    public int CpuPl1 { get; set; }
+    public int CpuPl2 { get; set; }
+
+    /// <summary>Opt-in GPU offsets, saved onto the power mode the scene applies.</summary>
+    public bool SetGpu { get; set; }
+    public int GpuCore { get; set; }
+    public int GpuMemory { get; set; }
 
     public bool SetAudio { get; set; }
     public string Audio { get; set; } = "";
@@ -41,16 +53,25 @@ public sealed class Scene
             var parts = new List<string>();
             if (SetProfile) parts.Add(Profile.ToString());
             if (SetFan) parts.Add($"{Fan} fans");
-            if (SetRefresh) parts.Add(RefreshAuto ? "auto refresh" : $"{RefreshHz} Hz");
+            if (SetCpu) parts.Add(CpuSummary());
+            if (SetGpu) parts.Add($"GPU +{GpuCore}/+{GpuMemory} MHz");
             if (SetAudio && !string.IsNullOrWhiteSpace(Audio)) parts.Add(DtsTrueHarmony.LabelFor(Audio));
-            return parts.Count == 0 ? "Changes nothing yet" : string.Join(" \u00b7 ", parts);
+            return parts.Count == 0 ? "Changes nothing yet" : string.Join(" · ", parts);
         }
     }
+
+    private string CpuSummary() => CpuBoost switch
+    {
+        0 => "CPU boost off",
+        2 => "CPU boost aggressive",
+        > 0 => $"CPU boost {CpuBoost}",
+        _ => CpuPl1 > 0 || CpuPl2 > 0 ? $"CPU {CpuPl1}/{CpuPl2} W" : "CPU"
+    };
 }
 
 /// <summary>
-/// The scene list, stored as one JSON value. The dashboards write it and set <see cref="ActiveKey"/>;
-/// the tray watches that key and applies the scene. No cross-process signal is needed.
+/// The scene list, stored as one JSON value. The dashboards write it and bump <see cref="RequestKey"/>;
+/// the tray watches that value and applies the scene. No cross-process signal is needed.
 /// </summary>
 public static class SceneStore
 {
@@ -63,13 +84,29 @@ public static class SceneStore
     /// </summary>
     public const string RequestKey = "SceneRequest";
 
+    private const string SeededKey = "ScenesSeeded";
+    private const int MaxScenes = 24;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         Converters = { new JsonStringEnumConverter() }
     };
 
+    /// <summary>
+    /// The three scenes a fresh install starts with. Their ids are fixed so a later build can point
+    /// a power-source default at one without having to match on a name the user may have edited.
+    /// </summary>
+    public static List<Scene> Defaults() =>
+    [
+        new() { Id = "quiet-occasion", Name = "Quiet occasion", Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
+        new() { Id = "daily-occasion", Name = "Daily occasion", Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
+        new() { Id = "gaming-occasion", Name = "Gaming occasion", Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
+    ];
+
     public static List<Scene> Load()
     {
+        SeedDefaultsIfNeeded();
+
         var json = SettingsManager.Get(ScenesKey, "");
         if (string.IsNullOrWhiteSpace(json))
             return new List<Scene>();
@@ -84,6 +121,23 @@ public static class SceneStore
             Logger.Warn("Scenes: the saved list is not valid JSON; ignoring it.", ex);
             return new List<Scene>();
         }
+    }
+
+    /// <summary>
+    /// Writes the three starter scenes once. An install that already has scenes - or deliberately
+    /// emptied the list - is never re-seeded; the flag is what distinguishes that from a fresh one.
+    /// </summary>
+    private static void SeedDefaultsIfNeeded()
+    {
+        if (SettingsManager.Get(SeededKey, 0) == 1) return;
+
+        SettingsManager.Save(SeededKey, 1);
+
+        if (!string.IsNullOrWhiteSpace(SettingsManager.Get(ScenesKey, ""))) return;
+
+        var scenes = Defaults();
+        SettingsManager.Save(ScenesKey, JsonSerializer.Serialize(scenes, JsonOptions));
+        Logger.Info($"Scenes: created the starter scenes ({string.Join(", ", scenes.Select(scene => scene.Name))}).");
     }
 
     public static void Save(IEnumerable<Scene> scenes)
@@ -102,8 +156,6 @@ public static class SceneStore
     /// <summary>The last apply request; it changes on every click, including a repeat of the same scene.</summary>
     public static string Request => SettingsManager.Get(RequestKey, "");
 
-    public static Scene? Active => Load().FirstOrDefault(scene => scene.Id == ActiveId);
-
     public static void SetActive(string id)
     {
         SettingsManager.Save(ActiveKey, id ?? "");
@@ -114,6 +166,7 @@ public static class SceneStore
     {
         var clean = new List<Scene>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var scene in scenes)
         {
@@ -124,14 +177,24 @@ public static class SceneStore
             if (!names.Add(scene.Name)) continue;
 
             if (string.IsNullOrWhiteSpace(scene.Id)) scene.Id = Guid.NewGuid().ToString("n");
+
+            // A hand-edited settings file can repeat an id; the tray would then apply the first only.
+            if (!ids.Add(scene.Id)) scene.Id = Guid.NewGuid().ToString("n");
+
             if (!Enum.IsDefined(scene.Profile)) scene.Profile = PowerProfile.Performance;
             if (!Enum.IsDefined(scene.Fan) || scene.Fan == AppFanMode.Leave) scene.Fan = AppFanMode.Auto;
 
-            scene.RefreshHz = scene.RefreshHz < 0 ? 0 : scene.RefreshHz;
+            scene.CpuBoost = scene.CpuBoost < 0 ? -1 : scene.CpuBoost;
+            scene.CpuPl1 = Math.Clamp(scene.CpuPl1, 0, 500);
+            scene.CpuPl2 = Math.Clamp(scene.CpuPl2, 0, 500);
+
+            scene.GpuCore = Math.Clamp(scene.GpuCore, NvidiaGpuManager.MinCoreOffset, NvidiaGpuManager.MaxCoreOffset);
+            scene.GpuMemory = Math.Clamp(scene.GpuMemory, NvidiaGpuManager.MinMemoryOffset, NvidiaGpuManager.MaxMemoryOffset);
+
             scene.Audio = (scene.Audio ?? "").Trim();
 
             clean.Add(scene);
-            if (clean.Count >= 24) break;
+            if (clean.Count >= MaxScenes) break;
         }
 
         return clean;
@@ -152,8 +215,13 @@ public static class SceneStore
                 profile = scene.SetProfile ? scene.Profile.ToString() : null,
                 scene.SetFan,
                 fan = scene.SetFan ? scene.Fan.ToString() : null,
-                scene.SetRefresh,
-                refresh = scene.SetRefresh ? (scene.RefreshAuto ? "auto" : scene.RefreshHz + " Hz") : null,
+                scene.SetCpu,
+                cpuBoost = scene.SetCpu ? (int?)scene.CpuBoost : null,
+                cpuPl1 = scene.SetCpu ? (int?)scene.CpuPl1 : null,
+                cpuPl2 = scene.SetCpu ? (int?)scene.CpuPl2 : null,
+                scene.SetGpu,
+                gpuCore = scene.SetGpu ? (int?)scene.GpuCore : null,
+                gpuMemory = scene.SetGpu ? (int?)scene.GpuMemory : null,
                 scene.SetAudio,
                 audio = scene.SetAudio ? scene.Audio : null
             }).ToList()

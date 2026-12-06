@@ -1275,8 +1275,9 @@ public class TrayApplication : ApplicationContext
     }
 
     /// <summary>
-    /// Applies one scene as a bundle: the profile first (it owns the GPU tuning and the CPU limits),
-    /// then the fans, the display rate and the sound preset, each only when the scene sets it.
+    /// Applies one scene as a bundle: the profile first (it owns the fan ramp, the CPU limits and the
+    /// thermal targets), then the fans, the scene's own CPU and GPU parts, and the sound preset, each
+    /// only when the scene sets it.
     /// </summary>
     private async Task ApplySceneAsync(string id)
     {
@@ -1285,6 +1286,7 @@ public class TrayApplication : ApplicationContext
         var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == id);
         if (scene is null) return;
 
+        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
         Logger.Info($"Scene: applying '{scene.Name}'.");
 
         if (scene.SetProfile)
@@ -1293,21 +1295,60 @@ public class TrayApplication : ApplicationContext
         if (scene.SetFan && FanFor(scene.Fan) is { } fan)
             await ApplyAppRuleFanAsync(fan);
 
-        if (scene.SetRefresh)
-        {
-            if (scene.RefreshAuto)
-                DisplayManager.SetAuto();
-            else
-                DisplayManager.SetFixedRate(scene.RefreshHz > 0
-                    ? scene.RefreshHz
-                    : DisplayManager.GetPrimaryMaxRefreshRate());
-        }
+        if (scene.SetCpu)
+            await ApplySceneCpuAsync(scene, isOnline);
+
+        if (scene.SetGpu)
+            await ApplySceneGpuAsync(scene);
 
         if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
             await ApplyAppRuleAudioAsync(scene.Audio, "scene");
 
         ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name.ToUpperInvariant());
     }
+
+    /// <summary>
+    /// A scene's CPU part. An Intel board takes the package power limits, saved onto the profile so a
+    /// later mode change or resume re-asserts them; every other board takes the processor boost mode,
+    /// because the min/max state is already a property of the profile.
+    /// </summary>
+    private async Task ApplySceneCpuAsync(Scene scene, bool isOnline)
+    {
+        if (PawnIo.HasIntelCpu)
+        {
+            if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
+
+            var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+            CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
+
+            var result = CpuPowerCap.Apply(profile, scene.CpuPl1, scene.CpuPl2);
+            if (!result.Ok) Logger.Warn($"Scene: CPU power limits not applied: {result.Message}");
+            return;
+        }
+
+        if (scene.CpuBoost < 0) return;
+
+        var boost = await CpuPowerManager.ApplyBoostModeAsync(isOnline, scene.CpuBoost);
+        if (!boost.Success) Logger.Warn($"Scene: processor boost not applied: {boost.Message}");
+    }
+
+    /// <summary>
+    /// A scene's GPU part. The offsets are saved onto the profile the scene leaves active, so the
+    /// watchdog and a later mode change keep them instead of reverting to the previous numbers.
+    /// </summary>
+    private async Task ApplySceneGpuAsync(Scene scene)
+    {
+        if (!NvidiaGpuManager.IsClockManagementEnabled())
+        {
+            Logger.Info("Scene: GPU tuning skipped; Nitrous does not manage GPU clocks.");
+            return;
+        }
+
+        var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        _gpuManager.SaveCustomProfileOc(profile, scene.GpuCore, scene.GpuMemory);
+        await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "scene");
+    }
+
     private void StartAppProfilePollingFallback()
     {
         Task.Run(async () =>

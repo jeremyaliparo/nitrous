@@ -2413,16 +2413,22 @@
 					</ScrollViewer.Resources>
 					<StackPanel Margin="0,0,4,16">
 						<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
-							<Grid>
-								<StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
-									<TextBlock Text="SCENES" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
-									<TextBlock Text="One click sets the mode, the fans, the display rate and the sound preset together."
-										           Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,0"/>
+							<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+								<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
+									<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
+								</Border>
+								<StackPanel VerticalAlignment="Center">
+									<TextBlock x:Name="ScenesVersionText" Text="Nitrous" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="14"/>
+									<TextBlock Text="Named bundles of mode, fans, CPU, GPU and sound." Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="250" Margin="0,2,0,0"/>
 								</StackPanel>
-								<Button x:Name="CompactNewSceneButton" Content="NEW" Style="{StaticResource SetupActionButtonStyle}"
-									        HorizontalAlignment="Right" VerticalAlignment="Center" Click="CompactNewScene_Click"/>
-							</Grid>
+							</StackPanel>
 						</Border>
+
+						<Grid Margin="0,0,0,8">
+							<TextBlock Text="SCENES" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+							<Button x:Name="CompactNewSceneButton" Content="NEW" Style="{StaticResource SetupActionButtonStyle}"
+								        HorizontalAlignment="Right" VerticalAlignment="Center" Click="CompactNewScene_Click"/>
+						</Grid>
 
 						<StackPanel x:Name="CompactSceneList"/>
 						<TextBlock x:Name="CompactScenesEmpty" Text="No scenes yet. NEW creates the first one."
@@ -2447,10 +2453,60 @@
 								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
 
 								<TextBlock Text="Fans" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
-								<ComboBox x:Name="CompactSceneFanBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+								<ComboBox x:Name="CompactSceneFanBox" Margin="0,3,0,4" Style="{StaticResource CompactComboBoxStyle}"/>
+								<TextBlock Text="Custom follows the fan curve saved for the power mode this scene sets."
+									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-								<TextBlock Text="Display rate" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
-								<ComboBox x:Name="CompactSceneRefreshBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+								<StackPanel x:Name="CompactSceneCpuBoostRow" Margin="0,0,0,8">
+									<TextBlock Text="CPU boost" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+									<ComboBox x:Name="CompactSceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>
+								</StackPanel>
+
+								<StackPanel x:Name="CompactSceneCpuLimitsRow" Margin="0,0,0,8" Visibility="Collapsed">
+									<Grid>
+										<TextBlock Text="CPU power limits" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+										<CheckBox x:Name="CompactSceneCpuLimitsToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
+											          VerticalAlignment="Center" Checked="CompactSceneCpuLimits_Changed" Unchecked="CompactSceneCpuLimits_Changed"/>
+									</Grid>
+									<StackPanel x:Name="CompactSceneCpuLimitsFields" Visibility="Collapsed" Margin="0,6,0,0">
+										<Grid>
+											<TextBlock Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+											<TextBlock x:Name="CompactScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+										</Grid>
+										<Slider x:Name="CompactScenePl1Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
+											        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl1_Changed"/>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+											<TextBlock x:Name="CompactScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+										</Grid>
+										<Slider x:Name="CompactScenePl2Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
+											        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl2_Changed"/>
+									</StackPanel>
+								</StackPanel>
+
+								<Grid>
+									<TextBlock Text="GPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+									<CheckBox x:Name="CompactSceneGpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
+										          VerticalAlignment="Center" Checked="CompactSceneGpu_Changed" Unchecked="CompactSceneGpu_Changed"/>
+								</Grid>
+								<TextBlock x:Name="CompactSceneGpuNote" Text="Turn on GPU clock management on the GPU page first."
+									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"/>
+								<StackPanel x:Name="CompactSceneGpuFields" Visibility="Collapsed" Margin="0,6,0,8">
+									<Grid>
+										<TextBlock Text="Core offset" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+										<TextBlock x:Name="CompactSceneGpuCoreText" Text="+0 MHz" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+									</Grid>
+									<Slider x:Name="CompactSceneGpuCoreSlider" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="300" TickFrequency="5"
+										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuCore_Changed"/>
+									<Grid Margin="0,6,0,0">
+										<TextBlock Text="Memory offset" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+										<TextBlock x:Name="CompactSceneGpuMemoryText" Text="+0 MHz" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+									</Grid>
+									<Slider x:Name="CompactSceneGpuMemorySlider" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="1000" TickFrequency="10"
+										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuMemory_Changed"/>
+									<TextBlock Text="These offsets are saved onto the power mode this scene sets."
+										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
+								</StackPanel>
 
 								<TextBlock Text="Sound preset" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneAudioBox" Margin="0,3,0,10" Style="{StaticResource CompactComboBoxStyle}"/>
