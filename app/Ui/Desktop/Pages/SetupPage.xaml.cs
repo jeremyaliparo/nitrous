@@ -921,19 +921,24 @@ public partial class SetupPage : UserControl
 
     private UIElement CreateAppRuleRow(AppProfileRule rule, int index)
     {
+        // The border is the only cue that the name is editable; a bare label was read as text.
         var name = new TextBox
         {
             Text = rule.DisplayName,
             FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0, 0, 4, 0),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(5, 2, 5, 2),
             Tag = index,
+            Width = 280,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Rename this rule; the executable stays the same."
+            ToolTip = "Click to rename this rule; the executable stays the same."
         };
         name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
+        name.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
+        name.GotFocus += (_, _) => name.SetResourceReference(TextBox.BorderBrushProperty, "AccentBrush");
         name.LostFocus += AppRuleName_LostFocus;
 
         var executable = new TextBlock
@@ -965,17 +970,6 @@ public partial class SetupPage : UserControl
         scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
         scene.SelectionChanged += AppRuleScene_Changed;
 
-        var toggle = new CheckBox
-        {
-            Style = (Style)FindResource("ToggleSwitch"),
-            IsChecked = rule.Enabled,
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 2, 0),
-            ToolTip = "Pause this rule without deleting it."
-        };
-        toggle.Checked += AppRuleEnabled_Toggled;
-        toggle.Unchecked += AppRuleEnabled_Toggled;
 
         var remove = new Button
         {
@@ -990,13 +984,12 @@ public partial class SetupPage : UserControl
 
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var column = 0; column < 3; column++)
+        for (var column = 0; column < 2; column++)
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         row.Children.Add(left);
         Grid.SetColumn(scene, 1); row.Children.Add(scene);
-        Grid.SetColumn(toggle, 2); row.Children.Add(toggle);
-        Grid.SetColumn(remove, 3); row.Children.Add(remove);
+        Grid.SetColumn(remove, 2); row.Children.Add(remove);
         return row;
     }
 
@@ -1030,6 +1023,7 @@ public partial class SetupPage : UserControl
 
     private void AppRuleName_LostFocus(object sender, RoutedEventArgs e)
     {
+        if (sender is TextBox field) field.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
         if (_appLoading || sender is not TextBox { Tag: int index } box) return;
         if (index < 0 || index >= _appRules.Count) return;
 
@@ -1047,14 +1041,6 @@ public partial class SetupPage : UserControl
 
 
 
-    private void AppRuleEnabled_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_appLoading || sender is not CheckBox { Tag: int index } toggle) return;
-        if (index < 0 || index >= _appRules.Count) return;
-
-        _appRules[index].Enabled = toggle.IsChecked == true;
-        SaveAppRules();
-    }
 
     private void AppRuleRemove_Click(object sender, RoutedEventArgs e)
     {

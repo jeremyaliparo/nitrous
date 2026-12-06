@@ -797,7 +797,7 @@ public class TrayApplication : ApplicationContext
         // A rule is a scene: one without a scene (or whose scene was deleted) is inactive rather
         // than falling back to its old mode/fan/sound fields.
         var index = rules.FindIndex(rule =>
-            rule.Enabled && !string.IsNullOrEmpty(rule.SceneId) && running.Contains(rule.MatchName));
+            !string.IsNullOrEmpty(rule.SceneId) && running.Contains(rule.MatchName));
         if (index < 0)
         {
             if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("app closed");

@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.16 - 2026-12-06
+
+### Changed
+
+- **App rules lose the per-rule toggle.** The global App Profiles switch governs them all, so a rule
+  is now a name, a scene and an executable; the row no longer crowds a long app name against a
+  switch that was mostly redundant.
+
+- **A rule's name is drawn as an input** - a bordered field that takes the accent on focus - because a
+  plain label read as fixed text and renaming was hard to discover.
+
 ## 0.22.0-test.15 - 2026-12-06
 
 ### Changed

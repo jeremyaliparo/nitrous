@@ -1959,19 +1959,23 @@ public partial class NitrousDashboard : Window
 
     private Border CreateAppProfileRow(AppProfileRule rule, int index)
     {
+        // The bordered field is the only visible cue that the name is editable; a bare label was
+        // read as text by testers.
         var name = new TextBox
         {
             Text = rule.DisplayName,
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
             Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0, 0, 4, 0),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(5, 2, 5, 2),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Rename this rule; the executable stays the same."
+            ToolTip = "Click to rename this rule; the executable stays the same."
         };
         name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
+        name.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
+        name.GotFocus += AppRuleName_GotFocus;
         name.LostFocus += AppRuleName_LostFocus;
 
         var executable = new TextBlock
@@ -1983,18 +1987,6 @@ public partial class NitrousDashboard : Window
         };
         executable.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
 
-        var toggle = new CheckBox
-        {
-            Style = (Style)FindResource("ModernToggleStyle"),
-            IsChecked = rule.Enabled,
-            Tag = index,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 4, 0),
-            ToolTip = "Pause this rule without deleting it."
-        };
-        toggle.Checked += AppRuleEnabled_Toggled;
-        toggle.Unchecked += AppRuleEnabled_Toggled;
-
         var remove = new Button
         {
             Content = "\u00d7",
@@ -2003,6 +1995,7 @@ public partial class NitrousDashboard : Window
             Padding = new Thickness(4, 0, 4, 0),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(6, 0, 0, 0),
             ToolTip = "Remove this rule."
         };
         remove.Click += AppRuleRemove_Click;
@@ -2021,19 +2014,16 @@ public partial class NitrousDashboard : Window
         scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
         scene.SelectionChanged += AppRuleScene_Changed;
 
-        var sceneRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-        sceneRow.Children.Add(scene);
-
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(name, 0);
-        Grid.SetColumn(toggle, 1);
-        Grid.SetColumn(remove, 2);
+        Grid.SetColumn(remove, 1);
         top.Children.Add(name);
-        top.Children.Add(toggle);
         top.Children.Add(remove);
+
+        var sceneRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        sceneRow.Children.Add(scene);
 
         var fileRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         fileRow.Children.Add(executable);
@@ -2081,8 +2071,14 @@ public partial class NitrousDashboard : Window
         BuildAppProfileList();
     }
 
+    private static void AppRuleName_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box) box.SetResourceReference(TextBox.BorderBrushProperty, "AccentBrush");
+    }
+
     private void AppRuleName_LostFocus(object sender, RoutedEventArgs e)
     {
+        if (sender is TextBox field) field.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
         if (_appProfilesLoading || sender is not TextBox { Tag: int index } box) return;
         if (index < 0 || index >= _appRules.Count) return;
 
@@ -2100,14 +2096,6 @@ public partial class NitrousDashboard : Window
 
 
 
-    private void AppRuleEnabled_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_appProfilesLoading || sender is not CheckBox { Tag: int index } toggle) return;
-        if (index < 0 || index >= _appRules.Count) return;
-
-        _appRules[index].Enabled = toggle.IsChecked == true;
-        SaveAppRules();
-    }
 
     private void AppRuleRemove_Click(object sender, RoutedEventArgs e)
     {
