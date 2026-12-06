@@ -55,6 +55,8 @@ public partial class DesktopDashboard : Window
     private ScenesPage? _scenes;
 
     private int _page;
+
+    private string _lastActiveSceneId = "";
     private bool _keyboardAvailable;
     private bool _keepAwakeLoading;
     private bool _overdriveLoading = true;
@@ -739,6 +741,19 @@ public partial class DesktopDashboard : Window
         // the card shows a dash rather than a value that reads as applied.
         DashRampText.Text = custom ? vm.FanRampDown : "\u2014";
         DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? "On" : "Off") : "\u2014";
+
+        var sceneId = SceneStore.ActiveId;
+        if (!string.Equals(sceneId, _lastActiveSceneId, StringComparison.Ordinal))
+        {
+            _lastActiveSceneId = sceneId;
+            DashActiveSceneName.Text = sceneId.Length == 0
+                ? ""
+                : SceneStore.Load().FirstOrDefault(scene => scene.Id == sceneId)?.Name ?? "";
+        }
+
+        DashActiveSceneRow.Visibility = string.IsNullOrEmpty(DashActiveSceneName.Text)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         RampRow.Opacity = custom ? 1.0 : 0.5;
         CurveRow.Opacity = custom ? 1.0 : 0.5;
 

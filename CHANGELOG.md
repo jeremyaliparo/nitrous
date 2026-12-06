@@ -3,6 +3,25 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.9 - 2026-12-06
+
+### Added
+
+- **The DASH page names the applied scene** under the power pills, and the desktop POWER PROFILE
+  card carries the same row, so the current bundle is visible without opening SCENES.
+
+### Changed
+
+- The scenes editor puts the sound preset directly under the fans, gives the CPU and GPU tuning
+  toggles their own spacing, and the compact SCENES header carries the tagline the other pages use.
+
+### Fixed
+
+- **Sound sync follows a change of output device.** The loopback capture stays bound to the endpoint
+  it opened, so switching speakers left it listening to a device that only returns silence and the
+  backlight sat at zero. The sound loop now checks the default output once a second and reopens on
+  the new endpoint, falling back to the peak meter when that endpoint refuses loopback capture.
+
 ## 0.22.0-test.8 - 2026-12-06
 
 ### Changed

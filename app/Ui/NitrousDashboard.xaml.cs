@@ -233,6 +233,7 @@ public partial class NitrousDashboard : Window
             whisperVm.WhisperModeActive = whisperActive;
 
         UpdateAppProfileActiveText();
+        UpdateActiveSceneRow();
 
         // The input level can be moved by another program; the mic card is where that shows up.
         RefreshMicrophone();
@@ -272,6 +273,29 @@ public partial class NitrousDashboard : Window
     /// Follows sync and effect changes made by the tray hotkeys. The UI is updated without applying
     /// or saving anything; the tray already did the hardware write.
     /// </summary>
+    private string _lastActiveSceneId = "";
+
+    /// <summary>
+    /// The DASH row that names the applied scene. "Active" means applied in this session, the same
+    /// rule the tray uses, so a restart leaves the row hidden instead of naming a scene that is not
+    /// in force.
+    /// </summary>
+    private void UpdateActiveSceneRow()
+    {
+        var id = SceneStore.ActiveId;
+        if (!string.Equals(id, _lastActiveSceneId, StringComparison.Ordinal))
+        {
+            _lastActiveSceneId = id;
+            DashActiveSceneName.Text = id.Length == 0
+                ? ""
+                : SceneStore.Load().FirstOrDefault(scene => scene.Id == id)?.Name ?? "";
+        }
+
+        DashActiveSceneRow.Visibility = string.IsNullOrEmpty(DashActiveSceneName.Text)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
     private void SyncLightingFromSettings()
     {
         if (!IsVisible || WindowState == WindowState.Minimized || DataContext is not DashboardViewModel)

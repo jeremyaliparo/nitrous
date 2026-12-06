@@ -389,6 +389,8 @@ internal static class LightingSync
         AudioMeter? meter = null;
         SpectrumSource? spectrum = null;
         var analyzer = new SpectrumAnalyzer();
+        var endpointCheckedAt = DateTime.MinValue;
+        var lastReopenTarget = "";
         var envelope = new SoundEnvelope();
         var samples = new float[SpectrumAnalyzer.Size];
 
@@ -465,6 +467,36 @@ internal static class LightingSync
                         envelope.Configure(spectrum.SampleRate);
                         _lastEndpoint = spectrum.EndpointId;
                         Logger.Info($"Sound sync: capturing {spectrum.EndpointId}.");
+                    }
+                }
+
+                // A capture stays bound to the endpoint it opened, so switching the default output
+                // would leave it listening to a device that now returns silence. Reopen on the new
+                // default instead. Once a second: an enumerator call, not something to do per frame.
+                if (DateTime.UtcNow - endpointCheckedAt >= TimeSpan.FromSeconds(1))
+                {
+                    endpointCheckedAt = DateTime.UtcNow;
+
+                    var current = DefaultRenderEndpointId();
+                    var captured = spectrum?.EndpointId ?? meter?.EndpointId ?? "";
+
+                    if (current.Length > 0 && captured.Length > 0 &&
+                        !string.Equals(current, captured, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(current, lastReopenTarget, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Logger.Info($"Sound sync: the default output changed to {current}; reopening.");
+                        lastReopenTarget = current;
+
+                        spectrum?.Dispose();
+                        spectrum = null;
+                        meter?.Dispose();
+                        meter = null;
+
+                        mode = "";
+                        Array.Clear(levels);
+                        envelope.Reset();
+                        logoWritten = false;
+                        continue;
                     }
                 }
 
@@ -1009,6 +1041,33 @@ internal static class LightingSync
         return found;
     }
 
+    /// <summary>The current default output endpoint, or empty when Windows will not say.</summary>
+    /// <remarks>
+    /// Polled by the sound loop: a capture opened on the previous default keeps returning silence
+    /// after the user switches outputs, which reads as a broken sync rather than the wrong device.
+    /// </remarks>
+    private static string DefaultRenderEndpointId()
+    {
+        IMMDeviceEnumerator? enumerator = null;
+        IMMDevice? device = null;
+        try
+        {
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
+            if (enumerator.GetDefaultAudioEndpoint(0, 0, out device) != 0 || device == null) return "";
+            device.GetId(out var id);
+            return id ?? "";
+        }
+        catch
+        {
+            return "";
+        }
+        finally
+        {
+            ReleaseCom(device);
+            ReleaseCom(enumerator);
+        }
+    }
+
     /// <summary>Posts a device failure once per session; the tray retries a failed sync every 10 s.</summary>
     private static void WarnOnce(string key, string message, Exception? exception = null)
     {
@@ -1115,13 +1174,16 @@ internal static class LightingSync
         private IMMDevice? _device;
         private IAudioMeterInformation? _meter;
 
+        /// <summary>The endpoint this meter is holding, so a default-device change can be noticed.</summary>
+        public string EndpointId { get; private set; } = "";
+
         public static AudioMeter? TryCreate()
         {
             var endpoints = RenderEndpoints();
             for (var index = 0; index < endpoints.Count; index++)
             {
                 var (device, id) = endpoints[index];
-                var meter = new AudioMeter { _device = device };
+                var meter = new AudioMeter { _device = device, EndpointId = id };
                 var iid = typeof(IAudioMeterInformation).GUID;
                 if (device.Activate(ref iid, 23, IntPtr.Zero, out var instance) == 0 &&
                     instance is IAudioMeterInformation audio)
