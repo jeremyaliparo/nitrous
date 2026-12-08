@@ -844,7 +844,7 @@
 						</Border>
 					</Grid>
 					<!-- Temperature history: timestamped samples, 2/5/15 min, hover readout -->
-					<Border x:Name="TemperatureCard" Style="{StaticResource SetupCardStyle}" Padding="12,10" Margin="0,0,0,8">
+					<Border x:Name="TemperatureCard" Style="{StaticResource SetupCardStyle}" Padding="12,10" Margin="0,0,0,16">
 						<StackPanel>
 							<Grid>
 								<TextBlock Text="TEMPERATURE" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>

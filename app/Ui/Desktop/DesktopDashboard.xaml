@@ -286,8 +286,15 @@
 						<Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Height="18" Padding="6,0"
 						        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}"
 						        BorderThickness="1">
-							<TextBlock Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
-							           Foreground="{DynamicResource AccentBrush}"/>
+							<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+								<TextBlock Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
+								           Foreground="{DynamicResource AccentBrush}"/>
+								<TextBlock x:Name="DashActiveSceneSeparator" Text="·" Margin="5,0" FontSize="9"
+								           VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
+								           Opacity="0.6" Visibility="Collapsed"/>
+								<TextBlock x:Name="DashActiveSceneName" Style="{StaticResource TagText}"
+								           Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+							</StackPanel>
 						</Border>
 					</Grid>
 
@@ -526,20 +533,14 @@
 										<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
 										<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="POWER PROFILE"/>
 									</StackPanel>
-									<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-										<TextBlock x:Name="DashActiveSceneName" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"
-										           Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" MaxWidth="220"
-										           Visibility="Collapsed"/>
-										<TextBlock x:Name="DashActiveSceneSeparator" Text="·" FontSize="9" VerticalAlignment="Center"
-										           Foreground="{DynamicResource TextDimBrush}" Margin="6,0,6,0" Visibility="Collapsed"/>
-										<Border Height="18" Padding="6,0" ToolTip="Nitrous asked the NVIDIA driver for Whisper Mode in Quiet."
-										        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-										        BorderThickness="1"
-										        Visibility="{Binding WhisperModeActive, Converter={StaticResource BoolToVis}}">
-											<TextBlock VerticalAlignment="Center" Text="WHISPER" FontSize="8" FontWeight="Bold"
-											           Foreground="{DynamicResource CyanBrush}"/>
-										</Border>
-									</StackPanel>
+									<Border HorizontalAlignment="Right" VerticalAlignment="Center" Height="18" Padding="6,0"
+									        ToolTip="Nitrous asked the NVIDIA driver for Whisper Mode in Quiet."
+									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
+									        BorderThickness="1"
+									        Visibility="{Binding WhisperModeActive, Converter={StaticResource BoolToVis}}">
+										<TextBlock VerticalAlignment="Center" Text="WHISPER" FontSize="8" FontWeight="Bold"
+										           Foreground="{DynamicResource CyanBrush}"/>
+									</Border>
 								</Grid>
 
 								<UniformGrid Columns="2" Margin="0,8,0,0">

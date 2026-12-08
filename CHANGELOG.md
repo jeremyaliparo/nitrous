@@ -3,6 +3,22 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.23 - 2026-12-08
+
+### Fixed
+
+- **The compact Auto-Switch pickers list the scenes.** They were only built when Power happened to
+  be the restored SETUP tab (or in a capture); opening the category by hand left both dropdowns
+  empty. They are built whenever the Power category is shown.
+
+### Changed
+
+- Desktop: the active scene moved into the top-right power-profile pill, which now reads
+  `Performance · Gaming occasion`; the POWER PROFILE header keeps only its title and WHISPER chip.
+
+- Compact: the gap under the temperature card matches the other sections, so POWER, DISPLAY and
+  SOUND sit on the same rhythm.
+
 ## 0.22.0-test.22 - 2026-12-08
 
 ### Changed

@@ -2746,7 +2746,14 @@ public partial class NitrousDashboard : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        if (power) RefreshBatteryCalibration();
+        if (power)
+        {
+            RefreshBatteryCalibration();
+
+            // The Auto-Switch pickers are built when the category is opened, not only when the ctor
+            // happens to restore Power as the saved tab - otherwise they stayed empty in real use.
+            BuildAutoSwitchSceneChoices();
+        }
 
         if (_setupTabLoading) return;
 

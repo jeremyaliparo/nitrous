@@ -754,10 +754,7 @@ public partial class DesktopDashboard : Window
         var hasScene = !string.IsNullOrEmpty(DashActiveSceneName.Text);
         DashActiveSceneName.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
 
-        // The separator only reads well between the scene and the WHISPER chip.
-        DashActiveSceneSeparator.Visibility = hasScene && vm.WhisperModeActive
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        DashActiveSceneSeparator.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
         RampRow.Opacity = custom ? 1.0 : 0.5;
         CurveRow.Opacity = custom ? 1.0 : 0.5;
 
