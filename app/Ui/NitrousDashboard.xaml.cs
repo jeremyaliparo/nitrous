@@ -1557,12 +1557,14 @@ public partial class NitrousDashboard : Window
 
             if (GpuClockLimit.MaximumMhz() is { } maxClock)
             {
+                _compactSceneGpuClockStock = maxClock;
                 CompactSceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
-                CompactSceneGpuClockSlider.Maximum = maxClock;
+                CompactSceneGpuClockSlider.Maximum = CompactSceneClockCeiling();
                 CompactSceneGpuClockSlider.IsEnabled = true;
             }
             else
             {
+                _compactSceneGpuClockStock = 0;
                 CompactSceneGpuClockSlider.IsEnabled = false;
             }
         }
@@ -1580,8 +1582,22 @@ public partial class NitrousDashboard : Window
     private void CompactScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateCompactSceneSliderLabels();
 
-    private void CompactSceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+    private int _compactSceneGpuClockStock;
+
+    private void CompactSceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        // The cap's top follows the scene's core offset, the same way the GPU card does.
+        if (_compactSceneGpuClockStock > 0)
+            CompactSceneGpuClockSlider.Maximum = CompactSceneClockCeiling();
+
         UpdateCompactSceneSliderLabels();
+    }
+
+    /// <summary>The cap's top in the editor: the driver's maximum plus the scene's core offset.</summary>
+    private double CompactSceneClockCeiling() =>
+        _compactSceneGpuClockStock > 0
+            ? GpuClockLimit.CeilingFor(_compactSceneGpuClockStock, (int)Math.Round(CompactSceneGpuCoreSlider.Value))
+            : CompactSceneGpuClockSlider.Maximum;
 
     private void CompactSceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateCompactSceneSliderLabels();
@@ -3620,7 +3636,9 @@ public partial class NitrousDashboard : Window
             {
                 vm.GpuClockMinimum = GpuClockLimit.FloorMhz;
                 vm.GpuClockMaximum = ceiling;
-                vm.GpuClockCap = state.SavedCap > 0 ? Math.Min(state.SavedCap, ceiling) : ceiling;
+                // The ceiling now includes the profile's offset, so a saved cap above the stock
+                // maximum is a real cap and must not be flattened to the top.
+                vm.GpuClockCap = state.SavedCap > 0 ? Math.Min(state.SavedCap, vm.GpuClockMaximum) : vm.GpuClockMaximum;
             }
             else
             {
@@ -3638,9 +3656,8 @@ public partial class NitrousDashboard : Window
               "Lower runs cooler and quieter at the cost of boost."
             : "The GPU is asleep, so the target cannot be read or set.";
 
-        GpuClockLimitHint.Text = state.MaximumMhz is { } maximum && maximum > GpuClockLimit.FloorMhz
-            ? $"Up to {maximum} MHz. The far right is no cap; drag it left to cap the boost."
-            : "The GPU does not report a maximum clock while it is asleep.";
+        // GpuClockLimitHint is bound to GpuClockHintText: it follows the staged offset as it is dragged,
+        // which is the number that used to look stale.
     }
 
     /// <summary>The shared "Manage GPU tuning" switch changed: apply the profile's values, then re-read.</summary>

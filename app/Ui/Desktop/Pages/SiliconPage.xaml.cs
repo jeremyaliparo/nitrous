@@ -375,7 +375,10 @@ public partial class SiliconPage : UserControl
         {
             vm.GpuClockMinimum = GpuClockLimit.FloorMhz;
             vm.GpuClockMaximum = ceiling;
-            vm.GpuClockCap = savedCap > 0 ? Math.Min(savedCap, ceiling) : ceiling;
+
+            // The maximum now includes the profile's offset, so "no cap" is the top of that range - and
+            // clamping a saved cap to the stock ceiling would silently turn no-cap into a 3090 cap.
+            vm.GpuClockCap = savedCap > 0 ? Math.Min(savedCap, vm.GpuClockMaximum) : vm.GpuClockMaximum;
         }
         else
         {

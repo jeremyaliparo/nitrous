@@ -1696,7 +1696,7 @@ public class TrayApplication : ApplicationContext
         if (!thermal.Ok) Logger.Warn($"Scene: GPU thermal target not applied: {thermal.Message}");
 
         GpuClockLimit.SaveFor(profile, scene.GpuClock);
-        var clock = GpuClockLimit.Apply(scene.GpuClock > 0 ? scene.GpuClock : null);
+        var clock = GpuClockLimit.Apply(scene.GpuClock > 0 ? scene.GpuClock : null, core);
         if (!clock.Ok) Logger.Warn($"Scene: GPU clock cap not applied: {clock.Message}");
     }
 

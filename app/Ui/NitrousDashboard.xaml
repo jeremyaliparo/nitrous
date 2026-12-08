@@ -2360,7 +2360,7 @@
 								<TextBlock Text="{Binding GpuClockMinimum, StringFormat={}{0} MHz}" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
 								<TextBlock Text="no cap" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
 							</Grid>
-							<TextBlock x:Name="GpuClockLimitHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextWrapping="Wrap" Margin="0,0,0,10"/>
+							<TextBlock x:Name="GpuClockLimitHint" Text="{Binding GpuClockHintText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextWrapping="Wrap" Margin="0,0,0,10"/>
 							<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
 							<!-- Compact action row: ghost RESET beside the accent APPLY -->
 							<Grid>

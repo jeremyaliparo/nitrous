@@ -101,6 +101,10 @@ public class NvidiaGpuManager : IDisposable
 
     public static int MinMemoryOffset => NegativeOffsetsAllowed ? NegativeMinMemoryOffset : 0;
 
+    /// <summary>The core offset saved for a profile; the clock cap''s ceiling follows it.</summary>
+    public static int SavedCoreOffset(PowerProfile profile) =>
+        SettingsManager.Get($"GpuCore_{profile}", 0);
+
     /// <summary>Signed offset text: a positive value gets the "+" the card shows.</summary>
     public static string FormatOffset(int mhz) =>
         mhz > 0 ? $"+{mhz}" : mhz.ToString(System.Globalization.CultureInfo.InvariantCulture);

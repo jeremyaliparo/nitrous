@@ -34,6 +34,15 @@ internal static class GpuClockLimit
     /// <summary>Below this a cap is indistinguishable from idle; G-Helper uses 400 and so do we.</summary>
     public const int FloorMhz = 400;
 
+    /// <summary>
+    /// The top the cap may be set to: the driver's own maximum plus the core offset, because the offset
+    /// lifts the V/F curve above the stock table. Measured on the AN16S-61: a 3150 MHz lock above the
+    /// 3090 MHz stock maximum was accepted and read back as held. A negative offset does not lower the
+    /// range - it only lowers what the card will actually reach.
+    /// </summary>
+    public static int CeilingFor(int stockMaximum, int coreOffset) =>
+        Math.Max(FloorMhz, stockMaximum + Math.Max(0, coreOffset));
+
     public readonly record struct Result(bool Ok, string Message);
 
     /// <summary>Whether Nitrous may write GPU settings at all - the one gate the GPU page exposes.</summary>
@@ -103,9 +112,10 @@ internal static class GpuClockLimit
 
     /// <summary>
     /// Applies a cap, or clears it, then reads the driver back and says what it actually holds. A cap at or
-    /// above the maximum boost is treated as "no cap", which is also what G-Helper does.
+    /// above the ceiling is treated as "no cap", which is also what G-Helper does. The ceiling follows the
+    /// core offset, so a cap can sit above the stock maximum where the offset puts the clock there.
     /// </summary>
-    public static Result Apply(int? mhz)
+    public static Result Apply(int? mhz, int coreOffset)
     {
         if (GpuPowerState.IsAsleep)
             return new Result(false, "The GPU is asleep.");
@@ -118,7 +128,8 @@ internal static class GpuClockLimit
             if (NvmlDevice(0, out var device) is not { } handle)
                 return new Result(false, "NVML reports no device.");
 
-            var ceiling = NvmlGetMaxClock(handle, ClockGraphics, out var max) == 0 ? (int)max : 0;
+            var stock = NvmlGetMaxClock(handle, ClockGraphics, out var max) == 0 ? (int)max : 0;
+            var ceiling = stock > 0 ? CeilingFor(stock, coreOffset) : 0;
             var target = mhz is { } wanted ? Math.Clamp(wanted, FloorMhz, Math.Max(ceiling, FloorMhz)) : 0;
 
             if (ceiling > 0 && target >= ceiling) target = 0;
@@ -168,10 +179,25 @@ internal static class GpuClockLimit
 
         var saved = SavedFor(profile);
         if (CurrentCapMhz() is not { } current) return;
-        if (current == saved) return;
+
+        // The ceiling follows this profile's own offset, so a saved cap above the stock maximum stays
+        // where it was set. Compare against what Apply will actually hold, not the raw setting: a cap at
+        // or above the ceiling is written as "no cap", and comparing the raw value would re-apply it on
+        // every tick forever.
+        var core = NvidiaGpuManager.SavedCoreOffset(profile);
+        var ceiling = MaximumMhz() is { } stock ? CeilingFor(stock, core) : 0;
+        var effective = saved;
+
+        if (saved > 0 && ceiling > 0)
+        {
+            effective = Math.Clamp(saved, FloorMhz, ceiling);
+            if (effective >= ceiling) effective = 0;
+        }
+
+        if (current == effective) return;
 
         // Apply(null) is what clears the lock; zero would be clamped up to the floor.
-        Apply(saved == 0 ? null : saved);
+        Apply(effective == 0 ? null : effective, core);
     }
 
     private static PhysicalGPU? LaptopGpu() =>

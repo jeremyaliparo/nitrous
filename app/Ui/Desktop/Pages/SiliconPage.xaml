@@ -714,6 +714,9 @@
 													           Foreground="{DynamicResource TextMutedBrush}"
 													           Text="Not a tested setting. A memory offset low enough has corrupted the display on one tester's machine, and Nitrous re-writes the value every 30 seconds while tuning is on. If the screen flickers, turn this off: the offsets clamp to 0 and the next watchdog pass restores them."/>
 											</Border>
+										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
+											           Text="{Binding GpuClockHintText}"/>
+
 										<Grid Margin="0,10,0,0">
 											<TextBlock Text="{Binding ActivePowerProfile, StringFormat=Profile: {0}}" FontSize="9"
 											           VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>

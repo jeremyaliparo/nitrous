@@ -871,7 +871,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             if (GpuClockEditable)
             {
                 var cap = GpuClockCap >= GpuClockMaximum ? 0 : GpuClockCap;
-                var result = GpuClockLimit.Apply(cap == 0 ? null : cap);
+                var result = GpuClockLimit.Apply(cap == 0 ? null : cap, GpuCoreOffset);
                 if (result.Ok)
                 {
                     GpuClockLimit.SaveFor(currentProfile, cap);
@@ -925,8 +925,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
         set
         {
             value = Math.Clamp(value, NvidiaGpuManager.MinCoreOffset, NvidiaGpuManager.MaxCoreOffset);
+
+            // The cap's ceiling follows the offset, so a cap that sat at the old top ("no cap") has to
+            // travel with it instead of silently becoming a cap at the old maximum.
+            var wasAtTop = GpuClockMaximum > 0 && _gpuClockCap >= GpuClockMaximum;
+
             if (!SetProperty(ref _gpuCoreOffset, value)) return;
             OnPropertyChanged(nameof(GpuCoreOffsetText));
+
+            if (GpuClockMaximum > 0 && (wasAtTop || _gpuClockCap > GpuClockMaximum))
+                GpuClockCap = GpuClockMaximum;
+
+            RaiseClockCeilingChanged();
         }
     }
 
@@ -1071,18 +1081,50 @@ public class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    private int _gpuClockMaximum;
-    /// <summary>The GPU's maximum boost: the top of the slider, and the "no cap" choice.</summary>
+    private int _gpuClockStockMaximum;
+
+    /// <summary>
+    /// The top of the slider and the "no cap" choice: the driver's maximum boost plus the staged core
+    /// offset, because the offset lifts the V/F curve above the stock table - a +100 offset really does
+    /// let the card reach 100 MHz higher, and a lock above the stock maximum is accepted and held
+    /// (measured on the AN16S-61). The cap itself stays absolute: it is a pin, not a curve shift.
+    /// </summary>
     public int GpuClockMaximum
     {
-        get => _gpuClockMaximum;
+        get => _gpuClockStockMaximum > 0
+            ? GpuClockLimit.CeilingFor(_gpuClockStockMaximum, GpuCoreOffset)
+            : 0;
         set
         {
-            if (!SetProperty(ref _gpuClockMaximum, value)) return;
-            OnPropertyChanged(nameof(GpuClockEditable));
-            OnPropertyChanged(nameof(GpuClockLimitText));
+            var wasAtTop = GpuClockMaximum > 0 && GpuClockCap >= GpuClockMaximum;
+
+            if (!SetProperty(ref _gpuClockStockMaximum, value, nameof(GpuClockMaximum))) return;
+
+            if (GpuClockMaximum > 0 && (wasAtTop || _gpuClockCap > GpuClockMaximum))
+                GpuClockCap = GpuClockMaximum;
+
+            RaiseClockCeilingChanged();
         }
     }
+
+    private void RaiseClockCeilingChanged()
+    {
+        OnPropertyChanged(nameof(GpuClockMaximum));
+        OnPropertyChanged(nameof(GpuClockEditable));
+        OnPropertyChanged(nameof(GpuClockLimitText));
+        OnPropertyChanged(nameof(GpuClockHintText));
+    }
+
+    /// <summary>
+    /// The line under the clock slider: what the range reaches, and why. Bound by both GPU cards so it
+    /// moves while the offset is dragged, which is the number that looked stale before.
+    /// </summary>
+    public string GpuClockHintText => _gpuClockStockMaximum <= 0
+        ? "The GPU does not report a maximum clock while it is asleep."
+        : GpuCoreOffset == 0
+            ? $"Up to {GpuClockMaximum} MHz, the driver's maximum. The far right is no cap; drag it left to cap the boost."
+            : $"Up to {GpuClockMaximum} MHz with the {FormatOffset(GpuCoreOffset)} offset " +
+              $"(driver maximum {_gpuClockStockMaximum}). The far right is no cap; drag it left to cap the boost.";
 
     private int _gpuClockCap;
     public int GpuClockCap

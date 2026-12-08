@@ -189,12 +189,14 @@ public partial class ScenesPage : UserControl
 
             if (GpuClockLimit.MaximumMhz() is { } maxClock)
             {
+                _sceneGpuClockStock = maxClock;
                 SceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
-                SceneGpuClockSlider.Maximum = maxClock;
+                SceneGpuClockSlider.Maximum = SceneClockCeiling();
                 SceneGpuClockSlider.IsEnabled = true;
             }
             else
             {
+                _sceneGpuClockStock = 0;
                 SceneGpuClockSlider.IsEnabled = false;
             }
         }
@@ -210,7 +212,22 @@ public partial class ScenesPage : UserControl
 
     private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
 
-    private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
+    private int _sceneGpuClockStock;
+
+    private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        // The cap's top follows the scene's core offset, the same way the GPU card does.
+        if (_sceneGpuClockStock > 0)
+            SceneGpuClockSlider.Maximum = SceneClockCeiling();
+
+        UpdateSliderLabels();
+    }
+
+    /// <summary>The cap's top in the editor: the driver's maximum plus the scene's core offset.</summary>
+    private double SceneClockCeiling() =>
+        _sceneGpuClockStock > 0
+            ? GpuClockLimit.CeilingFor(_sceneGpuClockStock, (int)Math.Round(SceneGpuCoreSlider.Value))
+            : SceneGpuClockSlider.Maximum;
 
     private void SceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
 

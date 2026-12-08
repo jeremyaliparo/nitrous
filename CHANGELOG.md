@@ -3,6 +3,23 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.32 - 2026-12-08
+
+### Fixed
+
+- **The core clock limit follows the core offset.** The cap's range and its top value now run from the
+  driver's maximum to that plus the staged offset, so with `+100` the card reads "Up to 3190 MHz with
+  the +100 offset (driver maximum 3090)" instead of a stale 3090, and a cap can be set above the stock
+  maximum - measured on the AN16S-61: a 3150 MHz lock on a 3090 MHz stock card was accepted and read
+  back as held. The cap itself is still an absolute ceiling; the offset lifts the curve under it.
+
+- **"No cap" no longer silently becomes a cap at the previous top** when the ceiling moves, on either
+  dashboard. The watchdog also compares against what Apply actually holds rather than the raw setting,
+  so a saved cap that resolves to "no cap" is not re-written on every tick.
+
+- **Scenes:** the clock slider in the editor follows the scene's own core offset, so a scene can cap
+  above the stock maximum too.
+
 ## 0.22.0-test.31 - 2026-12-08
 
 ### Added
