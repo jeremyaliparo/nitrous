@@ -81,6 +81,19 @@
                                 <ColumnDefinition Width="120"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
+                            <TextBlock Text="Description" VerticalAlignment="Top" FontSize="10" Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBox x:Name="SceneDescriptionBox" Grid.Column="1" Style="{StaticResource SceneTextBox}"
+                                     Height="54" MaxLength="200" AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                     ToolTip="Optional. Shown under the scene's summary on its card."/>
+                        </Grid>
+
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
                             <TextBlock Text="Power mode" VerticalAlignment="Center" FontSize="10"
                                        Foreground="{DynamicResource TextMutedBrush}"/>
                             <ComboBox x:Name="SceneProfileBox" Grid.Column="1" Style="{StaticResource DarkComboBox}"/>

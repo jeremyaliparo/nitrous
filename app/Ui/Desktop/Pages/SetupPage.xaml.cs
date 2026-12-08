@@ -821,6 +821,14 @@ public partial class SetupPage : UserControl
         // save, which is why the picker came back on the default after a restart.
         var ac = combo.Tag?.ToString() == "1";
         SettingsManager.Save(ac ? SceneStore.AutoSwitchAcKey : SceneStore.AutoSwitchDcKey, sceneId);
+
+        // Picking the scene for the source we are on should show up now, not at the next adapter
+        // change: write the request and the tray applies it like a click.
+        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                       System.Windows.Forms.PowerLineStatus.Online;
+
+        if (SettingsManager.Get("AutoSwitch", 0) == 1 && ac == isOnline)
+            SceneStore.SetActive(sceneId);
     }
 
     private void OnPowerShown()

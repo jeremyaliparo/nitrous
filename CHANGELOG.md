@@ -3,6 +3,24 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.24 - 2026-12-08
+
+### Added
+
+- **Scenes have a description.** An optional line in the editor, shown under the summary on the
+  scene card.
+
+### Changed
+
+- Picking the Auto-Switch scene for the source you are on applies it immediately, the same way a
+  scene click does, instead of waiting for the next adapter change.
+
+### Fixed
+
+- A scene applied while the dGPU is in D3 saves its thermal target and clock cap to the profile but
+  cannot write them; the 30 s GPU watchdog now re-asserts both when the GPU is awake, so they land
+  without waiting for a profile change or the next start.
+
 ## 0.22.0-test.23 - 2026-12-08
 
 ### Fixed

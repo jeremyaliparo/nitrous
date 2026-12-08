@@ -2613,6 +2613,12 @@ public class TrayApplication : ApplicationContext
                                 _lastOcWatchdogLog = DateTime.UtcNow;
                             }
                         }
+
+                        // A scene saved while the dGPU was in D3 could not write its thermal target
+                        // or clock cap (NVAPI refuses on a sleeping GPU); only the profile holds
+                        // them. Re-assert here, where the watchdog runs only when the GPU is awake.
+                        GpuThermalTarget.Reassert(profile);
+                        GpuClockLimit.Reassert(profile);
                     }
                     catch (OperationCanceledException)
                     {

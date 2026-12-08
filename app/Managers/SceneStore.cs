@@ -21,6 +21,9 @@ public sealed class Scene
     public string Id { get; set; } = Guid.NewGuid().ToString("n");
     public string Name { get; set; } = "";
 
+    /// <summary>A free line the cards show under the summary; empty hides it.</summary>
+    public string Description { get; set; } = "";
+
     public bool SetProfile { get; set; } = true;
     public PowerProfile Profile { get; set; } = PowerProfile.Performance;
 
@@ -220,6 +223,9 @@ public static class SceneStore
         {
             scene.Name = (scene.Name ?? "").Trim();
             if (scene.Name.Length == 0) continue;
+
+            scene.Description = (scene.Description ?? "").Trim();
+            if (scene.Description.Length > 200) scene.Description = scene.Description[..200];
 
             // A duplicate name is confusing on a card, not an error: keep the first.
             if (!names.Add(scene.Name)) continue;

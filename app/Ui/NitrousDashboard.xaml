@@ -2444,6 +2444,13 @@
 								<TextBox x:Name="CompactSceneNameBox" Margin="0,3,0,8" MaxLength="28" FontSize="11" Padding="7,4"
 									         Background="{DynamicResource SurfaceRaisedBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
 									         BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CaretBrush="{DynamicResource AccentBrush}"/>
+								<TextBlock Text="Description" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
+								<TextBox x:Name="CompactSceneDescriptionBox" Margin="0,3,0,8" MaxLength="200" Height="54" AcceptsReturn="True"
+								         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="10" Padding="7,4"
+								         Background="{DynamicResource SurfaceRaisedBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+								         BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CaretBrush="{DynamicResource AccentBrush}"
+								         ToolTip="Optional. Shown under the scene's summary on its card."/>
+
 
 								<TextBlock Text="Power mode" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>

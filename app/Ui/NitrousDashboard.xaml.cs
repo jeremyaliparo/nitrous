@@ -1647,6 +1647,16 @@ public partial class NitrousDashboard : Window
             };
             summary.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
 
+            var description = new TextBlock
+            {
+                Text = scene.Description,
+                FontSize = 8.5,
+                Margin = new Thickness(0, 3, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
+                Visibility = scene.Description.Length == 0 ? Visibility.Collapsed : Visibility.Visible
+            };
+            description.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+
             var edit = new Button
             {
                 Content = "EDIT",
@@ -1686,6 +1696,7 @@ public partial class NitrousDashboard : Window
             var body = new StackPanel();
             body.Children.Add(name);
             body.Children.Add(summary);
+            body.Children.Add(description);
             body.Children.Add(actions);
 
             CompactSceneList.Children.Add(new Border
@@ -1726,6 +1737,7 @@ public partial class NitrousDashboard : Window
         try
         {
             CompactSceneNameBox.Text = scene.Name;
+            CompactSceneDescriptionBox.Text = scene.Description;
             CompactSceneSelectTag(CompactSceneProfileBox, scene.Profile);
             CompactSceneSelectTag(CompactSceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
             CompactSceneSelectTag(CompactSceneCoolBoostBox,
@@ -1805,6 +1817,7 @@ public partial class NitrousDashboard : Window
         }
 
         _compactEditing.Name = name;
+        _compactEditing.Description = (CompactSceneDescriptionBox.Text ?? "").Trim();
         _compactEditing.SetProfile = true;
         _compactEditing.Profile = CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox);
 
@@ -2854,6 +2867,14 @@ public partial class NitrousDashboard : Window
         // save, which is why the picker came back on the default after a restart.
         var ac = combo.Tag?.ToString() == "1";
         SettingsManager.Save(ac ? SceneStore.AutoSwitchAcKey : SceneStore.AutoSwitchDcKey, sceneId);
+
+        // Picking the scene for the source we are on should show up now, not at the next adapter
+        // change: write the request and the tray applies it like a click.
+        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                       System.Windows.Forms.PowerLineStatus.Online;
+
+        if (SettingsManager.Get("AutoSwitch", 0) == 1 && ac == isOnline)
+            SceneStore.SetActive(sceneId);
     }
 
     private void SelectSetupTab(string? name)

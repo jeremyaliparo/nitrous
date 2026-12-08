@@ -267,6 +267,19 @@ public partial class ScenesPage : UserControl
                 Foreground = (Brush)FindResource("TextDimBrush")
             });
 
+            if (scene.Description.Length > 0)
+            {
+                body.Children.Add(new TextBlock
+                {
+                    Text = scene.Description,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    FontSize = 8.5,
+                    LineHeight = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = (Brush)FindResource("TextMutedBrush")
+                });
+            }
+
             if (scene.Id == active)
             {
                 body.Children.Add(new TextBlock
@@ -339,6 +352,7 @@ public partial class ScenesPage : UserControl
         try
         {
             SceneNameBox.Text = scene.Name;
+            SceneDescriptionBox.Text = scene.Description;
             SelectTag(SceneProfileBox, scene.Profile);
             SelectTag(SceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
             SelectTag(SceneCoolBoostBox, scene.SetCoolBoost ? (scene.CoolBoostOn ? 1 : 0) : -1);
@@ -415,6 +429,7 @@ public partial class ScenesPage : UserControl
         }
 
         _editing.Name = name;
+        _editing.Description = (SceneDescriptionBox.Text ?? "").Trim();
         _editing.SetProfile = true;
         _editing.Profile = TagOf<PowerProfile>(SceneProfileBox);
 
