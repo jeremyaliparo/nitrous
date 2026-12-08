@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.27 - 2026-12-08
+
+### Fixed
+
+- **Compact: the "MHz" unit dims with the rest of the tuning card** when a sleeping dGPU turns it
+  read-only. The value labels share a style that follows the same editable flag as the sliders.
+
+- **Desktop tuning values match the compact card**: "+100 MHz" and "0 MHz" instead of a bare
+  "+100"/"0", and the clock limit shows the same text ("No cap" / a dash) rather than "0 MHz".
+
 ## 0.22.0-test.26 - 2026-12-08
 
 ### Changed

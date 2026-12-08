@@ -6,6 +6,17 @@
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              TextOptions.TextFormattingMode="Display"
              FontFamily="{DynamicResource AppFontFamily}">
+	<UserControl.Resources>
+		<Style x:Key="GpuValueText" TargetType="TextBlock">
+			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding GpuOffsetsEditable}" Value="False">
+					<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+	</UserControl.Resources>
+
 				<ScrollViewer x:Name="Scroller"
 				              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
 				              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
@@ -571,9 +582,9 @@
 												<Grid>
 													<TextBlock VerticalAlignment="Center" Text="Core clock offset" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding GpuCoreOffsetText}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuCoreOffsetText, StringFormat={}{0} MHz}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
 												        IsSnapToTickEnabled="True" TickFrequency="5" Margin="0,2,0,0"
@@ -592,9 +603,9 @@
 												<Grid>
 													<TextBlock VerticalAlignment="Center" Text="Memory clock offset" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding GpuMemoryOffsetText}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuMemoryOffsetText, StringFormat={}{0} MHz}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
 												        IsSnapToTickEnabled="True" TickFrequency="10" Margin="0,2,0,0"
@@ -623,7 +634,7 @@
 													           Foreground="{DynamicResource TextMutedBrush}"/>
 													<TextBlock VerticalAlignment="Center" Text="{Binding GpuThermalLimitText}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}"
 												        Minimum="{Binding GpuThermalMinimum}" Maximum="{Binding GpuThermalMaximum}"
@@ -644,10 +655,10 @@
 												<Grid>
 													<TextBlock VerticalAlignment="Center" Text="Core clock limit" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockCap, StringFormat={}{0} MHz}" HorizontalAlignment="Right"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockLimitText}" HorizontalAlignment="Right"
 													           FontSize="10" FontWeight="SemiBold"
 													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}"
 												        Minimum="{Binding GpuClockMinimum}" Maximum="{Binding GpuClockMaximum}"
