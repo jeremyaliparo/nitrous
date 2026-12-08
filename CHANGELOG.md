@@ -3,6 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.20 - 2026-12-08
+
+### Changed
+
+- **Auto-Switch announces the scene.** When it applies on startup or an adapter change, the SCENE
+  OSD names the scene and the scene is marked active, so the POWER row shows it on AC and DC instead
+  of only the keyboard flashing the power profile.
+
 ## 0.22.0-test.19 - 2026-12-08
 
 ### Changed

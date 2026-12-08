@@ -691,6 +691,12 @@ public class TrayApplication : ApplicationContext
                 if (autoScene.SetCoolBoost) ApplySceneCoolBoost(autoScene);
                 if (autoScene.SetAudio && !string.IsNullOrWhiteSpace(autoScene.Audio))
                     await ApplyAppRuleAudioAsync(autoScene.Audio, "auto-switch");
+
+                // Auto-Switch is a scene, so say so: the mode flash alone looks like a bare profile
+                // change. Only the active id is written (not the request), or the scene watcher would
+                // apply the whole bundle a second time.
+                SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
+                ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", autoScene.Name.ToUpperInvariant());
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
