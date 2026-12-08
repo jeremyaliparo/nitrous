@@ -108,6 +108,20 @@ public partial class SiliconPage : UserControl
         });
     }
 
+    /// <summary>
+    /// The offset boxes are editable; committing reformats them, so a typed value reads back with
+    /// the same shape as the slider and an invalid entry cannot linger.
+    /// </summary>
+    private void GpuOffsetInput_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBox box) return;
+
+        box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+        if (Vm is not { } vm) return;
+
+        box.Text = ReferenceEquals(box, GpuCoreInput) ? vm.GpuCoreOffsetText : vm.GpuMemoryOffsetText;
+    }
+
     private async void GpuMuxApply_Click(object sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm || !vm.GpuMuxCanApply) return;

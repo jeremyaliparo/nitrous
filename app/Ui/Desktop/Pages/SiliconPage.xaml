@@ -11,7 +11,30 @@
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 			<Style.Triggers>
 				<DataTrigger Binding="{Binding GpuOffsetsEditable}" Value="False">
-					<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+					<Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<Style x:Key="GpuOffsetBox" TargetType="TextBox">
+			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+			<Setter Property="Background" Value="{DynamicResource WellBrush}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+			<Setter Property="Padding" Value="4,1"/>
+			<Setter Property="FontSize" Value="10"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="FontFamily" Value="{DynamicResource NumFontFamily}"/>
+			<Setter Property="TextAlignment" Value="Right"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+			<Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+			<Style.Triggers>
+				<Trigger Property="IsKeyboardFocused" Value="True">
+					<Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+				</Trigger>
+				<DataTrigger Binding="{Binding GpuOffsetsEditable}" Value="False">
+					<Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+					<Setter Property="Background" Value="Transparent"/>
+					<Setter Property="BorderBrush" Value="Transparent"/>
 				</DataTrigger>
 			</Style.Triggers>
 		</Style>
@@ -582,9 +605,10 @@
 												<Grid>
 													<TextBlock VerticalAlignment="Center" Text="Core clock offset" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding GpuCoreOffsetText, StringFormat={}{0} MHz}" HorizontalAlignment="Right" FontSize="10"
-													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
+									<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+										<TextBox x:Name="GpuCoreInput" Text="{Binding GpuCoreOffsetText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" MaxLength="4" Width="56" Style="{StaticResource GpuOffsetBox}" IsEnabled="{Binding GpuOffsetsEditable}"/>
+										<TextBlock Text=" MHz" FontSize="10" VerticalAlignment="Center" Margin="3,0,0,0" Style="{StaticResource GpuValueText}"/>
+									</StackPanel>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
 												        IsSnapToTickEnabled="True" TickFrequency="5" Margin="0,2,0,0"
@@ -603,9 +627,10 @@
 												<Grid>
 													<TextBlock VerticalAlignment="Center" Text="Memory clock offset" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding GpuMemoryOffsetText, StringFormat={}{0} MHz}" HorizontalAlignment="Right" FontSize="10"
-													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
+									<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+										<TextBox x:Name="GpuMemoryInput" Text="{Binding GpuMemoryOffsetText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" MaxLength="5" Width="64" Style="{StaticResource GpuOffsetBox}" IsEnabled="{Binding GpuOffsetsEditable}"/>
+										<TextBlock Text=" MHz" FontSize="10" VerticalAlignment="Center" Margin="3,0,0,0" Style="{StaticResource GpuValueText}"/>
+									</StackPanel>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
 												        IsSnapToTickEnabled="True" TickFrequency="10" Margin="0,2,0,0"

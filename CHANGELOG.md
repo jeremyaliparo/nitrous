@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.29 - 2026-12-08
+
+### Changed
+
+- **The GPU offsets look like fields you can type into.** Compact already had an editable box but
+  it was invisible against the card, and the "MHz" unit was bolder than the value. The value is the
+  bold one now, and the box carries a subtle border and recessed background that turns accent on
+  focus.
+
+- **Desktop offsets are editable too**, matching compact: a borderless readout became the same box,
+  and a typed value reformats (and an invalid one cannot linger) when it loses focus.
+
 ## 0.22.0-test.28 - 2026-12-08
 
 ### Fixed
