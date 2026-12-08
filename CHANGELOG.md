@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.28 - 2026-12-08
+
+### Fixed
+
+- **Compact GPU tuning values dim as a whole when read-only.** The offset value is a TextBox; its
+  accent Foreground survived the disabled state while only the separate " MHz" label dimmed, so the
+  value looked half-enabled. The box now has its own style whose trigger follows the same editable
+  flag, matching the desktop card.
+
 ## 0.22.0-test.27 - 2026-12-08
 
 ### Fixed

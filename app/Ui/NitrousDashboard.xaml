@@ -264,6 +264,22 @@
 		</Style>
 		<BooleanToVisibilityConverter x:Key="BoolToVis" />
 
+		<Style x:Key="GpuOffsetBox" TargetType="TextBox">
+			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="FontWeight" Value="Bold"/>
+			<Setter Property="TextAlignment" Value="Right"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+			<Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding GpuOffsetsEditable}" Value="False">
+					<Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+
 		<Style x:Key="GpuValueText" TargetType="TextBlock">
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 			<Style.Triggers>
@@ -2282,7 +2298,7 @@
 							<Grid Margin="0,0,0,2">
 								<TextBlock Text="Core Clock Offset" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 								<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-									<TextBox x:Name="GpuCoreInput" Text="{Binding GpuCoreOffsetText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" Background="Transparent" BorderThickness="0" MaxLength="4" Width="44" TextAlignment="Right" VerticalContentAlignment="Center" CaretBrush="{DynamicResource AccentBrush}" IsEnabled="{Binding GpuOffsetsEditable}"/>
+									<TextBox x:Name="GpuCoreInput" Text="{Binding GpuCoreOffsetText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" MaxLength="4" Width="44" Style="{StaticResource GpuOffsetBox}" IsEnabled="{Binding GpuOffsetsEditable}"/>
 									<TextBlock Text=" MHz" Style="{StaticResource GpuValueText}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
 								</StackPanel>
 							</Grid>
@@ -2295,7 +2311,7 @@
 							<Grid Margin="0,0,0,2">
 								<TextBlock Text="Memory Clock Offset" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 								<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-									<TextBox x:Name="GpuMemoryInput" Text="{Binding GpuMemoryOffsetText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" Background="Transparent" BorderThickness="0" MaxLength="5" Width="44" TextAlignment="Right" VerticalContentAlignment="Center" CaretBrush="{DynamicResource AccentBrush}" IsEnabled="{Binding GpuOffsetsEditable}"/>
+									<TextBox x:Name="GpuMemoryInput" Text="{Binding GpuMemoryOffsetText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" MaxLength="5" Width="44" Style="{StaticResource GpuOffsetBox}" IsEnabled="{Binding GpuOffsetsEditable}"/>
 									<TextBlock Text=" MHz" Style="{StaticResource GpuValueText}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
 								</StackPanel>
 							</Grid>
