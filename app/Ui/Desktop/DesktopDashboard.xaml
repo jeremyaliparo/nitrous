@@ -287,11 +287,8 @@
 						        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}"
 						        BorderThickness="1">
 							<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-								<TextBlock Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
+								<TextBlock x:Name="DashActiveProfilePillText" Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
 								           Foreground="{DynamicResource AccentBrush}"/>
-								<TextBlock x:Name="DashActiveSceneSeparator" Text="·" Margin="5,0" FontSize="9"
-								           VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
-								           Opacity="0.6" Visibility="Collapsed"/>
 								<TextBlock x:Name="DashActiveSceneName" Style="{StaticResource TagText}"
 								           Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 							</StackPanel>

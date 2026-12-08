@@ -751,10 +751,10 @@ public partial class DesktopDashboard : Window
                 : SceneStore.Load().FirstOrDefault(scene => scene.Id == sceneId)?.Name ?? "";
         }
 
+        // The pill says what is running: the scene when one is active, the power mode otherwise.
         var hasScene = !string.IsNullOrEmpty(DashActiveSceneName.Text);
         DashActiveSceneName.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
-
-        DashActiveSceneSeparator.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
+        DashActiveProfilePillText.Visibility = hasScene ? Visibility.Collapsed : Visibility.Visible;
         RampRow.Opacity = custom ? 1.0 : 0.5;
         CurveRow.Opacity = custom ? 1.0 : 0.5;
 

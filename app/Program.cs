@@ -5,6 +5,7 @@ using System.Threading;
 using System.Windows.Forms;
 using System.Windows.Media;
 using Nitrous.Diagnostics;
+using Nitrous.Helpers;
 using Nitrous.Managers;
 using Nitrous.Ui;
 
@@ -171,7 +172,10 @@ static class Program
             }
         }
 
-        Logger.Info("Another Nitrous instance is already running; exiting.");
+        // Ask the running instance to show its dashboard before giving up. Starting Nitrous while it
+        // runs used to look like nothing happened at all.
+        ShowDashboardSignal.Notify();
+        Logger.Info("Another Nitrous instance is already running; asked it to show its window; exiting.");
         mutex.Dispose();
         mutex = null;
         return false;

@@ -45,6 +45,7 @@ public class TrayApplication : ApplicationContext
 
     private readonly GlobalHotkeyManager _hotkeys = new();
     private readonly EventWaitHandle _hotkeyChanged = HotkeyChangeSignal.CreateReceiver();
+    private readonly EventWaitHandle _showDashboard = ShowDashboardSignal.CreateReceiver();
     private readonly EventWaitHandle _appearanceChanged = AppearanceChangeSignal.CreateReceiver();
 
     /// <summary>The keep-awake value this tray has applied; the engine tick watches for a change.</summary>
@@ -453,8 +454,44 @@ public class TrayApplication : ApplicationContext
             catch (Exception ex)
             {
                 Logger.Warn("Dashboard: could not start the UI process.", ex);
+                ExplainMissingExecutable();
             }
         }
+    }
+
+    private bool _missingExecutableNoticeShown;
+
+    /// <summary>
+    /// The tray outlives its own .exe when the download is replaced, moved or cleaned up while it runs.
+    /// Every later dashboard launch then fails with "the system cannot find the file specified", and a
+    /// fresh copy cannot start either because this instance holds the single-instance mutex - the user
+    /// sees "Nitrous will not open" and has to kill it from Task Manager. Say what happened, and offer
+    /// the way out.
+    /// </summary>
+    private void ExplainMissingExecutable()
+    {
+        if (_missingExecutableNoticeShown) return;
+        _missingExecutableNoticeShown = true;
+
+        var path = Application.ExecutablePath;
+        var gone = !System.IO.File.Exists(path);
+
+        Logger.Warn(gone
+            ? $"Dashboard: '{path}' no longer exists; this instance cannot open its window."
+            : "Dashboard: the UI process would not start; see the log for the exception.");
+
+        var text = gone
+            ? "Nitrous is still running, but the file it was started from is gone:\n\n" +
+              $"{path}\n\n" +
+              "That happens when a download is replaced or removed while Nitrous keeps running. This " +
+              "copy can no longer open its window, and a new copy cannot start while this one runs.\n\n" +
+              "Quit Nitrous now, then start the new file?"
+            : "Nitrous could not open its window.\n\nQuit Nitrous and start it again?";
+
+        var answer = MessageBox.Show(
+            text, "Nitrous", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+        if (answer == DialogResult.Yes) ExitFromAnyThread();
     }
 
     private static bool HasExited(Process process)
@@ -710,7 +747,7 @@ public class TrayApplication : ApplicationContext
                 // change. Only the active id is written (not the request), or the scene watcher would
                 // apply the whole bundle a second time.
                 SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
-                ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", autoScene.Name.ToUpperInvariant());
+                ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", autoScene.Name);
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
@@ -1543,7 +1580,7 @@ public class TrayApplication : ApplicationContext
             if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
                 await ApplyAppRuleAudioAsync(scene.Audio, "scene");
 
-            ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name.ToUpperInvariant());
+            ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name);
         }
         finally
         {
@@ -2391,14 +2428,31 @@ public class TrayApplication : ApplicationContext
         // owns the hidden message window.
         Task.Run(() =>
         {
-            var handles = new WaitHandle[] { _hotkeyChanged, _engineCts.Token.WaitHandle };
+            var handles = new WaitHandle[]
+            {
+                _hotkeyChanged, _showDashboard, _engineCts.Token.WaitHandle
+            };
 
             try
             {
                 while (!_engineCts.Token.IsCancellationRequested)
                 {
-                    if (WaitHandle.WaitAny(handles) != 0) break;
-                    RunOnUi(ReloadHotkeys);
+                    var signalled = WaitHandle.WaitAny(handles);
+                    if (signalled == 0)
+                    {
+                        RunOnUi(ReloadHotkeys);
+                        continue;
+                    }
+
+                    if (signalled == 1)
+                    {
+                        // A second launch asked for the window: open it instead of letting that
+                        // process exit into nothing.
+                        RunOnUi(ShowDashboard);
+                        continue;
+                    }
+
+                    break;
                 }
             }
             catch (ObjectDisposedException) { }
@@ -2900,6 +2954,7 @@ public class TrayApplication : ApplicationContext
         {
             // Never exit into nothing: if the replacement cannot start, keep this instance alive.
             Logger.Error("Restart: could not start the new instance; staying open.", ex);
+            ExplainMissingExecutable();
             return;
         }
 

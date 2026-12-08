@@ -3,6 +3,27 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.33 - 2026-12-08
+
+### Fixed
+
+- **Starting Nitrous while it is already running opens the dashboard** instead of exiting silently.
+  The second launch signals the running tray over a cross-process event and the tray raises its
+  window, so double-clicking the exe behaves the way people expect.
+
+- **A tray that has outlived its own file now says so.** When the download is renamed, replaced or
+  removed while Nitrous keeps running, every attempt to open the dashboard fails with "the system
+  cannot find the file specified" and a fresh copy cannot start either, because the old instance holds
+  the single-instance mutex - the app looks dead until it is ended in Task Manager (reported on
+  0.22.0-test.17). The tray now explains what happened and offers to quit so the new file can start.
+
+### Changed
+
+- **The desktop pill shows the active scene alone** ("Gaming occasion") instead of "Performance \u00b7
+  Gaming occasion", and falls back to the power mode when no scene is active.
+
+- **The scene OSD keeps the scene's own spelling** - "Gaming occasion", not "GAMING OCASSION".
+
 ## 0.22.0-test.32 - 2026-12-08
 
 ### Fixed
