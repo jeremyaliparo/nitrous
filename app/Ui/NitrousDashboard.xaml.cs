@@ -2829,17 +2829,10 @@ public partial class NitrousDashboard : Window
     private static void FillAutoSwitchBox(ComboBox box, List<Scene> scenes, bool online)
     {
         var selected = SceneStore.AutoSwitchId(online);
-        var defaultId = online ? SceneStore.DefaultAcSceneId : SceneStore.DefaultDcSceneId;
 
         box.Items.Clear();
         foreach (var scene in scenes)
-        {
-            var label = string.Equals(scene.Id, defaultId, StringComparison.Ordinal)
-                ? scene.Name + (online ? " (default for AC)" : " (default for DC)")
-                : scene.Name;
-
-            box.Items.Add(new ComboBoxItem { Content = label, Tag = scene.Id });
-        }
+            box.Items.Add(new ComboBoxItem { Content = scene.Name, Tag = scene.Id });
 
         var index = scenes.FindIndex(scene => scene.Id == selected);
         box.SelectedIndex = index >= 0 ? index : (box.Items.Count > 0 ? 0 : -1);

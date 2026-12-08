@@ -3,6 +3,13 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.19 - 2026-12-08
+
+### Changed
+
+- The Auto-Switch scene pickers show plain scene names; the "(default for AC/DC)" suffixes were only
+  a note in the request, not a label. The defaults themselves are unchanged.
+
 ## 0.22.0-test.18 - 2026-12-08
 
 ### Changed
