@@ -27,6 +27,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _pollingCts;
     private volatile bool _telemetryEnabled = true;
     private volatile bool _gpuTelemetryActive;
+    private bool _cpuTelemetryActive;
     private bool _gpuTempFromDriverLogged;
     private bool _telemetryErrorLogged;
 
@@ -69,7 +70,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
     private readonly record struct HistorySample(
         DateTime At, int Cpu, int Gpu, int CpuRpm, int GpuRpm, int CpuUsage, int GpuUsage,
-        int GpuClock, double GpuPower, double GpuPowerLimit);
+        int GpuClock, double GpuPower, double GpuPowerLimit, int CpuClock);
 
     private Geometry _cpuHistoryGeometry = Geometry.Empty;
     public Geometry CpuHistoryGeometry
@@ -265,6 +266,62 @@ public class DashboardViewModel : ObservableObject, IDisposable
         get => _gpuChartTimeMid;
         set => SetProperty(ref _gpuChartTimeMid, value);
     }
+
+    // Processor page: the effective clock Windows reports, recorded only while the SILICON page is
+    // open with Deep CPU telemetry on. A closed page is a gap, not a zero.
+    private int _cpuChartSpanMinutes = 2;
+
+    /// <summary>One visible clock sample; the hover readout finds it without rebuilding anything.</summary>
+    public readonly record struct CpuClockPoint(double X, double Y, DateTime At, int Mhz, int Usage, int Temp);
+
+    private Geometry _cpuClockLineGeometry = Geometry.Empty;
+    public Geometry CpuClockLineGeometry
+    {
+        get => _cpuClockLineGeometry;
+        set => SetProperty(ref _cpuClockLineGeometry, value);
+    }
+
+    private Geometry _cpuClockAreaGeometry = Geometry.Empty;
+    public Geometry CpuClockAreaGeometry
+    {
+        get => _cpuClockAreaGeometry;
+        set => SetProperty(ref _cpuClockAreaGeometry, value);
+    }
+
+    private IReadOnlyList<CpuClockPoint> _cpuClockSamples = Array.Empty<CpuClockPoint>();
+    public IReadOnlyList<CpuClockPoint> CpuClockSamples
+    {
+        get => _cpuClockSamples;
+        set => SetProperty(ref _cpuClockSamples, value);
+    }
+
+    private string _cpuClockText = "-- GHz";
+    public string CpuClockText
+    {
+        get => _cpuClockText;
+        set => SetProperty(ref _cpuClockText, value);
+    }
+
+    private string _cpuClockNotice = "";
+    public string CpuClockNotice => _cpuClockNotice;
+    public bool HasCpuClockNotice => _cpuClockNotice.Length > 0;
+
+    private string _cpuChartTimeLeft = "-2m";
+    public string CpuChartTimeLeft
+    {
+        get => _cpuChartTimeLeft;
+        set => SetProperty(ref _cpuChartTimeLeft, value);
+    }
+
+    private string _cpuChartTimeMid = "-1m";
+    public string CpuChartTimeMid
+    {
+        get => _cpuChartTimeMid;
+        set => SetProperty(ref _cpuChartTimeMid, value);
+    }
+
+    private double _cpuChartWidth = ChartWidth;
+    private double _cpuChartHeight = ChartHeight;
 
     private string _gpuPowerValueText = "-- W";
     public string GpuPowerValueText
@@ -483,6 +540,20 @@ public class DashboardViewModel : ObservableObject, IDisposable
         if (_gpuTelemetryActive) UpdateGpuPowerChart(DateTime.Now);
     }
 
+    /// <summary>Authors the Processor clock plot at the size its card gives it.</summary>
+    public void SetCpuChartSize(double width, double height)
+    {
+        width = Math.Max(1, Math.Round(width));
+        height = Math.Max(1, Math.Round(height));
+
+        if (Math.Abs(width - _cpuChartWidth) < 0.5 && Math.Abs(height - _cpuChartHeight) < 0.5)
+            return;
+
+        _cpuChartWidth = width;
+        _cpuChartHeight = height;
+        UpdateCpuClockChart(DateTime.Now);
+    }
+
     private static double FanPercent(int rpm) =>
         rpm <= 0 ? 0 : Math.Clamp(rpm / FanMeterFullRpm * 100, 0, 100);
 
@@ -590,6 +661,40 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         get => _gpuChartSpanMinutes == 15;
         set { if (value) GpuChartSpanMinutes = 15; }
+    }
+
+    /// <summary>The Processor clock plot's own window, remembered across sessions like the GPU's.</summary>
+    public int CpuChartSpanMinutes
+    {
+        get => _cpuChartSpanMinutes;
+        set
+        {
+            if (value is not (2 or 5 or 15)) return;
+            if (!SetProperty(ref _cpuChartSpanMinutes, value)) return;
+            SettingsManager.Save("CpuChartSpanMinutes", value);
+            OnPropertyChanged(nameof(CpuChartSpan2));
+            OnPropertyChanged(nameof(CpuChartSpan5));
+            OnPropertyChanged(nameof(CpuChartSpan15));
+            if (DeepCpuTelemetry) UpdateCpuClockChart(DateTime.Now);
+        }
+    }
+
+    public bool CpuChartSpan2
+    {
+        get => _cpuChartSpanMinutes == 2;
+        set { if (value) CpuChartSpanMinutes = 2; }
+    }
+
+    public bool CpuChartSpan5
+    {
+        get => _cpuChartSpanMinutes == 5;
+        set { if (value) CpuChartSpanMinutes = 5; }
+    }
+
+    public bool CpuChartSpan15
+    {
+        get => _cpuChartSpanMinutes == 15;
+        set { if (value) CpuChartSpanMinutes = 15; }
     }
 
     // GPU MUX (BIOS). Offered only where the firmware has the switch and NVIDIA DDS is not the
@@ -1543,6 +1648,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
         var savedGpuSpan = SettingsManager.Get("GpuChartSpanMinutes", 2);
         _gpuChartSpanMinutes = savedGpuSpan is 2 or 5 or 15 ? savedGpuSpan : 2;
 
+        var savedCpuSpan = SettingsManager.Get("CpuChartSpanMinutes", 2);
+        _cpuChartSpanMinutes = savedCpuSpan is 2 or 5 or 15 ? savedCpuSpan : 2;
+
         // GPU clock writes are opt-in. Default off for existing installs so an update never
         // starts writing clocks on a machine that has been tuned by another tool.
         _manageGpuClocks = NvidiaGpuManager.IsClockManagementEnabled();
@@ -1553,6 +1661,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
         _deepGpuTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
         if (!_deepGpuTelemetry) ClearDeepTelemetryUI();
+
+        _deepCpuTelemetry = SettingsManager.Get("DeepCpuTelemetry", 1) == 1;
+        if (!_deepCpuTelemetry) ClearCpuClockUI();
 
         var activeFan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile f)
             ? f
@@ -1935,6 +2046,37 @@ public class DashboardViewModel : ObservableObject, IDisposable
         GpuAsleep = false;
     }
 
+    private bool _deepCpuTelemetry;
+    public bool DeepCpuTelemetry
+    {
+        get => _deepCpuTelemetry;
+        set
+        {
+            if (!SetProperty(ref _deepCpuTelemetry, value)) return;
+
+            SettingsManager.Save("DeepCpuTelemetry", value ? 1 : 0);
+            if (value) SetCpuClockNotice("");
+            else ClearCpuClockUI();
+        }
+    }
+
+    private void SetCpuClockNotice(string text)
+    {
+        if (_cpuClockNotice == text) return;
+        _cpuClockNotice = text;
+        OnPropertyChanged(nameof(CpuClockNotice));
+        OnPropertyChanged(nameof(HasCpuClockNotice));
+    }
+
+    private void ClearCpuClockUI()
+    {
+        CpuClockText = "-- GHz";
+        CpuClockLineGeometry = Geometry.Empty;
+        CpuClockAreaGeometry = Geometry.Empty;
+        CpuClockSamples = Array.Empty<CpuClockPoint>();
+        SetCpuClockNotice("Deep CPU telemetry is off. Turn it on in Setup > System.");
+    }
+
     private bool _runOnStartup;
     public bool RunOnStartup
     {
@@ -1983,6 +2125,12 @@ public class DashboardViewModel : ObservableObject, IDisposable
         _gpuTelemetryActive = active;
         if (active) _deepTelemetryFailures = 0;
     }
+
+    /// <summary>
+    /// The effective clock is sampled only while the SILICON page is on screen, so the Processor plot
+    /// keeps what it already recorded and a closed page adds nothing.
+    /// </summary>
+    public void SetCpuTelemetryActive(bool active) => _cpuTelemetryActive = active;
 
     public void StopTelemetryPolling()
     {
@@ -2499,7 +2647,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
     /// than drawn at the floor, so a sleeping dGPU does not look like a drop to freezing.
     /// </summary>
     private void AppendHistory(int cpuTemp, int gpuTemp, int cpuRpm, int gpuRpm,
-        int? cpuUsage, int? gpuUsage, int gpuClock, double gpuPower, double gpuPowerLimit)
+        int? cpuUsage, int? gpuUsage, int gpuClock, double gpuPower, double gpuPowerLimit,
+        int cpuClock)
     {
         if (cpuTemp <= 0 && gpuTemp <= 0) return;
 
@@ -2515,7 +2664,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 Math.Max(0, gpuUsage ?? 0),
                 Math.Max(0, gpuClock),
                 Math.Max(0, gpuPower),
-                Math.Max(0, gpuPowerLimit)));
+                Math.Max(0, gpuPowerLimit),
+                Math.Max(0, cpuClock)));
 
             if (_history.Count > HistoryCapacity) _history.RemoveAt(0);
         }
@@ -2602,6 +2752,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             FormatStats(visible, showCpu, showGpu);
 
         if (_gpuTelemetryActive) UpdateGpuPowerChart(end);
+        if (_cpuTelemetryActive) UpdateCpuClockChart(end);
     }
 
     /// <summary>
@@ -2673,6 +2824,132 @@ public class DashboardViewModel : ObservableObject, IDisposable
         GpuChartTimeMid = half % 1 == 0
             ? $"-{half:0}m"
             : $"-{(int)half}:{(int)((half % 1) * 60):00}";
+    }
+
+    /// <summary>
+    /// Rebuilds the Processor clock plot. Recorded only while the SILICON page is open, so time spent
+    /// elsewhere is a gap; samples with no clock start a new figure.
+    /// </summary>
+    private void UpdateCpuClockChart(DateTime end)
+    {
+        if (!DeepCpuTelemetry) return;
+
+        TimeSpan span = TimeSpan.FromMinutes(_cpuChartSpanMinutes);
+        DateTime begin = end - span;
+
+        var samples = new List<HistorySample>(_cpuChartSpanMinutes * 30);
+        var lead = new List<HistorySample>(2);
+        lock (_historyGate)
+        {
+            foreach (var sample in _history)
+            {
+                if (sample.CpuClock <= 0) continue;
+
+                if (sample.At < begin)
+                {
+                    lead.Add(sample);
+                    if (lead.Count > 2) lead.RemoveAt(0);
+                    continue;
+                }
+
+                samples.Add(sample);
+            }
+        }
+
+        var peak = 1000.0;
+        foreach (var sample in samples) peak = Math.Max(peak, sample.CpuClock);
+        var yMax = Math.Ceiling(peak * 1.05 / 250.0) * 250.0;
+
+        List<HistorySample> drawn = samples;
+        if (lead.Count > 0)
+        {
+            drawn = new List<HistorySample>(lead.Count + samples.Count);
+            drawn.AddRange(lead);
+            drawn.AddRange(samples);
+        }
+
+        CpuClockLineGeometry = BuildClockGeometry(
+            drawn, begin, span, yMax, area: false, _cpuChartWidth, _cpuChartHeight);
+        CpuClockAreaGeometry = BuildClockGeometry(
+            drawn, begin, span, yMax, area: true, _cpuChartWidth, _cpuChartHeight);
+
+        var points = new List<CpuClockPoint>(samples.Count);
+        foreach (var sample in samples)
+            points.Add(new CpuClockPoint(
+                ChartX(sample.At, begin, span, _cpuChartWidth),
+                ClockY(sample.CpuClock, yMax, _cpuChartHeight),
+                sample.At, sample.CpuClock, sample.CpuUsage, sample.Cpu));
+        CpuClockSamples = points;
+
+        var half = _cpuChartSpanMinutes / 2.0;
+        CpuChartTimeLeft = $"-{_cpuChartSpanMinutes}m";
+        CpuChartTimeMid = half % 1 == 0
+            ? $"-{half:0}m"
+            : $"-{(int)half}:{(int)((half % 1) * 60):00}";
+    }
+
+    private static double ClockY(int mhz, double yMax, double height) =>
+        Math.Clamp((yMax - mhz) / yMax, 0, 1) * height;
+
+    /// <summary>
+    /// The clock line, or the same line closed to the baseline for the area fill. A gap longer than
+    /// <see cref="ChartGap"/> starts a new figure, so time without a sample is a hole.
+    /// </summary>
+    private static Geometry BuildClockGeometry(List<HistorySample> samples, DateTime begin,
+        TimeSpan span, double yMax, bool area, double width, double height)
+    {
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            var open = false;
+            DateTime previous = default;
+            double lastX = 0;
+
+            foreach (var sample in samples)
+            {
+                if (sample.CpuClock <= 0) continue;
+
+                var x = ChartX(sample.At, begin, span, width);
+                var y = ClockY(sample.CpuClock, yMax, height);
+
+                if (open && sample.At - previous > ChartGap)
+                {
+                    if (area) context.LineTo(new System.Windows.Point(lastX, height), true, false);
+                    open = false;
+                }
+
+                var point = new System.Windows.Point(x, y);
+
+                if (!open)
+                {
+                    if (area)
+                    {
+                        context.BeginFigure(
+                            new System.Windows.Point(x, height), isFilled: true, isClosed: true);
+                        context.LineTo(point, isStroked: true, isSmoothJoin: false);
+                    }
+                    else
+                    {
+                        context.BeginFigure(point, isFilled: false, isClosed: false);
+                    }
+
+                    open = true;
+                }
+                else
+                {
+                    context.LineTo(point, isStroked: true, isSmoothJoin: false);
+                }
+
+                if (area) lastX = x;
+                previous = sample.At;
+            }
+
+            if (area && open)
+                context.LineTo(new System.Windows.Point(lastX, height), true, false);
+        }
+
+        geometry.Freeze();
+        return geometry;
     }
 
     private static double PowerY(double watts, double yMax, double height = ChartHeight) =>
@@ -2926,6 +3203,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
                         var smi = smiTask != null ? await smiTask : null;
                         var gpuAsleep = _gpuManager.IsGpuSleeping;
                         var cpuUsage = ReadCpuUsage();
+                        var cpuClock = 0;
+                        if (DeepCpuTelemetry && _cpuTelemetryActive && CpuClock.TryRead(out var cpuMhz))
+                            cpuClock = (int)Math.Round(cpuMhz);
                         _telemetryErrorLogged = false;
 
                         // The EC reports 0 for the dGPU on some models, and while it sits in a low
@@ -2958,7 +3238,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                             cpuUsage, smi is { HasData: true } ? smi.GpuLoad : null,
                             smi is { HasData: true } ? smi.CurrentCoreClock : 0,
                             smi is { HasData: true } ? smi.PowerDrawW : 0,
-                            smi is { HasData: true } ? smi.EnforcedPowerLimitW : 0);
+                            smi is { HasData: true } ? smi.EnforcedPowerLimitW : 0,
+                            cpuClock);
 
                         if (smi != null && !smi.HasData && DeepGpuTelemetry)
                         {
@@ -2999,6 +3280,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                             CpuTempText = TemperatureDisplay.Reading(telemetry.CpuTemp);
                             CpuRpmText = telemetry.CpuRpm > 0 ? $"{telemetry.CpuRpm} RPM" : "-- RPM";
                             CpuUsageText = cpuUsage is { } usage ? $"{usage}%" : "--%";
+                            CpuClockText = cpuClock > 0 ? $"{cpuClock / 1000.0:0.00} GHz" : "-- GHz";
                             CpuTempColor = telemetry.CpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
                             CpuArcPercent = Math.Clamp(telemetry.CpuTemp, 0, 100);
                             CpuTempValueText = telemetry.CpuTemp > 0
@@ -3017,6 +3299,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
                             GpuFanPercent = FanPercent(telemetry.GpuRpm);
 
                             UpdateHistoryChart();
+
+                            if (DeepCpuTelemetry && _cpuTelemetryActive && !CpuClock.Supported)
+                                SetCpuClockNotice("Windows is not reporting an effective clock on this machine.");
 
                             GpuAsleep = gpuAsleep;
                             GpuStateText = smi is { HasData: true } state
@@ -3111,5 +3396,6 @@ public class DashboardViewModel : ObservableObject, IDisposable
         _fanDebouncer.Flush();
         _fanDebouncer.Dispose();
         _gpuManager.Dispose();
+        CpuClock.Close();
     }
 }

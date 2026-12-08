@@ -639,6 +639,7 @@ public partial class DesktopDashboard : Window
     private void ScopeGpuTelemetry()
     {        var live = IsVisible && WindowState != WindowState.Minimized;
         Vm?.SetGpuTelemetryActive(live && _page is 0 or 1);
+        Vm?.SetCpuTelemetryActive(live && _page == 1);
     }
 
     // --- status bar and dashboard rows -------------------------------------------------------

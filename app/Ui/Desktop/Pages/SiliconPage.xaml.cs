@@ -189,7 +189,15 @@ public partial class SiliconPage : UserControl
     /// </summary>
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(DashboardViewModel.GpuPowerSamples) || Vm is not { } vm) return;
+        if (Vm is not { } vm) return;
+
+        if (e.PropertyName == nameof(DashboardViewModel.CpuClockSamples))
+        {
+            SlideCpuClock(vm);
+            return;
+        }
+
+        if (e.PropertyName != nameof(DashboardViewModel.GpuPowerSamples)) return;
 
         var samples = vm.GpuPowerSamples;
         if (samples.Count < 2) return;
@@ -268,6 +276,93 @@ public partial class SiliconPage : UserControl
         GpuPowerHoverDot.Visibility = Visibility.Collapsed;
     }
 
+    // --- processor clock chart ----------------------------------------------------------------
+
+    private void CpuClockPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        Vm?.SetCpuChartSize(e.NewSize.Width, e.NewSize.Height);
+
+    private DateTime _cpuSampleAt;
+
+    private void CpuClockPlot_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+
+        var samples = vm.CpuClockSamples;
+        if (samples.Count == 0)
+        {
+            ClearCpuClockHover();
+            return;
+        }
+
+        // The series is drawn under a slide, so the pointer is read in its authored space.
+        var offset = CpuClockScroll.X;
+        var x = e.GetPosition(CpuClockPlot).X - offset;
+
+        var nearest = samples[0];
+        var best = double.MaxValue;
+        foreach (var sample in samples)
+        {
+            var distance = Math.Abs(sample.X - x);
+            if (distance >= best) continue;
+            best = distance;
+            nearest = sample;
+        }
+
+        var column = Math.Round(nearest.X + offset) + 0.5;
+        CpuClockHoverLine.X1 = column;
+        CpuClockHoverLine.X2 = column;
+        CpuClockHoverLine.Visibility = Visibility.Visible;
+
+        Canvas.SetLeft(CpuClockHoverDot, nearest.X + offset - 3);
+        Canvas.SetTop(CpuClockHoverDot, nearest.Y - 3);
+        CpuClockHoverDot.Visibility = Visibility.Visible;
+
+        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - nearest.At).TotalSeconds));
+        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
+        var text = $"{when} \u00b7 {nearest.Mhz / 1000.0:0.00} GHz \u00b7 {nearest.Usage}%";
+        if (nearest.Temp > 0) text += $" \u00b7 {TemperatureDisplay.Short(nearest.Temp)}";
+        CpuClockHoverText.Text = text;
+
+        CpuClockHoverChip.Visibility = Visibility.Visible;
+        CpuClockHoverChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = CpuClockHoverChip.DesiredSize;
+        var width = CpuClockPlot.ActualWidth > 0 ? CpuClockPlot.ActualWidth : 620;
+        var left = column < width / 2 ? width - size.Width - 2 : 2;
+
+        Canvas.SetLeft(CpuClockHoverChip, Math.Max(0, left));
+        Canvas.SetTop(CpuClockHoverChip, 0);
+    }
+
+    private void CpuClockPlot_MouseLeave(object sender, MouseEventArgs e) => ClearCpuClockHover();
+
+    private void ClearCpuClockHover()
+    {
+        CpuClockHoverLine.Visibility = Visibility.Collapsed;
+        CpuClockHoverChip.Visibility = Visibility.Collapsed;
+        CpuClockHoverDot.Visibility = Visibility.Collapsed;
+    }
+
+    private void SlideCpuClock(DashboardViewModel vm)
+    {
+        var samples = vm.CpuClockSamples;
+        if (samples.Count < 2) return;
+
+        var last = samples[^1].At;
+        var previous = _cpuSampleAt;
+        _cpuSampleAt = last;
+        if (previous == default) return;
+
+        var interval = last - previous;
+        if (interval <= TimeSpan.Zero || interval > TimeSpan.FromSeconds(6)) return;
+
+        if (!IsVisible) return;
+        if (Window.GetWindow(this) is not { } host || (!host.IsActive && !host.IsMouseOver)) return;
+
+        var step = UiMotion.Step(CpuClockPlot.ActualWidth, interval, vm.CpuChartSpanMinutes);
+        UiMotion.SlideIn(CpuClockScroll, step);
+        UiMotion.SlideIn(CpuClockAreaScroll, step);
+    }
+
     /// <summary>Fills the page's one-shot values: PawnIO state and the live chart size.</summary>
     internal void OnShown()
     {
@@ -280,7 +375,10 @@ public partial class SiliconPage : UserControl
         PawnIoTag.Foreground = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
 
         if (Vm is { } vm)
+        {
             vm.SetGpuPowerChartSize(GpuPowerPlot.ActualWidth, GpuPowerPlot.ActualHeight);
+            vm.SetCpuChartSize(CpuClockPlot.ActualWidth, CpuClockPlot.ActualHeight);
+        }
 
         LoadGpuLimits();
         RefreshGpuMux();

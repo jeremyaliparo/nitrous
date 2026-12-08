@@ -558,6 +558,81 @@ public partial class NitrousDashboard : Window
         GpuPowerValuePanel.Visibility = Visibility.Visible;
     }
 
+    // --- processor clock chart ----------------------------------------------------------------
+
+    private int _cpuHoverSampleIndex = -1;
+
+    private void CpuClockPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        (DataContext as DashboardViewModel)?.SetCpuChartSize(e.NewSize.Width, e.NewSize.Height);
+
+    private void CpuClockPlot_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (DataContext is DashboardViewModel vm)
+            UpdateCpuClockHover(vm, e.GetPosition(CpuClockPlot).X);
+    }
+
+    private void UpdateCpuClockHover(DashboardViewModel vm, double x)
+    {
+        var samples = vm.CpuClockSamples;
+        if (samples.Count == 0)
+        {
+            ClearCpuClockHover();
+            return;
+        }
+
+        var low = 0;
+        var high = samples.Count - 1;
+        while (low < high)
+        {
+            var mid = (low + high) / 2;
+            if (samples[mid].X < x) low = mid + 1;
+            else high = mid;
+        }
+
+        var index = low;
+        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
+            index--;
+
+        if (index == _cpuHoverSampleIndex) return;
+        _cpuHoverSampleIndex = index;
+
+        var sample = samples[index];
+        var column = Math.Round(sample.X) + 0.5;
+
+        CpuClockHoverLine.X1 = column;
+        CpuClockHoverLine.X2 = column;
+        CpuClockHoverLine.Visibility = Visibility.Visible;
+
+        Canvas.SetLeft(CpuClockHoverDot, sample.X - 3);
+        Canvas.SetTop(CpuClockHoverDot, sample.Y - 3);
+        CpuClockHoverDot.Visibility = Visibility.Visible;
+
+        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
+        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
+        var text = $"{when} \u00b7 {sample.Mhz / 1000.0:0.00} GHz \u00b7 {sample.Usage}%";
+        if (sample.Temp > 0) text += $" \u00b7 {TemperatureDisplay.Short(sample.Temp)}";
+        CpuClockHoverText.Text = text;
+
+        CpuClockHoverChip.Visibility = Visibility.Visible;
+        CpuClockHoverChip.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = CpuClockHoverChip.DesiredSize;
+        var width = CpuClockPlot.ActualWidth > 0 ? CpuClockPlot.ActualWidth : 288;
+        var left = column < width / 2 ? width - size.Width - 2 : 2;
+        Canvas.SetLeft(CpuClockHoverChip, Math.Max(0, left));
+        Canvas.SetTop(CpuClockHoverChip, 0);
+    }
+
+    private void CpuClockPlot_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
+        ClearCpuClockHover();
+
+    private void ClearCpuClockHover()
+    {
+        _cpuHoverSampleIndex = -1;
+        CpuClockHoverLine.Visibility = Visibility.Collapsed;
+        CpuClockHoverDot.Visibility = Visibility.Collapsed;
+        CpuClockHoverChip.Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>Capture-only: place the power readout by fraction of the plot width.</summary>
     internal void ShowGpuPowerHoverForCapture(double fraction)
     {
@@ -2551,6 +2626,10 @@ public partial class NitrousDashboard : Window
         // for NVAPI polling. The DASH card still needs it.
         var graphicsTab = _activeNavIndex == 1 && SiliconGraphicsTab?.IsChecked == true;
         vm.SetGpuTelemetryActive(visible && (_activeNavIndex == 0 || graphicsTab));
+
+        // The clock plot lives on the Processor tab, and only that tab samples it.
+        var processorTab = _activeNavIndex == 1 && SiliconProcessorTab?.IsChecked == true;
+        vm.SetCpuTelemetryActive(visible && processorTab);
     }
 
     /// <summary>The SILICON page holds CPU and GPU tuning; the two tabs pick which one is on screen.</summary>

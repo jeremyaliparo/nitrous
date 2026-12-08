@@ -253,6 +253,30 @@
 
 										<Grid Margin="0,10,0,0">
 											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Deep CPU telemetry" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Reads the processor's effective clock through Windows. Off leaves temperature, load and fan speed only."
+												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          IsChecked="{Binding DeepCpuTelemetry, Mode=TwoWay}"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="STARTUP"/>
+											</StackPanel>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center">
 												<TextBlock Text="Run on startup" FontSize="10.5" FontWeight="Bold"
 												           Foreground="{DynamicResource TextPrimaryBrush}"/>
 												<TextBlock Text="Starts Nitrous in the tray when you sign in." FontSize="9"

@@ -3,6 +3,27 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.38 - 2026-12-09
+
+### Added
+
+- **Processor clock telemetry.** SILICON > Processor now plots the processor's effective core clock
+  over 2, 5 or 15 minutes, with a hover readout for clock, load and temperature, and the live clock
+  above the plot, on both dashboards. The value is Windows' own performance ratio against the CPU's
+  nominal clock (2.6-3.7 GHz across idle and load on the dev Ryzen), sampled every 2 s only while the
+  page is open. Package power is still not shown: it needs a vendor driver and has no cross-vendor
+  source.
+
+- **Deep CPU telemetry.** Setup > System now has one TELEMETRY card with the GPU and CPU switches
+  together; Run on startup moved to its own STARTUP card on the desktop. Off leaves temperature, load
+  and fan speed updating and replaces the plot with a note.
+
+### Changed
+
+- **The wheel eases on frame time.** The test.37 scroll animation now measures each frame's duration
+  (clamped, so a stall shortens the step rather than ending the gesture) and yields to the thumb or
+  keyboard through `ScrollChanged` instead of guessing from the offset.
+
 ## 0.22.0-test.37 - 2026-12-08
 
 ### Changed

@@ -179,15 +179,76 @@
 											</StackPanel>
 										</Grid>
 
-										<controls:SparklineControl Height="28" Margin="0,4,0,0"
-										                           Points="{Binding CpuSpark}"
-										                           Minimum="{Binding CpuSparkMin}"
-										                           Maximum="{Binding CpuSparkMax}"
-										                           Stroke="{DynamicResource AccentBrush}"/>
+										<Grid Margin="0,4,0,0" MinHeight="18">
+											<TextBlock Text="EFFECTIVE CLOCK" VerticalAlignment="Center" FontSize="8.5" FontWeight="Bold"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+												<TextBlock Text="{Binding CpuClockText}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+												           FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0"/>
+												<RadioButton Content="2m" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
+												             IsChecked="{Binding CpuChartSpan2, Mode=TwoWay}" Margin="0"/>
+												<RadioButton Content="5m" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
+												             IsChecked="{Binding CpuChartSpan5, Mode=TwoWay}"/>
+												<RadioButton Content="15m" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
+												             IsChecked="{Binding CpuChartSpan15, Mode=TwoWay}"/>
+											</StackPanel>
+										</Grid>
+
+										<Grid x:Name="CpuClockPlot" Height="112" Margin="0,2,0,0" Background="Transparent" ClipToBounds="True"
+										      SizeChanged="CpuClockPlot_SizeChanged"
+										      MouseMove="CpuClockPlot_MouseMove" MouseLeave="CpuClockPlot_MouseLeave">
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=CpuClockPlot}" Y1="0.5" Y2="0.5"
+											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=CpuClockPlot}" Y1="56" Y2="56"
+											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
+											<Line X1="0" X2="{Binding ActualWidth, ElementName=CpuClockPlot}" Y1="111.5" Y2="111.5"
+											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
+											<Path x:Name="CpuClockArea" Data="{Binding CpuClockAreaGeometry}" Fill="{DynamicResource AccentBrush}"
+											      Opacity="0.12" Stretch="None" IsHitTestVisible="False">
+												<Path.RenderTransform>
+													<TranslateTransform x:Name="CpuClockAreaScroll"/>
+												</Path.RenderTransform>
+											</Path>
+											<Path x:Name="CpuClockLine" Data="{Binding CpuClockLineGeometry}" Stroke="{DynamicResource AccentBrush}"
+											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
+												<Path.RenderTransform>
+													<TranslateTransform x:Name="CpuClockScroll"/>
+												</Path.RenderTransform>
+											</Path>
+											<Canvas IsHitTestVisible="False">
+												<Line x:Name="CpuClockHoverLine" Y1="0"
+												      Y2="{Binding ActualHeight, ElementName=CpuClockPlot}"
+												      Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1"
+												      StrokeDashArray="2 2" Visibility="Collapsed"/>
+												<Ellipse x:Name="CpuClockHoverDot" Width="6" Height="6"
+												         Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+												<Border x:Name="CpuClockHoverChip" Visibility="Collapsed"
+												        Background="{DynamicResource Bg2Brush}" BorderBrush="{DynamicResource AccentBrush}"
+												        BorderThickness="1" Padding="4,1" Opacity="0.95">
+													<TextBlock VerticalAlignment="Center" x:Name="CpuClockHoverText" Foreground="{DynamicResource TextPrimaryBrush}"
+													           FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
+												</Border>
+											</Canvas>
+											<TextBlock Text="{Binding CpuClockNotice}" FontSize="9.5" TextWrapping="Wrap" MaxWidth="260"
+											           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"
+											           Visibility="{Binding HasCpuClockNotice, Converter={StaticResource BoolToVis}}"/>
+										</Grid>
+
+										<Grid Margin="0,2,0,0">
+											<TextBlock VerticalAlignment="Center" Text="{Binding CpuChartTimeLeft}" FontSize="8"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left" Margin="0,1,0,0"/>
+											<TextBlock VerticalAlignment="Center" Text="{Binding CpuChartTimeMid}" FontSize="8"
+											           FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+											<TextBlock VerticalAlignment="Center" Text="now" FontSize="8" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right" Margin="0,1,0,0"/>
+										</Grid>
 
 										<TextBlock Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
 										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="Temperature only - the dashboard exposes no CPU clock or package power."/>
+										           Text="Effective core clock from Windows. Package power needs a vendor driver and is not shown."/>
 									</StackPanel>
 								</controls:ChamferedBorder>
 
