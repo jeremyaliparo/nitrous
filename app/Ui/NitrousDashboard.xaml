@@ -1323,7 +1323,7 @@
 								<TextBlock Text="SYSTEM" Style="{StaticResource SetupSectionLabelStyle}"/>
 
 								<Border Style="{StaticResource SetupCardStyle}">
-			                        <StackPanel>
+			                        <StackPanel Margin="0,6">
 			                            <Grid>
 			                                <Grid.ColumnDefinitions>
 			                                    <ColumnDefinition Width="*"/>

@@ -3,6 +3,13 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.39 - 2026-12-09
+
+### Fixed
+
+- **The merged compact TELEMETRY card had no vertical padding**, so both rows sat against the card
+  edge with the divider almost invisible. The card now pads its content top and bottom.
+
 ## 0.22.0-test.38 - 2026-12-09
 
 ### Added
