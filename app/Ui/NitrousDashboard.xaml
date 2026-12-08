@@ -2120,26 +2120,13 @@
 												<ColumnDefinition Width="Auto"/>
 												<ColumnDefinition Width="*"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Text="Plugged in" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+											<TextBlock Text="Boost mode" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
 											<ComboBox Grid.Column="1" Width="190" HorizontalAlignment="Right"
-											          Style="{StaticResource CompactComboBoxStyle}"
-											          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
-											          SelectedItem="{Binding BoostAcMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-											          IsEnabled="{Binding IsBoostSupported}"
-											          ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="Auto"/>
-												<ColumnDefinition Width="*"/>
-											</Grid.ColumnDefinitions>
-											<TextBlock Text="On battery" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-											<ComboBox Grid.Column="1" Width="190" HorizontalAlignment="Right"
-											          Style="{StaticResource CompactComboBoxStyle}"
-											          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
-											          SelectedItem="{Binding BoostDcMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-											          IsEnabled="{Binding IsBoostSupported}"
-											          ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"/>
+												          Style="{StaticResource CompactComboBoxStyle}"
+												          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
+												          SelectedItem="{Binding BoostMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+												          IsEnabled="{Binding IsBoostEditable}"
+												          ToolTip="Sets the boost mode on AC and battery. A scene can still choose its own."/>
 										</Grid>
 										<Grid Margin="0,8,0,0">
 											<Grid.ColumnDefinitions>

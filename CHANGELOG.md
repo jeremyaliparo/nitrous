@@ -3,6 +3,22 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.36 - 2026-12-08
+
+### Changed
+
+- **One boost picker instead of AC and battery.** The processor boost choice now writes both the
+  plugged-in and the battery value of the active Windows plan, because a per-source difference belongs
+  to a scene, which carries its own boost part. Both dashboards show one "Boost mode" row.
+
+- **Saving the scene that is running re-applies it.** Editing the active scene used to save the new
+  bundle and leave the machine on the old one until something else happened to apply it; the save now
+  asks for the active scene again, so mode, fans, CPU, GPU and sound match the edit immediately.
+
+- **Scene cards join the rest of the app.** Each card gets the accent bar beside its name, the running
+  one gets an ACTIVE badge and an accent edge, and the name trims instead of wrapping, on both
+  dashboards.
+
 ## 0.22.0-test.35 - 2026-12-08
 
 ### Changed

@@ -755,8 +755,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private bool _boostRestoreInProgress;
     private IReadOnlyList<CpuPowerManager.BoostModeOption> _boostModes =
         Array.Empty<CpuPowerManager.BoostModeOption>();
-    private CpuPowerManager.BoostModeOption? _boostAcMode;
-    private CpuPowerManager.BoostModeOption? _boostDcMode;
+    private CpuPowerManager.BoostModeOption? _boostMode;
     private bool _isBoostSupported;
     private string _boostStatusText = "Reading supported Windows boost modes...";
 
@@ -1459,25 +1458,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _boostModes, value);
     }
 
-    public CpuPowerManager.BoostModeOption? BoostAcMode
+    /// <summary>
+    /// One boost choice for the whole machine, written to both the AC and the battery value of the
+    /// active power plan. Per-source differences belong to a scene, which carries its own boost part.
+    /// </summary>
+    public CpuPowerManager.BoostModeOption? BoostMode
     {
-        get => _boostAcMode;
+        get => _boostMode;
         set
         {
-            if (!SetProperty(ref _boostAcMode, value)) return;
+            if (!SetProperty(ref _boostMode, value)) return;
             if (_loadingBoostModes || value == null) return;
-            _ = ApplyBoostModeAsync(isOnline: true, value.Value);
-        }
-    }
-
-    public CpuPowerManager.BoostModeOption? BoostDcMode
-    {
-        get => _boostDcMode;
-        set
-        {
-            if (!SetProperty(ref _boostDcMode, value)) return;
-            if (_loadingBoostModes || value == null) return;
-            _ = ApplyBoostModeAsync(isOnline: false, value.Value);
+            _ = ApplyBoostModeToBothAsync(value.Value);
         }
     }
 
@@ -2016,8 +2008,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 _loadingBoostModes = true;
                 BoostModes = snapshot.Options;
                 IsBoostSupported = snapshot.Options.Count > 0 && snapshot.SchemeGuid != null;
-                BoostAcMode = snapshot.Options.FirstOrDefault(option => option.Value == snapshot.AcValue);
-                BoostDcMode = snapshot.Options.FirstOrDefault(option => option.Value == snapshot.DcValue);
+                // The picker shows the plugged-in value; when the two sides still differ it is the one
+                // the next pick overwrites for both.
+                BoostMode = snapshot.Options.FirstOrDefault(option => option.Value == snapshot.AcValue) ??
+                            snapshot.Options.FirstOrDefault(option => option.Value == snapshot.DcValue);
 
                 BoostStatusText = snapshot.Error != null
                     ? snapshot.Error
@@ -2041,15 +2035,19 @@ public class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task ApplyBoostModeAsync(bool isOnline, int value)
+    private async Task ApplyBoostModeToBothAsync(int value)
     {
         try
         {
-            var result = await CpuPowerManager.ApplyBoostModeAsync(isOnline, value);
-            if (!result.Success)
+            var ac = await CpuPowerManager.ApplyBoostModeAsync(isOnline: true, value);
+            var dc = await CpuPowerManager.ApplyBoostModeAsync(isOnline: false, value);
+
+            if (!ac.Success || !dc.Success)
                 await LoadBoostModesAsync();
 
-            await RunOnUiAsync(() => BoostStatusText = result.Message);
+            await RunOnUiAsync(() => BoostStatusText = ac.Success && dc.Success
+                ? $"Boost set to {BoostMode?.Name ?? value.ToString()} on AC and battery."
+                : ac.Success ? dc.Message : ac.Message);
         }
         catch (Exception ex)
         {

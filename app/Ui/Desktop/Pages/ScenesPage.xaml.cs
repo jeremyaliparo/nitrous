@@ -268,14 +268,62 @@ public partial class ScenesPage : UserControl
         {
             var body = new StackPanel();
 
-            body.Children.Add(new TextBlock
+            // The card-title language every other page uses: accent bar, tracked name, and an accent
+            // wash badge for the one that is running.
+            var title = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            title.Children.Add(new Border
+            {
+                Width = 3,
+                Height = 11,
+                Margin = new Thickness(0, 0, 7, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = (Brush)FindResource("AccentBrush")
+            });
+
+            title.Children.Add(new TextBlock
             {
                 Text = scene.Name.ToUpperInvariant(),
                 FontFamily = (FontFamily)FindResource("UiFontFamily"),
                 FontSize = 11.5,
                 FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center,
+                MaxWidth = 168,
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 Foreground = (Brush)FindResource(scene.Id == active ? "AccentBrush" : "TextPrimaryBrush")
             });
+
+            var titleRow = new Grid();
+            titleRow.Children.Add(title);
+
+            if (scene.Id == active)
+            {
+                var badge = new Border
+                {
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Padding = new Thickness(6, 1, 6, 1),
+                    CornerRadius = new CornerRadius(3),
+                    Background = (Brush)FindResource("AccentWashBrush")
+                };
+
+                badge.Child = new TextBlock
+                {
+                    Text = "ACTIVE",
+                    FontFamily = (FontFamily)FindResource("UiFontFamily"),
+                    FontSize = 7.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = (Brush)FindResource("AccentBrush")
+                };
+
+                titleRow.Children.Add(badge);
+            }
+
+            body.Children.Add(titleRow);
 
             body.Children.Add(new TextBlock
             {
@@ -300,19 +348,6 @@ public partial class ScenesPage : UserControl
                 });
             }
 
-            if (scene.Id == active)
-            {
-                body.Children.Add(new TextBlock
-                {
-                    Text = "ACTIVE",
-                    Margin = new Thickness(0, 7, 0, 0),
-                    FontFamily = (FontFamily)FindResource("UiFontFamily"),
-                    FontSize = 8,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = (Brush)FindResource("AccentBrush")
-                });
-            }
-
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
 
             var apply = new Button
@@ -334,13 +369,19 @@ public partial class ScenesPage : UserControl
 
             body.Children.Add(buttons);
 
-            SceneCards.Children.Add(new ChamferedBorder
+            var card = new ChamferedBorder
             {
                 Style = (Style)FindResource("DashPanel"),
                 Width = 260,
                 Margin = new Thickness(0, 0, 10, 10),
                 Child = body
-            });
+            };
+
+            // The running scene keeps an accent edge, so it reads at a glance without opening a card.
+            if (scene.Id == active)
+                card.SetResourceReference(ChamferedBorder.BorderBrushProperty, "AccentBrush");
+
+            SceneCards.Children.Add(card);
         }
     }
 
@@ -508,10 +549,16 @@ public partial class ScenesPage : UserControl
         if (_scenes.All(scene => scene.Id != _editing.Id))
             _scenes.Add(_editing);
 
+        var wasActive = string.Equals(_editing.Id, SceneStore.ActiveId, StringComparison.Ordinal);
+
         SceneStore.Save(_scenes);
         SceneEditor.Visibility = Visibility.Collapsed;
         _editing = null;
         Reload();
+
+        // The scene that is running was just edited: re-apply it, or the machine keeps the bundle it
+        // had before the change until something else happens to apply it.
+        if (wasActive) SceneStore.SetActive(SceneStore.ActiveId);
     }
 
     private void CancelScene_Click(object sender, RoutedEventArgs e)

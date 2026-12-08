@@ -1658,9 +1658,53 @@ public partial class NitrousDashboard : Window
                 FontSize = 10.5,
                 FontWeight = FontWeights.Bold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 210,
                 VerticalAlignment = VerticalAlignment.Center
             };
             name.SetResourceReference(TextBlock.ForegroundProperty, scene.Id == active ? "AccentBrush" : "TextPrimaryBrush");
+
+            var bar = new Border
+            {
+                Width = 3,
+                Height = 11,
+                Margin = new Thickness(0, 0, 7, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            bar.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+
+            var title = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            title.Children.Add(bar);
+            title.Children.Add(name);
+
+            var titleRow = new Grid();
+            titleRow.Children.Add(title);
+
+            if (scene.Id == active)
+            {
+                var badge = new Border
+                {
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Padding = new Thickness(5, 1, 5, 1),
+                    CornerRadius = new CornerRadius(3)
+                };
+                badge.SetResourceReference(Border.BackgroundProperty, "AccentWashBrush");
+
+                var badgeText = new TextBlock
+                {
+                    Text = "ACTIVE",
+                    FontSize = 7.5,
+                    FontWeight = FontWeights.Bold
+                };
+                badgeText.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+
+                badge.Child = badgeText;
+                titleRow.Children.Add(badge);
+            }
 
             var summary = new TextBlock
             {
@@ -1718,17 +1762,23 @@ public partial class NitrousDashboard : Window
             actions.Children.Add(apply);
 
             var body = new StackPanel();
-            body.Children.Add(name);
+            body.Children.Add(titleRow);
             body.Children.Add(summary);
             body.Children.Add(description);
             body.Children.Add(actions);
 
-            CompactSceneList.Children.Add(new Border
+            var card = new Border
             {
                 Style = (Style)FindResource("SetupCardStyle"),
                 Padding = new Thickness(10, 8, 10, 8),
                 Child = body
-            });
+            };
+
+            // The running scene keeps an accent edge, so it reads at a glance in the list.
+            if (scene.Id == active)
+                card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+
+            CompactSceneList.Children.Add(card);
         }
     }
 
@@ -1900,10 +1950,16 @@ public partial class NitrousDashboard : Window
         if (_compactScenes.All(scene => scene.Id != _compactEditing.Id))
             _compactScenes.Add(_compactEditing);
 
+        var wasActive = string.Equals(_compactEditing.Id, SceneStore.ActiveId, StringComparison.Ordinal);
+
         SceneStore.Save(_compactScenes);
         CompactSceneEditor.Visibility = Visibility.Collapsed;
         _compactEditing = null;
         RefreshCompactScenes();
+
+        // The scene that is running was just edited: re-apply it, or the machine keeps the bundle it
+        // had before the change until something else happens to apply it.
+        if (wasActive) SceneStore.SetActive(SceneStore.ActiveId);
     }
 
     private void CompactCancelScene_Click(object sender, RoutedEventArgs e)

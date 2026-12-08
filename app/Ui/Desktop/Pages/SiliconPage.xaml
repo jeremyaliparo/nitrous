@@ -213,20 +213,13 @@
 										                           Margin="0,8,0,4" Foreground="{DynamicResource TextDimBrush}"/>
 
 										<Grid>
-											<TextBlock Text="Plugged in" FontSize="10" VerticalAlignment="Center"
+											<TextBlock Text="Boost mode" FontSize="10" VerticalAlignment="Center"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 											<ComboBox Width="150" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}"
 											          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
-											          SelectedItem="{Binding BoostAcMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-											          IsEnabled="{Binding IsBoostEditable}"/>
-										</Grid>
-										<Grid Margin="0,5,0,0">
-											<TextBlock Text="On battery" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox Width="150" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}"
-											          ItemsSource="{Binding BoostModes}" DisplayMemberPath="Name"
-											          SelectedItem="{Binding BoostDcMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-											          IsEnabled="{Binding IsBoostEditable}"/>
+											          SelectedItem="{Binding BoostMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+											          IsEnabled="{Binding IsBoostEditable}"
+											          ToolTip="Sets the boost mode on AC and battery. A scene can still choose its own."/>
 										</Grid>
 
 										<Grid Margin="0,8,0,0">
