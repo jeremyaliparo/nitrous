@@ -2840,10 +2840,13 @@ public partial class NitrousDashboard : Window
 
     private void AutoSwitchScene_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_autoSwitchLoading || sender is not ComboBox { Tag: int ac } combo) return;
+        if (_autoSwitchLoading || sender is not ComboBox combo) return;
         if (combo.SelectedItem is not ComboBoxItem { Tag: string sceneId } || sceneId.Length == 0) return;
 
-        SettingsManager.Save(ac == 1 ? SceneStore.AutoSwitchAcKey : SceneStore.AutoSwitchDcKey, sceneId);
+        // The markup Tag is the string "1"/"0", not an int: matching on int silently dropped every
+        // save, which is why the picker came back on the default after a restart.
+        var ac = combo.Tag?.ToString() == "1";
+        SettingsManager.Save(ac ? SceneStore.AutoSwitchAcKey : SceneStore.AutoSwitchDcKey, sceneId);
     }
 
     private void SelectSetupTab(string? name)

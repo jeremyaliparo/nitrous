@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.21 - 2026-12-08
+
+### Fixed
+
+- **The Auto-Switch scene pickers save.** The change handler matched the combo's `Tag` as an integer,
+  but the markup supplies the string "1"/"0", so every selection was silently dropped and the picker
+  came back on the default after a restart. The handler reads the tag as text now.
+
+### Changed
+
+- The startup apply runs 3 s after the tray starts instead of 8 s, and an adapter change waits 2 s
+  instead of 3.5 s, so the Auto-Switch scene is in force much sooner. Measured: 3.4 s from process
+  start to `Power: applying`.
+
 ## 0.22.0-test.20 - 2026-12-08
 
 ### Changed

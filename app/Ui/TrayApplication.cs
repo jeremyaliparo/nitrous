@@ -228,7 +228,7 @@ public class TrayApplication : ApplicationContext
 
         _ = Task.Run(async () =>
         {
-            await Task.Delay(8000);
+            await Task.Delay(3000);
             if (_shuttingDown) return;
 
             CpuPowerCap.MigrateLegacyCap(GetActivePowerProfile(
@@ -512,7 +512,7 @@ public class TrayApplication : ApplicationContext
         if (e.Mode == PowerModes.StatusChange)
         {
             var eventId = Interlocked.Increment(ref _powerEventId);
-            await Task.Delay(3500);
+            await Task.Delay(2000);
             if (eventId != Volatile.Read(ref _powerEventId) || _shuttingDown) return;
 
             await ApplyPowerSettingsAsync(isStartup: false, force: false);
