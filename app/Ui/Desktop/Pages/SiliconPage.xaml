@@ -578,7 +578,7 @@
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
 												        IsSnapToTickEnabled="True" TickFrequency="5" Margin="0,2,0,0"
 												        Value="{Binding GpuCoreOffset, Mode=TwoWay}"
-												        IsEnabled="{Binding ManageGpuClocks}"/>
+												        IsEnabled="{Binding GpuOffsetsEditable}"/>
 												<Grid Margin="0,1,0,0">
 													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
 													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
@@ -599,7 +599,7 @@
 												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
 												        IsSnapToTickEnabled="True" TickFrequency="10" Margin="0,2,0,0"
 												        Value="{Binding GpuMemoryOffset, Mode=TwoWay}"
-												        IsEnabled="{Binding ManageGpuClocks}"/>
+												        IsEnabled="{Binding GpuOffsetsEditable}"/>
 												<Grid Margin="0,1,0,0">
 													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
 													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
@@ -670,10 +670,10 @@
 											           VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 												<Button Content="Reset" Style="{StaticResource SmallButton}"
-												        Command="{Binding ResetGpuClocksCommand}"/>
+												        Command="{Binding ResetGpuClocksCommand}" IsEnabled="{Binding GpuOffsetsEditable}"/>
 												<Button Content="{Binding ApplyBtnText}" Style="{StaticResource AccentButton}"
 												        Height="22" Padding="8,0" FontSize="8" Margin="6,0,0,0"
-												        Command="{Binding ApplyGpuClocksCommand}"/>
+												        Command="{Binding ApplyGpuClocksCommand}" IsEnabled="{Binding GpuOffsetsEditable}"/>
 											</StackPanel>
 										</Grid>
 

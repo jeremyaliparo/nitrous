@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.26 - 2026-12-08
+
+### Changed
+
+- **The compact GPU page puts GPU Tuning above the MUX / Advanced Optimus card**, so the tuning is
+  what you land on.
+
+- **A sleeping dGPU puts the whole tuning card read-only**, not just the thermal and clock sliders.
+  Core and memory offsets are disabled with the rest, and the card shows the offsets saved for the
+  active profile instead of zeros (the thermal target and clock cap show a dash, because their
+  driver range cannot be read while asleep). Same behaviour on desktop; Reset and Apply are disabled.
+
 ## 0.22.0-test.25 - 2026-12-08
 
 ### Changed

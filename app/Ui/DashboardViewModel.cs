@@ -330,6 +330,15 @@ public class DashboardViewModel : ObservableObject, IDisposable
         {
             if (!SetProperty(ref _gpuAsleep, value)) return;
             OnPropertyChanged(nameof(GpuAwake));
+
+            // A sleeping dGPU refuses every NVAPI write, so the tuning controls go read-only with it.
+            OnPropertyChanged(nameof(GpuOffsetsEditable));
+            OnPropertyChanged(nameof(GpuThermalEditable));
+            OnPropertyChanged(nameof(GpuClockEditable));
+
+            // Nothing can be read from it either: show what is saved for the active profile instead
+            // of leaving the last live values or zeros.
+            if (value && ManageGpuClocks) ShowSavedGpuOffsetsWhileAsleep();
         }
     }
 
@@ -1013,7 +1022,11 @@ public class DashboardViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(GpuThermalMaximumText));
     }
 
-    public bool GpuThermalEditable => ManageGpuClocks && GpuThermalMaximum > GpuThermalMinimum;
+    public bool GpuThermalEditable =>
+        ManageGpuClocks && GpuAwake && GpuThermalMaximum > GpuThermalMinimum;
+
+    /// <summary>Core/memory offsets: management on and the GPU awake, the same gate as the writes.</summary>
+    public bool GpuOffsetsEditable => ManageGpuClocks && GpuAwake;
 
     private int _gpuClockMinimum = GpuClockLimit.FloorMhz;
     public int GpuClockMinimum
@@ -1056,7 +1069,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
         : GpuClockCap >= GpuClockMaximum ? "No cap"
         : $"{GpuClockCap} MHz";
 
-    public bool GpuClockEditable => ManageGpuClocks && GpuClockMaximum > GpuClockMinimum;
+    public bool GpuClockEditable =>
+        ManageGpuClocks && GpuAwake && GpuClockMaximum > GpuClockMinimum;
 
     private static string FormatOffset(int value) => value > 0 ? $"+{value}" : value.ToString(CultureInfo.InvariantCulture);
 
@@ -1109,8 +1123,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (!ConfirmEnableGpuClockManagement())
                 {
                     OnPropertyChanged(nameof(ManageGpuClocks));
-                OnPropertyChanged(nameof(GpuThermalEditable));
-                OnPropertyChanged(nameof(GpuClockEditable));
+                    OnPropertyChanged(nameof(GpuOffsetsEditable));
+                    OnPropertyChanged(nameof(GpuThermalEditable));
+                    OnPropertyChanged(nameof(GpuClockEditable));
                     return;
                 }
 
@@ -1120,6 +1135,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 _manageGpuClocks = true;
                 GpuClockStatusText = "Nitrous manages GPU clocks. Applying the active profile offsets...";
                 OnPropertyChanged(nameof(ManageGpuClocks));
+                OnPropertyChanged(nameof(GpuOffsetsEditable));
                 OnPropertyChanged(nameof(GpuThermalEditable));
                 OnPropertyChanged(nameof(GpuClockEditable));
                 _ = ApplyGpuClockManagementAsync();
@@ -1144,8 +1160,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (choice == MessageBoxResult.Cancel)
                 {
                     OnPropertyChanged(nameof(ManageGpuClocks));
-                OnPropertyChanged(nameof(GpuThermalEditable));
-                OnPropertyChanged(nameof(GpuClockEditable));
+                    OnPropertyChanged(nameof(GpuOffsetsEditable));
+                    OnPropertyChanged(nameof(GpuThermalEditable));
+                    OnPropertyChanged(nameof(GpuClockEditable));
                     return;
                 }
 
@@ -1157,8 +1174,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
             SettingsManager.Save(NvidiaGpuManager.ManageGpuClocksKey, 0);
             _manageGpuClocks = false;
             OnPropertyChanged(nameof(ManageGpuClocks));
-                OnPropertyChanged(nameof(GpuThermalEditable));
-                OnPropertyChanged(nameof(GpuClockEditable));
+            OnPropertyChanged(nameof(GpuOffsetsEditable));
+            OnPropertyChanged(nameof(GpuThermalEditable));
+            OnPropertyChanged(nameof(GpuClockEditable));
 
             if (clearOffsets)
             {
@@ -2195,10 +2213,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 Logger.Info($"GPU OC: could not read clocks for the offset display: {error}");
                 if (_gpuManager.IsGpuSleeping)
                 {
-                    _ = RunOnUiAsync(() =>
-                        GpuClockStatusText =
-                            "The GPU is asleep, so there are no live clocks to show. " +
-                            "GPU clock writes stay paused until it wakes.");
+                    _ = RunOnUiAsync(ShowSavedGpuOffsetsWhileAsleep);
                 }
 
                 return;
@@ -2211,6 +2226,19 @@ public class DashboardViewModel : ObservableObject, IDisposable
         });
     }
 
+
+    /// <summary>The per-profile offsets, shown while the dGPU is asleep because it cannot be read.</summary>
+    private void ShowSavedGpuOffsetsWhileAsleep()
+    {
+        var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        SetGpuOffsets(
+            SettingsManager.Get($"GpuCore_{profile}", 0),
+            SettingsManager.Get($"GpuMemory_{profile}", 0));
+
+        GpuClockStatusText =
+            $"The GPU is asleep. Showing the {profile} tuning saved for this profile; " +
+            "writes resume when it wakes.";
+    }
     private bool ConfirmEnableGpuClockManagement()
     {
         var afterburnerRunning = IsAfterburnerRunning();
