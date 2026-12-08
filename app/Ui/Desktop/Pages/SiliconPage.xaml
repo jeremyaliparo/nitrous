@@ -610,12 +610,12 @@
 										<TextBlock Text=" MHz" FontSize="10" VerticalAlignment="Center" Margin="3,0,0,0" Style="{StaticResource GpuValueText}"/>
 									</StackPanel>
 												</Grid>
-												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
+												<Slider Style="{StaticResource DiamondSlider}" Minimum="{Binding GpuCoreOffsetMinimum}" Maximum="300"
 												        IsSnapToTickEnabled="True" TickFrequency="5" Margin="0,2,0,0"
 												        Value="{Binding GpuCoreOffset, Mode=TwoWay}"
 												        IsEnabled="{Binding GpuOffsetsEditable}"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuCoreOffsetMinimum}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
 													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 													<TextBlock VerticalAlignment="Center" Text="+300 MHz" FontSize="8" HorizontalAlignment="Right"
 													           Foreground="{DynamicResource TextDimBrush}"
@@ -632,12 +632,12 @@
 										<TextBlock Text=" MHz" FontSize="10" VerticalAlignment="Center" Margin="3,0,0,0" Style="{StaticResource GpuValueText}"/>
 									</StackPanel>
 												</Grid>
-												<Slider Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
+												<Slider Style="{StaticResource DiamondSlider}" Minimum="{Binding GpuMemoryOffsetMinimum}" Maximum="1000"
 												        IsSnapToTickEnabled="True" TickFrequency="10" Margin="0,2,0,0"
 												        Value="{Binding GpuMemoryOffset, Mode=TwoWay}"
 												        IsEnabled="{Binding GpuOffsetsEditable}"/>
 												<Grid Margin="0,1,0,0">
-													<TextBlock VerticalAlignment="Center" Text="0" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
+													<TextBlock VerticalAlignment="Center" Text="{Binding GpuMemoryOffsetMinimum}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"
 													           FontFamily="{DynamicResource NumFontFamily}" Margin="0,1,0,0"/>
 													<TextBlock VerticalAlignment="Center" Text="+1000 MHz" FontSize="8" HorizontalAlignment="Right"
 													           Foreground="{DynamicResource TextDimBrush}"
@@ -698,6 +698,22 @@
 											</StackPanel>
 										</Grid>
 
+											<Grid Margin="0,8,0,0">
+												<TextBlock VerticalAlignment="Center" Text="Allow negative offsets" FontSize="9"
+													       Foreground="{DynamicResource TextBodyBrush}"
+													       ToolTip="Let the core and memory offsets go below zero. Not a tested hardware setting: a low enough memory offset has corrupted the display on one tester's machine."/>
+												<CheckBox Style="{StaticResource ToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center"
+													       IsChecked="{Binding AllowNegativeGpuOffsets, UpdateSourceTrigger=PropertyChanged}"
+													       ToolTip="Off: 0 is the floor. On: core down to -300 MHz, memory down to -1000 MHz."/>
+											</Grid>
+
+											<Border Margin="0,6,0,0" Padding="8,6" BorderThickness="1"
+												        Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}"
+												        Visibility="{Binding AllowNegativeGpuOffsets, Converter={StaticResource BoolToVis}}">
+												<TextBlock FontSize="9" LineHeight="13" TextWrapping="Wrap"
+													           Foreground="{DynamicResource TextMutedBrush}"
+													           Text="Not a tested setting. A memory offset low enough has corrupted the display on one tester's machine, and Nitrous re-writes the value every 30 seconds while tuning is on. If the screen flickers, turn this off: the offsets clamp to 0 and the next watchdog pass restores them."/>
+											</Border>
 										<Grid Margin="0,10,0,0">
 											<TextBlock Text="{Binding ActivePowerProfile, StringFormat=Profile: {0}}" FontSize="9"
 											           VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>

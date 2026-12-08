@@ -80,10 +80,40 @@ public class NvidiaGpuManager : IDisposable
         get { lock (_gate) return !_disposed && _internalGpu != null; }
     }
 
-    public const int MinCoreOffset = 0;
     public const int MaxCoreOffset = 300;
-    public const int MinMemoryOffset = 0;
     public const int MaxMemoryOffset = 1000;
+
+    /// <summary>The floor when the user has opted into negative offsets: symmetric with the ceilings.</summary>
+    public const int NegativeMinCoreOffset = -300;
+    public const int NegativeMinMemoryOffset = -1000;
+
+    public const string NegativeOffsetsKey = "AllowNegativeGpuOffsets";
+
+    /// <summary>
+    /// Whether the offsets may be written below zero. Off by default and never a proven capability: a
+    /// memory offset low enough has corrupted the display on a tester's machine, the safe floor is
+    /// unknown, and the 30-second watchdog keeps re-writing whatever is saved. The user opts in.
+    /// </summary>
+    public static bool NegativeOffsetsAllowed =>
+        SettingsManager.Get(NegativeOffsetsKey, 0) == 1;
+
+    public static int MinCoreOffset => NegativeOffsetsAllowed ? NegativeMinCoreOffset : 0;
+
+    public static int MinMemoryOffset => NegativeOffsetsAllowed ? NegativeMinMemoryOffset : 0;
+
+    /// <summary>Signed offset text: a positive value gets the "+" the card shows.</summary>
+    public static string FormatOffset(int mhz) =>
+        mhz > 0 ? $"+{mhz}" : mhz.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Clamps a saved offset to the range the current policy allows. Used at the read sites so turning
+    /// the capability off takes effect even when a negative value is still stored.
+    /// </summary>
+    public static int ClampOffsets(int core, int memory, out int clampedMemory)
+    {
+        clampedMemory = Math.Clamp(memory, MinMemoryOffset, MaxMemoryOffset);
+        return Math.Clamp(core, MinCoreOffset, MaxCoreOffset);
+    }
 
     /// <summary>
     /// True when Windows reports the dGPU in D3, or when the last GPU access failed because it
@@ -918,6 +948,10 @@ public class NvidiaGpuManager : IDisposable
         var core = SettingsManager.Get($"GpuCore_{currentProfile}", GetDefaultCore(currentProfile));
         var memory = SettingsManager.Get($"GpuMemory_{currentProfile}", GetDefaultMemory(currentProfile));
 
+        // A saved negative only applies while the capability is on; clamp here so turning it off heals
+        // the write even though the value is still stored.
+        core = ClampOffsets(core, memory, out memory);
+
         // Management is on, so 0/0 means "stock for this profile" and boot enforces it.
         // The write itself is skipped by TrySetClocks when the driver already reports 0/0.
 
@@ -972,6 +1006,8 @@ public class NvidiaGpuManager : IDisposable
         var core = SettingsManager.Get($"GpuCore_{profile}", GetDefaultCore(profile));
         var memory = SettingsManager.Get($"GpuMemory_{profile}", GetDefaultMemory(profile));
 
+        core = ClampOffsets(core, memory, out memory);
+
         // The tray is a separate process from the dashboard, so the ownership switch is read
         // above on every tick. When it is on, a 0/0 profile is a real instruction to keep the
         // GPU at stock, not a "leave whatever is there" placeholder.
@@ -1015,6 +1051,8 @@ public class NvidiaGpuManager : IDisposable
 
         var coreOffset = SettingsManager.Get($"GpuCore_{profile}", GetDefaultCore(profile));
         var memoryOffset = SettingsManager.Get($"GpuMemory_{profile}", GetDefaultMemory(profile));
+
+        coreOffset = ClampOffsets(coreOffset, memoryOffset, out memoryOffset);
 
         // When the ownership switch is on, 0/0 means "this profile is stock". Automatic paths
         // still pass allowStockReset: false so a stock profile does not fight a manual offset

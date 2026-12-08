@@ -1541,6 +1541,9 @@ public partial class NitrousDashboard : Window
         _compactSceneFieldsLoading = true;
         try
         {
+            CompactSceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
+            CompactSceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
+
             if (GpuThermalTarget.Read() is { } thermal)
             {
                 CompactSceneGpuThermalSlider.Minimum = thermal.Min;
@@ -1598,8 +1601,8 @@ public partial class NitrousDashboard : Window
 
         CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
         CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} W";
-        CompactSceneGpuCoreText.Text = $"+{(int)Math.Round(CompactSceneGpuCoreSlider.Value)} MHz";
-        CompactSceneGpuMemoryText.Text = $"+{(int)Math.Round(CompactSceneGpuMemorySlider.Value)} MHz";
+        CompactSceneGpuCoreText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuCoreSlider.Value))} MHz";
+        CompactSceneGpuMemoryText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuMemorySlider.Value))} MHz";
         CompactSceneGpuThermalText.Text = AtSliderMaximum(CompactSceneGpuThermalSlider)
             ? "Default"
             : $"{(int)Math.Round(CompactSceneGpuThermalSlider.Value)} °C";
@@ -1745,6 +1748,11 @@ public partial class NitrousDashboard : Window
 
             CompactSceneCpuToggle.IsChecked = scene.SetCpu;
             CompactSceneGpuToggle.IsChecked = scene.SetGpu;
+
+            // The floor follows the negative-offsets policy, so set it before the values: a slider
+            // coerces anything below its minimum, which would silently flatten a saved negative.
+            CompactSceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
+            CompactSceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
 
             CompactSceneGpuCoreSlider.Value = scene.GpuCore;
             CompactSceneGpuMemorySlider.Value = scene.GpuMemory;

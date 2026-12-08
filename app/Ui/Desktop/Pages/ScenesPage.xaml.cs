@@ -173,6 +173,9 @@ public partial class ScenesPage : UserControl
         _loading = true;
         try
         {
+            SceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
+            SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
+
             if (GpuThermalTarget.Read() is { } thermal)
             {
                 SceneGpuThermalSlider.Minimum = thermal.Min;
@@ -224,8 +227,8 @@ public partial class ScenesPage : UserControl
 
         ScenePl1Text.Text = $"{(int)Math.Round(ScenePl1Slider.Value)} W";
         ScenePl2Text.Text = $"{(int)Math.Round(ScenePl2Slider.Value)} W";
-        SceneGpuCoreText.Text = $"+{(int)Math.Round(SceneGpuCoreSlider.Value)} MHz";
-        SceneGpuMemoryText.Text = $"+{(int)Math.Round(SceneGpuMemorySlider.Value)} MHz";
+        SceneGpuCoreText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value))} MHz";
+        SceneGpuMemoryText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value))} MHz";
         SceneGpuThermalText.Text = AtSliderMaximum(SceneGpuThermalSlider)
             ? "Default"
             : $"{(int)Math.Round(SceneGpuThermalSlider.Value)} °C";
@@ -361,6 +364,11 @@ public partial class ScenesPage : UserControl
 
             SceneCpuToggle.IsChecked = scene.SetCpu;
             SceneGpuToggle.IsChecked = scene.SetGpu;
+
+            // The offset floor depends on the policy, and a slider coerces a value below its minimum:
+            // set it first so a saved negative is not flattened to zero as the scene opens.
+            SceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
+            SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
 
             SceneGpuCoreSlider.Value = scene.GpuCore;
             SceneGpuMemorySlider.Value = scene.GpuMemory;

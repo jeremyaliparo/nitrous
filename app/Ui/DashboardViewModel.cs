@@ -936,7 +936,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         get => FormatOffset(_gpuCoreOffset);
         set
         {
-            if (TryParseOffset(value, NvidiaGpuManager.MaxCoreOffset, out var offset))
+            if (TryParseOffset(value, GpuCoreOffsetMinimum, NvidiaGpuManager.MaxCoreOffset, out var offset))
                 GpuCoreOffset = offset;
         }
     }
@@ -959,10 +959,42 @@ public class DashboardViewModel : ObservableObject, IDisposable
         get => FormatOffset(_gpuMemoryOffset);
         set
         {
-            if (TryParseOffset(value, NvidiaGpuManager.MaxMemoryOffset, out var offset))
+            if (TryParseOffset(value, GpuMemoryOffsetMinimum, NvidiaGpuManager.MaxMemoryOffset, out var offset))
                 GpuMemoryOffset = offset;
         }
     }
+
+    /// <summary>
+    /// Whether the offsets may be written below zero. Off by default, and opting in is the user's call:
+    /// a negative memory offset has corrupted a tester's display and no safe floor is known
+    /// (see <see cref="NvidiaGpuManager.NegativeOffsetsAllowed"/>).
+    /// </summary>
+    public bool AllowNegativeGpuOffsets
+    {
+        get => NvidiaGpuManager.NegativeOffsetsAllowed;
+        set
+        {
+            if (value == NvidiaGpuManager.NegativeOffsetsAllowed) return;
+
+            SettingsManager.Save(NvidiaGpuManager.NegativeOffsetsKey, value ? 1 : 0);
+
+            // Turning it off takes the stored negatives out of view; the write sites clamp them, and the
+            // 30-second watchdog puts the GPU back to the clamped value on its next pass.
+            if (!value)
+            {
+                GpuCoreOffset = Math.Max(0, GpuCoreOffset);
+                GpuMemoryOffset = Math.Max(0, GpuMemoryOffset);
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GpuCoreOffsetMinimum));
+            OnPropertyChanged(nameof(GpuMemoryOffsetMinimum));
+        }
+    }
+
+    public int GpuCoreOffsetMinimum => NvidiaGpuManager.MinCoreOffset;
+
+    public int GpuMemoryOffsetMinimum => NvidiaGpuManager.MinMemoryOffset;
 
     // --- the two limits: staged like the offsets and committed by the same Apply -----------
 
@@ -1113,9 +1145,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
             : Math.Clamp(parsed, GpuClockMinimum, GpuClockMaximum);
         return true;
     }
-    private static string FormatOffset(int value) => value > 0 ? $"+{value}" : value.ToString(CultureInfo.InvariantCulture);
+    private static string FormatOffset(int value) => NvidiaGpuManager.FormatOffset(value);
 
-    private static bool TryParseOffset(string? text, int maximum, out int value)
+    private static bool TryParseOffset(string? text, int minimum, int maximum, out int value)
     {
         value = 0;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -1127,7 +1159,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
             return false;
 
-        value = Math.Clamp(parsed, 0, maximum);
+        value = Math.Clamp(parsed, minimum, maximum);
         return true;
     }
 

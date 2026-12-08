@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.31 - 2026-12-08
+
+### Added
+
+- **A negative-offsets switch on the GPU card, off by default.** Turned on, the floor becomes
+  `-300 MHz` core and `-1000 MHz` memory instead of `0`; the card then keeps a standing warning and
+  the sliders and typed fields accept negatives. It is not a tested hardware setting: a memory offset
+  low enough corrupted the display on a tester's machine, which is why the floor was 0 in the first
+  place, and the 30-second watchdog re-writes whatever is saved. Turning the switch back off clamps
+  the values on screen, and the next watchdog pass writes the clamped ones to the GPU - so a value
+  cannot outlive the switch. Scenes follow the same floor, in the editor and on apply.
+
 ## 0.22.0-test.30 - 2026-12-08
 
 ### Changed

@@ -1684,7 +1684,11 @@ public class TrayApplication : ApplicationContext
 
         var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
-        _gpuManager.SaveCustomProfileOc(profile, scene.GpuCore, scene.GpuMemory);
+        // A scene can hold a negative from when the capability was on; save what the policy allows,
+        // so the watchdog and the card agree with the value that is actually written.
+        var core = NvidiaGpuManager.ClampOffsets(scene.GpuCore, scene.GpuMemory, out var memory);
+
+        _gpuManager.SaveCustomProfileOc(profile, core, memory);
         await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "scene");
 
         GpuThermalTarget.SaveFor(profile, scene.GpuThermal);

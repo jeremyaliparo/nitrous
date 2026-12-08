@@ -2309,9 +2309,9 @@
 									<TextBlock Text=" MHz" Style="{StaticResource GpuValueText}" FontSize="11" FontWeight="Normal" VerticalAlignment="Center"/>
 								</StackPanel>
 							</Grid>
-							<Slider x:Name="GpuCoreSlider" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="300" Value="{Binding GpuCoreOffset, UpdateSourceTrigger=PropertyChanged}" IsSnapToTickEnabled="True" TickFrequency="5" IsEnabled="{Binding GpuOffsetsEditable}"/>
+							<Slider x:Name="GpuCoreSlider" Style="{StaticResource ModernSliderStyle}" Minimum="{Binding GpuCoreOffsetMinimum}" Maximum="300" Value="{Binding GpuCoreOffset, UpdateSourceTrigger=PropertyChanged}" IsSnapToTickEnabled="True" TickFrequency="5" IsEnabled="{Binding GpuOffsetsEditable}"/>
 							<Grid Margin="0,2,0,10">
-								<TextBlock Text="0" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
+								<TextBlock Text="{Binding GpuCoreOffsetMinimum}" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
 								<TextBlock Text="+300 MHz" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
 							</Grid>
 
@@ -2322,11 +2322,19 @@
 									<TextBlock Text=" MHz" Style="{StaticResource GpuValueText}" FontSize="11" FontWeight="Normal" VerticalAlignment="Center"/>
 								</StackPanel>
 							</Grid>
-							<Slider x:Name="GpuMemorySlider" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="1000" Value="{Binding GpuMemoryOffset, UpdateSourceTrigger=PropertyChanged}" IsSnapToTickEnabled="True" TickFrequency="10" IsEnabled="{Binding GpuOffsetsEditable}"/>
+							<Slider x:Name="GpuMemorySlider" Style="{StaticResource ModernSliderStyle}" Minimum="{Binding GpuMemoryOffsetMinimum}" Maximum="1000" Value="{Binding GpuMemoryOffset, UpdateSourceTrigger=PropertyChanged}" IsSnapToTickEnabled="True" TickFrequency="10" IsEnabled="{Binding GpuOffsetsEditable}"/>
 							<Grid Margin="0,2,0,10">
-								<TextBlock Text="0" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
+								<TextBlock Text="{Binding GpuMemoryOffsetMinimum}" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
 								<TextBlock Text="+1000 MHz" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
 							</Grid>
+							<!-- Negative offsets are opt-in: the floors become -300 / -1000, which is not a proven capability. -->
+							<Grid Margin="0,0,0,2">
+								<TextBlock Text="Allow negative offsets" Foreground="{DynamicResource TextBodyBrush}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="Let the core and memory offsets go below zero. Not a tested hardware setting: a low enough memory offset has corrupted the display on one tester's machine."/>
+								<CheckBox Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="{Binding AllowNegativeGpuOffsets, UpdateSourceTrigger=PropertyChanged}" ToolTip="Off: 0 is the floor. On: core down to -300 MHz, memory down to -1000 MHz."/>
+							</Grid>
+							<Border Margin="0,4,0,10" Padding="8,6" BorderThickness="1" Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" Visibility="{Binding AllowNegativeGpuOffsets, Converter={StaticResource BoolToVis}}">
+								<TextBlock FontSize="9.5" LineHeight="13" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Text="Not a tested setting. A memory offset low enough has corrupted the display on one tester's machine, and Nitrous re-writes the value every 30 seconds while tuning is on. If the screen flickers, turn this off: the offsets clamp to 0 and the next watchdog pass restores them."/>
+							</Border>
 
 							<!-- Temperature limit: the driver's own default is the far right, so the slider never asks for more -->
 							<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
