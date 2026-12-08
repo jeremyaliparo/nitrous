@@ -13,12 +13,10 @@ public sealed class AppProfileRule
 {
     public string Executable { get; set; } = "";
     public string DisplayName { get; set; } = "";
+    // Legacy, kept only so an older rule list still parses: a rule is app + SceneId now, and the
+    // tray ignores these three.
     public PowerProfile Profile { get; set; } = PowerProfile.Performance;
-
-    /// <summary>What the rule does to the fans; <see cref="AppFanMode.Leave"/> by default.</summary>
     public AppFanMode Fan { get; set; } = AppFanMode.Leave;
-
-    /// <summary>TrueHarmony preset applied while the app runs; empty leaves the sound alone.</summary>
     public string Audio { get; set; } = "";
 
     /// <summary>
@@ -27,6 +25,7 @@ public sealed class AppProfileRule
     /// </summary>
     public string SceneId { get; set; } = "";
 
+    /// <summary>Legacy: the global switch is the only on/off, and the tray ignores this.</summary>
     public bool Enabled { get; set; } = true;
 
     [JsonIgnore]

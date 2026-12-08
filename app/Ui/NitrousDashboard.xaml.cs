@@ -57,8 +57,6 @@ public partial class NitrousDashboard : Window
     private bool _uiScaleLoading;
     private bool _dashboardOptionsLoading;
     private bool _appProfilesLoading;
-    private static readonly AppFanMode[] FanChoices =
-        [AppFanMode.Leave, AppFanMode.Auto, AppFanMode.Max, AppFanMode.Custom];
     private List<AppProfileRule> _appRules = new();
     private sealed record RunningApp(string Executable, string Title);
     private Nitrous.Enums.PowerProfile _cpuPowerProfile;

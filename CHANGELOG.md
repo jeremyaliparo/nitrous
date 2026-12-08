@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.25 - 2026-12-08
+
+### Changed
+
+- Internal tidy-up after reviewing the scene feature: the unused fan list and the unreachable
+  rule-label suffixes are gone, the legacy app-rule fields are marked as such, the scene description
+  is in the diagnostics bundle, and an Auto-Switch scene that carries GPU tuning no longer writes
+  the same offsets twice in one power apply.
+
 ## 0.22.0-test.24 - 2026-12-08
 
 ### Added

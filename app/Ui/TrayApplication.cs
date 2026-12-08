@@ -660,6 +660,13 @@ public class TrayApplication : ApplicationContext
             var profile = GetActivePowerProfile(isOnline);
             var fan = GetActiveFan(isOnline);
 
+            // The Auto-Switch scene, when one applies and no rule owns anything. Looked up once so
+            // the GPU apply below can tell whether the scene already carried the offsets.
+            var autoScene = SettingsManager.Get("AutoSwitch", 0) == 1 &&
+                            !_appRuleOwned && !_appFanOwned && !_appAudioOwned
+                ? SceneStore.AutoSwitchScene(isOnline)
+                : null;
+
             SettingsManager.Save("LastPowerMode", (int)profile);
             // A rule must not overwrite the AC/DC base; that is what it restores to on exit.
             if (!_appRuleOwned)
@@ -691,9 +698,7 @@ public class TrayApplication : ApplicationContext
 
             // Auto-Switch is a scene: the mode and fans above came from it, and the rest of the
             // bundle follows here. A rule's transient values are never overwritten by it.
-            if (SettingsManager.Get("AutoSwitch", 0) == 1 &&
-                !_appRuleOwned && !_appFanOwned && !_appAudioOwned &&
-                SceneStore.AutoSwitchScene(isOnline) is { } autoScene)
+            if (autoScene is not null)
             {
                 if (autoScene.SetCpu) await ApplySceneCpuAsync(autoScene, isOnline);
                 if (autoScene.SetGpu) await ApplySceneGpuAsync(autoScene);
@@ -722,10 +727,15 @@ public class TrayApplication : ApplicationContext
             var chargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
             await AcerWmiManager.SetChargeLimitAsync(chargeLimit);
 
-            await _gpuManager.ApplyPowerProfileOcAsync(
-                profile,
-                allowStockReset: true,
-                source: isStartup ? "startup-apply" : "acdc");
+            // ApplySceneGpuAsync already saved and applied this profile's offsets; running the generic
+            // apply too would just write the same values a second time.
+            if (autoScene?.SetGpu != true)
+            {
+                await _gpuManager.ApplyPowerProfileOcAsync(
+                    profile,
+                    allowStockReset: true,
+                    source: isStartup ? "startup-apply" : "acdc");
+            }
             ResetFanRamp();
 
             // The cap is bounded by the mode's own request, so it is applied only after the mode and
@@ -1819,12 +1829,8 @@ public class TrayApplication : ApplicationContext
     {
         var text = profile is { } active ? $"{rule.DisplayName} \u2192 {active}" : rule.DisplayName;
 
-        if (!string.IsNullOrEmpty(rule.SceneId))
-            return text + " \u00b7 scene";
-
-        if (rule.Fan != AppFanMode.Leave) text += $" \u00b7 {rule.Fan} fans";
-        if (!string.IsNullOrWhiteSpace(rule.Audio)) text += $" \u00b7 {DtsTrueHarmony.LabelFor(rule.Audio)} sound";
-        return text;
+        // A rule without a scene never becomes active, so the old fan/sound suffixes are gone.
+        return string.IsNullOrEmpty(rule.SceneId) ? text : text + " \u00b7 scene";
     }
 
     /// <summary>No app is running at tray start: saved restore values are stale.</summary>
