@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.37 - 2026-12-08
+
+### Changed
+
+- **The mouse wheel eases the page instead of jumping it.** Both dashboards in every window scroll
+  the same 48 px per notch, spread over about 150 ms with an ease-out, instead of teleporting. The
+  frame hook exists only while a gesture is settling and the system "reduce motion" preference keeps
+  the stock scrolling, so idle CPU is unchanged. Text boxes keep their line scrolling.
+
 ## 0.22.0-test.36 - 2026-12-08
 
 ### Changed
