@@ -370,6 +370,24 @@ public class TrayApplication : ApplicationContext
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
@@ -416,9 +434,7 @@ public class TrayApplication : ApplicationContext
                     var hWnd = p.MainWindowHandle;
                     if (hWnd != IntPtr.Zero)
                     {
-                        const int SW_RESTORE = 9;
-                        ShowWindow(hWnd, SW_RESTORE);
-                        SetForegroundWindow(hWnd);
+                        BringToForeground(hWnd);
                         return; // Prevent spawning a new instance
                     }
                 }
@@ -450,6 +466,12 @@ public class TrayApplication : ApplicationContext
                 _dashboardProcess = Process.Start(
                     new ProcessStartInfo(Application.ExecutablePath, mode) { UseShellExecute = true });
                 _dashboardLaunchUtc = DateTime.UtcNow;
+
+                // A process started from here does not inherit the keyboard focus - the Nitro key is
+                // pressed while another app has it - so Windows leaves the new window behind. Wait for
+                // it and put it in front the same way the tray icon does.
+                if (_dashboardProcess is { } launched)
+                    _ = Task.Run(() => WaitForWindowAndFocus(launched));
             }
             catch (Exception ex)
             {
@@ -492,6 +514,72 @@ public class TrayApplication : ApplicationContext
             text, "Nitrous", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
         if (answer == DialogResult.Yes) ExitFromAnyThread();
+    }
+
+    /// <summary>
+    /// Brings the dashboard window to the foreground even though this process did not receive the last
+    /// input event (which is the case for the Nitro key and the second-launch signal). Windows refuses
+    /// SetForegroundWindow in that situation, so the call borrows the foreground thread's input queue.
+    /// SW_RESTORE is only used when the window is minimised: on a maximised window it would un-maximise.
+    /// </summary>
+    private static void BringToForeground(IntPtr handle)
+    {
+        const int SW_RESTORE = 9;
+
+        if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
+
+        SetForegroundWindow(handle);
+        if (GetForegroundWindow() == handle) return;
+
+        var foreground = GetForegroundWindow();
+        var foregroundThread = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
+        var currentThread = GetCurrentThreadId();
+
+        var attached = false;
+        try
+        {
+            if (foregroundThread != 0 && foregroundThread != currentThread)
+                attached = AttachThreadInput(currentThread, foregroundThread, true);
+
+            SetForegroundWindow(handle);
+            BringWindowToTop(handle);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Dashboard: could not bring the window to the front.", ex);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(currentThread, foregroundThread, false);
+        }
+    }
+
+    /// <summary>The window of a process started a moment ago does not exist yet; poll for it briefly.</summary>
+    private static void WaitForWindowAndFocus(Process process)
+    {
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            if (HasExited(process)) return;
+
+            try
+            {
+                process.Refresh();
+
+                var handle = process.MainWindowHandle;
+                if (handle != IntPtr.Zero)
+                {
+                    BringToForeground(handle);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Dashboard: could not inspect the new UI process.", ex);
+                return;
+            }
+
+            Thread.Sleep(100);
+        }
     }
 
     private static bool HasExited(Process process)

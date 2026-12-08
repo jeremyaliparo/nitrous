@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.34 - 2026-12-08
+
+### Fixed
+
+- **The Nitro key now brings the dashboard to the front.** A window started by a process that did not
+  receive the last key press - the key is pressed in another app - is created behind whatever has focus,
+  so the key looked like it opened the dashboard minimised while the tray icon (a click, and therefore
+  allowed to set the foreground) did not. The tray now waits for the new window and puts it in front,
+  borrowing the foreground thread's input queue for the call when Windows refuses outright.
+
+- **Press again no longer restores a maximised window to normal size.** The tray called
+  `ShowWindow(SW_RESTORE)` on every press, and on an already-visible maximised window that means
+  "un-maximise". It only restores when the window is actually minimised, and leaves the state alone
+  otherwise.
+
 ## 0.22.0-test.33 - 2026-12-08
 
 ### Fixed
