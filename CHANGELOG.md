@@ -3,6 +3,22 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.35 - 2026-12-08
+
+### Changed
+
+- **Compact: the GPU page is now SILICON**, with Processor and Graphics tabs that carry the same icons
+  as the desktop page. The header and the tabs stay put; the tab content scrolls beneath them, and the
+  nav icon matches the desktop rail.
+
+- **Compact CPU tuning moved to Silicon > Processor.** Processor boost and the PL1/PL2 limits share one
+  card and one "Manage CPU power" switch, the way the desktop card already groups them. SETUP keeps
+  battery, charging and calibration, under "Battery & charging".
+
+- **PL1/PL2 is read-only while "Manage CPU power" is off, on both dashboards.** With the switch off the
+  tray restores Windows' own CPU power values at the next mode change, so writing the limits anyway
+  only looked applied until something reverted it. The whole limits section dims with the switch.
+
 ## 0.22.0-test.34 - 2026-12-08
 
 ### Fixed

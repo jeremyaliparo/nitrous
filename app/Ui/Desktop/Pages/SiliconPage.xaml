@@ -245,7 +245,7 @@
 
 										<!-- Power limits: staged here, written by Apply. On a machine without an
 										     Intel CPU the card stays and says so. -->
-										<Border x:Name="CpuPowerLimitsCard">
+<Border x:Name="CpuPowerLimitsCard" IsEnabled="{Binding ManageCpuPower}">
 											<StackPanel>
 												<controls:TrackedTextBlock Text="POWER LIMITS" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
 												                           FontFamily="{DynamicResource UiFontFamily}"

@@ -655,7 +655,14 @@ public partial class NitrousDashboard : Window
         // "lighting-area", "lighting-logo", "lighting-area-dynamic" all open the same page.
         if (key.StartsWith("lighting")) index = 2;
 
+        // The CPU tuning moved to the Silicon page's Processor tab; the Intel-card capture token
+        // ("setup-limits-card") follows it.
+        var processorTab = key.Contains("processor") || key.Contains("cpu") || key.Contains("limits");
+        if (processorTab) index = 1;
+
         SetActiveNav(index);
+
+        if (processorTab) SiliconProcessorTab.IsChecked = true;
 
         // "scenes-editor" opens the editor on the first scene, for the site shot.
         if (key.Contains("editor"))
@@ -690,11 +697,11 @@ public partial class NitrousDashboard : Window
             // The pinned tabs sit outside the scroller, so scrolling the card to the top of the
             // viewport - not merely into view - is what puts both sliders in the frame.
             UpdateLayout();
-            if (SettingsScroller.Content is FrameworkElement content)
+            if (GpuScroller.Content is FrameworkElement content)
             {
                 var top = CpuPowerLimitsCard.TransformToAncestor(content)
                     .Transform(new System.Windows.Point(0, 0)).Y;
-                SettingsScroller.ScrollToVerticalOffset(Math.Max(0, top - 8));
+                GpuScroller.ScrollToVerticalOffset(Math.Max(0, top - 8));
             }
         }
 
@@ -721,7 +728,7 @@ public partial class NitrousDashboard : Window
             UpdateLayout();
             var scroller = index switch
             {
-                1 => GpuPage,
+                1 => GpuScroller,
                 2 => KeyboardPage,
                 3 => ScenesPage,
                 4 => SettingsScroller,
@@ -2483,7 +2490,24 @@ public partial class NitrousDashboard : Window
         if (DataContext is not DashboardViewModel vm) return;
 
         var visible = Visibility == Visibility.Visible && WindowState != WindowState.Minimized;
-        vm.SetGpuTelemetryActive(visible && _activeNavIndex is 0 or 1);
+
+        // The Silicon page only shows GPU values on its Graphics tab; the Processor tab has no use
+        // for NVAPI polling. The DASH card still needs it.
+        var graphicsTab = _activeNavIndex == 1 && SiliconGraphicsTab?.IsChecked == true;
+        vm.SetGpuTelemetryActive(visible && (_activeNavIndex == 0 || graphicsTab));
+    }
+
+    /// <summary>The SILICON page holds CPU and GPU tuning; the two tabs pick which one is on screen.</summary>
+    private void SiliconTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (GpuProcessorPanel is null || GpuGraphicsPanel is null || GpuScroller is null) return;
+
+        var processor = SiliconProcessorTab.IsChecked == true;
+        GpuProcessorPanel.Visibility = processor ? Visibility.Visible : Visibility.Collapsed;
+        GpuGraphicsPanel.Visibility = processor ? Visibility.Collapsed : Visibility.Visible;
+
+        UpdateGpuTelemetryScope();
+        GpuScroller.ScrollToTop();
     }
 
     private void NavDashBtn_Click(object sender, RoutedEventArgs e) => SetActiveNav(0);
@@ -2933,7 +2957,7 @@ public partial class NitrousDashboard : Window
                         : System.Windows.Controls.ScrollBarVisibility.Hidden;
 
         DashPage.VerticalScrollBarVisibility = mode;
-        GpuPage.VerticalScrollBarVisibility = mode;
+        GpuScroller.VerticalScrollBarVisibility = mode;
         KeyboardPage.VerticalScrollBarVisibility = mode;
         SettingsScroller.VerticalScrollBarVisibility = mode;
 
