@@ -228,12 +228,18 @@ public class TrayApplication : ApplicationContext
 
         _ = Task.Run(async () =>
         {
-            await Task.Delay(3000);
+            // A flat 8 s existed because a login-time apply did not stick while the firmware was
+            // still settling (12 Sep, "power and fan profile isn't synced by power state on boot").
+            // Keep that margin only when this start is within a few minutes of boot; a manual launch
+            // gets the shorter wait.
+            var justBooted = TimeSpan.FromMilliseconds(Environment.TickCount64) < TimeSpan.FromMinutes(3);
+            await Task.Delay(justBooted ? 8000 : 3000);
             if (_shuttingDown) return;
 
             CpuPowerCap.MigrateLegacyCap(GetActivePowerProfile(
                 SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online));
             await ApplyPowerSettingsAsync(isStartup: true, force: true);
+            _startupApplyDone = true;
             if (_shuttingDown) return;
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
@@ -512,7 +518,10 @@ public class TrayApplication : ApplicationContext
         if (e.Mode == PowerModes.StatusChange)
         {
             var eventId = Interlocked.Increment(ref _powerEventId);
-            await Task.Delay(2000);
+            // 3.5 s, not 1.5: an Advanced Optimus machine flips the display between the dGPU and the
+            // iGPU on a source change, and applying sooner froze the screen (25 Aug). It also
+            // coalesces the repeated StatusChange events Windows sends for one plug.
+            await Task.Delay(3500);
             if (eventId != Volatile.Read(ref _powerEventId) || _shuttingDown) return;
 
             await ApplyPowerSettingsAsync(isStartup: false, force: false);
@@ -1409,6 +1418,9 @@ public class TrayApplication : ApplicationContext
 
     private string _lastSceneRequest = "";
 
+    /// <summary>False until the startup apply has run; the scene tracker waits for it.</summary>
+    private bool _startupApplyDone;
+
     /// <summary>True while a scene is being applied, so its own writes are not read as a manual edit.</summary>
     private bool _sceneApplying;
 
@@ -1537,7 +1549,10 @@ public class TrayApplication : ApplicationContext
     /// </summary>
     private void SyncActiveSceneFromManualChanges()
     {
-        if (_sceneApplying || _baseApplying || _shuttingDown) return;
+        // Before the startup apply runs, the live values are the pre-apply ones; comparing them with
+        // the active scene would record them as a manual edit (this rewrote a scene's fan to Auto
+        // whenever a tray started while that scene was marked active).
+        if (_sceneApplying || _baseApplying || !_startupApplyDone || _shuttingDown) return;
         if (_appRuleOwned || _appFanOwned || _appAudioOwned) return;
         if (_appProfileApplying || _appFanApplying || _appAudioApplying) return;
 

@@ -3,6 +3,20 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.22 - 2026-12-08
+
+### Changed
+
+- **The startup wait depends on how the tray started.** The 8 s existed because a login-time apply
+  did not stick while the firmware was still settling; it now applies after 8 s only when the process
+  starts within a few minutes of boot, and after 3 s on a manual launch. An adapter change is back to
+  the original 3.5 s, the margin an Advanced Optimus display flip needs before the apply.
+
+### Fixed
+
+- The scene tracker waited for the startup apply: before it ran, the live values were the pre-apply
+  ones and could be recorded as a manual edit, which rewrote the active scene's fan to Auto.
+
 ## 0.22.0-test.21 - 2026-12-08
 
 ### Fixed
