@@ -746,14 +746,18 @@ public partial class DesktopDashboard : Window
         if (!string.Equals(sceneId, _lastActiveSceneId, StringComparison.Ordinal))
         {
             _lastActiveSceneId = sceneId;
-            TitleSceneText.Text = sceneId.Length == 0
+            DashActiveSceneName.Text = sceneId.Length == 0
                 ? ""
                 : SceneStore.Load().FirstOrDefault(scene => scene.Id == sceneId)?.Name ?? "";
         }
 
-        TitleSceneChip.Visibility = string.IsNullOrEmpty(TitleSceneText.Text)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        var hasScene = !string.IsNullOrEmpty(DashActiveSceneName.Text);
+        DashActiveSceneName.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
+
+        // The separator only reads well between the scene and the WHISPER chip.
+        DashActiveSceneSeparator.Visibility = hasScene && vm.WhisperModeActive
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         RampRow.Opacity = custom ? 1.0 : 0.5;
         CurveRow.Opacity = custom ? 1.0 : 0.5;
 

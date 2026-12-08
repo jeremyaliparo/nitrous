@@ -561,8 +561,16 @@ public class TrayApplication : ApplicationContext
         PowerProfile profile;
         if (SettingsManager.Get("AutoSwitch", 0) == 1)
         {
-            var key = isOnline ? "LastAcPowerMode" : "LastDcPowerMode";
-            profile = (PowerProfile)SettingsManager.Get(key, (int)(isOnline ? PowerProfile.Performance : PowerProfile.Quiet));
+            // A scene names the source's mode; without one, the old AC/DC slot still applies.
+            if (SceneStore.AutoSwitchScene(isOnline) is { SetProfile: true } scene)
+            {
+                profile = AppProfileStore.ClampForThisMachine(scene.Profile);
+            }
+            else
+            {
+                var key = isOnline ? "LastAcPowerMode" : "LastDcPowerMode";
+                profile = (PowerProfile)SettingsManager.Get(key, (int)(isOnline ? PowerProfile.Performance : PowerProfile.Quiet));
+            }
         }
         else
         {
@@ -595,6 +603,16 @@ public class TrayApplication : ApplicationContext
     {
         if (SettingsManager.Get("AutoSwitch", 0) == 1)
         {
+            if (SceneStore.AutoSwitchScene(isOnline) is { SetFan: true } scene)
+            {
+                return scene.Fan switch
+                {
+                    AppFanMode.Max => FanProfile.Max,
+                    AppFanMode.Custom => FanProfile.Medium,
+                    _ => FanProfile.Auto
+                };
+            }
+
             var key = isOnline ? "LastAcFanMode" : "LastDcFanMode";
             return Enum.TryParse(SettingsManager.Get(key, "Auto"), out FanProfile f) ? f : FanProfile.Auto;
         }
@@ -660,6 +678,19 @@ public class TrayApplication : ApplicationContext
             else
             {
                 await AcerWmiManager.SetFansAsync(fan);
+            }
+
+            // Auto-Switch is a scene: the mode and fans above came from it, and the rest of the
+            // bundle follows here. A rule's transient values are never overwritten by it.
+            if (SettingsManager.Get("AutoSwitch", 0) == 1 &&
+                !_appRuleOwned && !_appFanOwned && !_appAudioOwned &&
+                SceneStore.AutoSwitchScene(isOnline) is { } autoScene)
+            {
+                if (autoScene.SetCpu) await ApplySceneCpuAsync(autoScene, isOnline);
+                if (autoScene.SetGpu) await ApplySceneGpuAsync(autoScene);
+                if (autoScene.SetCoolBoost) ApplySceneCoolBoost(autoScene);
+                if (autoScene.SetAudio && !string.IsNullOrWhiteSpace(autoScene.Audio))
+                    await ApplyAppRuleAudioAsync(autoScene.Audio, "auto-switch");
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)

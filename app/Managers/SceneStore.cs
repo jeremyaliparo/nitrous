@@ -106,6 +106,14 @@ public static class SceneStore
     public const string ScenesKey = "Scenes";
     public const string ActiveKey = "ActiveScene";
 
+    /// <summary>The scenes the power source applies when Auto-Switch is on.</summary>
+    public const string AutoSwitchAcKey = "AutoSwitchSceneAc";
+    public const string AutoSwitchDcKey = "AutoSwitchSceneDc";
+
+    /// <summary>The seeded scenes Auto-Switch starts on: daily on AC, quiet on battery.</summary>
+    public const string DefaultAcSceneId = "daily-occasion";
+    public const string DefaultDcSceneId = "quiet-occasion";
+
     /// <summary>
     /// Bumped on every apply so clicking the same scene again re-runs it. The tray follows this
     /// value, not the active id, which only changes when the choice changes.
@@ -180,6 +188,18 @@ public static class SceneStore
     }
 
     public static string ActiveId => SettingsManager.Get(ActiveKey, "");
+
+    /// <summary>The scene id Auto-Switch applies on that power source.</summary>
+    public static string AutoSwitchId(bool online) => SettingsManager.Get(
+        online ? AutoSwitchAcKey : AutoSwitchDcKey,
+        online ? DefaultAcSceneId : DefaultDcSceneId);
+
+    /// <summary>The Auto-Switch scene for a power source, or null when it was deleted.</summary>
+    public static Scene? AutoSwitchScene(bool online)
+    {
+        var id = AutoSwitchId(online);
+        return Load().FirstOrDefault(scene => scene.Id == id);
+    }
 
     /// <summary>The last apply request; it changes on every click, including a repeat of the same scene.</summary>
     public static string Request => SettingsManager.Get(RequestKey, "");

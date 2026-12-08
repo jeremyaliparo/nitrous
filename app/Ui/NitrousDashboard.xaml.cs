@@ -291,9 +291,14 @@ public partial class NitrousDashboard : Window
                 : SceneStore.Load().FirstOrDefault(scene => scene.Id == id)?.Name ?? "";
         }
 
-        DashActiveSceneRow.Visibility = string.IsNullOrEmpty(DashActiveSceneName.Text)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        var hasScene = !string.IsNullOrEmpty(DashActiveSceneName.Text);
+        DashActiveSceneName.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
+
+        // The separator only reads well between the scene and the Whisper label.
+        var whisper = DataContext is DashboardViewModel vm && vm.WhisperModeActive;
+        DashActiveSceneSeparator.Visibility = hasScene && whisper
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void SyncLightingFromSettings()
@@ -2803,6 +2808,51 @@ public partial class NitrousDashboard : Window
             BatteryCalibrationStatus.Text = "The controller refused the request.";
         RefreshBatteryCalibration();
     }
+    private bool _autoSwitchLoading;
+
+    /// <summary>The AC/DC Auto-Switch pickers: every scene, with the source's default labelled.</summary>
+    private void BuildAutoSwitchSceneChoices()
+    {
+        var scenes = SceneStore.Load();
+        _autoSwitchLoading = true;
+        try
+        {
+            FillAutoSwitchBox(AutoSwitchAcSceneBox, scenes, online: true);
+            FillAutoSwitchBox(AutoSwitchDcSceneBox, scenes, online: false);
+        }
+        finally
+        {
+            _autoSwitchLoading = false;
+        }
+    }
+
+    private static void FillAutoSwitchBox(ComboBox box, List<Scene> scenes, bool online)
+    {
+        var selected = SceneStore.AutoSwitchId(online);
+        var defaultId = online ? SceneStore.DefaultAcSceneId : SceneStore.DefaultDcSceneId;
+
+        box.Items.Clear();
+        foreach (var scene in scenes)
+        {
+            var label = string.Equals(scene.Id, defaultId, StringComparison.Ordinal)
+                ? scene.Name + (online ? " (default for AC)" : " (default for DC)")
+                : scene.Name;
+
+            box.Items.Add(new ComboBoxItem { Content = label, Tag = scene.Id });
+        }
+
+        var index = scenes.FindIndex(scene => scene.Id == selected);
+        box.SelectedIndex = index >= 0 ? index : (box.Items.Count > 0 ? 0 : -1);
+    }
+
+    private void AutoSwitchScene_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_autoSwitchLoading || sender is not ComboBox { Tag: int ac } combo) return;
+        if (combo.SelectedItem is not ComboBoxItem { Tag: string sceneId } || sceneId.Length == 0) return;
+
+        SettingsManager.Save(ac == 1 ? SceneStore.AutoSwitchAcKey : SceneStore.AutoSwitchDcKey, sceneId);
+    }
+
     private void SelectSetupTab(string? name)
     {
         var tab = name switch
@@ -2816,6 +2866,8 @@ public partial class NitrousDashboard : Window
         };
 
         tab.IsChecked = true;
+
+        if (tab == SetupPowerTab) BuildAutoSwitchSceneChoices();
     }
 
     private void Scrollbars_Toggled(object sender, RoutedEventArgs e)

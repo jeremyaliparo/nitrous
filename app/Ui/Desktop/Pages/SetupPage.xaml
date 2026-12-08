@@ -119,15 +119,30 @@
 										</Grid>
 
 										<Grid Margin="0,10,0,0">
-											<StackPanel VerticalAlignment="Center">
-												<TextBlock Text="Auto-switch on AC/DC" FontSize="10.5" FontWeight="Bold"
+											<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+												<TextBlock Text="Auto-Switch Scene" FontSize="10.5" FontWeight="Bold"
 												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="Applies the saved power profile when the adapter is connected or removed." FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+												<TextBlock Text="Applies the scene for the power source when the adapter is connected or removed: its mode, fans, CPU, GPU, CoolBoost and sound follow."
+												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+												           Foreground="{DynamicResource TextDimBrush}"/>
 											</StackPanel>
 											<CheckBox HorizontalAlignment="Right" VerticalAlignment="Center"
 											          Style="{StaticResource ToggleSwitch}"
 											          IsChecked="{Binding AutoSwitch, Mode=TwoWay}"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="AC" VerticalAlignment="Center" FontSize="10"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="AutoSwitchAcSceneBox" Width="220" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" Tag="1" SelectionChanged="AutoSwitchScene_Changed"/>
+										</Grid>
+
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="DC" VerticalAlignment="Center" FontSize="10"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="AutoSwitchDcSceneBox" Width="220" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" Tag="0" SelectionChanged="AutoSwitchScene_Changed"/>
 										</Grid>
 
 									</StackPanel>

@@ -3,6 +3,19 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.18 - 2026-12-08
+
+### Changed
+
+- **The applied scene moved to the power row**: `POWER   Quiet occasion` on the compact card and the
+  POWER PROFILE header on desktop, so it reads next to the mode pills instead of a separate line.
+
+- **Auto-Switch is scene-based.** SETUP > Power now has "Auto-Switch Scene" with an AC and a DC
+  picker; AC starts on Daily occasion and DC on Quiet occasion, both labelled as the default. On an
+  adapter change and at startup the chosen scene applies in full - mode, fans, CPU, GPU, CoolBoost
+  and sound - instead of only the saved power profile. A rule's transient values are never
+  overwritten by it.
+
 ## 0.22.0-test.17 - 2026-12-06
 
 ### Changed
