@@ -119,7 +119,12 @@ public partial class SiliconPage : UserControl
         box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
         if (Vm is not { } vm) return;
 
-        box.Text = ReferenceEquals(box, GpuCoreInput) ? vm.GpuCoreOffsetText : vm.GpuMemoryOffsetText;
+        box.Text = box switch
+        {
+            _ when ReferenceEquals(box, GpuMemoryInput) => vm.GpuMemoryOffsetText,
+            _ when ReferenceEquals(box, GpuClockInput) => vm.GpuClockLimitText,
+            _ => vm.GpuCoreOffsetText,
+        };
     }
 
     private async void GpuMuxApply_Click(object sender, RoutedEventArgs e)

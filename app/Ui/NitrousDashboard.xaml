@@ -2345,7 +2345,7 @@
 							<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
 							<Grid Margin="0,0,0,2">
 								<TextBlock Text="Core Clock Limit" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-								<TextBlock Text="{Binding GpuClockLimitText}" Style="{StaticResource GpuValueText}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+								<TextBox x:Name="GpuClockInput" Text="{Binding GpuClockLimitText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" MaxLength="8" Width="68" HorizontalAlignment="Right" Style="{StaticResource GpuOffsetBox}" IsEnabled="{Binding GpuClockEditable}"/>
 							</Grid>
 							<Slider x:Name="GpuClockLimitSlider" Style="{StaticResource ModernSliderStyle}" Minimum="{Binding GpuClockMinimum}" Maximum="{Binding GpuClockMaximum}" Value="{Binding GpuClockCap, UpdateSourceTrigger=PropertyChanged}" IsSnapToTickEnabled="True" TickFrequency="100" IsEnabled="{Binding GpuClockEditable}"/>
 							<Grid Margin="0,2,0,4">

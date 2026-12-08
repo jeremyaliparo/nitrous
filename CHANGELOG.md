@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.30 - 2026-12-08
+
+### Changed
+
+- **The core clock limit is editable**, like the two offsets: type a frequency and the cap lands
+  there (clamped to the driver's range), or type `0`, `no cap`, `none`, `off` or `max` to remove the
+  cap. Invalid text is rejected and the box falls back to the value in force. Same box, focus border
+  and read-only behaviour as the offsets, on both dashboards.
+
 ## 0.22.0-test.29 - 2026-12-08
 
 ### Changed

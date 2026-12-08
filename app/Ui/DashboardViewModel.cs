@@ -1064,14 +1064,55 @@ public class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string GpuClockLimitText =>
-        GpuClockMaximum <= 0 ? "—"
-        : GpuClockCap >= GpuClockMaximum ? "No cap"
-        : $"{GpuClockCap} MHz";
+    /// <summary>
+    /// The clock cap as the card shows it, and as the box edits it: a frequency, or "No cap" at the
+    /// driver's own maximum. Typing a frequency (or 0) caps there; "no cap", "none", "off" and "max"
+    /// all ask for the top of the slider.
+    /// </summary>
+    public string GpuClockLimitText
+    {
+        get =>
+            GpuClockMaximum <= 0 ? "-"
+            : GpuClockCap >= GpuClockMaximum ? "No cap"
+            : $"{GpuClockCap} MHz";
+        set
+        {
+            if (TryParseClockLimit(value, out var cap)) GpuClockCap = cap;
+        }
+    }
 
     public bool GpuClockEditable =>
         ManageGpuClocks && GpuAwake && GpuClockMaximum > GpuClockMinimum;
 
+    /// <summary>Reads a typed clock cap; zero means "no cap" because that is what the driver stores.</summary>
+    private bool TryParseClockLimit(string? text, out int cap)
+    {
+        cap = 0;
+        if (GpuClockMaximum <= 0 || string.IsNullOrWhiteSpace(text)) return false;
+
+        var trimmed = text.Trim();
+        if (trimmed.EndsWith("MHz", StringComparison.OrdinalIgnoreCase)) trimmed = trimmed[..^3].Trim();
+        if (trimmed.StartsWith("+", StringComparison.Ordinal)) trimmed = trimmed[1..];
+        if (trimmed.Length == 0) return false;
+
+        if (trimmed.Equals("no cap", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("nocap", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("none", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("off", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("max", StringComparison.OrdinalIgnoreCase))
+        {
+            cap = GpuClockMaximum;
+            return true;
+        }
+
+        if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            return false;
+
+        cap = parsed <= 0
+            ? GpuClockMaximum
+            : Math.Clamp(parsed, GpuClockMinimum, GpuClockMaximum);
+        return true;
+    }
     private static string FormatOffset(int value) => value > 0 ? $"+{value}" : value.ToString(CultureInfo.InvariantCulture);
 
     private static bool TryParseOffset(string? text, int maximum, out int value)

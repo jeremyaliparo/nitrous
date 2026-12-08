@@ -6260,6 +6260,13 @@ public partial class NitrousDashboard : Window
         binding?.UpdateTarget();
 
         if (DataContext is DashboardViewModel viewModel)
-            box.Text = box == GpuMemoryInput ? viewModel.GpuMemoryOffsetText : viewModel.GpuCoreOffsetText;
+        {
+            box.Text = box switch
+            {
+                _ when box == GpuMemoryInput => viewModel.GpuMemoryOffsetText,
+                _ when box == GpuClockInput => viewModel.GpuClockLimitText,
+                _ => viewModel.GpuCoreOffsetText,
+            };
+        }
     }
 }

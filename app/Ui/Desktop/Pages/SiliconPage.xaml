@@ -680,10 +680,7 @@
 												<Grid>
 													<TextBlock VerticalAlignment="Center" Text="Core clock limit" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding GpuClockLimitText}" HorizontalAlignment="Right"
-													           FontSize="10" FontWeight="SemiBold"
-													           FontFamily="{DynamicResource NumFontFamily}"
-													           Style="{StaticResource GpuValueText}" Margin="0,1,0,0"/>
+													<TextBox x:Name="GpuClockInput" Text="{Binding GpuClockLimitText, UpdateSourceTrigger=LostFocus}" LostFocus="GpuOffsetInput_LostFocus" MaxLength="8" Width="74" HorizontalAlignment="Right" Style="{StaticResource GpuOffsetBox}" IsEnabled="{Binding GpuClockEditable}"/>
 												</Grid>
 												<Slider Style="{StaticResource DiamondSlider}"
 												        Minimum="{Binding GpuClockMinimum}" Maximum="{Binding GpuClockMaximum}"
