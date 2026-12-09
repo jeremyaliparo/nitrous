@@ -540,6 +540,12 @@
 									</Border>
 								</Grid>
 
+								<RadioButton x:Name="BtnPowerEco" GroupName="Power" Content="Eco" Tag="0x06"
+								             Foreground="#4CAF50" Margin="0,8,0,0"
+								             Style="{StaticResource ModeTile}"
+								             Visibility="{Binding IsEcoModeAllowed, Converter={StaticResource BoolToVis}}"
+								             Command="{Binding SetPowerCommand}" CommandParameter="Eco"/>
+
 								<UniformGrid Columns="2" Margin="0,8,0,0">
 									<RadioButton x:Name="BtnPowerQuiet" GroupName="Power" Content="Quiet" Tag="0x00"
 									             Foreground="#FFFFFF" IsChecked="True" Margin="0,0,2,2"
@@ -560,12 +566,6 @@
 									             Visibility="{Binding IsTurboModeAllowed, Converter={StaticResource BoolToVis}}"
 									             Command="{Binding SetPowerCommand}" CommandParameter="Turbo"/>
 								</UniformGrid>
-
-								<RadioButton x:Name="BtnPowerEco" GroupName="Power" Content="Eco" Tag="0x06"
-								             Foreground="#4CAF50" Margin="0,2,0,0"
-								             Style="{StaticResource ModeTile}"
-								             Visibility="{Binding IsEcoModeAllowed, Converter={StaticResource BoolToVis}}"
-								             Command="{Binding SetPowerCommand}" CommandParameter="Eco"/>
 
 								<Grid Margin="0,8,0,0">
 									<TextBlock VerticalAlignment="Center" Text="Source" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>

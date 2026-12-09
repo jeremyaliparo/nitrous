@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.43 - 2026-12-09
+
+### Changed
+
+- **The compact power icons were redrawn**: Eco is a leaf, Quiet a crescent moon, Balanced a pair of
+  scales, Performance a gauge and Turbo a rocket, replacing the old abstract rings.
+
+- **Desktop: Eco moved to the top** of the POWER PROFILE card, above the Quiet/Balanced/Performance/
+  Turbo grid, instead of sitting full-width underneath it.
+
 ## 0.22.0-test.42 - 2026-12-09
 
 ### Changed
