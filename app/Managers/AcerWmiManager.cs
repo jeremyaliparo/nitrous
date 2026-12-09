@@ -222,11 +222,21 @@ public static class AcerWmiManager
             {
                 SettingsManager.Save("LastBlinkedMode", profile.ToString());
 
-                // Detached: the flash holds its worker for the visible duration, and the caller
-                // still has CPU and GPU profile work to do. It is cosmetic, so it must not delay
-                // that.
-                var flashed = profile;
-                _ = Task.Run(() => FlashForMode(flashed));
+                if (profile == PowerProfile.Eco)
+                {
+                    // The OEM flash palette's Eco selector has not been captured. Do not guess:
+                    // a wrong-coloured flash is worse than none. Capture it on battery from
+                    // NitroSense's LightingProfile.ini or an OpenRGB HidD_SetFeature hook first.
+                    Logger.Info("Keyboard: Eco's mode-flash colour is not captured; skipping the flash.");
+                }
+                else
+                {
+                    // Detached: the flash holds its worker for the visible duration, and the caller
+                    // still has CPU and GPU profile work to do. It is cosmetic, so it must not delay
+                    // that.
+                    var flashed = profile;
+                    _ = Task.Run(() => FlashForMode(flashed));
+                }
             }
         });
     }
@@ -314,9 +324,6 @@ public static class AcerWmiManager
     /// </summary>
     private static KeyboardColor ModeColor(PowerProfile profile) => profile switch
     {
-        // Eco has no captured entry in the controller's four-colour palette; white is the Quiet
-        // entry and is used rather than sending a colour that would fall back to orange.
-        PowerProfile.Eco => new KeyboardColor(0xFF, 0xFF, 0xFF),
         PowerProfile.Quiet => new KeyboardColor(0xFF, 0xFF, 0xFF),
         PowerProfile.Balanced => new KeyboardColor(0x00, 0xAE, 0xC7),
         PowerProfile.Performance => new KeyboardColor(0x2E, 0x09, 0xC7),

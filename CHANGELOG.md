@@ -3,6 +3,22 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.45 - 2026-12-09
+
+### Changed
+
+- **Eco is battery-only, matching NitroSense.** On AC the Eco pill/tile is hidden, and an Eco mode
+  coming from a scene or a saved profile clamps to Balanced. NitroSense's own strings say Eco can
+  only be used on battery, its battery Mode-key cycle is Balanced > Eco, and it disables fan control
+  in Eco. The OpenSense rule that allowed Eco on AC is not what Acer's software does.
+
+- **The Eco keyboard flash is skipped until its palette selector is captured.** The captured OEM
+  palette has Quiet white, Balanced orange, Performance red and Turbo violet; Eco was never captured,
+  and white was a placeholder. A wrong-coloured flash is worse than none. The next step is to read
+  `%ProgramData%\OEM\AcerLightingService\LightingProfile\LightingProfile.ini`
+  (`[AcerHIDKeyboard Device_OPMODE] color=`) after NitroSense switches to Eco on battery, or hook
+  OpenRGB's `HidD_SetFeature`, then add the selector here.
+
 ## 0.22.0-test.44 - 2026-12-09
 
 ### Changed

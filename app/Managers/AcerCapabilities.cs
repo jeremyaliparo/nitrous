@@ -138,9 +138,12 @@ internal sealed record AcerCapabilities(
                 : supported.Where(p => p is PowerProfile.Eco or PowerProfile.Quiet or PowerProfile.Balanced).ToArray();
         }
 
+        // NitroSense's own UI says Eco is battery-only ("Can be used when running on battery only"),
+        // so it is not offered on AC even where the firmware lists it.
+        var ac = supported.Where(p => p != PowerProfile.Eco).ToArray();
         return IsPowerLimitedOnAc
-            ? supported.Where(p => p is PowerProfile.Quiet or PowerProfile.Balanced).ToArray()
-            : supported;
+            ? ac.Where(p => p is PowerProfile.Quiet or PowerProfile.Balanced).ToArray()
+            : ac;
     }
 
     public string Describe() =>
