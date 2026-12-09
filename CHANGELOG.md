@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.47 - 2026-12-09
+
+### Changed
+
+- **WhisperMode is requested in Eco as well as Quiet.** Eco is the low-power mode, so nvtopps gets
+  the same WhisperMode request there and the NVIDIA App offers its controls in both. The dashboard
+  label now claims Whisper On in either mode, and a stale request still cannot follow Balanced,
+  Performance or Turbo.
+
 ## 0.22.0-test.46 - 2026-12-09
 
 ### Changed

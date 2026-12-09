@@ -196,9 +196,9 @@ public static class AcerWmiManager
             }
 
             // Only once the mode is confirmed. This tells nvtopps that a client asked for
-            // WhisperMode when the mode is Quiet, which is what the NVIDIA App reads before it
-            // offers its WhisperMode controls. It does not move the power cap: the EC owns that.
-            WhisperMode.Apply(profile == PowerProfile.Quiet);
+            // WhisperMode when the mode is Quiet or Eco, which is what the NVIDIA App reads before
+            // it offers its WhisperMode controls. It does not move the power cap: the EC owns that.
+            WhisperMode.Apply(profile is PowerProfile.Quiet or PowerProfile.Eco);
 
             // The firmware lights the keyboard when the mode changes, even when the saved state is
             // off (reported on an ANV16-41, BIOS V1.04), and on models with a controller the

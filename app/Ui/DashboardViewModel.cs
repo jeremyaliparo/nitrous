@@ -1780,7 +1780,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             GpuClockLimit.Reassert(mode);
 
                 // The request lives in settings; show it now rather than on the next sync tick.
-                WhisperModeActive = mode == PowerProfile.Quiet &&
+                WhisperModeActive = (mode is PowerProfile.Quiet or PowerProfile.Eco) &&
                                     SettingsManager.Get("WhisperActive", 0) == 1;
 
                 if (ManageCpuPower)
