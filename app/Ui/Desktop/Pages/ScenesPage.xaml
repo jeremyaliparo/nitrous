@@ -109,8 +109,13 @@
                             <ComboBox x:Name="SceneFanBox" Grid.Column="1" Style="{StaticResource DarkComboBox}"/>
                         </Grid>
                         <TextBlock Margin="120,4,0,0" FontSize="9" TextWrapping="Wrap"
+                                   x:Name="SceneFanNote"
                                    Foreground="{DynamicResource TextDimBrush}"
                                    Text="Custom follows the fan curve saved for the power mode this scene sets."/>
+                        <TextBlock Margin="120,4,0,0" FontSize="9" TextWrapping="Wrap"
+                                   x:Name="SceneFanLockNote" Visibility="Collapsed"
+                                   Foreground="{DynamicResource TextDimBrush}"
+                                   Text="Quiet and Eco keep the fans on Auto."/>
                         <Grid x:Name="SceneCoolBoostRow" Margin="0,8,0,0" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>

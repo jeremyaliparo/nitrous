@@ -1516,7 +1516,9 @@ public partial class NitrousDashboard : Window
             CompactSceneProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
         CompactSceneProfileBox.SelectionChanged += (_, _) =>
         {
-            if (!_compactSceneFieldsLoading) UpdateCompactSceneCpuLimits();
+            if (_compactSceneFieldsLoading) return;
+            UpdateCompactSceneCpuLimits();
+            UpdateCompactSceneFanLock();
         };
 
         CompactSceneFanBox.Items.Clear();
@@ -1589,6 +1591,31 @@ public partial class NitrousDashboard : Window
             CompactScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, mode.Pl1);
             CompactScenePl2Slider.Minimum = CpuPowerCap.FloorWatts;
             CompactScenePl2Slider.Maximum = Math.Max(mode.Pl1 + 1, mode.Pl2);
+        }
+        finally
+        {
+            _compactSceneFieldsLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Quiet and Eco keep the fans on Auto, so a scene in one of those modes cannot set them. The
+    /// box shows what the tray will apply and stops taking input.
+    /// </summary>
+    private void UpdateCompactSceneFanLock()
+    {
+        var locked = AcerWmiManager.FansLockedForMode(CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox));
+
+        CompactSceneFanBox.IsEnabled = !locked;
+        CompactSceneFanLockNote.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        CompactSceneFanNote.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!locked) return;
+
+        _compactSceneFieldsLoading = true;
+        try
+        {
+            CompactSceneSelectTag(CompactSceneFanBox, AppFanMode.Auto);
         }
         finally
         {
@@ -1914,6 +1941,7 @@ public partial class NitrousDashboard : Window
 
         // The ceilings and the driver's ranges are read after the toggles are set.
         UpdateCompactSceneCpuLimits();
+        UpdateCompactSceneFanLock();
         UpdateCompactSceneGpuBounds();
 
         CompactSceneGpuThermalSlider.Value = scene.GpuThermal > 0

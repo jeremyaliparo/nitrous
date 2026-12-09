@@ -2591,6 +2591,10 @@
 								<TextBlock Text="Fans" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneFanBox" Margin="0,3,0,4" Style="{StaticResource CompactComboBoxStyle}"/>
 								<TextBlock Text="Custom follows the fan curve saved for the power mode this scene sets."
+									           x:Name="CompactSceneFanNote"
+									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
+								<TextBlock Text="Quiet and Eco keep the fans on Auto."
+									           x:Name="CompactSceneFanLockNote" Visibility="Collapsed"
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
 								<StackPanel x:Name="CompactSceneCoolBoostRow" Margin="0,0,0,8" Visibility="Collapsed">

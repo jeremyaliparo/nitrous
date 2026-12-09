@@ -63,7 +63,9 @@ public partial class ScenesPage : UserControl
             SceneProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
         SceneProfileBox.SelectionChanged += (_, _) =>
         {
-            if (!_loading) UpdateCpuLimits();
+            if (_loading) return;
+            UpdateCpuLimits();
+            UpdateFanLock();
         };
 
         SceneFanBox.Items.Clear();
@@ -109,6 +111,32 @@ public partial class ScenesPage : UserControl
     }
 
     private static PowerProfile[] ProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
+
+    /// <summary>
+    /// Quiet and Eco keep the fans on Auto, so a scene in one of those modes cannot set them. The
+    /// box shows the value the tray will apply and stops taking input, rather than accepting Max and
+    /// silently discarding it when the scene runs.
+    /// </summary>
+    private void UpdateFanLock()
+    {
+        var locked = AcerWmiManager.FansLockedForMode(TagOf<PowerProfile>(SceneProfileBox));
+
+        SceneFanBox.IsEnabled = !locked;
+        SceneFanLockNote.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        SceneFanNote.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!locked) return;
+
+        _loading = true;
+        try
+        {
+            SelectTag(SceneFanBox, AppFanMode.Auto);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
 
     /// <summary>
     /// The package limits belong to a mode, so their sliders are bounded by that mode's ceilings. The
@@ -437,6 +465,7 @@ public partial class ScenesPage : UserControl
 
         // The ceilings and the driver's ranges are read after the toggles are set.
         UpdateCpuLimits();
+        UpdateFanLock();
         UpdateGpuBounds();
 
         SceneGpuThermalSlider.Value = scene.GpuThermal > 0 ? scene.GpuThermal : SceneGpuThermalSlider.Maximum;

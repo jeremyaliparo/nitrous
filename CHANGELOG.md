@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.48 - 2026-12-10
+
+### Changed
+
+- **A scene in Quiet or Eco no longer offers Max or Custom fans.** The tray already forced Auto for
+  those modes, so the editor accepted a fan setting that could never be applied. The fan box now
+  shows Auto, is disabled, and says "Quiet and Eco keep the fans on Auto", in both scene editors.
+  Saving such a scene stores Auto, so its summary matches what runs.
+
 ## 0.22.0-test.47 - 2026-12-09
 
 ### Changed
