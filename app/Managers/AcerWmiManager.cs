@@ -222,21 +222,11 @@ public static class AcerWmiManager
             {
                 SettingsManager.Save("LastBlinkedMode", profile.ToString());
 
-                if (profile == PowerProfile.Eco)
-                {
-                    // The OEM flash palette's Eco selector has not been captured. Do not guess:
-                    // a wrong-coloured flash is worse than none. Capture it on battery from
-                    // NitroSense's LightingProfile.ini or an OpenRGB HidD_SetFeature hook first.
-                    Logger.Info("Keyboard: Eco's mode-flash colour is not captured; skipping the flash.");
-                }
-                else
-                {
-                    // Detached: the flash holds its worker for the visible duration, and the caller
-                    // still has CPU and GPU profile work to do. It is cosmetic, so it must not delay
-                    // that.
-                    var flashed = profile;
-                    _ = Task.Run(() => FlashForMode(flashed));
-                }
+                // Detached: the flash holds its worker for the visible duration, and the caller
+                // still has CPU and GPU profile work to do. It is cosmetic, so it must not delay
+                // that.
+                var flashed = profile;
+                _ = Task.Run(() => FlashForMode(flashed));
             }
         });
     }
@@ -289,7 +279,7 @@ public static class AcerWmiManager
     ///
     /// Its colour comes from a fixed palette selected by the colour bytes, not from the bytes
     /// themselves (see <see cref="ModeColor"/>). With the right values the blink is white, orange,
-    /// red and violet exactly as NitroSense shows it, including the mode key.
+    /// red, violet and green exactly as NitroSense shows it, including the mode key.
     /// </summary>
     private static void FlashForMode(PowerProfile profile)
     {
@@ -315,15 +305,18 @@ public static class AcerWmiManager
     }
 
     /// <summary>
-    /// The values the OEM software sends for each mode's flash, captured from its own packets.
+    /// The values the OEM software sends for each mode's flash.
     ///
     /// They are not displayed literally: the controller looks them up in a fixed palette. Verified
-    /// on hardware — FF FF FF flashes white, 00 AE C7 orange, 2E 09 C7 red and C7 00 FF violet,
-    /// while any other colour (pure red, pure blue, green) falls back to orange. Sending our own
-    /// colour therefore cannot work; these four can.
+    /// on hardware — FF FF FF flashes white, 00 AE C7 orange, 2E 09 C7 red, C7 00 FF violet and
+    /// 10 DC 00 green, while a colour that is not an entry (pure red, pure blue, pure green) falls
+    /// back to orange. Sending our own colour therefore cannot work; these five can.
     /// </summary>
     private static KeyboardColor ModeColor(PowerProfile profile) => profile switch
     {
+        // Eco's palette selector, read from NitroSense's OPMODE profile after switching to Eco on
+        // battery: LightingProfile.ini color=0x00DC10 (COLORREF) -> wire RGB 10 DC 00, green.
+        PowerProfile.Eco => new KeyboardColor(0x10, 0xDC, 0x00),
         PowerProfile.Quiet => new KeyboardColor(0xFF, 0xFF, 0xFF),
         PowerProfile.Balanced => new KeyboardColor(0x00, 0xAE, 0xC7),
         PowerProfile.Performance => new KeyboardColor(0x2E, 0x09, 0xC7),

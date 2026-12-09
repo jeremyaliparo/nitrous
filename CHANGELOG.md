@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.46 - 2026-12-09
+
+### Changed
+
+- **The Eco keyboard flash is green, captured from NitroSense.** Switching NitroSense to Eco on
+  battery wrote `color=0X00dc10` to the keyboard's `OPMODE` profile
+  (`%ProgramData%\OEM\AcerLightingService\LightingProfile\LightingProfile.ini`) and flashed green.
+  The value is stored in BGR, as the Turbo entry was (`0xff00c7` -> wire `C7 00 FF`), so Eco's
+  palette selector is `10 DC 00`. White was a placeholder; the flash is re-enabled with the real
+  selector.
+
 ## 0.22.0-test.45 - 2026-12-09
 
 ### Changed

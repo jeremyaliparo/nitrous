@@ -191,8 +191,8 @@ internal static class AcerKeyboard
     /// firmware, the power/mode key and the cover logo with it.
     ///
     /// The colour bytes are palette keys, not a colour: FF FF FF flashes white, 00 AE C7 orange,
-    /// 2E 09 C7 red and C7 00 FF violet, and anything else falls back to orange. Those are the
-    /// values the OEM software sends, captured from its own packets.
+    /// 2E 09 C7 red, C7 00 FF violet and 10 DC 00 green; anything else falls back to orange. Those
+    /// are the values the OEM software sends, captured from its own packets and its OPMODE profile.
     /// </summary>
     public static bool Blink(KeyboardColor modeColor)
     {
