@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Security;
 using System.Text;
+using System.Text.RegularExpressions;
 using Nitrous.Diagnostics;
 
 namespace Nitrous.Managers;
@@ -16,6 +18,45 @@ public static class StartupManager
     {
         var result = RunSchtasks($"/query /tn \"{TaskName}\"");
         return result.ExitCode == 0;
+    }
+
+    /// <summary>
+    /// Re-points an existing startup task at the executable that is running now. A test build has a
+    /// new file name, and a moved exe changes the folder, while the task keeps the old path: the
+    /// toggle still reads On because it only checks that the task exists, and at logon the old build
+    /// starts or nothing does. Only a task that is already there is touched, so a user who turned
+    /// startup off stays off.
+    /// </summary>
+    public static void EnsureStartupPath(string exePath)
+    {
+        try
+        {
+            var query = RunSchtasks($"/query /tn \"{TaskName}\" /xml");
+            if (query.ExitCode != 0) return;
+
+            var configured = TaskCommand(query.Output);
+            if (configured is null ||
+                string.Equals(configured, exePath, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Logger.Info($"Startup: the task runs '{configured}'; re-pointing it at '{exePath}'.");
+            if (!ToggleStartupTask(true, exePath))
+                Logger.Warn("Startup: could not re-point the task.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Startup: could not read the task's path.", ex);
+        }
+    }
+
+    /// <summary>The path in the task's XML action; the query output is read with NULs stripped so
+    /// a UTF-16 stream decoded as ANSI still parses.</summary>
+    private static string? TaskCommand(string output)
+    {
+        var text = output.Replace("\0", "");
+        var match = Regex.Match(text, "<Command>(.*?)</Command>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value).Trim() : null;
     }
 
     public static Dictionary<string, object?> GetDiagnosticsSnapshot()

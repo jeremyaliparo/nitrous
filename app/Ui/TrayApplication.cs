@@ -211,6 +211,10 @@ public class TrayApplication : ApplicationContext
 
         _ = Task.Run(() => UpdateManager.CheckForUpdatesAsync(true, ExitFromAnyThread));
 
+        // Test builds and a moved exe leave the startup task on an old path. Fix it silently: the
+        // task existing is the user's "run on startup is on".
+        _ = Task.Run(() => StartupManager.EnsureStartupPath(Application.ExecutablePath));
+
         _nitroHook = new NitroKeyHook();
         _nitroHook.NitroKeyPressed += (s, e) => ShowDashboard();
 

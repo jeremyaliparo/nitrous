@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.49 - 2026-12-10
+
+### Fixed
+
+- **Run on startup survives a test build or a moved exe.** The scheduled task stores the absolute
+  path it was created with, so a versioned test build (`Nitrous-0.22.0-test.49.exe`) or a new folder
+  left it pointing at the old build or a file that no longer existed. The toggle still read On
+  because it only checks that the task exists, and at logon the old build started or nothing did.
+  The tray now re-points an existing task at its own executable at startup; a task that was removed
+  stays removed.
+
 ## 0.22.0-test.48 - 2026-12-10
 
 ### Changed
