@@ -717,6 +717,9 @@ public class TrayApplication : ApplicationContext
         if (profile == PowerProfile.Turbo && !AcerWmiManager.IsTurboModeSupported())
             profile = PowerProfile.Performance;
 
+        if (profile == PowerProfile.Eco && !AcerWmiManager.IsEcoModeSupported())
+            profile = PowerProfile.Quiet;
+
         return profile;
     }
 
@@ -2196,9 +2199,9 @@ public class TrayApplication : ApplicationContext
 
             var currentProfile = GetActivePowerProfile(isOnline);
 
-            // On battery the cycle stays inside Quiet and Balanced: the louder modes are not what an
-            // unplugged machine should reach by tapping the key, and those two are what a battery
-            // profile is chosen between. A machine that arrives here already in Performance or Turbo
+            // On battery the cycle stays inside the modes an unplugged machine should reach by
+            // tapping the key: Quiet, Balanced and Eco where the controller has it. The louder
+            // modes are not in it. A machine that arrives here already in Performance or Turbo
             // (an app rule, or just unplugged) steps down to Quiet.
             var nextProfile = isOnline
                 ? currentProfile switch
@@ -2208,7 +2211,13 @@ public class TrayApplication : ApplicationContext
                     PowerProfile.Performance => AcerWmiManager.IsTurboModeSupported() ? PowerProfile.Turbo : PowerProfile.Quiet,
                     _ => PowerProfile.Quiet
                 }
-                : currentProfile == PowerProfile.Quiet ? PowerProfile.Balanced : PowerProfile.Quiet;
+                : currentProfile switch
+                {
+                    PowerProfile.Quiet => PowerProfile.Balanced,
+                    PowerProfile.Balanced when AcerWmiManager.IsEcoModeSupported() => PowerProfile.Eco,
+                    PowerProfile.Balanced => PowerProfile.Quiet,
+                    _ => PowerProfile.Quiet
+                };
 
             SettingsManager.Save("LastPowerMode", (int)nextProfile);
             SettingsManager.Save(acDcKey, (int)nextProfile);

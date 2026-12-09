@@ -108,10 +108,7 @@ public partial class ScenesPage : UserControl
             SceneAudioBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
     }
 
-    private static PowerProfile[] ProfileChoices() =>
-        AcerWmiManager.IsTurboModeSupported()
-            ? [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo]
-            : [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance];
+    private static PowerProfile[] ProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
 
     /// <summary>
     /// The package limits belong to a mode, so their sliders are bounded by that mode's ceilings. The

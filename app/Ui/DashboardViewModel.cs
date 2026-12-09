@@ -1452,6 +1452,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private bool _isTurboSupported = SettingsManager.Get("TurboModeSupported", 1) == 1;
     public bool IsTurboSupported { get => _isTurboSupported; set => SetProperty(ref _isTurboSupported, value); }
 
+    /// <summary>Eco appears only where the channel lists Acer's five-mode set; false until probed.</summary>
+    private bool _isEcoSupported;
+    public bool IsEcoSupported { get => _isEcoSupported; set => SetProperty(ref _isEcoSupported, value); }
+
     /// <summary>Whether a vendor GPU tool was found; the GPU page hides its entry when not.</summary>
     private bool _isNvidiaToolAvailable;
     public bool IsNvidiaToolAvailable
@@ -1680,6 +1684,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         Task.Run(() =>
         {
             var isTurbo = AcerWmiManager.IsTurboModeSupported();
+            var isEco = AcerWmiManager.IsEcoModeSupported();
             var nvidia = NvidiaTools.Find();
             var isTaskEnabled = StartupManager.CheckStartupTask();
             var hasClocks = _gpuManager.TryGetClocks(out var core, out var memory, out var clockError);
@@ -1690,6 +1695,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             {
                 IsTurboSupported = isTurbo;
                 SettingsManager.Save("TurboModeSupported", isTurbo ? 1 : 0);
+                IsEcoSupported = isEco;
 
                 IsNvidiaToolAvailable = nvidia is not null;
                 if (nvidia is { } vendorTool) NvidiaToolLabel = vendorTool.Label;

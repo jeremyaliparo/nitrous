@@ -111,11 +111,13 @@ public static class AppProfileStore
         return clean;
     }
 
-    /// <summary>Turbo cannot be selected on a model whose firmware does not expose it.</summary>
-    public static PowerProfile ClampForThisMachine(PowerProfile profile) =>
-        profile == PowerProfile.Turbo && !AcerWmiManager.IsTurboModeSupported()
-            ? PowerProfile.Performance
-            : profile;
+    /// <summary>Turbo or Eco cannot be selected on a model whose firmware does not expose them.</summary>
+    public static PowerProfile ClampForThisMachine(PowerProfile profile) => profile switch
+    {
+        PowerProfile.Turbo when !AcerWmiManager.IsTurboModeSupported() => PowerProfile.Performance,
+        PowerProfile.Eco when !AcerWmiManager.IsEcoModeSupported() => PowerProfile.Quiet,
+        _ => profile
+    };
 
     /// <summary>Keeps only a preset the DTS controller actually offers; anything else leaves the sound alone.</summary>
     private static string NormalizeAudio(string? audio)

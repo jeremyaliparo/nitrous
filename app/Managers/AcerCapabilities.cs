@@ -85,6 +85,17 @@ internal sealed record AcerCapabilities(
         _ => false
     };
 
+    /// <summary>
+    /// Whether the channel can select Eco. Eco is the fifth mode on Acer's five-mode controllers
+    /// (capability 5) and bit 6 in the WMI supported-profiles mask.
+    /// </summary>
+    public bool SupportsEco => PowerModeChannel switch
+    {
+        PowerModeChannel.EcHid => EcHid is { } hid && hid.Modes.Contains(PowerProfile.Eco),
+        PowerModeChannel.Wmi => Wmi.SupportedProfiles.Contains(PowerProfile.Eco),
+        _ => false
+    };
+
     public string Describe() =>
         $"model {Model ?? "unknown"} ({BiosVersion ?? "unknown BIOS"}); " +
         $"channel {PowerModeChannel}; " +

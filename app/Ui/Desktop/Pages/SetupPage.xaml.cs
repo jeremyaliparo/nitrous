@@ -897,11 +897,8 @@ public partial class SetupPage : UserControl
             BatteryCalibrationStatus.Text = "The controller refused the request.";
         RefreshBatteryCalibration();
     }
-    /// <summary>Turbo is omitted where the firmware does not expose it, matching the mode buttons.</summary>
-    private static PowerProfile[] AppProfileChoices() =>
-        AcerWmiManager.IsTurboModeSupported()
-            ? [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo]
-            : [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance];
+    /// <summary>Power modes the firmware exposes, in Acer's order; matches the mode buttons.</summary>
+    private static PowerProfile[] AppProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
 
     /// <summary>TrueHarmony presets a rule can ask for; "Leave" keeps whatever is playing.</summary>
     private static List<(string Key, string Label)> AppSoundChoices()

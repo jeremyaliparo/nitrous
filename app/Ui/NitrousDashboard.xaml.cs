@@ -2082,14 +2082,8 @@ public partial class NitrousDashboard : Window
         UpdateAppProfileActiveText();
     }
 
-    /// <summary>Turbo is omitted where the firmware does not expose it, matching the mode buttons.</summary>
-    private PowerProfile[] AppProfileChoices()
-    {
-        var turbo = (DataContext as DashboardViewModel)?.IsTurboSupported != false;
-        return turbo
-            ? [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo]
-            : [PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance];
-    }
+    /// <summary>The power modes this machine's firmware exposes, in Acer's order.</summary>
+    private static PowerProfile[] AppProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
 
     /// <summary>The scene a new rule applies; empty means the user has not picked one yet.</summary>
     private string SelectedNewScene() =>
@@ -2694,6 +2688,7 @@ public partial class NitrousDashboard : Window
         BtnPowerBal.IsChecked = activeMode == PowerProfile.Balanced;
         BtnPowerPerf.IsChecked = activeMode == PowerProfile.Performance;
         BtnPowerTurbo.IsChecked = activeMode == PowerProfile.Turbo;
+        BtnPowerEco.IsChecked = activeMode == PowerProfile.Eco;
 
         BtnFanAuto.IsChecked = activeFan == FanProfile.Auto;
         BtnFanMax.IsChecked = activeFan == FanProfile.Max;

@@ -560,6 +560,12 @@
 									             Command="{Binding SetPowerCommand}" CommandParameter="Turbo"/>
 								</UniformGrid>
 
+								<RadioButton x:Name="BtnPowerEco" GroupName="Power" Content="Eco" Tag="0x06"
+								             Foreground="#4CAF50" Margin="0,2,0,0"
+								             Style="{StaticResource ModeTile}"
+								             Visibility="{Binding IsEcoSupported, Converter={StaticResource BoolToVis}}"
+								             Command="{Binding SetPowerCommand}" CommandParameter="Eco"/>
+
 								<Grid Margin="0,8,0,0">
 									<TextBlock VerticalAlignment="Center" Text="Source" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
 									<TextBlock VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold"

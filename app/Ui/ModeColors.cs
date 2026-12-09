@@ -14,6 +14,7 @@ internal static class ModeColors
 {
     public static readonly (PowerProfile Profile, string Name, Color Default)[] Choices =
     [
+        (PowerProfile.Eco, "Eco", Color.FromArgb(255, 76, 175, 80)),
         (PowerProfile.Quiet, "Quiet", Color.FromArgb(255, 255, 255)),
         (PowerProfile.Balanced, "Balanced", Color.FromArgb(255, 159, 10)),
         (PowerProfile.Performance, "Performance", Color.FromArgb(224, 30, 55)),

@@ -87,6 +87,48 @@ public static class AcerWmiManager
         }
     }
 
+    /// <summary>
+    /// Whether Eco can be selected here, asked of the same channel the write uses. Eco is the fifth
+    /// mode on Acer's five-mode controller and bit 6 of the WMI supported-profiles mask.
+    /// </summary>
+    public static bool IsEcoModeSupported()
+    {
+        try
+        {
+            var capabilities = AcerCapabilitiesProvider.Current;
+            var supported =
+                (capabilities.PowerModeChannel is PowerModeChannel.EcHid or PowerModeChannel.Wmi) &&
+                capabilities.SupportsEco;
+
+            if (!supported &&
+                capabilities.PowerModeChannel == PowerModeChannel.Wmi &&
+                capabilities.Wmi.SupportedProfiles.Count == 0)
+            {
+                supported = AcerCapabilitiesProvider.Refresh().SupportsEco;
+            }
+
+            return supported;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Capabilities: could not determine whether Eco is supported.", ex);
+            AcerCapabilitiesProvider.Invalidate();
+            return false;
+        }
+    }
+
+    /// <summary>The power modes the UI offers, in Acer's order (Eco first, Turbo last where present).</summary>
+    public static IReadOnlyList<PowerProfile> SupportedProfileChoices()
+    {
+        var choices = new List<PowerProfile>(5);
+        if (IsEcoModeSupported()) choices.Add(PowerProfile.Eco);
+        choices.Add(PowerProfile.Quiet);
+        choices.Add(PowerProfile.Balanced);
+        choices.Add(PowerProfile.Performance);
+        if (IsTurboModeSupported()) choices.Add(PowerProfile.Turbo);
+        return choices;
+    }
+
     public static Task SetPowerModeAsync(PowerProfile profile)
     {
         return Task.Run(() =>
@@ -241,6 +283,9 @@ public static class AcerWmiManager
     /// </summary>
     private static KeyboardColor ModeColor(PowerProfile profile) => profile switch
     {
+        // Eco has no captured entry in the controller's four-colour palette; white is the Quiet
+        // entry and is used rather than sending a colour that would fall back to orange.
+        PowerProfile.Eco => new KeyboardColor(0xFF, 0xFF, 0xFF),
         PowerProfile.Quiet => new KeyboardColor(0xFF, 0xFF, 0xFF),
         PowerProfile.Balanced => new KeyboardColor(0x00, 0xAE, 0xC7),
         PowerProfile.Performance => new KeyboardColor(0x2E, 0x09, 0xC7),

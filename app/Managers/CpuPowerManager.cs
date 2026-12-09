@@ -581,6 +581,7 @@ public static class CpuPowerManager
         {
             return profile switch
             {
+                PowerProfile.Eco => (5, 100),      // the controller owns Eco's power limits
                 PowerProfile.Quiet => (5, 95),
                 PowerProfile.Balanced => (5, 100),
                 PowerProfile.Performance => (5, 100),
@@ -592,6 +593,7 @@ public static class CpuPowerManager
         // DC (battery)
         return profile switch
         {
+            PowerProfile.Eco => (5, 100),      // the controller owns Eco's power limits
             PowerProfile.Quiet => (5, 88),
             PowerProfile.Balanced => (5, 99),
             PowerProfile.Performance => (5, 100),

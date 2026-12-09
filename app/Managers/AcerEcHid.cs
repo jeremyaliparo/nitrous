@@ -68,7 +68,7 @@ internal sealed class AcerEcHid : IDisposable
 
     /// <summary>Acer's mode order; a mode's value counts down from the end of the supported list.</summary>
     private static readonly PowerProfile[] ModeOrder =
-        { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo };
+        { PowerProfile.Eco, PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo };
 
     private readonly SafeFileHandle _handle;
     private readonly Mutex? _lock;
@@ -319,7 +319,7 @@ internal sealed class AcerEcHid : IDisposable
         1 or 2 => new[] { PowerProfile.Balanced },
         3 => new[] { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance },
         4 => new[] { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo },
-        5 => new[] { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Turbo },
+        5 => ModeOrder,
         _ => Array.Empty<PowerProfile>()
     };
 

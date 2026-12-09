@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.41 - 2026-12-09
+
+### Added
+
+- **Eco power profile.** Where the firmware lists Acer's five operating modes (EC HID capability
+  5, or bit 6 of the WMI supported-modes mask), Eco joins Quiet, Balanced, Performance and Turbo on
+  both dashboards, in scene and app-profile pickers, with its own toast/tray colour and a leaf icon.
+  The controller owns Eco's power limits; Nitrous adds no Windows CPU cap of its own. On battery the
+  Mode key cycle is Quiet -> Balanced -> Eco -> Quiet. Verified on the dev AN16S-61: the EC HID
+  accepted Eco and read it back. Battery endurance still needs a tester on DC.
+
 ## 0.22.0-test.40 - 2026-12-09
 
 ### Fixed

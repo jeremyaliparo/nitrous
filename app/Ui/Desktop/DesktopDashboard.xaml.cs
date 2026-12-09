@@ -707,6 +707,7 @@ public partial class DesktopDashboard : Window
         BtnPowerBal.IsChecked = mode == PowerProfile.Balanced;
         BtnPowerPerf.IsChecked = mode == PowerProfile.Performance;
         BtnPowerTurbo.IsChecked = mode == PowerProfile.Turbo;
+        BtnPowerEco.IsChecked = mode == PowerProfile.Eco;
         vm.ActivePowerProfile = mode;
 
         var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)
