@@ -1691,6 +1691,15 @@ public class TrayApplication : ApplicationContext
         if (_appRuleOwned || _appFanOwned || _appAudioOwned) return;
         if (_appProfileApplying || _appFanApplying || _appAudioApplying) return;
 
+        // A click or a save has already written what the next apply should use, and the hardware
+        // still holds the previous bundle until the request loop runs. Comparing now would record
+        // those old values into the scene and then apply them back: this is what reverted a freshly
+        // activated Daily occasion to the profile it was leaving.
+        if (!string.Equals(SceneStore.Request, _lastSceneRequest, StringComparison.Ordinal)) return;
+
+        var savedAt = SceneStore.SavedAt;
+        if (DateTime.UtcNow - savedAt < TimeSpan.FromSeconds(2)) return;
+
         var active = SceneStore.ActiveId;
         if (string.IsNullOrEmpty(active)) return;
 
@@ -1768,6 +1777,11 @@ public class TrayApplication : ApplicationContext
         }
 
         if (!changed) return;
+
+        // The dashboard may have clicked or saved while the comparison ran; its write wins.
+        if (!string.Equals(SceneStore.Request, _lastSceneRequest, StringComparison.Ordinal)) return;
+        if (!string.Equals(SceneStore.ActiveId, active, StringComparison.Ordinal)) return;
+        if (SceneStore.SavedAt != savedAt) return;
 
         SceneStore.Save(scenes);
         Logger.Info($"Scenes: '{scene.Name}' now records the changed setting.");

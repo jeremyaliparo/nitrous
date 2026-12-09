@@ -123,6 +123,9 @@ public static class SceneStore
     /// </summary>
     public const string RequestKey = "SceneRequest";
 
+    /// <summary>Written by every save, so the tray's tracker can tell a save from a manual change.</summary>
+    private const string SavedAtKey = "SceneSavedAt";
+
     private const string SeededKey = "ScenesSeeded";
     private const int MaxScenes = 24;
 
@@ -181,6 +184,10 @@ public static class SceneStore
 
     public static void Save(IEnumerable<Scene> scenes)
     {
+        // Stamped first: a tracker tick that lands between the stamp and the JSON sees the save
+        // and stands down instead of reading the list mid-write.
+        SettingsManager.Save(SavedAtKey, DateTime.UtcNow.Ticks);
+
         var clean = Sanitize(scenes);
         SettingsManager.Save(ScenesKey, JsonSerializer.Serialize(clean, JsonOptions));
 
@@ -191,6 +198,12 @@ public static class SceneStore
     }
 
     public static string ActiveId => SettingsManager.Get(ActiveKey, "");
+
+    /// <summary>
+    /// When the list was last written. The tray's scene tracker reads it so a dashboard save that
+    /// has landed but has not been applied yet is not mistaken for a manual change.
+    /// </summary>
+    public static DateTime SavedAt => new(SettingsManager.Get(SavedAtKey, 0L), DateTimeKind.Utc);
 
     /// <summary>The scene id Auto-Switch applies on that power source.</summary>
     public static string AutoSwitchId(bool online) => SettingsManager.Get(

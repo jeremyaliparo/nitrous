@@ -3,6 +3,18 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.40 - 2026-12-09
+
+### Fixed
+
+- **Activating a scene could rewrite it with the settings it was leaving.** The scene tracker runs
+  every two seconds and compares the active scene with the live hardware; a click or a save sets the
+  active scene before the tray applies it, so a tracker tick that landed in that gap recorded the old
+  power mode (and fan, CPU and GPU values) into the new scene and then applied those old values. This
+  is why Daily occasion kept returning to Quiet while Gaming occasion usually worked. The tracker now
+  stands down while an apply request is pending or a save has just landed, and re-checks both before
+  writing.
+
 ## 0.22.0-test.39 - 2026-12-09
 
 ### Fixed
