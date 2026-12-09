@@ -3,6 +3,16 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.44 - 2026-12-09
+
+### Changed
+
+- **Compact power icons, second pass.** Eco is a leaf, Quiet a crescent, Balanced scales, Performance a
+  lightning bolt and Turbo double chevrons. The first gauge/rocket set was hard to read at 14 px.
+
+- **Desktop: the Eco tile's gap matches the others** (a 2 px row gap) instead of a separate 8 px gap
+  between it and the Quiet/Balanced row.
+
 ## 0.22.0-test.43 - 2026-12-09
 
 ### Changed
