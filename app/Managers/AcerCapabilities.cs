@@ -96,10 +96,62 @@ internal sealed record AcerCapabilities(
         _ => false
     };
 
+    /// <summary>
+    /// A Predator with the EC HID interface and its per-mode GPU overclock profiles: Acer hands its
+    /// modes to Quick Access, whose battery rule is Quiet/Balanced only. Nitro models keep the
+    /// NitroSense rules even where the controller answers the same statuses.
+    /// </summary>
+    public bool IsPredator =>
+        Model?.Contains("Predator", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>
+    /// 2024+ Predators whose EC HID sets the mode and carries per-mode GPU overclock profiles.
+    /// </summary>
+    public bool EmbeddedControllerRules =>
+        IsPredator && PowerModeChannel == PowerModeChannel.EcHid &&
+        EcHid is { Modes.Count: > 0, OverclockProfiles: > 0 };
+
+    /// <summary>
+    /// The Predator controller holds the mode list back on AC: its own mode limit, or a USB-C
+    /// adapter it does not call strong enough. Then only Quiet and Balanced. Nitro models do not
+    /// use this rule (their firmware answers the same statuses without meaning them as a limit).
+    /// </summary>
+    public bool IsPowerLimitedOnAc =>
+        EmbeddedControllerRules && EcHid is { } ec &&
+        (ec.ModeLimit is > 0 ||
+         (ec.Adapter is { } adapter && (adapter & 1) == 0 && ec.UsbCAdapter is { } usbC && usbC != 1));
+
+    /// <summary>The supported modes the current power source allows, mirroring Acer's rules.</summary>
+    public IReadOnlyList<PowerProfile> AllowedModes(bool isOnline)
+    {
+        IReadOnlyList<PowerProfile> supported = PowerModeChannel switch
+        {
+            PowerModeChannel.EcHid => EcHid?.Modes ?? Array.Empty<PowerProfile>(),
+            PowerModeChannel.Wmi => Wmi.SupportedProfiles,
+            _ => Array.Empty<PowerProfile>()
+        };
+
+        if (!isOnline)
+        {
+            return EmbeddedControllerRules
+                ? supported.Where(p => p is PowerProfile.Quiet or PowerProfile.Balanced).ToArray()
+                : supported.Where(p => p is PowerProfile.Eco or PowerProfile.Quiet or PowerProfile.Balanced).ToArray();
+        }
+
+        return IsPowerLimitedOnAc
+            ? supported.Where(p => p is PowerProfile.Quiet or PowerProfile.Balanced).ToArray()
+            : supported;
+    }
+
     public string Describe() =>
         $"model {Model ?? "unknown"} ({BiosVersion ?? "unknown BIOS"}); " +
         $"channel {PowerModeChannel}; " +
         $"ec hid {(EcHid is null ? "absent" : $"{EcHid.Version ?? "?"} modes [{string.Join(", ", EcHid.Modes)}]")}; " +
+        (EcHid is { } ec
+            ? $"ec power boost {ec.BatteryBoost?.ToString() ?? "?"} adapter {ec.Adapter?.ToString() ?? "?"} " +
+              $"oc {ec.OverclockProfiles?.ToString() ?? "?"} limit {ec.ModeLimit?.ToString() ?? "?"} " +
+              $"usbC {ec.UsbCAdapter?.ToString() ?? "?"}; "
+            : "") +
         $"wmi modes [{string.Join(", ", Wmi.SupportedProfiles)}]; " +
         $"apge action {Wmi.ActionFunction}; " +
         Smbios.Describe();

@@ -3,6 +3,22 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.0-test.42 - 2026-12-09
+
+### Changed
+
+- **Eco follows the power source.** On battery the mode row offers Eco, Quiet and Balanced; Performance
+  and Turbo are hidden, and a stored or scene mode the source does not allow falls back to Balanced.
+  On battery and on a limited AC supply the controller's own rules now decide (a 2024+ Predator with
+  Quick Access rules goes to Quiet/Balanced; a Nitro keeps Eco on battery). The EC's battery-boost,
+  adapter, mode-limit and overclock-profile statuses are read once for this and logged in the
+  capabilities line.
+
+- **Quiet and Eco keep the fans on Auto.** Applying either mode (pill, scene, startup, AC/DC) forces
+  the fans to Auto, disables Max/Custom with a note, and overrides a scene's fan part.
+
+- **Battery Mode key is Balanced <-> Eco** (Balanced <-> Quiet without Eco); the AC cycle is unchanged.
+
 ## 0.22.0-test.41 - 2026-12-09
 
 ### Added

@@ -708,6 +708,7 @@ public partial class DesktopDashboard : Window
         BtnPowerPerf.IsChecked = mode == PowerProfile.Performance;
         BtnPowerTurbo.IsChecked = mode == PowerProfile.Turbo;
         BtnPowerEco.IsChecked = mode == PowerProfile.Eco;
+        vm.RefreshPowerAvailability(online);
         vm.ActivePowerProfile = mode;
 
         var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)

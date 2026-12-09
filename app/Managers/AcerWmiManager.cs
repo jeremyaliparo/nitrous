@@ -129,6 +129,37 @@ public static class AcerWmiManager
         return choices;
     }
 
+    /// <summary>
+    /// The modes the current power source allows, in Acer's order. On battery that is Eco/Quiet/
+    /// Balanced (Quiet/Balanced where the controller's rules apply); on a limited AC supply it is
+    /// Quiet/Balanced; otherwise every mode the firmware lists.
+    /// </summary>
+    public static IReadOnlyList<PowerProfile> AllowedProfileChoices(bool isOnline)
+    {
+        var allowed = AcerCapabilitiesProvider.Current.AllowedModes(isOnline);
+        var order = new[]
+        {
+            PowerProfile.Eco, PowerProfile.Quiet, PowerProfile.Balanced,
+            PowerProfile.Performance, PowerProfile.Turbo
+        };
+        return order.Where(allowed.Contains).ToArray();
+    }
+
+    public static bool IsModeAllowed(PowerProfile profile, bool isOnline) =>
+        AllowedProfileChoices(isOnline).Contains(profile);
+
+    /// <summary>The profile to run on this source: an unlisted mode becomes Balanced (or Quiet).</summary>
+    public static PowerProfile ClampModeForSource(PowerProfile profile, bool isOnline)
+    {
+        if (IsModeAllowed(profile, isOnline)) return profile;
+        var allowed = AllowedProfileChoices(isOnline);
+        return allowed.Contains(PowerProfile.Balanced) ? PowerProfile.Balanced : PowerProfile.Quiet;
+    }
+
+    /// <summary>Quiet and Eco keep the fans on Auto, as Acer's software does.</summary>
+    public static bool FansLockedForMode(PowerProfile profile) =>
+        profile is PowerProfile.Quiet or PowerProfile.Eco;
+
     public static Task SetPowerModeAsync(PowerProfile profile)
     {
         return Task.Run(() =>

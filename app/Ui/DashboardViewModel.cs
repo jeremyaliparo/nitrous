@@ -1456,6 +1456,16 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private bool _isEcoSupported;
     public bool IsEcoSupported { get => _isEcoSupported; set => SetProperty(ref _isEcoSupported, value); }
 
+    // What the current power source allows. The pills follow these, not just firmware support.
+    private bool _isEcoModeAllowed;
+    public bool IsEcoModeAllowed { get => _isEcoModeAllowed; set => SetProperty(ref _isEcoModeAllowed, value); }
+
+    private bool _isPerformanceModeAllowed = true;
+    public bool IsPerformanceModeAllowed { get => _isPerformanceModeAllowed; set => SetProperty(ref _isPerformanceModeAllowed, value); }
+
+    private bool _isTurboModeAllowed = SettingsManager.Get("TurboModeSupported", 1) == 1;
+    public bool IsTurboModeAllowed { get => _isTurboModeAllowed; set => SetProperty(ref _isTurboModeAllowed, value); }
+
     /// <summary>Whether a vendor GPU tool was found; the GPU page hides its entry when not.</summary>
     private bool _isNvidiaToolAvailable;
     public bool IsNvidiaToolAvailable
@@ -1496,7 +1506,29 @@ public class DashboardViewModel : ObservableObject, IDisposable
     public PowerProfile ActivePowerProfile
     {
         get => _activePowerProfile;
-        set => SetProperty(ref _activePowerProfile, value);
+        set
+        {
+            if (!SetProperty(ref _activePowerProfile, value)) return;
+            OnPropertyChanged(nameof(FansLocked));
+            OnPropertyChanged(nameof(FansUnlocked));
+            OnPropertyChanged(nameof(IsManualSliderEnabled));
+            OnPropertyChanged(nameof(CustomFanOpacity));
+        }
+    }
+
+    /// <summary>Quiet and Eco keep the fans on Auto, so the manual fan controls stand down.</summary>
+    public bool FansLocked => AcerWmiManager.FansLockedForMode(ActivePowerProfile);
+    public bool FansUnlocked => !FansLocked;
+
+    /// <summary>Re-reads what the current power source allows; called on AC/DC changes and after the probe.</summary>
+    public void RefreshPowerAvailability(bool isOnline)
+    {
+        var allowed = AcerWmiManager.AllowedProfileChoices(isOnline);
+        IsEcoModeAllowed = allowed.Contains(PowerProfile.Eco);
+        IsPerformanceModeAllowed = allowed.Contains(PowerProfile.Performance);
+        IsTurboModeAllowed = allowed.Contains(PowerProfile.Turbo);
+
+        if (FansLocked && IsCustomFanEnabled) IsCustomFanEnabled = false;
     }
 
     private bool _isCurveModeEnabled;
@@ -1628,7 +1660,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _canRestoreAcerServices, value);
     }
 
-    public bool IsManualSliderEnabled => IsCustomFanEnabled && !IsCurveModeEnabled;
+    public bool IsManualSliderEnabled => !FansLocked && IsCustomFanEnabled && !IsCurveModeEnabled;
 
     public DashboardViewModel()
     {
@@ -1697,6 +1729,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 SettingsManager.Save("TurboModeSupported", isTurbo ? 1 : 0);
                 IsEcoSupported = isEco;
 
+                RefreshPowerAvailability(
+                    System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                    System.Windows.Forms.PowerLineStatus.Online);
+
                 IsNvidiaToolAvailable = nvidia is not null;
                 if (nvidia is { } vendorTool) NvidiaToolLabel = vendorTool.Label;
 
@@ -1721,15 +1757,21 @@ public class DashboardViewModel : ObservableObject, IDisposable
             {
                 if (!Enum.TryParse(param?.ToString(), out PowerProfile mode)) return;
 
-                ActivePowerProfile = mode;
-
                 var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                                System.Windows.Forms.PowerLineStatus.Online;
+
+                // The source rules come first: an unlisted mode becomes Balanced on this source.
+                mode = AcerWmiManager.ClampModeForSource(mode, isOnline);
+                ActivePowerProfile = mode;
 
                 SettingsManager.Save("LastPowerMode", (int)mode);
                 SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
 
                 await AcerWmiManager.SetPowerModeAsync(mode);
+
+                // Quiet and Eco keep the fans on Auto, as Acer's software does.
+                if (AcerWmiManager.FansLockedForMode(mode))
+                    await ApplyFanModeAsync(FanProfile.Auto);
 
             // Both the CPU cap and the GPU thermal policy are stored per profile; applying the mode is
             // where they are restored.
@@ -1770,20 +1812,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
             try
             {
                 if (!Enum.TryParse(param?.ToString(), out FanProfile mode)) return;
+                if (FansLocked && mode != FanProfile.Auto) return;
 
-                IsCustomFanEnabled = mode == FanProfile.Medium;
-
-                // Persist the choice before the WMI calls: the dashboard is a separate process
-                // and may be closed while the async hardware write is still in flight.
-                SettingsManager.Save("LastFanMode", mode.ToString());
-                var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
-                               System.Windows.Forms.PowerLineStatus.Online;
-                SettingsManager.Save(isOnline ? "LastAcFanMode" : "LastDcFanMode", mode.ToString());
-
-                if (mode == FanProfile.Medium)
-                    await AcerWmiManager.SetCustomFansAsync(CpuFanSpeed, GpuFanSpeed);
-                else
-                    await AcerWmiManager.SetFansAsync(mode);
+                await ApplyFanModeAsync(mode);
             }
             catch (Exception ex)
             {
@@ -1899,11 +1930,29 @@ public class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    public double CustomFanOpacity => IsCustomFanEnabled ? 1.0 : 0.4;
+    public double CustomFanOpacity => FansLocked ? 0.35 : IsCustomFanEnabled ? 1.0 : 0.4;
+
+    /// <summary>One fan write path for the buttons and for Quiet/Eco forcing Auto.</summary>
+    private async Task ApplyFanModeAsync(FanProfile mode)
+    {
+        IsCustomFanEnabled = mode == FanProfile.Medium;
+
+        // Persist the choice before the WMI calls: the dashboard is a separate process
+        // and may be closed while the async hardware write is still in flight.
+        SettingsManager.Save("LastFanMode", mode.ToString());
+        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                       System.Windows.Forms.PowerLineStatus.Online;
+        SettingsManager.Save(isOnline ? "LastAcFanMode" : "LastDcFanMode", mode.ToString());
+
+        if (mode == FanProfile.Medium)
+            await AcerWmiManager.SetCustomFansAsync(CpuFanSpeed, GpuFanSpeed);
+        else
+            await AcerWmiManager.SetFansAsync(mode);
+    }
 
     private void TriggerFanSave()
     {
-        if (!IsCustomFanEnabled) return;
+        if (!IsCustomFanEnabled || FansLocked) return;
 
         _fanDebouncer.Debounce(250, () =>
         {

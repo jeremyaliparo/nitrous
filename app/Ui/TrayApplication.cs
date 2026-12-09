@@ -714,13 +714,7 @@ public class TrayApplication : ApplicationContext
         if (!Enum.IsDefined(profile))
             profile = PowerProfile.Performance;
 
-        if (profile == PowerProfile.Turbo && !AcerWmiManager.IsTurboModeSupported())
-            profile = PowerProfile.Performance;
-
-        if (profile == PowerProfile.Eco && !AcerWmiManager.IsEcoModeSupported())
-            profile = PowerProfile.Quiet;
-
-        return profile;
+        return AcerWmiManager.ClampModeForSource(profile, isOnline);
     }
 
     /// <summary>
@@ -785,8 +779,9 @@ public class TrayApplication : ApplicationContext
 
             _wasOnAcPower = isOnline;
 
-            var profile = GetActivePowerProfile(isOnline);
+            var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
             var fan = GetActiveFan(isOnline);
+            if (AcerWmiManager.FansLockedForMode(profile)) fan = FanProfile.Auto;
 
             // The Auto-Switch scene, when one applies and no rule owns anything. Looked up once so
             // the GPU apply below can tell whether the scene already carried the offsets.
@@ -1427,6 +1422,10 @@ public class TrayApplication : ApplicationContext
         {
             if (_shuttingDown) return;
 
+            // Quiet and Eco keep the fans on Auto, whatever a scene or rule asked for.
+            var active = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+            if (AcerWmiManager.FansLockedForMode(active)) fan = FanProfile.Auto;
+
             if (fan == FanProfile.Medium)
             {
                 // Curve mode owns the fans once LastFanMode says Medium; otherwise the saved
@@ -1477,8 +1476,8 @@ public class TrayApplication : ApplicationContext
             if (_shuttingDown) return;
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-            await AcerWmiManager.SetPowerModeAsync(profile);
-            SettingsManager.Save("LastPowerMode", (int)profile);
+            profile = AcerWmiManager.ClampModeForSource(profile, isOnline);
+            await AcerWmiManager.SetPowerModeAsync(profile);            SettingsManager.Save("LastPowerMode", (int)profile);
 
             CpuPowerCap.Reassert(profile, modeChanged: true);
             GpuThermalTarget.Reassert(profile);
@@ -1653,10 +1652,17 @@ public class TrayApplication : ApplicationContext
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
             Logger.Info($"Scene: applying '{scene.Name}'.");
 
-            if (scene.SetProfile)
-                await ApplyAppRuleProfileAsync(AppProfileStore.ClampForThisMachine(scene.Profile), "scene");
+            var mode = scene.SetProfile
+                ? AcerWmiManager.ClampModeForSource(AppProfileStore.ClampForThisMachine(scene.Profile), isOnline)
+                : AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
 
-            if (scene.SetFan && FanFor(scene.Fan) is { } fan)
+            if (scene.SetProfile)
+                await ApplyAppRuleProfileAsync(mode, "scene");
+
+            // Quiet and Eco keep the fans on Auto even when the scene does not set a fan mode.
+            if (AcerWmiManager.FansLockedForMode(mode))
+                await ApplyAppRuleFanAsync(FanProfile.Auto);
+            else if (scene.SetFan && FanFor(scene.Fan) is { } fan)
                 await ApplyAppRuleFanAsync(fan);
 
             if (scene.SetCpu)
@@ -2211,13 +2217,11 @@ public class TrayApplication : ApplicationContext
                     PowerProfile.Performance => AcerWmiManager.IsTurboModeSupported() ? PowerProfile.Turbo : PowerProfile.Quiet,
                     _ => PowerProfile.Quiet
                 }
-                : currentProfile switch
-                {
-                    PowerProfile.Quiet => PowerProfile.Balanced,
-                    PowerProfile.Balanced when AcerWmiManager.IsEcoModeSupported() => PowerProfile.Eco,
-                    PowerProfile.Balanced => PowerProfile.Quiet,
-                    _ => PowerProfile.Quiet
-                };
+                : currentProfile == PowerProfile.Balanced
+                    ? (AcerWmiManager.IsModeAllowed(PowerProfile.Eco, false)
+                        ? PowerProfile.Eco
+                        : PowerProfile.Quiet)
+                    : PowerProfile.Balanced;
 
             SettingsManager.Save("LastPowerMode", (int)nextProfile);
             SettingsManager.Save(acDcKey, (int)nextProfile);

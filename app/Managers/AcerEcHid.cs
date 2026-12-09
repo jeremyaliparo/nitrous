@@ -17,7 +17,12 @@ internal sealed record EcHidInfo(
     int FeatureLength,
     string? Version,
     ushort? Capability,
-    IReadOnlyList<PowerProfile> Modes);
+    IReadOnlyList<PowerProfile> Modes,
+    ushort? BatteryBoost,
+    ushort? Adapter,
+    ushort? OverclockProfiles,
+    ushort? ModeLimit,
+    ushort? UsbCAdapter);
 
 /// <summary>
 /// The embedded controller's HID feature-report interface: how Acer's own software, and OpenSense,
@@ -59,6 +64,12 @@ internal sealed class AcerEcHid : IDisposable
     /// <summary>Status query for the operating-mode capability.</summary>
     private const byte StatusModeCapability = 5;
 
+    private const byte StatusBatteryBoost = 2;
+    private const byte StatusAdapter = 3;
+    private const byte StatusOverclockProfiles = 4;
+    private const byte StatusModeLimit = 6;
+    private const byte StatusUsbCAdapter = 7;
+
     /// <summary>The mutex Acer's services and OpenSense take around each exchange.</summary>
     private const string MachineLockName = @"Global\ECHIDFeatureVID_1025&PID_174B";
 
@@ -99,8 +110,15 @@ internal sealed class AcerEcHid : IDisposable
         else
         {
             Version = ReadVersion();
-            Capability = ReadCapability();
+            Capability = ReadStatus(StatusModeCapability);
             Modes = ModesFor(Capability);
+
+            // The rest of what the controller says about power and modes; read once, at probe time.
+            BatteryBoost = ReadStatus(StatusBatteryBoost);
+            Adapter = ReadStatus(StatusAdapter);
+            OverclockProfiles = ReadStatus(StatusOverclockProfiles);
+            ModeLimit = ReadStatus(StatusModeLimit);
+            UsbCAdapter = ReadStatus(StatusUsbCAdapter);
         }
     }
 
@@ -116,6 +134,21 @@ internal sealed class AcerEcHid : IDisposable
 
     /// <summary>The firmware's mode-capability value; null when it did not answer.</summary>
     public ushort? Capability { get; }
+
+    /// <summary>1 while the battery can add to the adapter's power; null when not answered.</summary>
+    public ushort? BatteryBoost { get; }
+
+    /// <summary>Bit 0: barrel adapter connected; the other bits are the USB-C one's.</summary>
+    public ushort? Adapter { get; }
+
+    /// <summary>How many per-mode GPU overclock profiles the firmware has.</summary>
+    public ushort? OverclockProfiles { get; }
+
+    /// <summary>Non-zero while the controller allows only Quiet and Balanced.</summary>
+    public ushort? ModeLimit { get; }
+
+    /// <summary>1 when the USB-C adapter is strong enough for every mode.</summary>
+    public ushort? UsbCAdapter { get; }
 
     /// <summary>The operating modes this firmware supports, in Acer's order.</summary>
     public IReadOnlyList<PowerProfile> Modes { get; }
@@ -137,7 +170,8 @@ internal sealed class AcerEcHid : IDisposable
             ? null
             : new EcHidInfo(
                 hid.DevicePath, hid.VendorId, hid.ProductId, hid.UsagePage, hid.Usage,
-                hid.FeatureLength, hid.Version, hid.Capability, hid.Modes);
+                hid.FeatureLength, hid.Version, hid.Capability, hid.Modes,
+                hid.BatteryBoost, hid.Adapter, hid.OverclockProfiles, hid.ModeLimit, hid.UsbCAdapter);
     }
 
     /// <summary>A HID interface whose vendor is Acer, as the configuration manager reports it.</summary>
@@ -294,15 +328,15 @@ internal sealed class AcerEcHid : IDisposable
         return Byte(data, 4) == 0 ? $"{Byte(data, 6)}.{Byte(data, 7)}" : null;
     }
 
-    private ushort? ReadCapability()
+    private ushort? ReadStatus(byte type)
     {
-        if (Exchange(CommandStatus, StatusModeCapability) is not { } reply) return null;
+        if (Exchange(CommandStatus, type) is not { } reply) return null;
 
         // From version 0.6 the answer repeats the type at 4 and carries the value two bytes later.
         var echoesType = Version != null && IsVersionAtLeast(Version, 0, 6);
         var data = reply.Data;
         if (!echoesType) return Word(data, 4);
-        return Byte(data, 4) == StatusModeCapability ? Word(data, 6) : null;
+        return Byte(data, 4) == type ? Word(data, 6) : null;
     }
 
     private static bool IsVersionAtLeast(string version, int first, int second)
