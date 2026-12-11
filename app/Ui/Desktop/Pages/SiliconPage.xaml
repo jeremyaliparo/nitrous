@@ -391,7 +391,7 @@
 											         HorizontalAlignment="Left"/>
 											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextMutedBrush}"
-											           Text="Per-profile caps persist; switching mode re-reads this profile's request."/>
+											           Text="Saved CPU tuning: a cap follows the last Apply or Reset, not a mode change."/>
 										</Grid>
 										<Grid Margin="0,4,0,0">
 											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"

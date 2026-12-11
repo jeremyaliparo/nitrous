@@ -1774,9 +1774,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (AcerWmiManager.FansLockedForMode(mode))
                     await ApplyFanModeAsync(FanProfile.Auto);
 
-                // The CPU cap is stored per profile; applying the mode is where it is restored.
-                // GPU tuning is not touched: it follows the profile the GPU action last set.
-                CpuPowerCap.Reassert(mode, modeChanged: true);
+                // A profile click does not touch the CPU cap or the GPU tuning: both follow their
+                // tuning profile, which only an explicit cap or GPU action writes.
 
                 // The request lives in settings; show it now rather than on the next sync tick.
                 WhisperModeActive = (mode is PowerProfile.Quiet or PowerProfile.Eco) &&

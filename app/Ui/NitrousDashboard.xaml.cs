@@ -3497,7 +3497,7 @@ public partial class NitrousDashboard : Window
             // follows a write, where the register already holds the choice - skipping it keeps a
             // selection down to its own write and read-back instead of adding four more driver calls,
             // which is the shortest path on a machine where this IOCTL is audible.
-            if (!force) CpuPowerCap.Reassert(mode);
+            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
 
             var firmware = CpuPowerLimits.ReadFirmware();
             var register = CpuPowerLimits.ReadRegister();
@@ -3885,7 +3885,7 @@ public partial class NitrousDashboard : Window
 
             _cpuPowerCeiling = mode;
 
-            var saved = CpuPowerCap.SavedFor(_cpuPowerProfile);
+            var saved = CpuPowerCap.SavedFor(CpuPowerCap.TuningProfile());
             var applied = CpuPowerCap.Applied() ?? mode;
 
             // The sliders reach up to the mode's request, but never hide the value the register or the
@@ -4016,9 +4016,12 @@ public partial class NitrousDashboard : Window
         var result = await Task.Run(() => CpuPowerCap.Apply(_cpuPowerProfile, sustained, burst));
 
         if (result.Ok && CpuPowerCap.Ceilings(_cpuPowerProfile) is { } ceilings)
+        {
             CpuPowerCap.SaveFor(_cpuPowerProfile,
                 sustained == ceilings.Pl1 ? 0 : sustained,
                 burst == ceilings.Pl2 ? 0 : burst);
+            SettingsManager.Save("CpuTuningProfile", (int)_cpuPowerProfile);
+        }
 
         // The window can be closed while a write is in flight; nothing here is safe to touch then.
         if (Dispatcher.HasShutdownStarted) return;

@@ -856,13 +856,14 @@ public class TrayApplication : ApplicationContext
 
             // The cap is bounded by the mode's own request, so it is applied only after the mode and
             // the EC's limits have settled - and re-applied here on every startup, resume and
-            // adapter change, because the firmware puts its own value back on resume.
-            // The GPU repair follows the tuning profile: a mode change leaves GPU tuning alone.
+            // adapter change, because the firmware puts its own value back on resume. Only the
+            // values come from the tuning profile; the ceilings stay the active mode's own.
+            // The GPU repair follows the tuning profile the same way: a mode change leaves tuning alone.
             _ = Task.Run(async () =>
             {
                 await Task.Delay(1500);
                 if (_shuttingDown) return;
-                CpuPowerCap.Reassert(profile, modeChanged: true);
+                CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
                 GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
                 GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
             });
@@ -1473,19 +1474,13 @@ public class TrayApplication : ApplicationContext
             profile = AcerWmiManager.ClampModeForSource(profile, isOnline);
             await AcerWmiManager.SetPowerModeAsync(profile);            SettingsManager.Save("LastPowerMode", (int)profile);
 
-            CpuPowerCap.Reassert(profile, modeChanged: true);
+            // A rule's mode change does not move the CPU cap or the GPU tuning: both follow their
+            // tuning profile, which only an explicit cap or GPU action writes.
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
                 await CpuPowerManager.ApplyProfileLimitsAsync(profile, isOnline);
 
             ResetFanRamp();
-
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(1500);
-                if (_shuttingDown) return;
-                CpuPowerCap.Reassert(profile, modeChanged: true);
-            });
         }
         finally
         {
@@ -1759,6 +1754,20 @@ public class TrayApplication : ApplicationContext
             }
         }
 
+        if (scene.SetCpu && PawnIo.HasIntelCpu)
+        {
+            // The caps in force belong to the CPU tuning profile as well: a manual APPLY/RESET on the
+            // card becomes the scene's new pair, while a mode change leaves the scene's pair alone.
+            var cap = CpuPowerCap.SavedFor(CpuPowerCap.TuningProfile());
+
+            if (cap.Pl1 != scene.CpuPl1 || cap.Pl2 != scene.CpuPl2)
+            {
+                scene.CpuPl1 = cap.Pl1;
+                scene.CpuPl2 = cap.Pl2;
+                changed = true;
+            }
+        }
+
         if (scene.SetCpu && scene.CpuBoost >= 0 &&
             DateTime.UtcNow - _lastSceneBoostSyncUtc >= TimeSpan.FromSeconds(10))
         {
@@ -1788,8 +1797,9 @@ public class TrayApplication : ApplicationContext
     }
     /// <summary>
     /// A scene's CPU part: the processor boost mode on every board, plus the package power limits on an
-    /// Intel board where PawnIo is present. The limits are saved onto the profile because
-    /// <see cref="ApplyAppRuleProfileAsync"/> re-asserts the profile's caps 1.5 s after it runs.
+    /// Intel board where PawnIo is present. The limits are saved onto the active mode and that mode
+    /// becomes the CPU tuning profile, so the re-assert paths keep the values and a later mode change
+    /// leaves them alone.
     /// </summary>
     private async Task ApplySceneCpuAsync(Scene scene, bool isOnline)
     {
@@ -1804,6 +1814,7 @@ public class TrayApplication : ApplicationContext
 
         var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
         CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
+        SettingsManager.Save("CpuTuningProfile", (int)profile);
 
         var result = CpuPowerCap.Apply(profile, scene.CpuPl1, scene.CpuPl2);
         if (!result.Ok) Logger.Warn($"Scene: CPU power limits not applied: {result.Message}");
