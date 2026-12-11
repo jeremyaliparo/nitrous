@@ -329,7 +329,15 @@ public partial class SetupPage : UserControl
             var opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
-            UpdateOpacityHint();
+
+            var acrylicSupported = WindowBackdrop.IsSupported;
+            var acrylicSaved = acrylicSupported && SettingsProfile.Get("WindowAcrylic", 0) == 1;
+            TogThemeAcrylic.IsEnabled = acrylicSupported;
+            TogThemeAcrylic.IsChecked = acrylicSaved;
+            if (!acrylicSupported)
+                ThemeAcrylicSubtitle.Text = "Requires Windows 11 22H2 or later.";
+            ThemeOpacitySlider.IsEnabled = !acrylicSaved;
+            UpdateBackdropHints(acrylicSaved);
 
             TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
@@ -706,6 +714,18 @@ public partial class SetupPage : UserControl
         Shell?.ApplyDesktopScale(percent);
     }
 
+    private void ThemeAcrylic_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        var enabled = TogThemeAcrylic.IsChecked == true;
+        WindowBackdrop.Save(enabled);
+        Shell?.ApplyWindowAcrylic(enabled);
+        Shell?.InvalidateDashPill();
+        ThemeOpacitySlider.IsEnabled = !enabled;
+        UpdateBackdropHints(enabled);
+    }
+
     private void ThemeOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_themeLoading) return;
@@ -716,17 +736,34 @@ public partial class SetupPage : UserControl
         // Written now so the next launch can decide whether to create a layered window.
         SettingsProfile.Save("WindowOpacity", percent);
         Shell?.ApplyWindowOpacity(percent);
-        UpdateOpacityHint();
+        UpdateBackdropHints(TogThemeAcrylic.IsChecked == true);
     }
 
-    /// <summary>A layered window cannot become opaque again, so the hint says when it applies.</summary>
-    private void UpdateOpacityHint()
+    private void UpdateBackdropHints(bool acrylicSaved)
     {
+        if (ThemeAcrylicHint is not null)
+        {
+            ThemeAcrylicHint.Visibility = acrylicSaved && Shell?.AllowsTransparency == true
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
         if (ThemeOpacityHint is null) return;
 
-        ThemeOpacityHint.Visibility = Shell?.AllowsTransparency == true
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        if (acrylicSaved)
+        {
+            ThemeOpacityHint.Text = "Replaced by Acrylic blur while it is on.";
+            ThemeOpacityHint.Visibility = Visibility.Visible;
+        }
+        else if (Shell?.AllowsTransparency != true)
+        {
+            ThemeOpacityHint.Text = "Takes effect the next time the dashboard opens: a translucent window is drawn in software, which costs scrolling smoothness.";
+            ThemeOpacityHint.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ThemeOpacityHint.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void ThemeCards_Changed(object sender, RoutedEventArgs e)

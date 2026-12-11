@@ -3,6 +3,17 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.23.0 - 2026-12-11
+
+### Added
+
+- **Native Windows 11 Acrylic blur in both compact and desktop dashboards.** Enable **Acrylic blur**
+  under **Setup → Appearance** (compact) or **Setup → Theme → This window** (desktop) on Windows 11
+  22H2 (build 22621+) to replace the solid shell surface with a hardware-composited frosted backdrop
+  drawn by DWM on the GPU without layered software compositing. Opt-in per dashboard mode, follows
+  light/dark mode and corner style, supersedes the layered window opacity slider while active, and
+  disables cleanly with a version note on older Windows builds.
+
 ## 0.22.1 - 2026-12-11
 
 A patch release for the 0.22.0 scenes.

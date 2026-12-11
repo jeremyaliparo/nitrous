@@ -328,7 +328,7 @@ internal static class ThemePalette
             (byte)Math.Clamp(basis.B + delta.B + b, 0, 255));
 
     /// <summary>The card interior gradient: CSS 158deg, i.e. down and slightly to the left.</summary>
-    private static LinearGradientBrush CardGradient(CanvasColors canvas, int lift = 0)
+    private static LinearGradientBrush CardGradient(CanvasColors canvas, int lift = 0, byte alpha = 255)
     {
         var brush = new LinearGradientBrush
         {
@@ -336,9 +336,9 @@ internal static class ThemePalette
             EndPoint = new Point(0.6875, 0.9635)
         };
 
-        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardTop, lift), 0));
-        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardMid, lift), 0.46));
-        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardBottom, lift), 1));
+        brush.GradientStops.Add(new GradientStop(WithAlpha(Lift(canvas.CardTop, lift), alpha), 0));
+        brush.GradientStops.Add(new GradientStop(WithAlpha(Lift(canvas.CardMid, lift), alpha), 0.46));
+        brush.GradientStops.Add(new GradientStop(WithAlpha(Lift(canvas.CardBottom, lift), alpha), 1));
         return brush;
     }
 
@@ -434,7 +434,8 @@ internal static class ThemePalette
         Color requestedAccent,
         ThemeSurface surface,
         ThemeCard card,
-        bool light)
+        bool light,
+        bool acrylic = false)
     {
         var display = Display(light);
         var accent = ClampLuminance(requestedAccent, display.AccentMin, display.AccentMax);
@@ -461,11 +462,21 @@ internal static class ThemePalette
 
         var d = new ResourceDictionary();
 
+        byte winAlpha = acrylic ? (byte)(light ? 190 : 175) : (byte)255;
+        byte chromeAlpha = acrylic ? (byte)(light ? 175 : 155) : (byte)255;
+        byte cardAlpha = acrylic ? (byte)(light ? 205 : 185) : (byte)255;
+        byte cardHoverAlpha = acrylic ? (byte)(light ? 220 : 205) : (byte)255;
+        byte wellAlpha = acrylic ? (byte)(light ? 185 : 170) : (byte)255;
+
+        // Opaque surfaces for popups and non-acrylic dialogs.
+        Add(d, "SolidCardBgBrush", chrome.Card);
+        Add(d, "SolidBg2Brush", canvas.Bg2);
+
         // --- chrome -------------------------------------------------------------------------
-        Add(d, "WindowBgBrush", chrome.Window);
-        Add(d, "PanelDeepBrush", chrome.Panel);
+        Add(d, "WindowBgBrush", WithAlpha(chrome.Window, winAlpha));
+        Add(d, "PanelDeepBrush", WithAlpha(chrome.Panel, chromeAlpha));
         Add(d, "RailHoverBrush", chrome.RailHover);
-        Add(d, "CardBgBrush", chrome.Card);
+        Add(d, "CardBgBrush", WithAlpha(chrome.Card, cardAlpha));
         Add(d, "SurfaceHoverBrush", chrome.SurfaceHover);
         Add(d, "SurfaceRaisedBrush", chrome.SurfaceRaised);
         Add(d, "SurfaceActiveBrush", chrome.SurfaceActive);
@@ -477,24 +488,24 @@ internal static class ThemePalette
         // --- v2 structure -------------------------------------------------------------------
         // The blueprint's shell and card system. The older keys above stay until the last page
         // is ported; new markup uses these.
-        Add(d, "Bg0Brush", canvas.Bg0);
-        Add(d, "Bg1Brush", canvas.Bg1);
-        Add(d, "Bg2Brush", canvas.Bg2);
-        Add(d, "Bg3Brush", canvas.Bg3);
-        Add(d, "ChromeBrush", canvas.Chrome);
-        Add(d, "Chrome2Brush", canvas.Chrome2);
-        Add(d, "WellBrush", canvas.Well);
+        Add(d, "Bg0Brush", WithAlpha(canvas.Bg0, winAlpha));
+        Add(d, "Bg1Brush", WithAlpha(canvas.Bg1, winAlpha));
+        Add(d, "Bg2Brush", WithAlpha(canvas.Bg2, cardAlpha));
+        Add(d, "Bg3Brush", WithAlpha(canvas.Bg3, cardHoverAlpha));
+        Add(d, "ChromeBrush", WithAlpha(canvas.Chrome, chromeAlpha));
+        Add(d, "Chrome2Brush", WithAlpha(canvas.Chrome2, chromeAlpha));
+        Add(d, "WellBrush", WithAlpha(canvas.Well, wellAlpha));
         Add(d, "LineBrush", canvas.Line);
         Add(d, "Line2Brush", canvas.Line2);
         Add(d, "TrackBrush", canvas.Track);
         Add(d, "KeycapBrush", canvas.Keycap);
         Add(d, "KeycapEdgeBrush", canvas.KeycapEdge);
-        d["CardGradBrush"] = CardGradient(canvas);
-        d["CardHoverGradBrush"] = CardGradient(canvas, 9);
+        d["CardGradBrush"] = CardGradient(canvas, alpha: cardAlpha);
+        d["CardHoverGradBrush"] = CardGradient(canvas, 9, cardHoverAlpha);
 
         // The shell's own gradients: the titlebar fades from the chrome into the body, the brand
         // glyph runs accent to near-black, and the underline under the titlebar fades out.
-        d["TitleGradBrush"] = new LinearGradientBrush(canvas.Chrome, canvas.Bg1, 90);
+        d["TitleGradBrush"] = new LinearGradientBrush(WithAlpha(canvas.Chrome, chromeAlpha), WithAlpha(canvas.Bg1, winAlpha), 90);
         d["BrandGradBrush"] = new LinearGradientBrush(accent, Color.FromArgb(158, 0, 0, 0), 60);
         d["TitleUnderlineBrush"] = new LinearGradientBrush(accent, Colors.Transparent, 0);
 
@@ -540,6 +551,9 @@ internal static class ThemePalette
 
     private static void Add(ResourceDictionary d, string key, Color c) =>
         d[key] = new SolidColorBrush(c);
+
+    private static Color WithAlpha(Color c, byte alpha) =>
+        Color.FromArgb(alpha, c.R, c.G, c.B);
 
     public static Color Parse(string hex)
     {

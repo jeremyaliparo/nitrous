@@ -64,10 +64,27 @@ public partial class NitrousDashboard : Window
     /// <summary>The effect lists as offered on this machine: a five-effect controller hides the last two.</summary>
     private (string Name, KeyboardEffect Effect)[] _keyboardEffects = KeyboardEffects;
     private (string Name, KeyboardEffect Effect)[] _dynamicEffects = DynamicEffects;
+    private bool _acrylic;
 
     public NitrousDashboard()
     {
         InitializeComponent();
+
+        _acrylic = WindowBackdrop.IsEnabled;
+        AllowsTransparency = !_acrylic;
+        if (_acrylic)
+        {
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            ResizeMode = ResizeMode.CanMinimize;
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = new Thickness(0),
+                GlassFrameThickness = new Thickness(-1),
+                CornerRadius = new CornerRadius(0),
+                UseAeroCaptionButtons = false
+            });
+        }
 
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
@@ -1237,7 +1254,13 @@ public partial class NitrousDashboard : Window
             CornerStyleBox.SelectedIndex = (int)CornerStyles.Current;
             TemperatureUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
             TogCompactNav.IsChecked = SettingsManager.Get("CompactNav", 0) == 1;
+            var acrylicSupported = WindowBackdrop.IsSupported;
+            var acrylicSaved = acrylicSupported && SettingsProfile.Get("WindowAcrylic", 0) == 1;
+            TogAcrylic.IsEnabled = acrylicSupported;
+            TogAcrylic.IsChecked = acrylicSaved;
             WindowOpacitySlider.Value = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100);
+            WindowOpacitySlider.IsEnabled = !acrylicSaved;
+            UpdateAcrylicHint(acrylicSaved);
             TogCardTemperature.IsChecked = SettingsManager.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
             TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
@@ -1283,20 +1306,34 @@ public partial class NitrousDashboard : Window
     private void ApplyCornerStyle(CornerStyle style)
     {
         var radii = CornerStyles.Radii(style);
-        Resources["FrameCornerRadius"] = new CornerRadius(radii.Frame);
+        Resources["FrameCornerRadius"] = new CornerRadius(AllowsTransparency ? radii.Frame : 0);
         Resources["HeroCornerRadius"] = new CornerRadius(radii.Hero);
         Resources["CardCornerRadius"] = new CornerRadius(radii.Card);
         Resources["SurfaceCornerRadius"] = new CornerRadius(radii.Surface);
         Resources["ChipCornerRadius"] = new CornerRadius(radii.Chip);
         Resources["MicroCornerRadius"] = new CornerRadius(radii.Micro);
         Resources["SwatchRingCornerRadius"] = new CornerRadius(radii.Ring);
-        Resources["NavBarCornerRadius"] = new CornerRadius(0, 0, radii.Nav, radii.Nav);
+        Resources["NavBarCornerRadius"] = new CornerRadius(0, 0, AllowsTransparency ? radii.Nav : 0, AllowsTransparency ? radii.Nav : 0);
 
-        NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
-        NavGpuBtn.Tag = "0,0,0,0";
-        NavKeyboardBtn.Tag = "0,0,0,0";
-        NavScenesBtn.Tag = "0,0,0,0";
-        NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
+        if (AllowsTransparency)
+        {
+            OuterFrame.BorderThickness = new Thickness(1);
+            NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
+            NavGpuBtn.Tag = "0,0,0,0";
+            NavKeyboardBtn.Tag = "0,0,0,0";
+            NavScenesBtn.Tag = "0,0,0,0";
+            NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
+        }
+        else
+        {
+            OuterFrame.BorderThickness = new Thickness(0);
+            NavDashBtn.Tag = "0,0,0,0";
+            NavGpuBtn.Tag = "0,0,0,0";
+            NavKeyboardBtn.Tag = "0,0,0,0";
+            NavScenesBtn.Tag = "0,0,0,0";
+            NavSetBtn.Tag = "0,0,0,0";
+            WindowBackdrop.ApplyCorners(this, style);
+        }
     }
 
     private void ApplyCompactNav(bool compact)
@@ -1313,7 +1350,7 @@ public partial class NitrousDashboard : Window
     private void ApplyWindowOpacity(int percent)
     {
         percent = Math.Clamp(percent, 90, 100);
-        Opacity = percent / 100.0;
+        Opacity = AllowsTransparency ? percent / 100.0 : 1.0;
         WindowOpacityText.Text = $"{percent}%";
     }
 
@@ -1336,6 +1373,45 @@ public partial class NitrousDashboard : Window
         var compact = TogCompactNav.IsChecked == true;
         SettingsManager.Save("CompactNav", compact ? 1 : 0);
         ApplyCompactNav(compact);
+    }
+
+    private void Acrylic_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_dashboardOptionsLoading) return;
+
+        var enabled = TogAcrylic.IsChecked == true;
+        WindowBackdrop.Save(enabled);
+        WindowOpacitySlider.IsEnabled = !enabled;
+
+        if (!AllowsTransparency)
+        {
+            _acrylic = enabled && WindowBackdrop.IsSupported;
+            WindowBackdrop.Apply(this, _acrylic, ThemeManager.IsLight, CornerStyles.Current);
+            ThemeManager.SetAcrylic(System.Windows.Application.Current, _acrylic);
+            ApplyCornerStyle(CornerStyles.Current);
+        }
+
+        UpdateAcrylicHint(enabled);
+    }
+
+    private void UpdateAcrylicHint(bool acrylicSaved)
+    {
+        if (AcrylicHintText is null) return;
+
+        if (!WindowBackdrop.IsSupported)
+        {
+            AcrylicHintText.Text = "Requires Windows 11 22H2 or later.";
+            AcrylicHintText.Visibility = Visibility.Visible;
+        }
+        else if (acrylicSaved && AllowsTransparency)
+        {
+            AcrylicHintText.Text = "Takes effect the next time the dashboard opens.";
+            AcrylicHintText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            AcrylicHintText.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void WindowOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -2625,6 +2701,9 @@ public partial class NitrousDashboard : Window
     {
         ApplyNavColours();
 
+        if (!AllowsTransparency)
+            WindowBackdrop.ApplyTheme(this, ThemeManager.IsLight);
+
         // The accent row shows the clamped accent, so it is rebuilt when the mode or accent moves.
         BuildAppearanceSwatches();
         AppearanceChangeSignal.Notify();
@@ -2773,6 +2852,12 @@ public partial class NitrousDashboard : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+
+        if (_acrylic)
+        {
+            WindowBackdrop.Apply(this, true, ThemeManager.IsLight, CornerStyles.Current);
+            Logger.Info($"Render: compact tier {RenderCapability.Tier >> 16}, layered {AllowsTransparency}, acrylic {_acrylic}.");
+        }
 
         Topmost = SettingsManager.Get("IsPinned", false);
 
