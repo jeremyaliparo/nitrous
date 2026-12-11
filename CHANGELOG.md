@@ -29,6 +29,13 @@ A patch release for the 0.22.0 scenes.
   explicit cap change - a scene with CPU tuning that applies, or APPLY/RESET on the CPU power limits
   card - and a mode change leaves them where they are. The ceiling a cap is clamped to is still the
   active mode's own request from MCHBAR 0x59A0, so a cap can never ask for more than the mode does.
+- **Older gaming firmware that lists no modes now gets the Nitro baseline instead of Quiet only.**
+  Where the gaming WMI class has the mode read and write methods but the supported-profiles query
+  returns nothing (the AN515-55 on gaming interface 2.77 answers raw 1), Nitrous assumed no modes,
+  so the dashboard offered only Quiet and Balanced and every click was clamped to Quiet - which also
+  kept fan Max/Custom locked. It now assumes Quiet/Balanced/Performance and writes them through the
+  existing payload, which is byte-identical to what Acer's own NitroSense 3.01.3056 sends for these
+  three modes on that machine. Turbo is not assumed. Verified against Acer's NitroSense binaries.
 
 ## 0.22.0 - 2026-12-11
 
