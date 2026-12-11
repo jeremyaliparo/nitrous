@@ -225,7 +225,8 @@ internal static class AcerCapabilitiesProvider
         {
             using var searcher = new ManagementObjectSearcher(
                 "SELECT Manufacturer, Model FROM Win32_ComputerSystem");
-            foreach (ManagementObject row in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject row in results)
             {
                 using (row)
                 {
@@ -244,7 +245,8 @@ internal static class AcerCapabilitiesProvider
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT SMBIOSBIOSVersion FROM Win32_BIOS");
-            foreach (ManagementObject row in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject row in results)
             {
                 using (row)
                 {
@@ -326,7 +328,8 @@ internal static class AcerCapabilitiesProvider
                 AcerWmiProtocol.WmiNamespace,
                 $"SELECT * FROM {AcerWmiProtocol.GamingClass}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -360,7 +363,8 @@ internal static class AcerCapabilitiesProvider
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, "SELECT * FROM APGeAction");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {

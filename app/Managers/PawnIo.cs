@@ -70,7 +70,14 @@ internal static class PawnIo
     /// Whether the driver answers, not merely whether it is registered. An uninstalled or stopped
     /// PawnIO leaves its service key behind, so an open is the only honest check.
     /// </summary>
-    public static bool Answers => IsInstalled && HasIntelCpu && Msr.EnsureOpen();
+    public static bool Answers
+    {
+        get
+        {
+            lock (Gate)
+                return IsInstalled && HasIntelCpu && Msr.EnsureOpen();
+        }
+    }
 
     /// <summary>MSR_PKG_POWER_LIMIT and anything else the IntelMSR module allows.</summary>
     public static ulong? ReadMsr(uint register) => Execute(Msr, "ioctl_read_msr", 1, register);

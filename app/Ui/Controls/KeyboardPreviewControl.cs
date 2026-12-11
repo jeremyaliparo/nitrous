@@ -36,10 +36,50 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         nameof(ZoneColors), typeof(IList<Color>), typeof(KeyboardPreviewControl),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    private static readonly SolidColorBrush KeyCapBrush = CreateFrozenBrush(Color.FromRgb(0x1A, 0x1E, 0x28));
+    private static readonly Pen KeyEdgePen = CreateFrozenPen(Color.FromRgb(0x2A, 0x30, 0x40), 1);
+    private static readonly Typeface LidTypeface = new(
+        new FontFamily("Bahnschrift"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+
+    private readonly Dictionary<Color, SolidColorBrush> _brushCache = new(16);
+
+    public KeyboardPreviewControl()
+    {
+        Loaded += (_, _) => UpdateAnimationState();
+        Unloaded += (_, _) => Stop();
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Pen CreateFrozenPen(Color color, double thickness)
+    {
+        var pen = new Pen(CreateFrozenBrush(color), thickness);
+        pen.Freeze();
+        return pen;
+    }
+
+    private SolidColorBrush GetFrozenBrush(Color color)
+    {
+        if (_brushCache.TryGetValue(color, out var brush))
+            return brush;
+
+        if (_brushCache.Count >= 256)
+            _brushCache.Clear();
+
+        brush = CreateFrozenBrush(color);
+        _brushCache[color] = brush;
+        return brush;
+    }
+
     /// <summary>The effect name: Static, Breathing, Neon, Wave, Ripple, Zoom, Snake or Disco.</summary>
     public static readonly DependencyProperty EffectNameProperty = DependencyProperty.Register(
         nameof(EffectName), typeof(string), typeof(KeyboardPreviewControl),
-        new FrameworkPropertyMetadata("Static", FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata("Static", FrameworkPropertyMetadataOptions.AffectsRender, OnEffectNameChanged));
 
     public static readonly DependencyProperty BrightnessProperty = DependencyProperty.Register(
         nameof(Brightness), typeof(double), typeof(KeyboardPreviewControl),
@@ -121,16 +161,22 @@ public sealed class KeyboardPreviewControl : FrameworkElement
     private static void OnActiveChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
         var preview = (KeyboardPreviewControl)element;
-
-        if ((bool)e.NewValue)
-        {
-            preview.Start();
-        }
-        else
-        {
-            preview.Stop();
+        preview.UpdateAnimationState();
+        if (!(bool)e.NewValue)
             preview.InvalidateVisual();
-        }
+    }
+
+    private static void OnEffectNameChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        ((KeyboardPreviewControl)element).UpdateAnimationState();
+    }
+
+    private void UpdateAnimationState()
+    {
+        if (IsActive && IsLoaded && !IsStatic)
+            Start();
+        else
+            Stop();
     }
 
     private bool _running;
@@ -198,11 +244,6 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         var left = (width - gridWidth) / 2;
         var top = 0.0;
 
-        var cap = new SolidColorBrush(Color.FromRgb(0x1A, 0x1E, 0x28));
-        var edge = new Pen(new SolidColorBrush(Color.FromRgb(0x2A, 0x30, 0x40)), 1);
-        cap.Freeze();
-        edge.Freeze();
-
         for (var row = 0; row < Rows.Length; row++)
         {
             var weights = Rows[row];
@@ -220,14 +261,14 @@ public sealed class KeyboardPreviewControl : FrameworkElement
                 var keyWidth = usable * (weight / totalWeight);
                 var rect = new Rect(x, y, keyWidth, rowHeight);
 
-                dc.DrawRoundedRectangle(cap, edge, rect, 2, 2);
+                dc.DrawRoundedRectangle(KeyCapBrush, KeyEdgePen, rect, 2, 2);
 
                 // The coloured strip along the bottom edge is the key's light.
                 var zone = ZoneAt(x + (rect.Width / 2), left, gridWidth, row, rect);
                 var colour = Tint(zone, row, x / Math.Max(1, gridWidth), rect);
                 var strip = new Rect(rect.X + 2, rect.Bottom - 3, Math.Max(1, rect.Width - 4), 2);
 
-                dc.DrawRectangle(new SolidColorBrush(colour), null, strip);
+                dc.DrawRectangle(GetFrozenBrush(colour), null, strip);
 
                 x += keyWidth + keyGap;
             }
@@ -246,19 +287,18 @@ public sealed class KeyboardPreviewControl : FrameworkElement
             (byte)Math.Clamp(LidColor.G * lidLevel, 0, 255),
             (byte)Math.Clamp(LidColor.B * lidLevel, 0, 255));
 
-        var glow = new SolidColorBrush(Color.FromArgb((byte)(28 * lidLevel), LidColor.R, LidColor.G, LidColor.B));
-        dc.DrawRoundedRectangle(
-            glow,
-            new Pen(new SolidColorBrush(Color.FromArgb((byte)(90 * lidLevel), LidColor.R, LidColor.G, LidColor.B)), 1),
-            lid, 2, 2);
+        var glow = GetFrozenBrush(Color.FromArgb((byte)(28 * lidLevel), LidColor.R, LidColor.G, LidColor.B));
+        var lidPen = new Pen(GetFrozenBrush(Color.FromArgb((byte)(90 * lidLevel), LidColor.R, LidColor.G, LidColor.B)), 1);
+        lidPen.Freeze();
+        dc.DrawRoundedRectangle(glow, lidPen, lid, 2, 2);
 
         var text = new FormattedText(
             "N",
             System.Globalization.CultureInfo.InvariantCulture,
             System.Windows.FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Bahnschrift"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+            LidTypeface,
             16,
-            new SolidColorBrush(lidInk),
+            GetFrozenBrush(lidInk),
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
         dc.DrawText(text, new Point(lid.X + ((lid.Width - text.Width) / 2), lid.Y + ((lid.Height - text.Height) / 2)));

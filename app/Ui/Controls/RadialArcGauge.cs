@@ -106,6 +106,20 @@ public sealed class RadialArcGauge : FrameworkElement
     private Point _center;
     private double _radius;
     private Geometry? _track;
+    private Geometry? _tickCircle;
+    private Geometry? _innerCircle;
+    private Size _cachedSize;
+    private double _cachedStartAngle = double.NaN;
+    private double _cachedSweepAngle = double.NaN;
+    private Brush? _cachedTrackBrush;
+    private Brush? _cachedTickBrush;
+    private Brush? _cachedInnerBrush;
+    private Brush? _cachedValueBrush;
+    private double _cachedValueStroke;
+    private Pen? _cachedTrackPen;
+    private Pen? _cachedTickPen;
+    private Pen? _cachedInnerPen;
+    private Pen? _cachedValuePen;
 
     protected override Size MeasureOverride(Size availableSize) => new(118, 118);
 
@@ -116,32 +130,69 @@ public sealed class RadialArcGauge : FrameworkElement
             return;
 
         var scale = side / 140.0;
-        _center = new Point(RenderSize.Width / 2, RenderSize.Height / 2);
-        _radius = 58 * scale;
-
-        // Built every render: the track depends on the centre as well as the radius, and a cached
-        // geometry keyed on the scale alone drew the old centre when only the width changed (a card
-        // growing from 118 to 600 wide left a second ring at a quarter of the card).
-        _track = Arc(_center, _radius, StartAngle, SweepAngle);
-
         var stroke = 7 * scale;
+        var startAngle = StartAngle;
+        var sweepAngle = SweepAngle;
+        var trackBrush = TrackBrush;
+        var tickBrush = TickBrush;
+        var innerBrush = InnerBrush;
 
-        if (TrackBrush is { } track && _track is not null)
-            dc.DrawGeometry(null, new Pen(track, stroke), _track);
+        if (_cachedSize != RenderSize ||
+            !Equals(_cachedStartAngle, startAngle) ||
+            !Equals(_cachedSweepAngle, sweepAngle) ||
+            !ReferenceEquals(_cachedTrackBrush, trackBrush) ||
+            !ReferenceEquals(_cachedTickBrush, tickBrush) ||
+            !ReferenceEquals(_cachedInnerBrush, innerBrush))
+        {
+            _center = new Point(RenderSize.Width / 2, RenderSize.Height / 2);
+            _radius = 58 * scale;
 
-        if (TickBrush is { } tick)
-            dc.DrawGeometry(null, Dashed(tick, 1 * scale, 1, 11.4, 0.8), Circle(_center, _radius));
+            _track = Arc(_center, _radius, startAngle, sweepAngle);
+            _tickCircle = Circle(_center, _radius);
+            _innerCircle = Circle(_center, 50 * scale);
 
-        if (InnerBrush is { } inner)
-            dc.DrawGeometry(null, Dashed(inner, 1 * scale, 2, 5, 0.55), Circle(_center, 50 * scale));
+            _cachedTrackPen = trackBrush is null ? null : FrozenPen(trackBrush, stroke);
+            _cachedTickPen = tickBrush is null ? null : Dashed(tickBrush, 1 * scale, 1, 11.4, 0.8);
+            _cachedInnerPen = innerBrush is null ? null : Dashed(innerBrush, 1 * scale, 2, 5, 0.55);
+
+            _cachedSize = RenderSize;
+            _cachedStartAngle = startAngle;
+            _cachedSweepAngle = sweepAngle;
+            _cachedTrackBrush = trackBrush;
+            _cachedTickBrush = tickBrush;
+            _cachedInnerBrush = innerBrush;
+        }
+
+        if (_cachedTrackPen is not null && _track is not null)
+            dc.DrawGeometry(null, _cachedTrackPen, _track);
+
+        if (_cachedTickPen is not null && _tickCircle is not null)
+            dc.DrawGeometry(null, _cachedTickPen, _tickCircle);
+
+        if (_cachedInnerPen is not null && _innerCircle is not null)
+            dc.DrawGeometry(null, _cachedInnerPen, _innerCircle);
 
         if (ValueBrush is { } value)
         {
+            if (!ReferenceEquals(_cachedValueBrush, value) || Math.Abs(_cachedValueStroke - stroke) > 0.001)
+            {
+                _cachedValuePen = FrozenPen(value, stroke);
+                _cachedValueBrush = value;
+                _cachedValueStroke = stroke;
+            }
+
             var fraction = Math.Clamp(AnimatedValue, 0, 100) / 100.0;
-            var arc = Arc(_center, _radius, StartAngle, SweepAngle * fraction);
+            var arc = Arc(_center, _radius, startAngle, sweepAngle * fraction);
             if (arc is not null)
-                dc.DrawGeometry(null, new Pen(value, stroke), arc);
+                dc.DrawGeometry(null, _cachedValuePen, arc);
         }
+    }
+
+    private static Pen FrozenPen(Brush brush, double thickness)
+    {
+        var pen = new Pen(brush, thickness);
+        if (pen.CanFreeze) pen.Freeze();
+        return pen;
     }
 
     private static void OnValueChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
@@ -185,14 +236,23 @@ public sealed class RadialArcGauge : FrameworkElement
         faded.Opacity = opacity;
         faded.Freeze();
 
-        return new Pen(faded, thickness)
+        var dashStyle = new DashStyle([dash, gap], 0);
+        dashStyle.Freeze();
+
+        var pen = new Pen(faded, thickness)
         {
-            DashStyle = new DashStyle([dash, gap], 0)
+            DashStyle = dashStyle
         };
+        if (pen.CanFreeze) pen.Freeze();
+        return pen;
     }
 
-    private static Geometry Circle(Point center, double radius) =>
-        new EllipseGeometry(center, radius, radius);
+    private static Geometry Circle(Point center, double radius)
+    {
+        var circle = new EllipseGeometry(center, radius, radius);
+        circle.Freeze();
+        return circle;
+    }
 
     /// <summary>An arc in screen coordinates: angles run clockwise from three o'clock.</summary>
     private static Geometry? Arc(Point center, double radius, double startDegrees, double sweepDegrees)

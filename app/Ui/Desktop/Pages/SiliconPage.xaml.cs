@@ -31,7 +31,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace Nitrous.Ui.Desktop.Pages;
 
 /// <summary>The SILICON page: processor and graphics, split into one scrolling column each.</summary>
-public partial class SiliconPage : UserControl
+public sealed partial class SiliconPage : UserControl
 {
     private readonly CpuPowerLimitsSection _cpuLimits;
 

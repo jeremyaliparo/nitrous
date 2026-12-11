@@ -469,7 +469,7 @@ internal struct PropertyKey
     }
 }
 
-[StructLayout(LayoutKind.Explicit)]
+[StructLayout(LayoutKind.Explicit, Size = 24)]
 internal struct PropVariant
 {
     [FieldOffset(0)] public ushort VarType;

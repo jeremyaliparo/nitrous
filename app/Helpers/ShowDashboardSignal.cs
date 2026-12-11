@@ -13,32 +13,9 @@ public static class ShowDashboardSignal
 {
     private const string EventName = @"Local\Nitrous.ShowDashboard";
 
-    public static EventWaitHandle CreateReceiver()
-    {
-        try
-        {
-            return new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("Dashboard: could not create the cross-process show event.", ex);
-            return new EventWaitHandle(false, EventResetMode.AutoReset);
-        }
-    }
+    public static EventWaitHandle CreateReceiver() =>
+        CrossProcessSignal.CreateReceiver(EventName, "Dashboard");
 
-    public static void Notify()
-    {
-        try
-        {
-            if (!EventWaitHandle.TryOpenExisting(EventName, out var handle))
-                return;
-
-            using (handle)
-                handle.Set();
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("Dashboard: could not signal the running tray.", ex);
-        }
-    }
+    public static void Notify() =>
+        CrossProcessSignal.Notify(EventName, "Dashboard", "could not signal the running tray.");
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -41,8 +42,10 @@ internal static class NvmlHost
 
     public static ApplyReply? ApplyClockLimit(int? mhz, int coreOffset)
     {
-        var targetArg = mhz is { } value && value > 0 ? value.ToString() : "reset";
-        var reply = Invoke($"{ApplyPrefix}{targetArg}:{coreOffset}");
+        var targetArg = mhz is { } value && value > 0
+            ? value.ToString(CultureInfo.InvariantCulture)
+            : "reset";
+        var reply = Invoke($"{ApplyPrefix}{targetArg}:{coreOffset.ToString(CultureInfo.InvariantCulture)}");
         return reply is null
             ? null
             : new ApplyReply(reply.Ok, reply.Status, reply.Target, reply.StockMax, reply.Error);
@@ -67,10 +70,10 @@ internal static class NvmlHost
             if (operation.StartsWith(ApplyPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 var parts = operation[ApplyPrefix.Length..].Split(':');
-                int? mhz = parts.Length > 0 && int.TryParse(parts[0], out var parsedMhz) && parsedMhz > 0
+                int? mhz = parts.Length > 0 && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedMhz) && parsedMhz > 0
                     ? parsedMhz
                     : null;
-                var coreOffset = parts.Length > 1 && int.TryParse(parts[1], out var parsedOffset)
+                var coreOffset = parts.Length > 1 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedOffset)
                     ? parsedOffset
                     : 0;
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -106,10 +107,12 @@ public static class UpdateManager
             var latestTag = root.TryGetProperty("tag_name", out var tagProperty)
                 ? tagProperty.GetString() ?? ""
                 : "";
-            var releaseUrl = root.TryGetProperty("html_url", out var urlProperty)
+            var rawReleaseUrl = root.TryGetProperty("html_url", out var urlProperty)
                 ? urlProperty.GetString()
                 : null;
-            releaseUrl ??= $"https://github.com/{GithubRepo}/releases/tag/{latestTag}";
+            var releaseUrl = IsTrustedUrl(rawReleaseUrl)
+                ? rawReleaseUrl
+                : $"https://github.com/{GithubRepo}/releases/tag/{latestTag}";
 
             if (!TryParseTag(latestTag, out var latest, out var latestIsPrerelease) ||
                 !TryParseTag(CurrentVersion, out var current, out var currentIsPrerelease))
@@ -150,9 +153,9 @@ public static class UpdateManager
             }
 
             var downloadUrl = GetString(exeAsset, "browser_download_url");
-            if (string.IsNullOrWhiteSpace(downloadUrl))
+            if (!IsTrustedUrl(downloadUrl))
             {
-                ShowManualUpdate(silent, latestTag, releaseUrl, "The release asset has no download URL.");
+                ShowManualUpdate(silent, latestTag, releaseUrl, "The release asset has no trusted download URL.");
                 return;
             }
 
@@ -211,7 +214,7 @@ public static class UpdateManager
         if (checksumAsset.ValueKind == JsonValueKind.Undefined) return null;
 
         var checksumUrl = GetString(checksumAsset, "browser_download_url");
-        if (string.IsNullOrWhiteSpace(checksumUrl)) return null;
+        if (!IsTrustedUrl(checksumUrl)) return null;
 
         try
         {
@@ -245,6 +248,9 @@ public static class UpdateManager
     private static async Task PerformUpdateAsync(
         string downloadUrl, string expectedHash, string releaseUrl, Action exitCallback)
     {
+        if (!IsTrustedUrl(downloadUrl))
+            throw new InvalidOperationException("The download URL is not a trusted GitHub HTTPS URL.");
+
         string? tempDirectory = null;
         try
         {
@@ -369,9 +375,30 @@ public static class UpdateManager
 
         if (result == DialogResult.Yes)
         {
+            if (!IsTrustedUrl(releaseUrl))
+            {
+                Logger.Warn($"Updater: refused to open untrusted release URL '{releaseUrl}'.");
+                return;
+            }
+
             try { Process.Start(new ProcessStartInfo(releaseUrl) { UseShellExecute = true }); }
             catch (Exception ex) { Logger.Warn("Updater: could not open the release page.", ex); }
         }
+    }
+
+    internal static bool IsTrustedUrl([NotNullWhen(true)] string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.IsDefaultPort)
+        {
+            return false;
+        }
+
+        return uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+               uri.Host.Equals("objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase) ||
+               uri.Host.Equals("release-assets.githubusercontent.com", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -379,7 +406,7 @@ public static class UpdateManager
     /// ignored for ordering the core, but a plain release outranks a prerelease of the same core, so
     /// a tester on 0.10.0-test.1 is offered the real 0.10.0 when it lands.
     /// </summary>
-    private static bool TryParseTag(string value, out Version version, out bool isPrerelease)
+    internal static bool TryParseTag(string value, out Version version, out bool isPrerelease)
     {
         version = new Version(0, 0, 0);
         isPrerelease = false;

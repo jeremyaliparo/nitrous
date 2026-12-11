@@ -162,9 +162,9 @@ internal static class UiCapture
     private static int DefaultSettleFor(string page)
     {
         var key = page.ToLowerInvariant();
-        if (key.StartsWith("swatches")) return 600;
-        if (key.StartsWith("gpu")) return 10000;
-        if (key.StartsWith("lighting") || key is "kb" or "keyboard") return 4000;
+        if (key.StartsWith("swatches", StringComparison.Ordinal)) return 600;
+        if (key.StartsWith("gpu", StringComparison.Ordinal)) return 10000;
+        if (key.StartsWith("lighting", StringComparison.Ordinal) || key is "kb" or "keyboard") return 4000;
         return 3500;
     }
 

@@ -26,10 +26,13 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Restore
-        run: dotnet restore app/Nitrous.csproj
+        run: dotnet restore tests/Nitrous.Tests/Nitrous.Tests.csproj
 
       - name: Build
         run: dotnet build app/Nitrous.csproj -c Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/Nitrous.Tests/Nitrous.Tests.csproj -c Release --no-restore
 
       - name: Validate single-file publish
         shell: pwsh

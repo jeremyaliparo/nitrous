@@ -33,7 +33,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace Nitrous.Ui.Desktop.Pages;
 
 /// <summary>The SETUP page: the five categories, including this window's own theme surface.</summary>
-public partial class SetupPage : UserControl
+public sealed partial class SetupPage : UserControl
 {
     public SetupPage()
     {
@@ -49,6 +49,7 @@ public partial class SetupPage : UserControl
 
         AboutVersionText.Text = $"Nitrous {UpdateManager.CurrentVersion}";
         AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : $"Build {AppVersion.Commit}";
+        Unloaded += (_, _) => _overlayOpacityDebouncer.Flush();
     }
 
     private void OpenLink_Click(object sender, RoutedEventArgs e)
@@ -106,24 +107,40 @@ public partial class SetupPage : UserControl
 
     private bool _isDiagnosticsExporting;
     private bool _isEcProbing;
+    private readonly Nitrous.Mvvm.ActionDebouncer _overlayOpacityDebouncer = new();
 
-    private void RefreshBootLogo()
+    private void RefreshBootLogo(string? overrideStatus = null)
     {
-        var current = BootLogo.Read();
-        BootLogoPreview.Source = current?.Data is { } data ? LoadLogoImage(data) : null;
-        BootLogoRemoveButton.IsEnabled = current is not null;
-        BootLogoStatus.Text = current is null
-            ? "Acer's splash is showing. A change appears at the next power-on."
-            : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.";
+        if (overrideStatus is not null)
+            BootLogoStatus.Text = overrideStatus;
+
+        _ = Task.Run(() =>
+        {
+            var current = BootLogo.Read();
+            var preview = current?.Data is { } data ? LoadLogoImage(data) : null;
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    BootLogoPreview.Source = preview;
+                    BootLogoRemoveButton.IsEnabled = current is not null;
+                    BootLogoStatus.Text = overrideStatus ?? (current is null
+                        ? "Acer's splash is showing. A change appears at the next power-on."
+                        : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.");
+                });
+            }
+            catch (InvalidOperationException) { }
+        });
     }
 
     private static System.Windows.Media.Imaging.BitmapImage? LoadLogoImage(byte[] data)
     {
         try
         {
+            using var stream = new System.IO.MemoryStream(data);
             var image = new System.Windows.Media.Imaging.BitmapImage();
             image.BeginInit();
-            image.StreamSource = new System.IO.MemoryStream(data);
+            image.StreamSource = stream;
             image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
             image.EndInit();
             image.Freeze();
@@ -163,8 +180,7 @@ public partial class SetupPage : UserControl
                         return;
                     }
 
-                    RefreshBootLogo();
-                    BootLogoStatus.Text = "Written. Restart to see it at power-on.";
+                    RefreshBootLogo("Written. Restart to see it at power-on.");
                 }));
             }
             catch (InvalidOperationException)
@@ -192,8 +208,7 @@ public partial class SetupPage : UserControl
                         return;
                     }
 
-                    RefreshBootLogo();
-                    BootLogoStatus.Text = "Acer's logo is back. Restart to see it.";
+                    RefreshBootLogo("Acer's logo is back. Restart to see it.");
                 }));
             }
             catch (InvalidOperationException)
@@ -675,8 +690,11 @@ public partial class SetupPage : UserControl
 
         var percent = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
         MonitorOpacityText.Text = $"{percent}%";
-        SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
-        AppearanceChangeSignal.Notify();
+        _overlayOpacityDebouncer.Debounce(50, () =>
+        {
+            SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
+            AppearanceChangeSignal.Notify();
+        });
     }
 
     private void MonitorTheme_Changed(object sender, SelectionChangedEventArgs e)

@@ -29,7 +29,7 @@ using TextBox = System.Windows.Controls.TextBox;
 
 namespace Nitrous.Ui;
 
-public partial class NitrousDashboard : Window
+public sealed partial class NitrousDashboard : Window
 {
     private bool _isDialogOpen;
     private bool _isDiagnosticsExporting;
@@ -701,10 +701,10 @@ public partial class NitrousDashboard : Window
             return;
         }
 
-        var bottom = key.EndsWith("-bottom");
+        var bottom = key.EndsWith("-bottom", StringComparison.Ordinal);
         if (bottom) key = key[..^"-bottom".Length];
 
-        if (key.StartsWith("setup"))
+        if (key.StartsWith("setup", StringComparison.Ordinal))
         {
             SelectSetupTab(
                 key.Contains("system") ? "System"
@@ -717,18 +717,18 @@ public partial class NitrousDashboard : Window
 
         var index = key switch
         {
-            _ when key.StartsWith("gpu") => 1,
+            _ when key.StartsWith("gpu", StringComparison.Ordinal) => 1,
             "kb" or "keyboard" => 2,
-            _ when key.StartsWith("scenes") => 3,
+            _ when key.StartsWith("scenes", StringComparison.Ordinal) => 3,
             "setup" or "settings" or "setup-hotkeys" or "setup-limits" => 4,
             _ => 0
         };
 
         // Any setup-<category> token is the SETUP page; the category decides which tab.
-        if (key.StartsWith("setup")) index = 4;
+        if (key.StartsWith("setup", StringComparison.Ordinal)) index = 4;
 
         // "lighting-area", "lighting-logo", "lighting-area-dynamic" all open the same page.
-        if (key.StartsWith("lighting")) index = 2;
+        if (key.StartsWith("lighting", StringComparison.Ordinal)) index = 2;
 
         // The CPU tuning moved to the Silicon page's Processor tab; the Intel-card capture token
         // ("setup-limits-card") follows it.
@@ -780,7 +780,7 @@ public partial class NitrousDashboard : Window
             }
         }
 
-        if (key.StartsWith("lighting"))
+        if (key.StartsWith("lighting", StringComparison.Ordinal))
         {
             if (key.Contains("area")) LightingAreaTab.IsChecked = true;
             if (key.Contains("global")) LightingGlobalTab.IsChecked = true;
@@ -1540,9 +1540,14 @@ public partial class NitrousDashboard : Window
 
         var percent = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
         MonitorOpacityText.Text = $"{percent}%";
-        SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
-        AppearanceChangeSignal.Notify();
+        _overlayOpacityDebouncer.Debounce(50, () =>
+        {
+            SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
+            AppearanceChangeSignal.Notify();
+        });
     }
+
+    private readonly Nitrous.Mvvm.ActionDebouncer _overlayOpacityDebouncer = new();
 
     private void MonitorTheme_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -1718,20 +1723,14 @@ public partial class NitrousDashboard : Window
 
         // Boost is offered on every board; the package power limits only where PawnIo can read an
         // Intel MSR, so a machine without them simply has nothing to set.
-        _compactBoostModes = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
-
         CompactSceneCpuBoostBox.Items.Clear();
         CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
-        foreach (var mode in _compactBoostModes)
-            CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
 
         CompactSceneCpuLimitsFields.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+        CompactSceneCpuToggle.IsEnabled = PawnIo.HasIntelCpu;
+        CompactSceneCpuToggle.ToolTip = "Set processor boost and, on an Intel board, the package power limits.";
 
-        var cpuAvailable = _compactBoostModes.Count > 0 || PawnIo.HasIntelCpu;
-        CompactSceneCpuToggle.IsEnabled = cpuAvailable;
-        CompactSceneCpuToggle.ToolTip = cpuAvailable
-            ? "Set processor boost and, on an Intel board, the package power limits."
-            : "This machine exposes no processor boost modes.";
+        LoadCompactBoostModesAsync();
 
         var gpuReady = NvidiaGpuManager.IsClockManagementEnabled();
         CompactSceneGpuToggle.IsEnabled = gpuReady;
@@ -1820,12 +1819,52 @@ public partial class NitrousDashboard : Window
         if (on) UpdateCompactSceneGpuBounds();
     }
 
+    private void LoadCompactBoostModesAsync()
+    {
+        _ = Task.Run(() =>
+        {
+            var options = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    _compactBoostModes = options;
+                    var previousLoading = _compactSceneFieldsLoading;
+                    _compactSceneFieldsLoading = true;
+                    try
+                    {
+                        var selectedTag = CompactSceneTagOf<int>(CompactSceneCpuBoostBox);
+                        CompactSceneCpuBoostBox.Items.Clear();
+                        CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+                        foreach (var mode in _compactBoostModes)
+                            CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
+
+                        CompactSceneSelectTag(CompactSceneCpuBoostBox,
+                            _compactEditing is not null ? _compactEditing.CpuBoost : selectedTag);
+
+                        var cpuAvailable = _compactBoostModes.Count > 0 || PawnIo.HasIntelCpu;
+                        CompactSceneCpuToggle.IsEnabled = cpuAvailable;
+                        CompactSceneCpuToggle.ToolTip = cpuAvailable
+                            ? "Set processor boost and, on an Intel board, the package power limits."
+                            : "This machine exposes no processor boost modes.";
+                    }
+                    finally
+                    {
+                        _compactSceneFieldsLoading = previousLoading;
+                    }
+                });
+            }
+            catch (InvalidOperationException) { }
+        });
+    }
+
     /// <summary>
     /// The thermal target and the clock cap are bounded by what the driver reports, and both reads
     /// return null rather than waking a sleeping GPU.
     /// </summary>
     private void UpdateCompactSceneGpuBounds()
     {
+        var requestId = ++_compactGpuBoundsRequestId;
         _compactSceneFieldsLoading = true;
         try
         {
@@ -1839,30 +1878,6 @@ public partial class NitrousDashboard : Window
                 CompactSceneGpuClockSlider.IsEnabled = false;
                 return;
             }
-
-            if (GpuThermalTarget.Read() is { } thermal)
-            {
-                CompactSceneGpuThermalSlider.Minimum = thermal.Min;
-                CompactSceneGpuThermalSlider.Maximum = thermal.Default;
-                CompactSceneGpuThermalSlider.IsEnabled = true;
-            }
-            else
-            {
-                CompactSceneGpuThermalSlider.IsEnabled = false;
-            }
-
-            if (GpuClockLimit.MaximumMhz() is { } maxClock)
-            {
-                _compactSceneGpuClockStock = maxClock;
-                CompactSceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
-                CompactSceneGpuClockSlider.Maximum = CompactSceneClockCeiling();
-                CompactSceneGpuClockSlider.IsEnabled = true;
-            }
-            else
-            {
-                _compactSceneGpuClockStock = 0;
-                CompactSceneGpuClockSlider.IsEnabled = false;
-            }
         }
         finally
         {
@@ -1870,6 +1885,66 @@ public partial class NitrousDashboard : Window
         }
 
         UpdateCompactSceneSliderLabels();
+
+        _ = Task.Run(() =>
+        {
+            var thermal = GpuThermalTarget.Read();
+            var maxClock = GpuClockLimit.MaximumMhz();
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (requestId != _compactGpuBoundsRequestId) return;
+
+                    _compactSceneFieldsLoading = true;
+                    try
+                    {
+                        if (thermal is { } t)
+                        {
+                            CompactSceneGpuThermalSlider.Minimum = t.Min;
+                            CompactSceneGpuThermalSlider.Maximum = t.Default;
+                            CompactSceneGpuThermalSlider.IsEnabled = true;
+                            if (!_compactGpuThermalTouched && _compactEditing is not null)
+                            {
+                                CompactSceneGpuThermalSlider.Value = _compactEditing.GpuThermal > 0
+                                    ? _compactEditing.GpuThermal
+                                    : CompactSceneGpuThermalSlider.Maximum;
+                            }
+                        }
+                        else
+                        {
+                            CompactSceneGpuThermalSlider.IsEnabled = false;
+                        }
+
+                        if (maxClock is { } clock)
+                        {
+                            _compactSceneGpuClockStock = clock;
+                            CompactSceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
+                            CompactSceneGpuClockSlider.Maximum = CompactSceneClockCeiling();
+                            CompactSceneGpuClockSlider.IsEnabled = true;
+                            if (!_compactGpuClockTouched && _compactEditing is not null)
+                            {
+                                CompactSceneGpuClockSlider.Value = _compactEditing.GpuClock > 0
+                                    ? _compactEditing.GpuClock
+                                    : CompactSceneGpuClockSlider.Maximum;
+                            }
+                        }
+                        else
+                        {
+                            _compactSceneGpuClockStock = 0;
+                            CompactSceneGpuClockSlider.IsEnabled = false;
+                        }
+                    }
+                    finally
+                    {
+                        _compactSceneFieldsLoading = false;
+                    }
+
+                    UpdateCompactSceneSliderLabels();
+                });
+            }
+            catch (InvalidOperationException) { }
+        });
     }
 
     private void CompactScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
@@ -1879,6 +1954,9 @@ public partial class NitrousDashboard : Window
         UpdateCompactSceneSliderLabels();
 
     private int _compactSceneGpuClockStock;
+    private int _compactGpuBoundsRequestId;
+    private bool _compactGpuThermalTouched;
+    private bool _compactGpuClockTouched;
 
     private void CompactSceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
@@ -1898,11 +1976,17 @@ public partial class NitrousDashboard : Window
     private void CompactSceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateCompactSceneSliderLabels();
 
-    private void CompactSceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+    private void CompactSceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_compactSceneFieldsLoading) _compactGpuThermalTouched = true;
         UpdateCompactSceneSliderLabels();
+    }
 
-    private void CompactSceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+    private void CompactSceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_compactSceneFieldsLoading) _compactGpuClockTouched = true;
         UpdateCompactSceneSliderLabels();
+    }
 
     private void UpdateCompactSceneSliderLabels()
     {
@@ -2090,6 +2174,8 @@ public partial class NitrousDashboard : Window
     private void OpenCompactSceneEditor(Scene scene)
     {
         _compactEditing = scene;
+        _compactGpuThermalTouched = false;
+        _compactGpuClockTouched = false;
         var saved = _compactScenes.Any(candidate => candidate.Id == scene.Id);
 
         CompactSceneEditor.Visibility = Visibility.Visible;
@@ -3456,6 +3542,8 @@ public partial class NitrousDashboard : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _overlayOpacityDebouncer.Flush();
+        _overlayOpacityDebouncer.Dispose();
         _profileSyncTimer.Stop();
         _fnBrightnessTimer.Stop();
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;
@@ -3892,7 +3980,7 @@ public partial class NitrousDashboard : Window
             {
                 Logger.Warn("GPU: the limit state could not be read.", ex);
                 state = new GpuLimitState(
-                    (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance),
+                    NvidiaGpuManager.TuningProfile(),
                     null, 0, false, null, null, 0);
             }
 
@@ -5679,23 +5767,38 @@ public partial class NitrousDashboard : Window
         RefreshCoolBoost();
     }
 
-    private void RefreshBootLogo()
+    private void RefreshBootLogo(string? overrideStatus = null)
     {
-        var current = BootLogo.Read();
-        BootLogoPreview.Source = current?.Data is { } data ? LoadLogoImage(data) : null;
-        BootLogoRemoveButton.IsEnabled = current is not null;
-        BootLogoStatus.Text = current is null
-            ? "Acer's splash is showing. A change appears at the next power-on."
-            : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.";
+        if (overrideStatus is not null)
+            BootLogoStatus.Text = overrideStatus;
+
+        _ = Task.Run(() =>
+        {
+            var current = BootLogo.Read();
+            var preview = current?.Data is { } data ? LoadLogoImage(data) : null;
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    BootLogoPreview.Source = preview;
+                    BootLogoRemoveButton.IsEnabled = current is not null;
+                    BootLogoStatus.Text = overrideStatus ?? (current is null
+                        ? "Acer's splash is showing. A change appears at the next power-on."
+                        : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.");
+                });
+            }
+            catch (InvalidOperationException) { }
+        });
     }
 
     private static System.Windows.Media.Imaging.BitmapImage? LoadLogoImage(byte[] data)
     {
         try
         {
+            using var stream = new System.IO.MemoryStream(data);
             var image = new System.Windows.Media.Imaging.BitmapImage();
             image.BeginInit();
-            image.StreamSource = new System.IO.MemoryStream(data);
+            image.StreamSource = stream;
             image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
             image.EndInit();
             image.Freeze();
@@ -5735,8 +5838,7 @@ public partial class NitrousDashboard : Window
                         return;
                     }
 
-                    RefreshBootLogo();
-                    BootLogoStatus.Text = "Written. Restart to see it at power-on.";
+                    RefreshBootLogo("Written. Restart to see it at power-on.");
                 }));
             }
             catch (InvalidOperationException) { }
@@ -5762,8 +5864,7 @@ public partial class NitrousDashboard : Window
                         return;
                     }
 
-                    RefreshBootLogo();
-                    BootLogoStatus.Text = "Acer's logo is back. Restart to see it.";
+                    RefreshBootLogo("Acer's logo is back. Restart to see it.");
                 }));
             }
             catch (InvalidOperationException) { }

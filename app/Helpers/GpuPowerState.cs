@@ -39,6 +39,7 @@ public static class GpuPowerState
     private static bool _resolved;
     private static bool _hasConfirmedPowerData;
     private static bool _failureLogged;
+    private static byte[] _powerDataBuffer = new byte[64];
 
     /// <summary>
     /// True when Windows reports any sleep/low-power state (D1, D2, D3), or when Windows is
@@ -189,19 +190,20 @@ public static class GpuPowerState
         state = DevicePower.Unknown;
 
         var key = new DevPropKey { fmtid = PowerDataGuid, pid = PowerDataPropertyId };
-        uint size = 0;
+        var size = (uint)_powerDataBuffer.Length;
 
-        var result = CmGetDevNodeProperty(devInst, ref key, out _, null, ref size, 0);
-        if (result != CrBufferSmall || size < 8)
-            return false;
+        var result = CmGetDevNodeProperty(devInst, ref key, out _, _powerDataBuffer, ref size, 0);
+        if (result == CrBufferSmall && size >= 8)
+        {
+            _powerDataBuffer = new byte[size];
+            result = CmGetDevNodeProperty(devInst, ref key, out _, _powerDataBuffer, ref size, 0);
+        }
 
-        var buffer = new byte[size];
-        result = CmGetDevNodeProperty(devInst, ref key, out _, buffer, ref size, 0);
-        if (result != CrSuccess)
+        if (result != CrSuccess || size < 8)
             return false;
 
         // CM_POWER_DATA starts with PD_Size, then PD_MostRecentPowerState, both DWORDs.
-        var value = BitConverter.ToUInt32(buffer, 4);
+        var value = BitConverter.ToUInt32(_powerDataBuffer, 4);
         if (value is < (uint)DevicePower.D0 or > (uint)DevicePower.D3)
             return false;
 

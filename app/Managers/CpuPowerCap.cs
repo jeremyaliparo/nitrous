@@ -105,22 +105,25 @@ internal static class CpuPowerCap
     /// </summary>
     public static Limits? Ceilings(PowerProfile profile)
     {
-        var key = (profile, IsOnline());
-        var live = LiveAsk();
-
-        if (!Learned.TryGetValue(key, out var known))
-            known = Parse(SettingsManager.Get(MaxKey(key), "")) ?? new Limits(0, 0);
-
-        if (live is { } seen && (seen.Pl1 > known.Pl1 || seen.Pl2 > known.Pl2))
+        lock (Gate)
         {
-            known = new Limits(Math.Max(known.Pl1, seen.Pl1), Math.Max(known.Pl2, seen.Pl2));
-            SettingsManager.Save(MaxKey(key), $"{known.Pl1},{known.Pl2}");
+            var key = (profile, IsOnline());
+            var live = LiveAsk();
+
+            if (!Learned.TryGetValue(key, out var known))
+                known = Parse(SettingsManager.Get(MaxKey(key), "")) ?? new Limits(0, 0);
+
+            if (live is { } seen && (seen.Pl1 > known.Pl1 || seen.Pl2 > known.Pl2))
+            {
+                known = new Limits(Math.Max(known.Pl1, seen.Pl1), Math.Max(known.Pl2, seen.Pl2));
+                SettingsManager.Save(MaxKey(key), $"{known.Pl1},{known.Pl2}");
+            }
+
+            if (known.Pl1 <= 0 || known.Pl2 <= 0) return live;
+
+            Learned[key] = known;
+            return known;
         }
-
-        if (known.Pl1 <= 0 || known.Pl2 <= 0) return live;
-
-        Learned[key] = known;
-        return known;
     }
 
     private static bool IsOnline() =>

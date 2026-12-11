@@ -188,6 +188,8 @@ internal static class ThemeManager
     public static Color DisplayAccent(string choice) =>
         ThemePalette.ClampLuminance(Resolve(choice), _display.AccentMin, _display.AccentMax);
 
+    private static bool _eventsHooked;
+
     /// <summary>Loads the saved choices and installs the palette. Safe to call twice.</summary>
     public static void Initialise(Application app)
     {
@@ -209,6 +211,9 @@ internal static class ThemeManager
         if (drift is not null)
             Logger.Warn($"Theme: the blueprint tokens drifted - {drift}.");
 
+        if (_eventsHooked) return;
+        _eventsHooked = true;
+
         // The user can change the Windows accent while Nitrous is open.
         SystemParameters.StaticPropertyChanged += (_, e) =>
         {
@@ -216,7 +221,10 @@ internal static class ThemeManager
                 app.Dispatcher.BeginInvoke(() =>
                 {
                     if (Active.Choice == Auto)
+                    {
                         Install(app);
+                        Changed?.Invoke();
+                    }
                 });
         };
 

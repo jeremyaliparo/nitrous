@@ -137,6 +137,7 @@ internal static class MonitorOverlayPreferences
     ];
 
     private static HashSet<string>? _installedFonts;
+    private static string? _defaultUiFont;
     private static readonly object FontLock = new();
 
     public static bool Enabled
@@ -217,12 +218,9 @@ internal static class MonitorOverlayPreferences
     {
         get
         {
-            var valueNames = SettingsManager.GetValueNames();
-            var hasKey = Array.Exists(valueNames, n => string.Equals(n, MetricsKey, StringComparison.OrdinalIgnoreCase));
-            if (!hasKey)
-                return ParseMetrics(DefaultMetricsString);
-
-            return ParseMetrics(SettingsManager.Get(MetricsKey, string.Empty));
+            return SettingsManager.TryGet<string>(MetricsKey, out var saved)
+                ? ParseMetrics(saved)
+                : ParseMetrics(DefaultMetricsString);
         }
     }
 
@@ -381,46 +379,52 @@ internal static class MonitorOverlayPreferences
             family = new FontFamily("Segoe UI");
         }
 
-        var style = preferredStyle;
-        if (!family.IsStyleAvailable(style))
+        try
         {
-            if (family.IsStyleAvailable(FontStyle.Regular))
-                style = FontStyle.Regular;
-            else if (family.IsStyleAvailable(FontStyle.Bold))
-                style = FontStyle.Bold;
-            else
+            var style = preferredStyle;
+            if (!family.IsStyleAvailable(style))
             {
-                family.Dispose();
-                family = new FontFamily("Segoe UI");
-                style = family.IsStyleAvailable(preferredStyle) ? preferredStyle : FontStyle.Regular;
+                if (family.IsStyleAvailable(FontStyle.Regular))
+                    style = FontStyle.Regular;
+                else if (family.IsStyleAvailable(FontStyle.Bold))
+                    style = FontStyle.Bold;
+                else
+                {
+                    family.Dispose();
+                    family = new FontFamily("Segoe UI");
+                    style = family.IsStyleAvailable(preferredStyle) ? preferredStyle : FontStyle.Regular;
+                }
             }
-        }
 
-        return new Font(family, Math.Max(6f, pixelSize), style, GraphicsUnit.Pixel);
+            return new Font(family, Math.Max(6f, pixelSize), style, GraphicsUnit.Pixel);
+        }
+        finally
+        {
+            family.Dispose();
+        }
     }
 
     private static string DefaultUiFont()
     {
-        var name = SystemFonts.MessageBoxFont?.Name;
-        if (!string.IsNullOrWhiteSpace(name) && FindInstalledFont(name) is { } installed)
-            return installed;
+        if (_defaultUiFont is not null)
+            return _defaultUiFont;
 
-        return "Segoe UI";
+        string? name;
+        using (var msgFont = SystemFonts.MessageBoxFont)
+            name = msgFont?.Name;
+
+        var resolved = !string.IsNullOrWhiteSpace(name) && FindInstalledFont(name) is { } installed
+            ? installed
+            : "Segoe UI";
+
+        _defaultUiFont = resolved;
+        return resolved;
     }
 
     private static string? FindInstalledFont(string family)
     {
         EnsureInstalledFonts();
-        if (_installedFonts!.Contains(family))
-        {
-            foreach (var item in _installedFonts)
-            {
-                if (string.Equals(item, family, StringComparison.OrdinalIgnoreCase))
-                    return item;
-            }
-        }
-
-        return null;
+        return _installedFonts!.TryGetValue(family, out var actual) ? actual : null;
     }
 
     private static void EnsureInstalledFonts()
@@ -431,9 +435,21 @@ internal static class MonitorOverlayPreferences
         {
             if (_installedFonts is not null) return;
             using var collection = new InstalledFontCollection();
-            _installedFonts = new HashSet<string>(
-                collection.Families.Select(f => f.Name),
-                StringComparer.OrdinalIgnoreCase);
+            var families = collection.Families;
+            var set = new HashSet<string>(families.Length, StringComparer.OrdinalIgnoreCase);
+            foreach (var fontFamily in families)
+            {
+                try
+                {
+                    set.Add(fontFamily.Name);
+                }
+                finally
+                {
+                    fontFamily.Dispose();
+                }
+            }
+
+            _installedFonts = set;
         }
     }
 

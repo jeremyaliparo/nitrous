@@ -28,6 +28,19 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **Stability, resource hygiene, and zero-behavior-change optimizations across the tray and dashboards.**
+  Fixed the 64-bit `PropVariant` marshaling size (24 bytes) in `MicrophoneManager`, eliminated
+  per-tick GDI `Font`/`FontFamily` leaks and redundant registry reads in the Hardware Monitor Overlay,
+  serialized `OverlayTelemetrySampler` against concurrent sample/reset calls, guarded `SystemEvents`
+  and TrueHarmony async handlers, added missing locks in `CpuPowerCap.Ceilings` and `PawnIo.Answers`,
+  fixed the `powercfg.exe` pipe deadlock risk in `SystemInfoManager`, restricted auto-updater URLs to
+  trusted HTTPS GitHub hosts, moved UI-thread driver/EFI/powercfg reads off the WPF UI thread,
+  disposed 17 WMI collections and a COM endpoint reference in `LightingSync`, added 250 ms settings
+  snapshotting in `LightingSync` loops, improved `ProcessEventWatcher` WQL escaping and recovery,
+  cached WPF geometries/brushes in `KeyboardPreviewControl`/`RadialArcGauge`/`OsdForm`, added a
+  direct battery class driver IOCTL path for battery telemetry with WMI fallback, preserved negative
+  GPU offsets in `SceneStore`, converted static regexes to `[GeneratedRegex]`, sealed leaf classes,
+  and added an automated `tests/Nitrous.Tests` regression suite.
 - **Keep NVML's ~20 MB native commit out of the resident tray process.** `GpuClockLimit` now checks
   NVAPI first when clearing or re-applying an unchanged GPU clock limit, and isolates one-shot NVML
   clock-limit reads and writes into a short-lived `--nvml-helper` child process (`NvmlHost`) so

@@ -25,7 +25,7 @@ namespace Nitrous.Hooks;
 /// measured on the AN16S-61 with every Acer service stopped). The firmware applies nothing itself
 /// on that model, so the key is only useful where the mode is stepped in software.
 /// </summary>
-public partial class NitroKeyHook : IDisposable
+public sealed partial class NitroKeyHook : IDisposable
 {
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100;

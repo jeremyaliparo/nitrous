@@ -18,7 +18,7 @@ using Nitrous.Helpers;
 
 namespace Nitrous.Managers;
 
-public class NvidiaGpuManager : IDisposable
+public sealed class NvidiaGpuManager : IDisposable
 {
     private static readonly FieldInfo ClockEntryFlagsField =
         typeof(PerformanceStates20ClockEntryV1).GetField(
@@ -57,6 +57,10 @@ public class NvidiaGpuManager : IDisposable
     private IntPtr _nvmlDeviceHandle = IntPtr.Zero;
     private bool _nvmlInitialized;
     private string _cachedArchName = "Unknown";
+    private string _cachedGpuName = "Unknown";
+    private double _cachedMinPowerLimitW;
+    private double _cachedMaxPowerLimitW;
+    private bool _hasCachedPowerConstraints;
     private int _nvmlConsecutiveFailures;
     private DateTime _lastNvmlReset = DateTime.MinValue;
     private DateTime _lastVoltageWarning = DateTime.MinValue;
@@ -254,6 +258,20 @@ public class NvidiaGpuManager : IDisposable
             {
                 _cachedArchName = arch.ToString();
             }
+
+            if (_nvmlDeviceHandle != IntPtr.Zero)
+            {
+                var nameBuilder = new StringBuilder(96);
+                if (NativeNvml.DeviceGetName(_nvmlDeviceHandle, nameBuilder, 96) == NvmlReturn.Success)
+                    _cachedGpuName = nameBuilder.ToString();
+
+                if (NativeNvml.DeviceGetPowerManagementLimitConstraints(_nvmlDeviceHandle, out var minLimit, out var maxLimit) == NvmlReturn.Success)
+                {
+                    _cachedMinPowerLimitW = Math.Round(minLimit / 1000.0, 1);
+                    _cachedMaxPowerLimitW = Math.Round(maxLimit / 1000.0, 1);
+                    _hasCachedPowerConstraints = true;
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -272,6 +290,10 @@ public class NvidiaGpuManager : IDisposable
 
         _nvmlInitialized = false;
         _nvmlDeviceHandle = IntPtr.Zero;
+        _cachedGpuName = "Unknown";
+        _cachedMinPowerLimitW = 0;
+        _cachedMaxPowerLimitW = 0;
+        _hasCachedPowerConstraints = false;
         _lastNvmlReset = DateTime.UtcNow;
     }
 
@@ -1171,10 +1193,14 @@ public class NvidiaGpuManager : IDisposable
             _internalGpu = null;
             _nvmlInitialized = false;
             _nvmlDeviceHandle = IntPtr.Zero;
+            _cachedGpuName = "Unknown";
+            _cachedMinPowerLimitW = 0;
+            _cachedMaxPowerLimitW = 0;
+            _hasCachedPowerConstraints = false;
         }
     }
 
-    public class GpuTelemetry
+    public sealed class GpuTelemetry
     {
         public string Name { get; set; } = "Unknown";
         public string Architecture { get; set; } = "Unknown";
@@ -1231,11 +1257,19 @@ public class NvidiaGpuManager : IDisposable
 
                 try
                 {
-                    var nameBuilder = new StringBuilder(96);
-                    if (NativeNvml.DeviceGetName(_nvmlDeviceHandle, nameBuilder, 96) == NvmlReturn.Success)
+                    if (!string.Equals(_cachedGpuName, "Unknown", StringComparison.Ordinal))
                     {
-                        telemetry.Name = nameBuilder.ToString();
-                        anySuccess = true;
+                        telemetry.Name = _cachedGpuName;
+                    }
+                    else
+                    {
+                        var nameBuilder = new StringBuilder(96);
+                        if (NativeNvml.DeviceGetName(_nvmlDeviceHandle, nameBuilder, 96) == NvmlReturn.Success)
+                        {
+                            _cachedGpuName = nameBuilder.ToString();
+                            telemetry.Name = _cachedGpuName;
+                            anySuccess = true;
+                        }
                     }
 
                     telemetry.Architecture = _cachedArchName;
@@ -1289,10 +1323,18 @@ public class NvidiaGpuManager : IDisposable
                         anySuccess = true;
                     }
 
-                    if (NativeNvml.DeviceGetPowerManagementLimitConstraints(_nvmlDeviceHandle, out var minLimit, out var maxLimit) == NvmlReturn.Success)
+                    if (_hasCachedPowerConstraints)
                     {
-                        telemetry.MinPowerLimitW = Math.Round(minLimit / 1000.0, 1);
-                        telemetry.MaxPowerLimitW = Math.Round(maxLimit / 1000.0, 1);
+                        telemetry.MinPowerLimitW = _cachedMinPowerLimitW;
+                        telemetry.MaxPowerLimitW = _cachedMaxPowerLimitW;
+                    }
+                    else if (NativeNvml.DeviceGetPowerManagementLimitConstraints(_nvmlDeviceHandle, out var minLimit, out var maxLimit) == NvmlReturn.Success)
+                    {
+                        _cachedMinPowerLimitW = Math.Round(minLimit / 1000.0, 1);
+                        _cachedMaxPowerLimitW = Math.Round(maxLimit / 1000.0, 1);
+                        _hasCachedPowerConstraints = true;
+                        telemetry.MinPowerLimitW = _cachedMinPowerLimitW;
+                        telemetry.MaxPowerLimitW = _cachedMaxPowerLimitW;
                         anySuccess = true;
                     }
                 }

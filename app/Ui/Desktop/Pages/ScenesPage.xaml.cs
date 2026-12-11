@@ -27,7 +27,7 @@ namespace Nitrous.Ui.Desktop.Pages;
 /// The SCENES page: the saved bundles as cards, and one editor. Applying a scene writes its id; the
 /// tray applies the bundle, so the click is the same whichever dashboard is open.
 /// </summary>
-public partial class ScenesPage : UserControl
+public sealed partial class ScenesPage : UserControl
 {
     private List<Scene> _scenes = new();
     private Scene? _editing;
@@ -85,20 +85,14 @@ public partial class ScenesPage : UserControl
 
         // Boost is offered on every board; the package power limits only where PawnIo can read an
         // Intel MSR, so a machine without them simply has nothing to set.
-        _boostModes = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
-
         SceneCpuBoostBox.Items.Clear();
         SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
-        foreach (var mode in _boostModes)
-            SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
 
         SceneCpuLimitsFields.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+        SceneCpuToggle.IsEnabled = PawnIo.HasIntelCpu;
+        SceneCpuToggle.ToolTip = "Set processor boost and, on an Intel board, the package power limits.";
 
-        var cpuAvailable = _boostModes.Count > 0 || PawnIo.HasIntelCpu;
-        SceneCpuToggle.IsEnabled = cpuAvailable;
-        SceneCpuToggle.ToolTip = cpuAvailable
-            ? "Set processor boost and, on an Intel board, the package power limits."
-            : "This machine exposes no processor boost modes.";
+        LoadBoostModesAsync();
 
         var gpuReady = NvidiaGpuManager.IsClockManagementEnabled();
         SceneGpuToggle.IsEnabled = gpuReady;
@@ -189,12 +183,51 @@ public partial class ScenesPage : UserControl
         if (on) UpdateGpuBounds();
     }
 
+    private void LoadBoostModesAsync()
+    {
+        _ = Task.Run(() =>
+        {
+            var options = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    _boostModes = options;
+                    var previousLoading = _loading;
+                    _loading = true;
+                    try
+                    {
+                        var selectedTag = TagOf<int>(SceneCpuBoostBox);
+                        SceneCpuBoostBox.Items.Clear();
+                        SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+                        foreach (var mode in _boostModes)
+                            SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
+
+                        SelectTag(SceneCpuBoostBox, _editing is not null ? _editing.CpuBoost : selectedTag);
+
+                        var cpuAvailable = _boostModes.Count > 0 || PawnIo.HasIntelCpu;
+                        SceneCpuToggle.IsEnabled = cpuAvailable;
+                        SceneCpuToggle.ToolTip = cpuAvailable
+                            ? "Set processor boost and, on an Intel board, the package power limits."
+                            : "This machine exposes no processor boost modes.";
+                    }
+                    finally
+                    {
+                        _loading = previousLoading;
+                    }
+                });
+            }
+            catch (InvalidOperationException) { }
+        });
+    }
+
     /// <summary>
     /// The thermal target and the clock cap are bounded by what the driver reports, and both reads
     /// return null rather than waking a sleeping GPU.
     /// </summary>
     private void UpdateGpuBounds()
     {
+        var requestId = ++_gpuBoundsRequestId;
         _loading = true;
         try
         {
@@ -208,30 +241,6 @@ public partial class ScenesPage : UserControl
                 SceneGpuClockSlider.IsEnabled = false;
                 return;
             }
-
-            if (GpuThermalTarget.Read() is { } thermal)
-            {
-                SceneGpuThermalSlider.Minimum = thermal.Min;
-                SceneGpuThermalSlider.Maximum = thermal.Default;
-                SceneGpuThermalSlider.IsEnabled = true;
-            }
-            else
-            {
-                SceneGpuThermalSlider.IsEnabled = false;
-            }
-
-            if (GpuClockLimit.MaximumMhz() is { } maxClock)
-            {
-                _sceneGpuClockStock = maxClock;
-                SceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
-                SceneGpuClockSlider.Maximum = SceneClockCeiling();
-                SceneGpuClockSlider.IsEnabled = true;
-            }
-            else
-            {
-                _sceneGpuClockStock = 0;
-                SceneGpuClockSlider.IsEnabled = false;
-            }
         }
         finally
         {
@@ -239,6 +248,58 @@ public partial class ScenesPage : UserControl
         }
 
         UpdateSliderLabels();
+
+        _ = Task.Run(() =>
+        {
+            var thermal = GpuThermalTarget.Read();
+            var maxClock = GpuClockLimit.MaximumMhz();
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (requestId != _gpuBoundsRequestId) return;
+
+                    _loading = true;
+                    try
+                    {
+                        if (thermal is { } t)
+                        {
+                            SceneGpuThermalSlider.Minimum = t.Min;
+                            SceneGpuThermalSlider.Maximum = t.Default;
+                            SceneGpuThermalSlider.IsEnabled = true;
+                            if (!_gpuThermalTouched && _editing is not null)
+                                SceneGpuThermalSlider.Value = _editing.GpuThermal > 0 ? _editing.GpuThermal : SceneGpuThermalSlider.Maximum;
+                        }
+                        else
+                        {
+                            SceneGpuThermalSlider.IsEnabled = false;
+                        }
+
+                        if (maxClock is { } clock)
+                        {
+                            _sceneGpuClockStock = clock;
+                            SceneGpuClockSlider.Minimum = GpuClockLimit.FloorMhz;
+                            SceneGpuClockSlider.Maximum = SceneClockCeiling();
+                            SceneGpuClockSlider.IsEnabled = true;
+                            if (!_gpuClockTouched && _editing is not null)
+                                SceneGpuClockSlider.Value = _editing.GpuClock > 0 ? _editing.GpuClock : SceneGpuClockSlider.Maximum;
+                        }
+                        else
+                        {
+                            _sceneGpuClockStock = 0;
+                            SceneGpuClockSlider.IsEnabled = false;
+                        }
+                    }
+                    finally
+                    {
+                        _loading = false;
+                    }
+
+                    UpdateSliderLabels();
+                });
+            }
+            catch (InvalidOperationException) { }
+        });
     }
 
     private void ScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
@@ -246,6 +307,9 @@ public partial class ScenesPage : UserControl
     private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
 
     private int _sceneGpuClockStock;
+    private int _gpuBoundsRequestId;
+    private bool _gpuThermalTouched;
+    private bool _gpuClockTouched;
 
     private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
@@ -264,9 +328,17 @@ public partial class ScenesPage : UserControl
 
     private void SceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
 
-    private void SceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
+    private void SceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading) _gpuThermalTouched = true;
+        UpdateSliderLabels();
+    }
 
-    private void SceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
+    private void SceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading) _gpuClockTouched = true;
+        UpdateSliderLabels();
+    }
 
     private void UpdateSliderLabels()
     {
@@ -436,6 +508,8 @@ public partial class ScenesPage : UserControl
     private void OpenEditor(Scene scene)
     {
         _editing = scene;
+        _gpuThermalTouched = false;
+        _gpuClockTouched = false;
         var saved = _scenes.Any(candidate => candidate.Id == scene.Id);
 
         SceneEditor.Visibility = Visibility.Visible;

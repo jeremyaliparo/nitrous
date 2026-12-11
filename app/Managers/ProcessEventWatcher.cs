@@ -120,12 +120,19 @@ internal sealed class ProcessEventWatcher : IDisposable
     /// WQL for the watched executables. WMI filters intrinsic trace events itself, so the process
     /// only receives the app starts and stops it cares about.
     /// </summary>
-    private string Query(string eventClass)
+    private string Query(string eventClass) => BuildWqlQuery(eventClass, _executables);
+
+    /// <summary>
+    /// WQL for the watched executables. WMI filters intrinsic trace events itself, so the process
+    /// only receives the app starts and stops it cares about.
+    /// </summary>
+    internal static string BuildWqlQuery(string eventClass, string[] executables)
     {
-        if (_executables.Length == 0) return $"SELECT * FROM {eventClass}";
+        if (executables.Length == 0) return $"SELECT * FROM {eventClass}";
 
         var predicate = string.Join(" OR ",
-            _executables.Select(name => $"ProcessName = '{name.Replace("'", "''")}'"));
+            executables.Select(name =>
+                $"ProcessName = '{name.Replace("\\", "\\\\").Replace("'", "\\'")}'"));
         return $"SELECT * FROM {eventClass} WHERE {predicate}";
     }
 
@@ -181,25 +188,52 @@ internal sealed class ProcessEventWatcher : IDisposable
         if (Interlocked.Exchange(ref _restarting, 1) != 0) return;
 
         Logger.Warn("App profiles: the process event subscription stopped; resubscribing.");
-        _ = Task.Delay(RestartDelay).ContinueWith(_ =>
+        _ = Task.Run(async () =>
         {
-            Interlocked.Exchange(ref _restarting, 0);
-            if (_stopping) return;
-
-            lock (_gate)
+            try
             {
-                DisposeWatchersLocked();
-                IsRunning = false;
-            }
+                TimeSpan[] delays = [RestartDelay, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30)];
+                foreach (var delay in delays)
+                {
+                    await Task.Delay(delay).ConfigureAwait(false);
+                    if (_stopping) return;
 
-            if (Start(_executables))
-                RaiseResynced();
-        }, TaskScheduler.Default);
+                    lock (_gate)
+                    {
+                        DisposeWatchersLocked();
+                        IsRunning = false;
+                    }
+
+                    if (Start(_executables))
+                    {
+                        RaiseResynced();
+                        return;
+                    }
+                }
+
+                Logger.Warn("App profiles: could not resubscribe to process events after retries.");
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _restarting, 0);
+            }
+        });
     }
 
     private void SnapshotLocked()
     {
         _counts.Clear();
+
+        HashSet<string>? watched = null;
+        if (_executables.Length > 0)
+        {
+            watched = new HashSet<string>(_executables.Length, StringComparer.OrdinalIgnoreCase);
+            foreach (var exe in _executables)
+            {
+                var normalized = Normalize(exe);
+                if (normalized.Length > 0) watched.Add(normalized);
+            }
+        }
 
         foreach (var process in Process.GetProcesses())
         {
@@ -207,6 +241,7 @@ internal sealed class ProcessEventWatcher : IDisposable
             {
                 var name = process.ProcessName;
                 if (string.IsNullOrWhiteSpace(name)) continue;
+                if (watched is not null && !watched.Contains(name)) continue;
 
                 _counts.TryGetValue(name, out var count);
                 _counts[name] = count + 1;

@@ -20,14 +20,14 @@ using MessageBox = System.Windows.MessageBox;
 
 namespace Nitrous.Ui;
 
-public class DashboardViewModel : ObservableObject, IDisposable
+public sealed class DashboardViewModel : ObservableObject, IDisposable
 {
     private readonly ActionDebouncer _fanDebouncer = new();
     private readonly NvidiaGpuManager _gpuManager = new();
     private CancellationTokenSource? _pollingCts;
     private volatile bool _telemetryEnabled = true;
     private volatile bool _gpuTelemetryActive;
-    private bool _cpuTelemetryActive;
+    private volatile bool _cpuTelemetryActive;
     private bool _gpuTempFromDriverLogged;
     private bool _telemetryErrorLogged;
 
@@ -2997,69 +2997,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
             : $"-{(int)half}:{(int)((half % 1) * 60):00}";
     }
 
-    private static double ClockY(int mhz, double yMax, double height) =>
-        Math.Clamp((yMax - mhz) / yMax, 0, 1) * height;
-
     /// <summary>
     /// The clock line, or the same line closed to the baseline for the area fill. A gap longer than
     /// <see cref="ChartGap"/> starts a new figure, so time without a sample is a hole.
     /// </summary>
     private static Geometry BuildClockGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area, double width, double height)
-    {
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
-        {
-            var open = false;
-            DateTime previous = default;
-            double lastX = 0;
+        TimeSpan span, double yMax, bool area, double width, double height) =>
+        BuildSeriesGeometry(
+            samples, begin, span, area, width, height,
+            sample => sample.CpuClock > 0 ? ClockY(sample.CpuClock, yMax, height) : null);
 
-            foreach (var sample in samples)
-            {
-                if (sample.CpuClock <= 0) continue;
-
-                var x = ChartX(sample.At, begin, span, width);
-                var y = ClockY(sample.CpuClock, yMax, height);
-
-                if (open && sample.At - previous > ChartGap)
-                {
-                    if (area) context.LineTo(new System.Windows.Point(lastX, height), true, false);
-                    open = false;
-                }
-
-                var point = new System.Windows.Point(x, y);
-
-                if (!open)
-                {
-                    if (area)
-                    {
-                        context.BeginFigure(
-                            new System.Windows.Point(x, height), isFilled: true, isClosed: true);
-                        context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                    }
-                    else
-                    {
-                        context.BeginFigure(point, isFilled: false, isClosed: false);
-                    }
-
-                    open = true;
-                }
-                else
-                {
-                    context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                }
-
-                if (area) lastX = x;
-                previous = sample.At;
-            }
-
-            if (area && open)
-                context.LineTo(new System.Windows.Point(lastX, height), true, false);
-        }
-
-        geometry.Freeze();
-        return geometry;
-    }
+    private static double ClockY(int mhz, double yMax, double height) =>
+        Math.Clamp((yMax - mhz) / yMax, 0, 1) * height;
 
     private static double PowerY(double watts, double yMax, double height = ChartHeight) =>
         Math.Clamp((yMax - watts) / yMax, 0, 1) * height;
@@ -3069,7 +3018,19 @@ public class DashboardViewModel : ObservableObject, IDisposable
     /// <see cref="ChartGap"/> starts a new figure, so hidden time is a hole.
     /// </summary>
     private static Geometry BuildPowerGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area, double width, double height)
+        TimeSpan span, double yMax, bool area, double width, double height) =>
+        BuildSeriesGeometry(
+            samples, begin, span, area, width, height,
+            sample => sample.GpuPower > 0 ? PowerY(sample.GpuPower, yMax, height) : null);
+
+    private static Geometry BuildSeriesGeometry(
+        List<HistorySample> samples,
+        DateTime begin,
+        TimeSpan span,
+        bool area,
+        double width,
+        double height,
+        Func<HistorySample, double?> ySelector)
     {
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
@@ -3080,10 +3041,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
             foreach (var sample in samples)
             {
-                if (sample.GpuPower <= 0) continue;
+                if (ySelector(sample) is not { } y) continue;
 
                 var x = ChartX(sample.At, begin, span, width);
-                var y = PowerY(sample.GpuPower, yMax, height);
 
                 if (open && sample.At - previous > ChartGap)
                 {

@@ -19,7 +19,7 @@ namespace Nitrous.Ui;
 /// It reads the same resources the pages read, so a missing key or an icon that did not parse
 /// shows up as MISSING instead of as an invisible control on a real page.
 /// </summary>
-public partial class SwatchWindow : Window
+public sealed partial class SwatchWindow : Window
 {
     private static readonly string[] TokenKeys =
     [

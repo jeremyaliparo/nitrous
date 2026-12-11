@@ -158,6 +158,11 @@ internal sealed class SoundSection
                 if (_state is not null) Apply(_state, message);
             }
         }
+        catch (Exception ex)
+        {
+            Logger.Warn("TrueHarmony: preset change failed.", ex);
+            if (_state is not null) Apply(_state, "Preset change failed.");
+        }
         finally
         {
             _loading = false;

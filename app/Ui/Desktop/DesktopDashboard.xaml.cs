@@ -41,7 +41,7 @@ namespace Nitrous.Ui.Desktop;
 /// compact dashboard is closed and vice versa. The Display and TrueHarmony cards share their logic
 /// with the compact window through <see cref="DisplaySection"/> and <see cref="SoundSection"/>.
 /// </summary>
-public partial class DesktopDashboard : Window
+public sealed partial class DesktopDashboard : Window
 {
     private readonly DisplaySection _display;
     private readonly SoundSection _sound;

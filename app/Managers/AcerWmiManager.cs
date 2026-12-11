@@ -397,7 +397,8 @@ public static class AcerWmiManager
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -776,7 +777,8 @@ public static class AcerWmiManager
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -808,7 +810,8 @@ public static class AcerWmiManager
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -879,7 +882,8 @@ public static class AcerWmiManager
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {

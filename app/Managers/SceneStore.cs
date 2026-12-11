@@ -93,15 +93,14 @@ public sealed class Scene
 
     private string GpuSummary()
     {
-        var text = $"GPU +{GpuCore}/+{GpuMemory}";
+        var text = $"GPU {NvidiaGpuManager.FormatOffset(GpuCore)}/{NvidiaGpuManager.FormatOffset(GpuMemory)}";
         if (GpuThermal > 0) text += $" · {GpuThermal} °C";
         if (GpuClock > 0) text += $" · {GpuClock} MHz";
         return text;
+    }
 }
 
 /// <summary>
-}
-
 /// The scene list, stored as one JSON value. The dashboards write it and bump <see cref="SceneStore.RequestKey"/>;
 /// the tray watches that value and applies the scene. No cross-process signal is needed.
 /// </summary>
@@ -257,8 +256,8 @@ public static class SceneStore
             scene.CpuPl1 = Math.Clamp(scene.CpuPl1, 0, 500);
             scene.CpuPl2 = Math.Clamp(scene.CpuPl2, 0, 500);
 
-            scene.GpuCore = Math.Clamp(scene.GpuCore, NvidiaGpuManager.MinCoreOffset, NvidiaGpuManager.MaxCoreOffset);
-            scene.GpuMemory = Math.Clamp(scene.GpuMemory, NvidiaGpuManager.MinMemoryOffset, NvidiaGpuManager.MaxMemoryOffset);
+            scene.GpuCore = Math.Clamp(scene.GpuCore, NvidiaGpuManager.NegativeMinCoreOffset, NvidiaGpuManager.MaxCoreOffset);
+            scene.GpuMemory = Math.Clamp(scene.GpuMemory, NvidiaGpuManager.NegativeMinMemoryOffset, NvidiaGpuManager.MaxMemoryOffset);
             scene.GpuThermal = Math.Clamp(scene.GpuThermal, 0, 120);
             scene.GpuClock = Math.Clamp(scene.GpuClock, 0, 4000);
 

@@ -41,10 +41,12 @@ public sealed class OsdForm : Form
     private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOACTIVATE = 0x0010;
 
+    private const int MaxStatusCards = 24;
     private readonly System.Windows.Forms.Timer _frameTimer;
     private readonly Stopwatch _clock = new();
     private readonly Dictionary<CardKey, CardSurface> _cards = new();
     private readonly Dictionary<string, CardSurface> _statusCards = new();
+    private readonly Queue<string> _statusCardOrder = new();
 
     private Bitmap? _logo;
     private Bitmap? _nitroMark;
@@ -179,9 +181,27 @@ public sealed class OsdForm : Form
             var key = $"{caption}|{title}|{color.ToArgb()}|{layout.Size.Width}x{layout.Size.Height}|{layout.Design}";
             if (!_statusCards.TryGetValue(key, out var surface))
             {
+                while (_statusCards.Count >= MaxStatusCards && _statusCardOrder.Count > 0)
+                {
+                    var oldest = _statusCardOrder.Dequeue();
+                    if (_statusCards.TryGetValue(oldest, out var evicted))
+                    {
+                        if (ReferenceEquals(evicted, _surface))
+                        {
+                            _statusCardOrder.Enqueue(oldest);
+                            if (_statusCardOrder.Count <= 1) break;
+                            continue;
+                        }
+
+                        _statusCards.Remove(oldest);
+                        evicted.Dispose();
+                    }
+                }
+
                 surface = CardSurface.Create(layout.Size.Width, layout.Size.Height,
                     graphics => RenderCardCore(graphics, layout.Size, color, caption, title, layout.Design));
                 _statusCards[key] = surface;
+                _statusCardOrder.Enqueue(key);
             }
 
             ShowSurface(surface, layout);
@@ -262,6 +282,7 @@ public sealed class OsdForm : Form
                 SetFrame((byte)Math.Round(255 * eased), (int)Math.Round((1.0 - eased) * _slide));
                 if (t >= 1.0)
                 {
+                    SetFrame(255, 0);
                     _phase = Phase.Hold;
                     _phaseStart = now;
                 }
@@ -269,7 +290,6 @@ public sealed class OsdForm : Form
             }
             case Phase.Hold:
             {
-                SetFrame(255, 0);
                 if (now - _phaseStart >= _hold)
                 {
                     if (_reduceMotion)
@@ -704,10 +724,13 @@ public sealed class OsdForm : Form
             foreach (var surface in _statusCards.Values)
                 surface.Dispose();
             _statusCards.Clear();
+            _statusCardOrder.Clear();
             _surface = null;
 
             _logo?.Dispose();
             _logo = null;
+            _nitroMark?.Dispose();
+            _nitroMark = null;
         }
 
         base.Dispose(disposing);

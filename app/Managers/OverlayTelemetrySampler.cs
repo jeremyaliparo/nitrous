@@ -37,6 +37,7 @@ internal readonly record struct OverlayTelemetrySnapshot(
 /// </summary>
 internal sealed class OverlayTelemetrySampler
 {
+    private readonly object _stateGate = new();
     private bool _haveCpuSample;
     private ulong _cpuIdle;
     private ulong _cpuKernel;
@@ -47,7 +48,8 @@ internal sealed class OverlayTelemetrySampler
         MonitorMetric mask,
         NvidiaGpuManager gpuManager,
         PowerProfile activeProfile,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool? deepGpuOverride = null)
     {
         var needEc = (mask & (MonitorMetric.CpuTemp | MonitorMetric.CpuFan |
                               MonitorMetric.GpuTemp | MonitorMetric.GpuFan)) != 0;
@@ -69,22 +71,28 @@ internal sealed class OverlayTelemetrySampler
         }
 
         var cpuLoad = -1;
-        if (needCpuLoad)
-            cpuLoad = ReadCpuUsage() ?? -1;
-        else
-            _haveCpuSample = false;
+        lock (_stateGate)
+        {
+            if (needCpuLoad)
+                cpuLoad = ReadCpuUsageLocked() ?? -1;
+            else
+                _haveCpuSample = false;
+        }
 
         var cpuClockMhz = 0;
-        if (needCpuClock)
+        lock (_stateGate)
         {
-            _cpuClockOpened = true;
-            if (CpuClock.TryRead(out var mhz))
-                cpuClockMhz = (int)Math.Round(mhz);
-        }
-        else if (_cpuClockOpened)
-        {
-            _cpuClockOpened = false;
-            CpuClock.Close();
+            if (needCpuClock)
+            {
+                _cpuClockOpened = true;
+                if (CpuClock.TryRead(out var mhz))
+                    cpuClockMhz = (int)Math.Round(mhz);
+            }
+            else if (_cpuClockOpened)
+            {
+                _cpuClockOpened = false;
+                CpuClock.Close();
+            }
         }
 
         double ramUsedGb = 0, ramTotalGb = 0;
@@ -116,7 +124,8 @@ internal sealed class OverlayTelemetrySampler
         if (needDeepGpu || needDriverGpuTemp)
         {
             gpuAsleep = GpuPowerState.IsAsleep;
-            if (!gpuAsleep && SettingsManager.Get("DeepGpuTelemetry", 1) == 1)
+            var deepGpuEnabled = deepGpuOverride ?? (SettingsManager.Get("DeepGpuTelemetry", 1) == 1);
+            if (!gpuAsleep && deepGpuEnabled)
             {
                 var smi = await gpuManager.GetNvmlTelemetryAsync(ct).ConfigureAwait(false);
                 gpuAsleep = gpuManager.IsGpuSleeping;
@@ -157,18 +166,21 @@ internal sealed class OverlayTelemetrySampler
 
     public void Reset()
     {
-        _haveCpuSample = false;
-        _cpuIdle = 0;
-        _cpuKernel = 0;
-        _cpuUser = 0;
-        if (_cpuClockOpened)
+        lock (_stateGate)
         {
-            _cpuClockOpened = false;
-            CpuClock.Close();
+            _haveCpuSample = false;
+            _cpuIdle = 0;
+            _cpuKernel = 0;
+            _cpuUser = 0;
+            if (_cpuClockOpened)
+            {
+                _cpuClockOpened = false;
+                CpuClock.Close();
+            }
         }
     }
 
-    private int? ReadCpuUsage()
+    private int? ReadCpuUsageLocked()
     {
         if (!GetSystemTimes(out var idle, out var kernel, out var user))
             return null;

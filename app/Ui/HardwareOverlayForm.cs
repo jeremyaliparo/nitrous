@@ -40,13 +40,21 @@ internal sealed class HardwareOverlayForm : Form
 
     private readonly List<MetricEntry> _entries = new(16);
     private readonly List<HorizontalGroup> _groups = new(4);
+    private readonly List<HorizontalGroup> _groupPool = new(6);
     private readonly StringBuilder _signatureBuilder = new(256);
 
     private string _lastSignature = string.Empty;
-    private Point _lastLocation = new(int.MinValue, int.MinValue);
     private DateTime _lastTopmostRaise = DateTime.MinValue;
     private bool _forceLayout = true;
     private bool _updateFailed;
+
+    private bool _hasResolvedStyle;
+    private OverlayThemeMode _resolvedThemeMode;
+    private int _resolvedOpacityPercent;
+    private string _resolvedFontChoice = string.Empty;
+    private OverlayPalette _resolvedPalette;
+    private string _resolvedLabelFont = string.Empty;
+    private string _resolvedValueFont = string.Empty;
 
     private readonly record struct MetricEntry(
         string Group,
@@ -89,9 +97,12 @@ internal sealed class HardwareOverlayForm : Form
         }
     }
 
+    public void RefreshStyle() => _hasResolvedStyle = false;
+
     public void InvalidateLayout()
     {
         _forceLayout = true;
+        _hasResolvedStyle = false;
         _lastSignature = string.Empty;
     }
 
@@ -103,14 +114,16 @@ internal sealed class HardwareOverlayForm : Form
         {
             _ = Handle;
 
-            var screen = Screen.PrimaryScreen ?? Screen.AllScreens[0];
+            var screens = Screen.AllScreens;
+            var screen = Screen.PrimaryScreen ?? (screens.Length > 0 ? screens[0] : null);
+            if (screen is null) return;
+
             var dpi = GetMonitorDpi(screen);
             var scale = (dpi / 96f) * (config.SizePercent / 100f);
-            var palette = MonitorOverlayPreferences.ResolveThemePalette(config.ThemeMode, config.OpacityPercent);
-            var (labelFont, valueFont) = MonitorOverlayPreferences.ResolveFontFamilies(config.FontChoice);
+            ResolveStyle(in config, out var palette, out var labelFont, out var valueFont);
 
             BuildEntries(in snapshot, in config, in palette, _entries);
-            var signature = BuildSignature(in config, in palette, labelFont, valueFont, dpi, _entries);
+            var signature = BuildSignature(in config, in palette, labelFont, valueFont, dpi, screen.WorkingArea, _entries);
 
             if (!_forceLayout && string.Equals(signature, _lastSignature, StringComparison.Ordinal))
             {
@@ -125,7 +138,7 @@ internal sealed class HardwareOverlayForm : Form
             EnsureMeasureGraphics();
             var cache = EnsureCache(labelFont, valueFont, scale, palette, config.Design, config.Layout);
 
-            var measured = MeasureSize(_measureGraphics!, cache, config.Design, config.Layout, scale, _entries, _groups);
+            var measured = MeasureSize(_measureGraphics!, cache, config.Design, config.Layout, scale, _entries, _groups, _groupPool);
             var maxWidth = Math.Max(120, (int)Math.Floor(screen.WorkingArea.Width * 0.92));
             var width = Math.Min(maxWidth, QuantizeWidth(measured.Width));
             var height = Math.Max(16, measured.Height);
@@ -149,13 +162,36 @@ internal sealed class HardwareOverlayForm : Form
             RaiseToTop(force: _forceLayout || sizeChanged);
 
             _lastSignature = signature;
-            _lastLocation = location;
             _forceLayout = false;
         }
         catch (Exception ex)
         {
             Logger.Warn("Overlay: render update failed.", ex);
         }
+    }
+
+    private void ResolveStyle(
+        in MonitorOverlayConfig config,
+        out OverlayPalette palette,
+        out string labelFont,
+        out string valueFont)
+    {
+        if (!_hasResolvedStyle ||
+            _resolvedThemeMode != config.ThemeMode ||
+            _resolvedOpacityPercent != config.OpacityPercent ||
+            !string.Equals(_resolvedFontChoice, config.FontChoice, StringComparison.OrdinalIgnoreCase))
+        {
+            _resolvedPalette = MonitorOverlayPreferences.ResolveThemePalette(config.ThemeMode, config.OpacityPercent);
+            (_resolvedLabelFont, _resolvedValueFont) = MonitorOverlayPreferences.ResolveFontFamilies(config.FontChoice);
+            _resolvedThemeMode = config.ThemeMode;
+            _resolvedOpacityPercent = config.OpacityPercent;
+            _resolvedFontChoice = config.FontChoice;
+            _hasResolvedStyle = true;
+        }
+
+        palette = _resolvedPalette;
+        labelFont = _resolvedLabelFont;
+        valueFont = _resolvedValueFont;
     }
 
     /// <summary>
@@ -395,6 +431,7 @@ internal sealed class HardwareOverlayForm : Form
         string labelFont,
         string valueFont,
         int dpi,
+        Rectangle workingArea,
         List<MetricEntry> entries)
     {
         var sb = _signatureBuilder;
@@ -408,7 +445,9 @@ internal sealed class HardwareOverlayForm : Form
           .Append(palette.Accent.ToArgb()).Append('|')
           .Append(labelFont).Append('|')
           .Append(valueFont).Append('|')
-          .Append(dpi);
+          .Append(dpi).Append('|')
+          .Append(workingArea.X).Append(',').Append(workingArea.Y).Append(',')
+          .Append(workingArea.Width).Append('x').Append(workingArea.Height);
 
         for (var i = 0; i < entries.Count; i++)
         {
@@ -420,17 +459,41 @@ internal sealed class HardwareOverlayForm : Form
         return sb.ToString();
     }
 
-    private static void GroupHorizontalEntries(List<MetricEntry> entries, List<HorizontalGroup> groups)
+    private static void GroupHorizontalEntries(
+        List<MetricEntry> entries,
+        List<HorizontalGroup> groups,
+        List<HorizontalGroup>? pool = null)
     {
         groups.Clear();
         HorizontalGroup? current = null;
+        var poolIndex = 0;
 
         for (var i = 0; i < entries.Count; i++)
         {
             var item = entries[i];
             if (current is null || !string.Equals(current.Name, item.Group, StringComparison.Ordinal))
             {
-                current = new HorizontalGroup { Name = item.Group, AccentArgb = item.GroupArgb };
+                if (pool is not null)
+                {
+                    if (poolIndex < pool.Count)
+                    {
+                        current = pool[poolIndex];
+                        current.Items.Clear();
+                    }
+                    else
+                    {
+                        current = new HorizontalGroup();
+                        pool.Add(current);
+                    }
+                    poolIndex++;
+                }
+                else
+                {
+                    current = new HorizontalGroup();
+                }
+
+                current.Name = item.Group;
+                current.AccentArgb = item.GroupArgb;
                 groups.Add(current);
             }
             current.Items.Add(item);
@@ -444,7 +507,8 @@ internal sealed class HardwareOverlayForm : Form
         OverlayLayout layout,
         float scale,
         List<MetricEntry> entries,
-        List<HorizontalGroup> groups)
+        List<HorizontalGroup> groups,
+        List<HorizontalGroup>? pool = null)
     {
         if (layout == OverlayLayout.Vertical)
         {
@@ -476,7 +540,7 @@ internal sealed class HardwareOverlayForm : Form
             return new Size((int)Math.Ceiling(w), (int)Math.Ceiling(h));
         }
 
-        GroupHorizontalEntries(entries, groups);
+        GroupHorizontalEntries(entries, groups, pool);
 
         var hPadX = (design == OverlayDesign.Minimal ? 8f : design == OverlayDesign.Pill ? 14f : 12f) * scale;
         var hPadY = (design == OverlayDesign.Minimal ? 6f : design == OverlayDesign.Meters ? 8f : 7f) * scale;
@@ -1129,11 +1193,24 @@ internal sealed class HardwareOverlayForm : Form
             }
 
             var oldObj = SelectObject(memDc, hBitmap);
-            var bitmap = new Bitmap(width, height, width * 4, PixelFormat.Format32bppPArgb, bits);
-            var graphics = Graphics.FromImage(bitmap);
-            ConfigureGraphics(graphics);
-
-            return new LayeredSurface(width, height, memDc, hBitmap, oldObj, bitmap, graphics);
+            Bitmap? bitmap = null;
+            Graphics? graphics = null;
+            try
+            {
+                bitmap = new Bitmap(width, height, width * 4, PixelFormat.Format32bppPArgb, bits);
+                graphics = Graphics.FromImage(bitmap);
+                ConfigureGraphics(graphics);
+                return new LayeredSurface(width, height, memDc, hBitmap, oldObj, bitmap, graphics);
+            }
+            catch
+            {
+                graphics?.Dispose();
+                bitmap?.Dispose();
+                if (oldObj != IntPtr.Zero) SelectObject(memDc, oldObj);
+                DeleteDC(memDc);
+                DeleteObject(hBitmap);
+                throw;
+            }
         }
 
         public void Dispose()

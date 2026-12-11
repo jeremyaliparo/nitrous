@@ -15,7 +15,7 @@ using Nitrous.Managers;
 
 namespace Nitrous.Ui;
 
-public class TrayApplication : ApplicationContext
+public sealed class TrayApplication : ApplicationContext
 {
     private readonly NotifyIcon trayIcon;
     private readonly NitroKeyHook _nitroHook;
@@ -65,10 +65,14 @@ public class TrayApplication : ApplicationContext
     private OsdForm? _osd;
     private HardwareOverlayForm? _monitorOverlay;
     private readonly object _overlayGate = new();
+    private readonly SemaphoreSlim _overlaySampleGate = new(1, 1);
     private CancellationTokenSource? _overlayCts;
     private readonly OverlayTelemetrySampler _overlaySampler = new();
     private int _overlayIntervalMs;
     private MonitorMetric _lastOverlayMetrics;
+    private MonitorOverlayConfig _overlayConfig;
+    private bool _hasOverlayConfig;
+    private bool _overlayDeepGpu = true;
     private OverlayTelemetrySnapshot _lastOverlaySnapshot;
     private bool _hasOverlaySnapshot;
     private ToolStripMenuItem? _overlayMenuItem;
@@ -675,39 +679,47 @@ public class TrayApplication : ApplicationContext
 
     private async void OnPowerStateChanged(object sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.StatusChange)
+        try
         {
-            var eventId = Interlocked.Increment(ref _powerEventId);
-            // 3.5 s, not 1.5: an Advanced Optimus machine flips the display between the dGPU and the
-            // iGPU on a source change, and applying sooner froze the screen (25 Aug). It also
-            // coalesces the repeated StatusChange events Windows sends for one plug.
-            await Task.Delay(3500);
-            if (eventId != Volatile.Read(ref _powerEventId) || _shuttingDown) return;
+            if (e.Mode == PowerModes.StatusChange)
+            {
+                var eventId = Interlocked.Increment(ref _powerEventId);
+                // 3.5 s, not 1.5: an Advanced Optimus machine flips the display between the dGPU and the
+                // iGPU on a source change, and applying sooner froze the screen (25 Aug). It also
+                // coalesces the repeated StatusChange events Windows sends for one plug.
+                await Task.Delay(3500);
+                if (eventId != Volatile.Read(ref _powerEventId) || _shuttingDown) return;
 
-            await ApplyPowerSettingsAsync(isStartup: false, force: false);
+                await ApplyPowerSettingsAsync(isStartup: false, force: false);
+            }
+            else if (e.Mode == PowerModes.Resume)
+            {
+                Logger.Info("Power: resumed from sleep; re-applying hardware state.");
+
+                // The dGPU driver and EC frequently reset offsets/limits across sleep. Give the
+                // driver a moment to come back, then force a full re-apply (including charge limit).
+                await Task.Delay(6000);
+                if (_shuttingDown) return;
+
+                ResetFanRamp();
+                await ApplyPowerSettingsAsync(isStartup: false, force: true);
+                if (_shuttingDown) return;
+
+                if (!GpuPowerState.IsAsleep)
+                    await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
+                else
+                    Logger.Info("GPU OC: resume: the dGPU is asleep; offsets will apply when it wakes.");
+
+                // The dGPU/EC readback is back; reconcile the process set in case WMI events were
+                // missed while Windows was asleep.
+                if (_processWatcher is { IsRunning: true }) _processWatcher.Resync();
+                else _ = EvaluateAppProfilesAsync("resume", userChange: true);
+            }
         }
-        else if (e.Mode == PowerModes.Resume)
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
         {
-            Logger.Info("Power: resumed from sleep; re-applying hardware state.");
-
-            // The dGPU driver and EC frequently reset offsets/limits across sleep. Give the
-            // driver a moment to come back, then force a full re-apply (including charge limit).
-            await Task.Delay(6000);
-            if (_shuttingDown) return;
-
-            ResetFanRamp();
-            await ApplyPowerSettingsAsync(isStartup: false, force: true);
-            if (_shuttingDown) return;
-
-            if (!GpuPowerState.IsAsleep)
-                await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
-            else
-                Logger.Info("GPU OC: resume: the dGPU is asleep; offsets will apply when it wakes.");
-
-            // The dGPU/EC readback is back; reconcile the process set in case WMI events were
-            // missed while Windows was asleep.
-            if (_processWatcher is { IsRunning: true }) _processWatcher.Resync();
-            else _ = EvaluateAppProfilesAsync("resume", userChange: true);
+            Logger.Warn("Power: state-change handler failed.", ex);
         }
     }
 
@@ -719,13 +731,21 @@ public class TrayApplication : ApplicationContext
     /// </summary>
     private async void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
-        var eventId = Interlocked.Increment(ref _displayEventId);
-        await Task.Delay(1200);
-        if (eventId != Volatile.Read(ref _displayEventId) || _shuttingDown) return;
+        try
+        {
+            var eventId = Interlocked.Increment(ref _displayEventId);
+            await Task.Delay(1200);
+            if (eventId != Volatile.Read(ref _displayEventId) || _shuttingDown) return;
 
-        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-        DisplayManager.Apply(isOnline);
-        RunOnUi(() => _monitorOverlay?.InvalidateLayout());
+            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            DisplayManager.Apply(isOnline);
+            RunOnUi(() => _monitorOverlay?.InvalidateLayout());
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Logger.Warn("Display: settings-change handler failed.", ex);
+        }
     }
 
     private static PowerProfile GetBasePowerProfile(bool isOnline)
@@ -2594,6 +2614,7 @@ public class TrayApplication : ApplicationContext
         }
 
         var config = MonitorOverlayPreferences.CurrentConfig();
+        var deepGpu = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
         if (!config.Enabled)
         {
             StopMonitorOverlay();
@@ -2616,6 +2637,10 @@ public class TrayApplication : ApplicationContext
         lock (_overlayGate)
         {
             if (_shuttingDown) return;
+
+            _overlayConfig = config;
+            _hasOverlayConfig = true;
+            _overlayDeepGpu = deepGpu;
 
             if (_overlayCts is null || _overlayCts.IsCancellationRequested || _overlayIntervalMs != config.IntervalMs)
             {
@@ -2642,7 +2667,13 @@ public class TrayApplication : ApplicationContext
         }
 
         if (hasCachedSnapshot)
-            RunOnUi(() => UpdateMonitorOverlayOnUi(cachedSnapshot));
+        {
+            RunOnUi(() =>
+            {
+                _monitorOverlay?.RefreshStyle();
+                UpdateMonitorOverlayOnUi(cachedSnapshot, config);
+            });
+        }
 
         if (shouldSampleNow)
             _ = SampleOverlayOnceAsync(token);
@@ -2656,6 +2687,7 @@ public class TrayApplication : ApplicationContext
             _overlayCts?.Dispose();
             _overlayCts = null;
             _overlayIntervalMs = 0;
+            _hasOverlayConfig = false;
             _hasOverlaySnapshot = false;
             _overlaySampler.Reset();
         }
@@ -2679,15 +2711,26 @@ public class TrayApplication : ApplicationContext
 
     private async Task SampleOverlayOnceAsync(CancellationToken token)
     {
+        var entered = false;
         try
         {
-            var config = MonitorOverlayPreferences.CurrentConfig();
+            await _overlaySampleGate.WaitAsync(token).ConfigureAwait(false);
+            entered = true;
+
+            MonitorOverlayConfig config;
+            bool deepGpu;
+            lock (_overlayGate)
+            {
+                config = _hasOverlayConfig ? _overlayConfig : MonitorOverlayPreferences.CurrentConfig();
+                deepGpu = _hasOverlayConfig ? _overlayDeepGpu : SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
+            }
+
             if (!config.Enabled || token.IsCancellationRequested || _shuttingDown)
                 return;
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
             var profile = GetActivePowerProfile(isOnline);
-            var snapshot = await _overlaySampler.SampleAsync(config.Metrics, _gpuManager, profile, token)
+            var snapshot = await _overlaySampler.SampleAsync(config.Metrics, _gpuManager, profile, token, deepGpu)
                 .ConfigureAwait(false);
 
             if (token.IsCancellationRequested || _shuttingDown)
@@ -2699,22 +2742,25 @@ public class TrayApplication : ApplicationContext
                 _hasOverlaySnapshot = true;
             }
 
-            RunOnUi(() => UpdateMonitorOverlayOnUi(snapshot));
+            RunOnUi(() => UpdateMonitorOverlayOnUi(snapshot, config));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             Logger.Warn("Overlay: telemetry sample failed.", ex);
         }
+        finally
+        {
+            if (entered) _overlaySampleGate.Release();
+        }
     }
 
-    private void UpdateMonitorOverlayOnUi(OverlayTelemetrySnapshot snapshot)
+    private void UpdateMonitorOverlayOnUi(OverlayTelemetrySnapshot snapshot, MonitorOverlayConfig config)
     {
-        if (_shuttingDown || !MonitorOverlayPreferences.Enabled)
+        if (_shuttingDown || !config.Enabled)
             return;
 
         _monitorOverlay ??= new HardwareOverlayForm();
-        var config = MonitorOverlayPreferences.CurrentConfig();
         _monitorOverlay.UpdateTelemetry(in snapshot, in config);
     }
 
@@ -3212,13 +3258,17 @@ public class TrayApplication : ApplicationContext
         SafeDispose(_hotkeyChanged, "hotkey change event");
         SafeDispose(_appearanceChanged, "appearance change event");
         SafeDispose(_appProfileChanged, "app profile change event");
+        SafeDispose(_showDashboard, "show dashboard event");
         SafeDispose(_processWatcher, "process event watcher");
         SafeDispose(_osd, "on-screen display");
         StopMonitorOverlay();
+        SafeDispose(_overlaySampleGate, "overlay sample gate");
         SafeDispose(_monitorOverlay, "hardware overlay");
         _monitorOverlay = null;
         SafeDispose(_uiInvoker, "UI invoker");
         SafeDispose(_gpuManager, "GPU manager");
+        SafeDispose(_engineCts, "engine cancellation source");
+        SafeDispose(_powerGate, "power gate");
     }
 
     /// <summary>
