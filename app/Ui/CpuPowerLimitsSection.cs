@@ -129,7 +129,7 @@ internal sealed class CpuPowerLimitsSection
 
             // A mode change does not rewrite the register, so a cap set in a higher mode can sit
             // above what the new mode asks for. Correct that before reading, never upward.
-            if (!force) CpuPowerCap.Reassert(mode);
+            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
 
             var firmware = CpuPowerLimits.ReadFirmware();
             var register = CpuPowerLimits.ReadRegister();
@@ -264,6 +264,7 @@ internal sealed class CpuPowerLimitsSection
             CpuPowerCap.SaveFor(_profile,
                 sustained == ceilings.Pl1 ? 0 : sustained,
                 burst == ceilings.Pl2 ? 0 : burst);
+            SettingsManager.Save("CpuTuningProfile", (int)_profile);
         }
 
         if (_dispatcher.HasShutdownStarted) return;
@@ -293,7 +294,7 @@ internal sealed class CpuPowerLimitsSection
 
             _ceiling = mode;
 
-            var saved = CpuPowerCap.SavedFor(_profile);
+            var saved = CpuPowerCap.SavedFor(CpuPowerCap.TuningProfile());
             var applied = CpuPowerCap.Applied() ?? mode;
 
             // The sliders reach up to the mode's request, but never hide a value the register or the

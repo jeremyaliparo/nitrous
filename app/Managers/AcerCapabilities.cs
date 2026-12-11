@@ -285,6 +285,23 @@ internal static class AcerCapabilitiesProvider
         if (gamingPresent)
         {
             profiles.AddRange(ReadSupportedProfiles());
+
+            // Older gaming firmware (AN515-55, gaming interface 2.77) does not implement the
+            // supported-profiles query and answers raw 1, so the mask is empty. Acer's own
+            // NitroSense then offers Quiet/Balanced/Performance and writes the mode with the same
+            // SetGamingMiscSetting payload Nitrous uses, so assume that baseline rather than none.
+            if (profiles.Count == 0 &&
+                methods.Contains(AcerWmiProtocol.SetGamingMiscSetting) &&
+                methods.Contains(AcerWmiProtocol.GetGamingMiscSetting))
+            {
+                profiles.AddRange(new[]
+                {
+                    PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance
+                });
+                Logger.Info(
+                    "Capabilities: the firmware does not list operating modes; assuming the Nitro " +
+                    "baseline (Quiet/Balanced/Performance).");
+            }
         }
 
         try

@@ -3497,7 +3497,7 @@ public partial class NitrousDashboard : Window
             // follows a write, where the register already holds the choice - skipping it keeps a
             // selection down to its own write and read-back instead of adding four more driver calls,
             // which is the shortest path on a machine where this IOCTL is audible.
-            if (!force) CpuPowerCap.Reassert(mode);
+            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
 
             var firmware = CpuPowerLimits.ReadFirmware();
             var register = CpuPowerLimits.ReadRegister();
@@ -3674,7 +3674,8 @@ public partial class NitrousDashboard : Window
             GpuLimitState state;
             try
             {
-                var mode = ActiveProfile();
+                // The cards show the saved GPU tuning, which follows the tuning pointer, not the mode.
+                var mode = NvidiaGpuManager.TuningProfile();
                 state = new GpuLimitState(
                     mode,
                     GpuThermalTarget.Read(),
@@ -3848,8 +3849,8 @@ public partial class NitrousDashboard : Window
     {
         if (GpuThermalTarget.Managing)
         {
-            GpuThermalTarget.Reassert(ActiveProfile());
-            GpuClockLimit.Reassert(ActiveProfile());
+            GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
+            GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
         }
 
         RefreshGpuThermalTarget();
@@ -3884,7 +3885,7 @@ public partial class NitrousDashboard : Window
 
             _cpuPowerCeiling = mode;
 
-            var saved = CpuPowerCap.SavedFor(_cpuPowerProfile);
+            var saved = CpuPowerCap.SavedFor(CpuPowerCap.TuningProfile());
             var applied = CpuPowerCap.Applied() ?? mode;
 
             // The sliders reach up to the mode's request, but never hide the value the register or the
@@ -4015,9 +4016,12 @@ public partial class NitrousDashboard : Window
         var result = await Task.Run(() => CpuPowerCap.Apply(_cpuPowerProfile, sustained, burst));
 
         if (result.Ok && CpuPowerCap.Ceilings(_cpuPowerProfile) is { } ceilings)
+        {
             CpuPowerCap.SaveFor(_cpuPowerProfile,
                 sustained == ceilings.Pl1 ? 0 : sustained,
                 burst == ceilings.Pl2 ? 0 : burst);
+            SettingsManager.Save("CpuTuningProfile", (int)_cpuPowerProfile);
+        }
 
         // The window can be closed while a write is in flight; nothing here is safe to touch then.
         if (Dispatcher.HasShutdownStarted) return;
@@ -4253,13 +4257,15 @@ public partial class NitrousDashboard : Window
         // APGeAction keeps it on the WMI-only ones. ENEK models already have it on the LIGHT page.
         var wmiBrightness = _keyboardTimeoutAvailable ? null : AcerWmiManager.GetWmiKeyboardBacklight();
         _keyboardBrightnessViaWmi = wmiBrightness is not null;
-        _keyboardBrightnessAvailable = !_keyboardAvailable &&
-            (_keyboardTimeoutAvailable || _keyboardBrightnessViaWmi);
 
         // Learn which steps this keyboard keeps, once. henry's ANV15-41 takes off, 50 and 100 and
         // refuses 25 and 75, so the box and the beat effect were writing levels it discards.
         if (_keyboardBrightnessViaWmi)
             AcerWmiManager.ProbeKeyboardBrightnessLevels();
+
+        _keyboardBrightnessAvailable = !_keyboardAvailable &&
+            !(_keyboardBrightnessViaWmi && AcerWmiManager.KeyboardBrightnessStepsReduced) &&
+            (_keyboardTimeoutAvailable || _keyboardBrightnessViaWmi);
 
         var savedBrightness = SettingsManager.Get("KbBrightLevel", 100);
         if (_keyboardBrightnessViaWmi && !AcerWmiManager.BacklightLevelReadbackBlind &&

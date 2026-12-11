@@ -51,6 +51,12 @@ internal static class CpuPowerCap
     public static Limits SavedFor(PowerProfile profile) =>
         Parse(SettingsManager.Get(KeyFor(profile), "")) ?? new Limits(0, 0);
 
+    /// <summary>The profile whose cap keys are in force. Explicit cap actions (scene apply, card
+    /// APPLY/RESET) set it; a power mode change never reads or writes it.</summary>
+    public static PowerProfile TuningProfile() =>
+        (PowerProfile)SettingsManager.Get("CpuTuningProfile",
+            SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance));
+
     public static void SaveFor(PowerProfile profile, int pl1, int pl2)
     {
         SettingsManager.Save(KeyFor(profile), $"{Math.Max(0, pl1)},{Math.Max(0, pl2)}");
@@ -243,21 +249,24 @@ internal static class CpuPowerCap
     }
 
     /// <summary>
-    /// Applies the profile's own caps on a mode change, at start-up or after a resume. A profile with no
-    /// saved cap is left entirely alone, which is what makes the cap optional per power mode.
+    /// Re-applies the saved cap at start-up, after a resume or on a periodic refresh. The ceilings come from
+    /// the active mode (the firmware's own request) and the values from the tuning profile, so a mode change
+    /// never moves the cap. A tuning profile with no saved cap is left entirely alone.
     /// </summary>
+    /// <param name="activeMode">The power mode in force; its request is the ceiling the write is clamped to.</param>
+    /// <param name="savedFrom">The profile whose saved cap is in force (see <see cref="TuningProfile"/>).</param>
     /// <param name="modeChanged">
     /// True when the power mode itself just changed. A periodic refresh passes false: the firmware's own
     /// request dips on its own, and following a dip down wrote 20 W over a 25 W cap minutes after it was set.
     /// </param>
-    public static void Reassert(PowerProfile profile, bool modeChanged = false)
+    public static void Reassert(PowerProfile activeMode, PowerProfile savedFrom, bool modeChanged = false)
     {
         if (!Configured) return;
 
-        if (Ceilings(profile) is not { } mode) return;
+        if (Ceilings(activeMode) is not { } mode) return;
         if (Applied() is not { } now) return;
 
-        var saved = SavedFor(profile);
+        var saved = SavedFor(savedFrom);
 
         // No cap in this profile: write nothing. Clearing here reverted the register on every mode change
         // into an uncapped profile, and modes change on their own - on AC/DC, from the tray, from hotkeys -
@@ -278,7 +287,7 @@ internal static class CpuPowerCap
             return;
         }
 
-        Apply(profile, pl1, pl2);
+        Apply(activeMode, pl1, pl2);
     }
 
     /// <summary>

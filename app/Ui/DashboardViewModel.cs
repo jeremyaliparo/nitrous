@@ -944,6 +944,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             var currentProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
             _gpuManager.SaveCustomProfileOc(currentProfile, GpuCoreOffset, GpuMemoryOffset);
+            SettingsManager.Save("GpuTuningProfile", (int)currentProfile);
             var offsetsApplied = _gpuManager.TrySetClocks(
                 GpuCoreOffset, GpuMemoryOffset, out var error, source);
 
@@ -1773,11 +1774,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (AcerWmiManager.FansLockedForMode(mode))
                     await ApplyFanModeAsync(FanProfile.Auto);
 
-            // Both the CPU cap and the GPU thermal policy are stored per profile; applying the mode is
-            // where they are restored.
-            CpuPowerCap.Reassert(mode, modeChanged: true);
-            GpuThermalTarget.Reassert(mode);
-            GpuClockLimit.Reassert(mode);
+                // A profile click does not touch the CPU cap or the GPU tuning: both follow their
+                // tuning profile, which only an explicit cap or GPU action writes.
 
                 // The request lives in settings; show it now rather than on the next sync tick.
                 WhisperModeActive = (mode is PowerProfile.Quiet or PowerProfile.Eco) &&
@@ -1785,8 +1783,6 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
                 if (ManageCpuPower)
                     await CpuPowerManager.ApplyProfileLimitsAsync(mode, isOnline);
-
-                await _gpuManager.ApplyPowerProfileOcAsync(mode, allowStockReset: true, source: "profile-click");
 
                 if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
                 {
@@ -2477,7 +2473,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+            var profile = NvidiaGpuManager.TuningProfile();
             await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "enable");
 
             var (ok, core, memory, error) = await Task.Run(() =>
@@ -2543,17 +2539,16 @@ public class DashboardViewModel : ObservableObject, IDisposable
     }
 
 
-    /// <summary>The per-profile offsets, shown while the dGPU is asleep because it cannot be read.</summary>
+    /// <summary>The tuning profile's offsets, shown while the dGPU is asleep because it cannot be read.</summary>
     private void ShowSavedGpuOffsetsWhileAsleep()
     {
-        var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        var profile = NvidiaGpuManager.TuningProfile();
         SetGpuOffsets(
             SettingsManager.Get($"GpuCore_{profile}", 0),
             SettingsManager.Get($"GpuMemory_{profile}", 0));
 
         GpuClockStatusText =
-            $"The GPU is asleep. Showing the {profile} tuning saved for this profile; " +
-            "writes resume when it wakes.";
+            "The GPU is asleep. Showing the saved GPU tuning; writes resume when it wakes.";
     }
     private bool ConfirmEnableGpuClockManagement()
     {

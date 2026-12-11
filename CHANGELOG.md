@@ -3,6 +3,45 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.1 - 2026-12-11
+
+A patch release for the 0.22.0 scenes.
+
+### Fixed
+
+- **The backlight brightness control no longer appears on a three-step keyboard.** The ANV15-41 keeps
+  only off, 50 and 100 and the Fn key already steps those, so the brightness box and the sound pulse
+  that writes the same path are hidden on keyboards whose probed levels are fewer than five; the
+  backlight auto-off card stays. The existing step sweep and model-profile detection do the gating,
+  so nothing new runs.
+- **Switching the power mode no longer changes the GPU tuning.** A dashboard click, the hotkey, an
+  app rule's mode, startup, resume or an adapter change used to re-apply the GPU offsets, thermal
+  target and clock cap saved for the mode it switched to, so a scene's GPU tuning or the GPU tab's
+  APPLY only held until the next mode change. GPU tuning now moves only when a scene with GPU tuning
+  applies or the GPU tab applies or resets: that action records the profile it wrote, and the
+  watchdog, boot and resume repair keep re-asserting those values while a mode change leaves them
+  alone. Machines upgrading from 0.22.0 keep their tuning, which still follows the last power mode
+  until a GPU action records a profile of its own. The CPU power cap had the same problem; fixed below.
+- **The active scene's GPU values no longer follow the power mode either.** The two-second scene sync
+  and the two tuning cards still read the mode it switched to, so after a mode change the scene's
+  stored GPU offsets, thermal target and clock cap were overwritten with that mode's saved tuning and
+  the cards showed it. All three read the tuning the GPU action recorded now, so the cards show the
+  tuning the scene last set. A scene corrupted by 0.22.1-test.1 needs its GPU values entered once
+  more.
+- **The CPU power cap no longer follows the power mode either.** Every mode change used to re-apply
+  the cap saved for the mode it switched to, and the scene's CPU limits were written onto whichever
+  mode happened to be active. The sustained and burst limits now follow the scene or the last
+  explicit cap change - a scene with CPU tuning that applies, or APPLY/RESET on the CPU power limits
+  card - and a mode change leaves them where they are. The ceiling a cap is clamped to is still the
+  active mode's own request from MCHBAR 0x59A0, so a cap can never ask for more than the mode does.
+- **Older gaming firmware that lists no modes now gets the Nitro baseline instead of Quiet only.**
+  Where the gaming WMI class has the mode read and write methods but the supported-profiles query
+  returns nothing (the AN515-55 on gaming interface 2.77 answers raw 1), Nitrous assumed no modes,
+  so the dashboard offered only Quiet and Balanced and every click was clamped to Quiet - which also
+  kept fan Max/Custom locked. It now assumes Quiet/Balanced/Performance and writes them through the
+  existing payload, which is byte-identical to what Acer's own NitroSense 3.01.3056 sends for these
+  three modes on that machine. Turbo is not assumed. Verified against Acer's NitroSense binaries.
+
 ## 0.22.0 - 2026-12-11
 
 **Scenes**, a named bundle of power mode, fans, CPU and GPU tuning, sound and CoolBoost, saved on its

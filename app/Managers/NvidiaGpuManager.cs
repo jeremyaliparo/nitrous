@@ -119,6 +119,12 @@ public class NvidiaGpuManager : IDisposable
         return Math.Clamp(core, MinCoreOffset, MaxCoreOffset);
     }
 
+    /// <summary>The profile whose GPU tuning keys are in force. Explicit GPU actions (scene apply,
+    /// GPU tab APPLY/RESET, enable) set it; a power mode change never reads or writes it.</summary>
+    public static PowerProfile TuningProfile() =>
+        (PowerProfile)SettingsManager.Get("GpuTuningProfile",
+            SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance));
+
     /// <summary>
     /// True when Windows reports the dGPU in D3, or when the last GPU access failed because it
     /// was powered down. Every clock/telemetry entry point checks this before touching NVAPI

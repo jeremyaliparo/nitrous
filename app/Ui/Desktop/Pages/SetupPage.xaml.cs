@@ -1752,15 +1752,17 @@ public partial class SetupPage : UserControl
 
         var wmiBrightness = _timeoutAvailable ? null : AcerWmiManager.GetWmiKeyboardBacklight();
         _brightnessViaWmi = wmiBrightness is not null;
-        _brightnessAvailable = _timeoutAvailable || _brightnessViaWmi;
-
-        KeyboardFirmwareCard.Visibility = _brightnessAvailable ? Visibility.Visible : Visibility.Collapsed;
-        if (!_brightnessAvailable) return;
 
         // Learn which steps this keyboard keeps, once: some take only off/50/100 and silently
         // discard the rest, so the box and the pulse must not offer levels it ignores.
         if (_brightnessViaWmi)
             AcerWmiManager.ProbeKeyboardBrightnessLevels();
+
+        _brightnessAvailable = (_timeoutAvailable || _brightnessViaWmi) &&
+            !(_brightnessViaWmi && AcerWmiManager.KeyboardBrightnessStepsReduced);
+
+        KeyboardFirmwareCard.Visibility = _brightnessAvailable ? Visibility.Visible : Visibility.Collapsed;
+        if (!_brightnessAvailable) return;
 
         _brightnessSyncUpdating = true;
         try
