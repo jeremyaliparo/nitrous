@@ -7,12 +7,12 @@ published from the matching section of this file.
 
 ### Added
 
-- **Native Windows 11 Mica backdrop in both compact and desktop dashboards.** Enable **Mica backdrop**
-  under **Setup → Appearance** (compact) or **Setup → Theme → This window** (desktop) on Windows 11
-  22H2 (build 22621+) to give the shell a subtle wallpaper-sampled tint drawn by DWM on the GPU with
-  zero drag lag and no layered software compositing. Opt-in per dashboard mode, follows light/dark
-  mode and corner style, supersedes the layered window opacity slider while active, and disables
-  cleanly with a version note on older Windows builds.
+- **Classic background blur in both compact and desktop dashboards.** Enable **Background blur** under
+  **Setup → Appearance** (compact) or **Setup → Theme → This window** (desktop) on Windows 10 and
+  11 to apply a neutral behind-window Gaussian blur via `SetWindowCompositionAttribute` without
+  layered software compositing. Pauses during window drag and resize so movement stays smooth,
+  is opt-in per dashboard mode, follows light/dark mode and corner style, and supersedes the layered
+  window opacity slider while active.
 
 ## 0.22.1 - 2026-12-11
 

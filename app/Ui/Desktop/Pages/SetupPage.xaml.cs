@@ -330,14 +330,14 @@ public partial class SetupPage : UserControl
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
 
-            var micaSupported = WindowBackdrop.IsSupported;
-            var micaSaved = micaSupported && SettingsProfile.Get("WindowMica", 0) == 1;
-            TogThemeMica.IsEnabled = micaSupported;
-            TogThemeMica.IsChecked = micaSaved;
-            if (!micaSupported)
-                ThemeMicaSubtitle.Text = "Requires Windows 11 22H2 or later.";
-            ThemeOpacitySlider.IsEnabled = !micaSaved;
-            UpdateBackdropHints(micaSaved);
+            var blurSupported = WindowBackdrop.IsSupported;
+            var blurSaved = blurSupported && SettingsProfile.Get("WindowBlur", 0) == 1;
+            TogThemeBlur.IsEnabled = blurSupported;
+            TogThemeBlur.IsChecked = blurSaved;
+            if (!blurSupported)
+                ThemeBlurSubtitle.Text = "Requires Windows 10 or later.";
+            ThemeOpacitySlider.IsEnabled = !blurSaved;
+            UpdateBackdropHints(blurSaved);
 
             TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
@@ -714,13 +714,13 @@ public partial class SetupPage : UserControl
         Shell?.ApplyDesktopScale(percent);
     }
 
-    private void ThemeMica_Changed(object sender, RoutedEventArgs e)
+    private void ThemeBlur_Changed(object sender, RoutedEventArgs e)
     {
         if (_themeLoading) return;
 
-        var enabled = TogThemeMica.IsChecked == true;
+        var enabled = TogThemeBlur.IsChecked == true;
         WindowBackdrop.Save(enabled);
-        Shell?.ApplyWindowMica(enabled);
+        Shell?.ApplyWindowBlur(enabled);
         Shell?.InvalidateDashPill();
         ThemeOpacitySlider.IsEnabled = !enabled;
         UpdateBackdropHints(enabled);
@@ -736,23 +736,23 @@ public partial class SetupPage : UserControl
         // Written now so the next launch can decide whether to create a layered window.
         SettingsProfile.Save("WindowOpacity", percent);
         Shell?.ApplyWindowOpacity(percent);
-        UpdateBackdropHints(TogThemeMica.IsChecked == true);
+        UpdateBackdropHints(TogThemeBlur.IsChecked == true);
     }
 
-    private void UpdateBackdropHints(bool micaSaved)
+    private void UpdateBackdropHints(bool blurSaved)
     {
-        if (ThemeMicaHint is not null)
+        if (ThemeBlurHint is not null)
         {
-            ThemeMicaHint.Visibility = micaSaved && Shell?.AllowsTransparency == true
+            ThemeBlurHint.Visibility = blurSaved && Shell?.AllowsTransparency == true
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
 
         if (ThemeOpacityHint is null) return;
 
-        if (micaSaved)
+        if (blurSaved)
         {
-            ThemeOpacityHint.Text = "Replaced by Mica backdrop while it is on.";
+            ThemeOpacityHint.Text = "Replaced by background blur while it is on.";
             ThemeOpacityHint.Visibility = Visibility.Visible;
         }
         else if (Shell?.AllowsTransparency != true)

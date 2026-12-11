@@ -1812,12 +1812,12 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Text="Mica backdrop" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="Subtle wallpaper tint drawn by Windows on the GPU."/>
-											<CheckBox Grid.Column="1" x:Name="TogMica" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center"
-												Checked="Mica_Toggled" Unchecked="Mica_Toggled"
-												ToolTip="Subtle wallpaper tint drawn by Windows on the GPU."/>
+											<TextBlock Text="Background blur" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="Frosted blur behind the window drawn by Windows on the GPU."/>
+											<CheckBox Grid.Column="1" x:Name="TogBlur" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center"
+												Checked="Blur_Toggled" Unchecked="Blur_Toggled"
+												ToolTip="Frosted blur behind the window drawn by Windows on the GPU."/>
 										</Grid>
-										<TextBlock x:Name="MicaHintText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="9.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+										<TextBlock x:Name="BlurHintText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="9.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
 										<Grid Margin="0,8,0,0">
 											<Grid.RowDefinitions>
 												<RowDefinition Height="Auto"/>
@@ -2999,7 +2999,7 @@
 				<Border Width="32" Height="3" Background="{DynamicResource TextMutedBrush}" CornerRadius="{DynamicResource MicroCornerRadius}"
 				        HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Margin="0,0,0,1" IsHitTestVisible="False"/>
 				<Thumb x:Name="WindowResizeThumb" Background="Transparent" Cursor="SizeNS"
-				       DragDelta="WindowResizeThumb_DragDelta" DragCompleted="WindowResizeThumb_DragCompleted"
+				       DragStarted="WindowResizeThumb_DragStarted" DragDelta="WindowResizeThumb_DragDelta" DragCompleted="WindowResizeThumb_DragCompleted"
 				       ToolTip="Drag to change the window height.">
 					<Thumb.Template>
 						<ControlTemplate TargetType="Thumb">
