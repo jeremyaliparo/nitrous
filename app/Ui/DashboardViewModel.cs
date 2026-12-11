@@ -945,6 +945,35 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
             _gpuManager.SaveCustomProfileOc(currentProfile, GpuCoreOffset, GpuMemoryOffset);
             SettingsManager.Save("GpuTuningProfile", (int)currentProfile);
+
+            if (GpuPowerState.IsAsleep)
+            {
+                if (GpuThermalEditable)
+                {
+                    var target = GpuThermalLimit >= GpuThermalMaximum ? 0 : GpuThermalLimit;
+                    GpuThermalTarget.SaveFor(currentProfile, target);
+                }
+
+                if (GpuClockEditable)
+                {
+                    var cap = GpuClockCap >= GpuClockMaximum ? 0 : GpuClockCap;
+                    GpuClockLimit.SaveFor(currentProfile, cap);
+                }
+
+                ApplyBtnText = "ERROR";
+                ApplyBtnColor = ThemeManager.DangerHex;
+                GpuClockStatusText =
+                    $"{currentProfile}: the GPU is asleep, so tuning was saved and will apply when it wakes.";
+                Logger.Info($"GPU tuning: {GpuClockStatusText}");
+
+                GpuTuningApplied?.Invoke();
+
+                await Task.Delay(2000);
+                ApplyBtnText = "APPLY";
+                ApplyBtnColor = ThemeManager.AccentDeepHex;
+                return;
+            }
+
             var offsetsApplied = _gpuManager.TrySetClocks(
                 GpuCoreOffset, GpuMemoryOffset, out var error, source);
 
@@ -1714,14 +1743,19 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
         ActivePowerProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
+        _gpuAsleep = GpuPowerState.IsAsleep;
+
         Task.Run(() =>
         {
             var isTurbo = AcerWmiManager.IsTurboModeSupported();
             var isEco = AcerWmiManager.IsEcoModeSupported();
             var nvidia = NvidiaTools.Find();
             var isTaskEnabled = StartupManager.CheckStartupTask();
-            var hasClocks = _gpuManager.TryGetClocks(out var core, out var memory, out var clockError);
-            if (!hasClocks && !string.IsNullOrEmpty(clockError))
+            var gpuAsleep = GpuPowerState.IsAsleep;
+            int core = 0, memory = 0;
+            string? clockError = null;
+            var hasClocks = !gpuAsleep && _gpuManager.TryGetClocks(out core, out memory, out clockError);
+            if (!hasClocks && !gpuAsleep && !string.IsNullOrEmpty(clockError))
                 Logger.Info($"GPU OC: initial clock read failed: {clockError}");
 
             System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
@@ -1744,6 +1778,11 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (hasClocks)
                 {
                     SetGpuOffsets(core, memory);
+                }
+                else if (gpuAsleep || _gpuManager.IsGpuSleeping)
+                {
+                    GpuAsleep = true;
+                    if (ManageGpuClocks) ShowSavedGpuOffsetsWhileAsleep();
                 }
             });
         });
@@ -1784,13 +1823,16 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (ManageCpuPower)
                     await CpuPowerManager.ApplyProfileLimitsAsync(mode, isOnline);
 
-                if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
+                if (!GpuPowerState.IsAsleep)
                 {
-                    SetGpuOffsets(c, m);
-                }
-                else
-                {
-                    Logger.Info($"GPU OC: could not read clocks after switching to {mode}: {error}");
+                    if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
+                    {
+                        SetGpuOffsets(c, m);
+                    }
+                    else
+                    {
+                        Logger.Info($"GPU OC: could not read clocks after switching to {mode}: {error}");
+                    }
                 }
             }
             catch (Exception ex)
@@ -2474,6 +2516,17 @@ public class DashboardViewModel : ObservableObject, IDisposable
         try
         {
             var profile = NvidiaGpuManager.TuningProfile();
+            if (GpuPowerState.IsAsleep)
+            {
+                await RunOnUiAsync(() =>
+                {
+                    ShowSavedGpuOffsetsWhileAsleep();
+                    GpuClockStatusText =
+                        "GPU clock management is on. The GPU is asleep; saved tuning will apply when it wakes.";
+                });
+                return;
+            }
+
             await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "enable");
 
             var (ok, core, memory, error) = await Task.Run(() =>
@@ -2516,6 +2569,12 @@ public class DashboardViewModel : ObservableObject, IDisposable
     public void RefreshGpuOffsets()
     {
         if (!_gpuTelemetryActive) return;
+
+        if (GpuPowerState.IsAsleep)
+        {
+            _ = RunOnUiAsync(ShowSavedGpuOffsetsWhileAsleep);
+            return;
+        }
 
         _ = Task.Run(() =>
         {
@@ -3236,9 +3295,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
                     {
                         var wmiTask = Task.Run(() => AcerWmiManager.GetSystemTelemetry(), token);
                         var batteryTask = Task.Run(() => SystemInfoManager.GetBatteryPowerTelemetry(), token);
+                        var gpuAsleep = GpuPowerState.IsAsleep;
 
                         Task<NvidiaGpuManager.GpuTelemetry>? smiTask = null;
-                        if (DeepGpuTelemetry && _gpuTelemetryActive)
+                        if (!gpuAsleep && DeepGpuTelemetry && _gpuTelemetryActive)
                         {
                             smiTask = _gpuManager.GetNvmlTelemetryAsync(token);
                             await Task.WhenAll(wmiTask, batteryTask, smiTask);
@@ -3251,7 +3311,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                         var telemetry = await wmiTask;
                         var battery = await batteryTask;
                         var smi = smiTask != null ? await smiTask : null;
-                        var gpuAsleep = _gpuManager.IsGpuSleeping;
+                        gpuAsleep = gpuAsleep || _gpuManager.IsGpuSleeping;
                         var cpuUsage = ReadCpuUsage();
                         var cpuClock = 0;
                         if (DeepCpuTelemetry && _cpuTelemetryActive && CpuClock.TryRead(out var cpuMhz))
@@ -3264,7 +3324,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                         // earlier order meant an enabled Deep GPU Telemetry suppressed the fallback
                         // it was meant to feed, leaving the dashboard on "-- C".
                         var driverGpuTemp = smi is { HasData: true, CoreTemp: > 0 } ? smi.CoreTemp : 0;
-                        if (telemetry.GpuTemp == 0 && driverGpuTemp == 0 && _gpuManager.IsGpuAwake)
+                        if (smiTask == null && DeepGpuTelemetry && !gpuAsleep &&
+                            telemetry.GpuTemp == 0 && GpuPowerState.IsAwake)
                         {
                             var fallback = await _gpuManager.GetNvmlTelemetryAsync(token);
                             if (fallback is { HasData: true, CoreTemp: > 0 })

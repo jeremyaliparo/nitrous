@@ -201,6 +201,14 @@ public partial class ScenesPage : UserControl
             SceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
             SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
 
+            if (GpuPowerState.IsAsleep)
+            {
+                SceneGpuThermalSlider.IsEnabled = false;
+                _sceneGpuClockStock = 0;
+                SceneGpuClockSlider.IsEnabled = false;
+                return;
+            }
+
             if (GpuThermalTarget.Read() is { } thermal)
             {
                 SceneGpuThermalSlider.Minimum = thermal.Min;

@@ -256,7 +256,10 @@ public class TrayApplication : ApplicationContext
             _startupApplyDone = true;
             if (_shuttingDown) return;
 
-            await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
+            if (!GpuPowerState.IsAsleep)
+                await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
+            else
+                Logger.Info("GPU OC: startup: the dGPU is asleep; offsets will apply when it wakes.");
 
             // Build the overlay cards while the machine is idle. This keeps the first hotkey
             // instant without holding GDI+ surfaces for users who never switch profiles.
@@ -676,7 +679,10 @@ public class TrayApplication : ApplicationContext
             await ApplyPowerSettingsAsync(isStartup: false, force: true);
             if (_shuttingDown) return;
 
-            await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
+            if (!GpuPowerState.IsAsleep)
+                await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
+            else
+                Logger.Info("GPU OC: resume: the dGPU is asleep; offsets will apply when it wakes.");
 
             // The dGPU/EC readback is back; reconcile the process set in case WMI events were
             // missed while Windows was asleep.
@@ -873,7 +879,9 @@ public class TrayApplication : ApplicationContext
                 await Task.Delay(1500);
                 if (_shuttingDown) return;
                 CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
+                if (GpuPowerState.IsAsleep) return;
                 GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
+                if (GpuPowerState.IsAsleep) return;
                 GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
             });
         }
@@ -1850,13 +1858,20 @@ public class TrayApplication : ApplicationContext
 
         _gpuManager.SaveCustomProfileOc(profile, core, memory);
         SettingsManager.Save("GpuTuningProfile", (int)profile);
+        GpuThermalTarget.SaveFor(profile, scene.GpuThermal);
+        GpuClockLimit.SaveFor(profile, scene.GpuClock);
+
+        if (GpuPowerState.IsAsleep)
+        {
+            Logger.Info($"Scene: GPU tuning saved for {profile}; the dGPU is asleep so hardware writes will apply when it wakes.");
+            return;
+        }
+
         await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "scene");
 
-        GpuThermalTarget.SaveFor(profile, scene.GpuThermal);
         var thermal = GpuThermalTarget.Apply(scene.GpuThermal > 0 ? scene.GpuThermal : null);
         if (!thermal.Ok) Logger.Warn($"Scene: GPU thermal target not applied: {thermal.Message}");
 
-        GpuClockLimit.SaveFor(profile, scene.GpuClock);
         var clock = GpuClockLimit.Apply(scene.GpuClock > 0 ? scene.GpuClock : null, core);
         if (!clock.Ok) Logger.Warn($"Scene: GPU clock cap not applied: {clock.Message}");
     }
@@ -2636,7 +2651,7 @@ public class TrayApplication : ApplicationContext
                             var effectiveGpuTemp = telemetry.GpuTemp;
                             var deepTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
 
-                            if (effectiveGpuTemp == 0 && deepTelemetry && _gpuManager.IsGpuAwake)
+                            if (effectiveGpuTemp == 0 && deepTelemetry && !GpuPowerState.IsAsleep && _gpuManager.IsGpuAwake)
                             {
                                 // Only ask NVML while Windows reports the device as powered. The
                                 // Acer EC returns 0 for an idle dGPU, and waking it every two
@@ -2785,6 +2800,7 @@ public class TrayApplication : ApplicationContext
                     {
                         var profile = NvidiaGpuManager.TuningProfile();
                         if (_shuttingDown) break;
+                        if (GpuPowerState.IsAsleep) continue;
 
                         if (!await _gpuManager.EnsureClocksAppliedAsync(profile))
                         {
@@ -2801,7 +2817,9 @@ public class TrayApplication : ApplicationContext
                         // A scene saved while the dGPU was in D3 could not write its thermal target
                         // or clock cap (NVAPI refuses on a sleeping GPU); only the profile holds
                         // them. Re-assert here, where the watchdog runs only when the GPU is awake.
+                        if (GpuPowerState.IsAsleep) continue;
                         GpuThermalTarget.Reassert(profile);
+                        if (GpuPowerState.IsAsleep) continue;
                         GpuClockLimit.Reassert(profile);
                     }
                     catch (OperationCanceledException)

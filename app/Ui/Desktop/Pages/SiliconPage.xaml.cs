@@ -411,6 +411,18 @@ public partial class SiliconPage : UserControl
         // The saved values follow the tuning pointer, not the active power mode.
         var mode = NvidiaGpuManager.TuningProfile();
 
+        if (GpuPowerState.IsAsleep)
+        {
+            ApplyGpuLimits(
+                vm,
+                null,
+                GpuThermalTarget.SavedFor(mode),
+                null,
+                null,
+                GpuClockLimit.SavedFor(mode));
+            return;
+        }
+
         _ = Task.Run(() =>
         {
             GpuThermalTarget.Limits? thermal;

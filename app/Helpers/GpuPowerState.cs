@@ -37,18 +37,26 @@ public static class GpuPowerState
     private static readonly object Gate = new();
     private static uint _devInst;
     private static bool _resolved;
+    private static bool _hasConfirmedPowerData;
     private static bool _failureLogged;
 
     /// <summary>
-    /// True only when Windows reports D3 (rail off). Unknown is treated as awake so a
-    /// machine that does not expose the property keeps the previous behaviour.
+    /// True when Windows reports any sleep/low-power state (D1, D2, D3), or when Windows is
+    /// already known to expose power data on this machine and the state transiently reads Unknown
+    /// (for example during D3cold / PCIe link-down / MUX transitions). Before power data is ever
+    /// confirmed on this machine, Unknown is treated as awake so machines without the property keep
+    /// working.
     /// </summary>
     public static bool IsAsleep
     {
         get
         {
             lock (Gate)
-                return QueryLocked() == DevicePower.D3;
+            {
+                var state = QueryLocked();
+                return state is DevicePower.D1 or DevicePower.D2 or DevicePower.D3 ||
+                       (_hasConfirmedPowerData && state == DevicePower.Unknown);
+            }
         }
     }
 
@@ -92,6 +100,7 @@ public static class GpuPowerState
                 return DevicePower.Unknown;
         }
 
+        _hasConfirmedPowerData = true;
         return state;
     }
 
@@ -99,20 +108,39 @@ public static class GpuPowerState
     {
         _devInst = 0;
 
-        var instanceId = FindNvidiaDisplayInstanceId();
-        if (instanceId == null)
+        uint fallbackDevInst = 0;
+        var candidates = FindNvidiaDisplayInstanceIds();
+        if (candidates.Count == 0)
         {
             LogOnce("the NVIDIA display device was not found");
             return false;
         }
 
-        if (CmLocateDevNode(out var devInst, instanceId, 0) != CrSuccess)
+        foreach (var instanceId in candidates)
+        {
+            if (CmLocateDevNode(out var devInst, instanceId, 0) != CrSuccess)
+                continue;
+
+            if (fallbackDevInst == 0)
+                fallbackDevInst = devInst;
+
+            if (TryReadPowerState(devInst, out _))
+            {
+                _devInst = devInst;
+                _resolved = true;
+                _hasConfirmedPowerData = true;
+                _failureLogged = false;
+                return true;
+            }
+        }
+
+        if (fallbackDevInst == 0)
         {
             LogOnce("the NVIDIA display device node could not be located");
             return false;
         }
 
-        _devInst = devInst;
+        _devInst = fallbackDevInst;
         _resolved = true;
         _failureLogged = false;
         return true;
@@ -126,11 +154,12 @@ public static class GpuPowerState
         Logger.Warn($"GPU power state: {reason}; assuming the dGPU is awake.");
     }
 
-    private static string? FindNvidiaDisplayInstanceId()
+    private static System.Collections.Generic.List<string> FindNvidiaDisplayInstanceIds()
     {
+        var results = new System.Collections.Generic.List<string>();
         var classGuid = DisplayClassGuid;
         var set = SetupDiGetClassDevs(ref classGuid, IntPtr.Zero, IntPtr.Zero, DigcfPresent);
-        if (set == InvalidHandleValue) return null;
+        if (set == InvalidHandleValue) return results;
 
         try
         {
@@ -144,10 +173,10 @@ public static class GpuPowerState
 
                 var id = buffer.ToString();
                 if (id.StartsWith(@"PCI\VEN_10DE", StringComparison.OrdinalIgnoreCase))
-                    return id;
+                    results.Add(id);
             }
 
-            return null;
+            return results;
         }
         finally
         {

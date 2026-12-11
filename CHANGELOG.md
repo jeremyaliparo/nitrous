@@ -12,6 +12,15 @@ published from the matching section of this file.
   upright veined leaf for Eco, a diagonal feather for Quiet, a centered equilibrium gauge for
   Balanced, a sharper high-voltage bolt for Performance, and a sculpted flame for Turbo.
 
+### Fixed
+
+- **Never touch or wake a sleeping dGPU in D3.** Closed the remaining paths that probed or
+  initialized NVIDIA APIs while the dGPU was powered down, including the 30-second tray watchdog,
+  `WhisperMode` NVAPI requests on power-mode changes, `NvidiaDds` (`nvcpl.dll`) probes when opening
+  the Silicon/GPU page, thermal/clock limit re-asserts, diagnostics export, and dashboard
+  telemetry/UI reads. `GpuPowerState` now treats D1/D2/D3 and post-confirmation `Unknown` reads as
+  asleep and resolves the `PCI\VEN_10DE` display node that exposes `DEVPKEY_Device_PowerData`.
+
 ## 0.22.1 - 2026-12-11
 
 A patch release for the 0.22.0 scenes.

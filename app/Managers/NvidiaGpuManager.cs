@@ -53,6 +53,7 @@ public class NvidiaGpuManager : IDisposable
     private volatile bool _disposed;
     private volatile bool _gpuSleeping;
     private PhysicalGPU? _internalGpu;
+    private bool _nvapiInitialized;
     private IntPtr _nvmlDeviceHandle = IntPtr.Zero;
     private bool _nvmlInitialized;
     private string _cachedArchName = "Unknown";
@@ -195,14 +196,19 @@ public class NvidiaGpuManager : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed) return;
-            try { NVIDIA.Unload(); } catch { }
+            if (_disposed || GpuPowerState.IsAsleep) return;
+            if (_nvapiInitialized)
+            {
+                try { NVIDIA.Unload(); } catch { }
+                _nvapiInitialized = false;
+            }
 
             _internalGpu = null;
 
             try
             {
                 NVIDIA.Initialize();
+                _nvapiInitialized = true;
                 _internalGpu = GetInternalDiscreteGpu();
                 _initFailureLogged = false;
             }
@@ -257,9 +263,9 @@ public class NvidiaGpuManager : IDisposable
 
     private void ResetNvmlLocked()
     {
-        // Never touch nvml.dll unless this process actually initialized it: calling
-        // Shutdown on a fresh process would map the driver image we are trying to avoid.
-        if (_nvmlInitialized)
+        // Never touch nvml.dll unless this process actually initialized it and the GPU is awake:
+        // calling Shutdown on a fresh process or sleeping GPU can wake the device.
+        if (_nvmlInitialized && !GpuPowerState.IsAsleep)
         {
             try { NativeNvml.Shutdown(); } catch { }
         }
@@ -285,9 +291,7 @@ public class NvidiaGpuManager : IDisposable
 
     private bool CanAttemptGpuAccessLocked()
     {
-        var state = GpuPowerState.Query();
-
-        if (state == GpuPowerState.DevicePower.D3)
+        if (GpuPowerState.IsAsleep)
         {
             MarkGpuSleepingLocked();
             return false;
@@ -296,7 +300,7 @@ public class NvidiaGpuManager : IDisposable
         // The device came back up on its own (a game started, a display was attached).
         // Handles created before the D3 transition can outlive it and return stale results,
         // so drop them and let the next read rebuild against the powered device.
-        if (_gpuSleeping && state == GpuPowerState.DevicePower.D0)
+        if (_gpuSleeping && GpuPowerState.IsAwake)
             MarkGpuResumedLocked();
 
         return true;
@@ -410,6 +414,8 @@ public class NvidiaGpuManager : IDisposable
 
         var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
+            ["gpuPowerState"] = GpuPowerState.Query().ToString(),
+            ["gpuSleeping"] = IsGpuSleeping,
             ["gpuClockManagementEnabled"] = IsClockManagementEnabled(),
             ["gpuClockManagement"] = IsClockManagementEnabled() ? "on" : "off",
             ["lastAppliedOffsets"] = lastAppliedCore == int.MinValue || lastAppliedMemory == int.MinValue
@@ -444,6 +450,13 @@ public class NvidiaGpuManager : IDisposable
                 if (_disposed)
                 {
                     result["error"] = "The GPU manager has been disposed.";
+                    return result;
+                }
+
+                if (!CanAttemptGpuAccessLocked())
+                {
+                    result["gpuSleeping"] = true;
+                    result["error"] = GpuSleepingError;
                     return result;
                 }
 
@@ -585,8 +598,17 @@ public class NvidiaGpuManager : IDisposable
     {
         var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
+            ["gpuPowerState"] = GpuPowerState.Query().ToString(),
+            ["gpuSleeping"] = IsGpuSleeping,
             ["offsets"] = GetOffsetDiagnostics()
         };
+
+        if (GpuPowerState.IsAsleep)
+        {
+            result["gpuSleeping"] = true;
+            result["nvmlSkippedReason"] = GpuSleepingError;
+            return result;
+        }
 
         try
         {
@@ -800,20 +822,21 @@ public class NvidiaGpuManager : IDisposable
                 {
                     error = ex.Message;
                     InvalidateGpuLocked();
+                    MarkGpuSleepingLocked();
 
-                    if (attempt == 0)
+                    var isInteractive = source is "manual" or "apply" or "reset" or "enable" or "disable-clear";
+                    if (attempt == 0 && isInteractive && CanAttemptGpuAccessLocked() && GpuPowerState.IsAwake)
                     {
                         // A sleeping/reset GPU leaves a stale NVAPI handle. Rebuild it and retry
-                        // once, but never re-initialize against a device that is still in D3.
-                        MarkGpuSleepingLocked();
-                        if (!CanAttemptGpuAccessLocked())
-                            return false;
-
+                        // once for an explicit user action, but never re-initialize against a
+                        // sleeping device or on automated/watchdog paths.
                         InitializeNvAPI();
                         continue;
                     }
 
-                    MarkGpuSleepingLocked();
+                    if (GpuPowerState.IsAsleep)
+                        return false;
+
                     Logger.Warn("GPU OC: failed to apply offsets.", ex);
                 }
             }
@@ -955,6 +978,12 @@ public class NvidiaGpuManager : IDisposable
             return;
         }
 
+        if (GpuPowerState.IsAsleep)
+        {
+            Logger.Info($"GPU OC: startup: the dGPU is asleep; {currentProfile} offsets will apply after it wakes.");
+            return;
+        }
+
         var core = SettingsManager.Get($"GpuCore_{currentProfile}", GetDefaultCore(currentProfile));
         var memory = SettingsManager.Get($"GpuMemory_{currentProfile}", GetDefaultMemory(currentProfile));
 
@@ -987,10 +1016,10 @@ public class NvidiaGpuManager : IDisposable
                 return;
             }
 
-            if (IsGpuSleeping && attempt >= 3)
+            if (IsGpuSleeping)
             {
-                // Each retry can power the dGPU up. Leave the profile to the 30-second watchdog,
-                // which probes again once per minute while the GPU is asleep.
+                // Never retry against a sleeping dGPU: leave the profile to the watchdog once the
+                // GPU actually wakes up.
                 Logger.Info($"GPU OC: startup: the dGPU is still asleep; {currentProfile} offsets will apply after it wakes.");
                 return;
             }
@@ -1012,6 +1041,12 @@ public class NvidiaGpuManager : IDisposable
     {
         if (!IsClockManagementEnabled())
             return Task.FromResult(true);
+
+        if (GpuPowerState.IsAsleep)
+        {
+            lock (_gate) MarkGpuSleepingLocked();
+            return Task.FromResult(false);
+        }
 
         var core = SettingsManager.Get($"GpuCore_{profile}", GetDefaultCore(profile));
         var memory = SettingsManager.Get($"GpuMemory_{profile}", GetDefaultMemory(profile));
@@ -1124,11 +1159,15 @@ public class NvidiaGpuManager : IDisposable
             if (_disposed) return;
             _disposed = true;
 
-            try { NVIDIA.Unload(); } catch { }
-            if (_nvmlInitialized)
+            if (_nvapiInitialized && !GpuPowerState.IsAsleep)
+            {
+                try { NVIDIA.Unload(); } catch { }
+            }
+            if (_nvmlInitialized && !GpuPowerState.IsAsleep)
             {
                 try { NativeNvml.Shutdown(); } catch { }
             }
+            _nvapiInitialized = false;
             _internalGpu = null;
             _nvmlInitialized = false;
             _nvmlDeviceHandle = IntPtr.Zero;
@@ -1174,6 +1213,7 @@ public class NvidiaGpuManager : IDisposable
 
                     // A previous init succeeded but the handle was lost (sleep/driver reset).
                     if (_nvmlDeviceHandle == IntPtr.Zero &&
+                        GpuPowerState.IsAwake &&
                         DateTime.UtcNow - _lastNvmlReset > TimeSpan.FromSeconds(30))
                     {
                         ResetNvmlLocked();
@@ -1270,15 +1310,22 @@ public class NvidiaGpuManager : IDisposable
                 }
                 else
                 {
-                    _nvmlConsecutiveFailures++;
                     MarkGpuSleepingLocked();
 
+                    if (GpuPowerState.IsAsleep)
+                    {
+                        _nvmlConsecutiveFailures = 0;
+                        return telemetry;
+                    }
+
+                    _nvmlConsecutiveFailures++;
+
                     // Rebuild the NVML handle after ~30 seconds of total failure (e.g. after a
-                    // driver reset), but never against a device that is in D3: shutting NVML
-                    // down and starting it again would power the rail back up.
+                    // driver reset), but never unless Windows confirms the device is awake (D0):
+                    // shutting NVML down and starting it again would power the rail back up.
                     if (_nvmlConsecutiveFailures >= 15 &&
                         DateTime.UtcNow - _lastNvmlReset > TimeSpan.FromMinutes(1) &&
-                        !GpuPowerState.IsAsleep)
+                        GpuPowerState.IsAwake)
                     {
                         ResetNvmlLocked();
                         InitializeNvmlLocked();

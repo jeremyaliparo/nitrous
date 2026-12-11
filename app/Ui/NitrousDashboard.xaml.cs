@@ -1653,6 +1653,14 @@ public partial class NitrousDashboard : Window
             CompactSceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
             CompactSceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
 
+            if (GpuPowerState.IsAsleep)
+            {
+                CompactSceneGpuThermalSlider.IsEnabled = false;
+                _compactSceneGpuClockStock = 0;
+                CompactSceneGpuClockSlider.IsEnabled = false;
+                return;
+            }
+
             if (GpuThermalTarget.Read() is { } thermal)
             {
                 CompactSceneGpuThermalSlider.Minimum = thermal.Min;
@@ -3667,6 +3675,21 @@ public partial class NitrousDashboard : Window
     private void RefreshGpuThermalTarget()
     {
         if (_gpuLimitsReading) return;
+
+        if (GpuPowerState.IsAsleep)
+        {
+            var mode = NvidiaGpuManager.TuningProfile();
+            RenderGpuLimits(new GpuLimitState(
+                mode,
+                null,
+                GpuThermalTarget.SavedFor(mode),
+                GpuThermalTarget.Managing,
+                null,
+                null,
+                GpuClockLimit.SavedFor(mode)));
+            return;
+        }
+
         _gpuLimitsReading = true;
 
         _ = Task.Run(() =>
@@ -3847,7 +3870,7 @@ public partial class NitrousDashboard : Window
     /// <summary>The shared "Manage GPU tuning" switch changed: apply the profile's values, then re-read.</summary>
     private void GpuTuning_Toggled(object sender, RoutedEventArgs e)
     {
-        if (GpuThermalTarget.Managing)
+        if (GpuThermalTarget.Managing && !GpuPowerState.IsAsleep)
         {
             GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
             GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());

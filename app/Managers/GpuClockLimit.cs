@@ -30,6 +30,8 @@ internal static class GpuClockLimit
 {
     private const string NvmlDll = "nvml.dll";
     private const uint ClockGraphics = 0;
+    private static readonly object MaxClockGate = new();
+    private static int? _cachedStockMaximumMhz;
 
     /// <summary>Below this a cap is indistinguishable from idle; G-Helper uses 400 and so do we.</summary>
     public const int FloorMhz = 400;
@@ -90,14 +92,29 @@ internal static class GpuClockLimit
     /// <summary>The GPU's maximum boost clock, which bounds what may be offered. Null when unavailable.</summary>
     public static int? MaximumMhz()
     {
+        lock (MaxClockGate)
+        {
+            if (_cachedStockMaximumMhz is { } cached) return cached;
+        }
+
         if (GpuPowerState.IsAsleep) return null;
 
+        var initialized = false;
         try
         {
             if (NvmlInit() != 0) return null;
-            if (NvmlDevice(0, out var device) is not { } handle) return null;
+            initialized = true;
 
-            return NvmlGetMaxClock(handle, ClockGraphics, out var mhz) == 0 ? (int)mhz : null;
+            if (NvmlDevice(0, out _) is not { } handle) return null;
+            if (NvmlGetMaxClock(handle, ClockGraphics, out var mhz) != 0) return null;
+
+            var value = (int)mhz;
+            if (value > 0)
+            {
+                lock (MaxClockGate) _cachedStockMaximumMhz = value;
+            }
+
+            return value;
         }
         catch (Exception ex)
         {
@@ -106,7 +123,8 @@ internal static class GpuClockLimit
         }
         finally
         {
-            try { NvmlShutdown(); } catch { }
+            if (initialized && !GpuPowerState.IsAsleep)
+                try { NvmlShutdown(); } catch { }
         }
     }
 
@@ -122,29 +140,47 @@ internal static class GpuClockLimit
 
         try
         {
-            if (NvmlInit() != 0)
-                return new Result(false, "NVML would not initialise.");
+            int status;
+            int target;
+            var initialized = false;
+            try
+            {
+                if (NvmlInit() != 0)
+                    return new Result(false, "NVML would not initialise.");
+                initialized = true;
 
-            if (NvmlDevice(0, out var device) is not { } handle)
-                return new Result(false, "NVML reports no device.");
+                if (NvmlDevice(0, out _) is not { } handle)
+                    return new Result(false, "NVML reports no device.");
 
-            var stock = NvmlGetMaxClock(handle, ClockGraphics, out var max) == 0 ? (int)max : 0;
-            var ceiling = stock > 0 ? CeilingFor(stock, coreOffset) : 0;
-            var target = mhz is { } wanted ? Math.Clamp(wanted, FloorMhz, Math.Max(ceiling, FloorMhz)) : 0;
+                var stock = NvmlGetMaxClock(handle, ClockGraphics, out var max) == 0 ? (int)max : 0;
+                if (stock > 0)
+                {
+                    lock (MaxClockGate) _cachedStockMaximumMhz = stock;
+                }
 
-            if (ceiling > 0 && target >= ceiling) target = 0;
+                var ceiling = stock > 0 ? CeilingFor(stock, coreOffset) : 0;
+                target = mhz is { } wanted ? Math.Clamp(wanted, FloorMhz, Math.Max(ceiling, FloorMhz)) : 0;
 
-            var status = target > 0
-                ? NvmlLock(handle, 0, (uint)target)
-                : NvmlReset(handle);
+                if (ceiling > 0 && target >= ceiling) target = 0;
 
-            NvmlShutdown();
+                status = target > 0
+                    ? NvmlLock(handle, 0, (uint)target)
+                    : NvmlReset(handle);
+            }
+            finally
+            {
+                if (initialized && !GpuPowerState.IsAsleep)
+                    try { NvmlShutdown(); } catch { }
+            }
 
             if (status != 0)
             {
                 Logger.Warn($"GPU clock limit: NVML returned {status} for {(target > 0 ? target.ToString() : "reset")}.");
                 return new Result(false, $"NVML refused the change ({status}).");
             }
+
+            if (GpuPowerState.IsAsleep)
+                return new Result(false, "The GPU went to sleep before the cap could be verified.");
 
             var actual = CurrentCapMhz();
 
@@ -175,7 +211,7 @@ internal static class GpuClockLimit
     /// </summary>
     public static void Reassert(PowerProfile profile)
     {
-        if (!Managing) return;
+        if (!Managing || GpuPowerState.IsAsleep) return;
 
         var saved = SavedFor(profile);
         if (CurrentCapMhz() is not { } current) return;
@@ -185,16 +221,20 @@ internal static class GpuClockLimit
         // or above the ceiling is written as "no cap", and comparing the raw value would re-apply it on
         // every tick forever.
         var core = NvidiaGpuManager.SavedCoreOffset(profile);
-        var ceiling = MaximumMhz() is { } stock ? CeilingFor(stock, core) : 0;
         var effective = saved;
 
-        if (saved > 0 && ceiling > 0)
+        if (saved > 0)
         {
-            effective = Math.Clamp(saved, FloorMhz, ceiling);
-            if (effective >= ceiling) effective = 0;
+            var ceiling = MaximumMhz() is { } stock ? CeilingFor(stock, core) : 0;
+            if (ceiling > 0)
+            {
+                effective = Math.Clamp(saved, FloorMhz, ceiling);
+                if (effective >= ceiling) effective = 0;
+            }
         }
 
         if (current == effective) return;
+        if (GpuPowerState.IsAsleep) return;
 
         // Apply(null) is what clears the lock; zero would be clamped up to the floor.
         Apply(effective == 0 ? null : effective, core);

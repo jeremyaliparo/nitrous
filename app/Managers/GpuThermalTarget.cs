@@ -83,12 +83,18 @@ internal static class GpuThermalTarget
     /// </summary>
     public static Result Apply(int? celsius)
     {
+        if (GpuPowerState.IsAsleep)
+            return new Result(false, "The GPU is asleep.");
+
         if (Read() is not { } limits)
             return new Result(false, "This GPU does not expose a thermal policy.");
 
         var target = celsius is { } chosen
             ? Math.Clamp(chosen, limits.Min, limits.Default)
             : limits.Default;
+
+        if (GpuPowerState.IsAsleep)
+            return new Result(false, "The GPU is asleep.");
 
         try
         {
@@ -102,7 +108,8 @@ internal static class GpuThermalTarget
 
         if (Read() is not { } after || after.Current != target)
         {
-            try { Write(limits.Current); } catch { }
+            if (!GpuPowerState.IsAsleep)
+                try { Write(limits.Current); } catch { }
             return new Result(false, "The target did not stick; the previous value is back.");
         }
 
@@ -123,13 +130,14 @@ internal static class GpuThermalTarget
     /// </summary>
     public static void Reassert(PowerProfile profile)
     {
-        if (!Managing) return;
+        if (!Managing || GpuPowerState.IsAsleep) return;
 
         var saved = SavedFor(profile);
         if (Read() is not { } limits) return;
 
         var target = saved == 0 ? limits.Default : Math.Min(saved, limits.Default);
         if (limits.Current == target) return;
+        if (GpuPowerState.IsAsleep) return;
 
         Apply(saved == 0 ? null : saved);
     }
@@ -141,6 +149,8 @@ internal static class GpuThermalTarget
 
     private static void Write(int celsius)
     {
+        if (GpuPowerState.IsAsleep) throw new InvalidOperationException("The GPU is asleep.");
+
         var gpu = LaptopGpu() ?? throw new InvalidOperationException("no physical GPU");
         var info = GPUApi.GetThermalPoliciesInfo(gpu.Handle).ThermalPoliciesInfoEntries.ToList();
         if (info.Count == 0) throw new InvalidOperationException("no thermal policy");

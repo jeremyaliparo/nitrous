@@ -235,7 +235,7 @@ public partial class DesktopDashboard : Window
             Dispatcher.InvokeAsync(() => SystemModelText.Text = title);
         });
 
-        if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
+        if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 } && !GpuPowerState.IsAsleep)
             RefreshGpuThermal();
 
     }
@@ -571,7 +571,7 @@ public partial class DesktopDashboard : Window
 
             // Reading the thermal target can wake a sleeping dGPU, so it is only asked for when the
             // card can show a real number.
-            if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
+            if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 } && !GpuPowerState.IsAsleep)
                 RefreshGpuThermal();
         }));
     }
@@ -815,6 +815,8 @@ public partial class DesktopDashboard : Window
 
     private void RefreshGpuThermal()
     {
+        if (GpuPowerState.IsAsleep) return;
+
         _ = Task.Run(() =>
         {
             var current = GpuThermalTarget.Read()?.Current ?? 0;
