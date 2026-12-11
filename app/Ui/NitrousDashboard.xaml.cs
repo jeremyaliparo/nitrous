@@ -3674,7 +3674,8 @@ public partial class NitrousDashboard : Window
             GpuLimitState state;
             try
             {
-                var mode = ActiveProfile();
+                // The cards show the saved GPU tuning, which follows the tuning pointer, not the mode.
+                var mode = NvidiaGpuManager.TuningProfile();
                 state = new GpuLimitState(
                     mode,
                     GpuThermalTarget.Read(),

@@ -17,6 +17,12 @@ A patch release for the 0.22.0 scenes.
   watchdog, boot and resume repair keep re-asserting those values while a mode change leaves them
   alone. Machines upgrading from 0.22.0 keep their tuning, which still follows the last power mode
   until a GPU action records a profile of its own. The CPU power cap is still per mode, as before.
+- **The active scene's GPU values no longer follow the power mode either.** The two-second scene sync
+  and the two tuning cards still read the mode it switched to, so after a mode change the scene's
+  stored GPU offsets, thermal target and clock cap were overwritten with that mode's saved tuning and
+  the cards showed it. All three read the tuning the GPU action recorded now, so the cards show the
+  tuning the scene last set. A scene corrupted by 0.22.1-test.1 needs its GPU values entered once
+  more.
 
 ## 0.22.0 - 2026-12-11
 

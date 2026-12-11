@@ -408,7 +408,8 @@ public partial class SiliconPage : UserControl
     {
         if (Vm is not { } vm) return;
 
-        var mode = vm.ActivePowerProfile;
+        // The saved values follow the tuning pointer, not the active power mode.
+        var mode = NvidiaGpuManager.TuningProfile();
 
         _ = Task.Run(() =>
         {

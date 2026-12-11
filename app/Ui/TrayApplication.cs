@@ -1737,7 +1737,9 @@ public class TrayApplication : ApplicationContext
             }
         }
 
-        var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)scene.Profile);
+        // The GPU values in force belong to the tuning profile, not the active power mode: reading
+        // LastPowerMode here copied the switched-to mode's saved tuning into the active scene.
+        var profile = NvidiaGpuManager.TuningProfile();
 
         if (scene.SetGpu && NvidiaGpuManager.IsClockManagementEnabled())
         {
