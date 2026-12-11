@@ -349,7 +349,7 @@
                                           ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                AllowsTransparency="True" Focusable="False" PopupAnimation="None">
-                            <Border Background="{DynamicResource SolidBg2Brush}" BorderBrush="{DynamicResource Line2Brush}"
+                            <Border Background="{DynamicResource Bg2Brush}" BorderBrush="{DynamicResource Line2Brush}"
                                     BorderThickness="1" MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer>

@@ -64,7 +64,6 @@ internal static class ThemeManager
     private static Color _accent = ThemePalette.DefaultAccent;
     private static ThemePalette.DisplayColors _display = ThemePalette.Display(false);
     private static string _font = AutoFont;
-    private static bool _blur;
 
     /// <summary>One mode's saved choices. Surface and card belong to the same light/dark family.</summary>
     private sealed class ModeState
@@ -165,8 +164,6 @@ internal static class ThemeManager
 
     public static string FontChoice => _font;
 
-    public static bool IsBlur => _blur;
-
     /// <summary>The family the windows inherit. Resolved on every install, never cached.</summary>
     public static FontFamily FontFamily => ResolveFont(_font);
 
@@ -198,7 +195,6 @@ internal static class ThemeManager
         _lightState = LoadState(light: true);
         _font = ReadFont(SettingsProfile.Get(FontKey, AutoFont));
         _light = ResolveLight(_mode);
-        _blur = WindowBackdrop.IsEnabled;
         Install(app);
 
         // Diagnostics answer "why don't I see Inter?" without a round trip: it lists what this
@@ -206,7 +202,7 @@ internal static class ThemeManager
         Logger.Info($"Font: saved '{_font}' resolved to '{FontFamily.Source}'; " +
                     $"{FontFamilies.Length - 1} of {FontCandidates.Length} candidate families installed.");
         Logger.Info($"Theme: mode {_mode} resolved to {(_light ? "light" : "dark")}; " +
-                    $"accent {ThemePalette.Hex(_accent)}; blur {_blur}.");
+                    $"accent {ThemePalette.Hex(_accent)}.");
 
         var drift = ThemePalette.BlueprintDrift();
         if (drift is not null)
@@ -292,17 +288,6 @@ internal static class ThemeManager
         _font = ReadFont(family);
         Install(app);
         SettingsProfile.Save(FontKey, _font);
-        Changed?.Invoke();
-    }
-
-    /// <summary>Applies or removes translucent shell brushes for classic behind-window blur.</summary>
-    public static void SetBlur(Application? app, bool enabled)
-    {
-        if (app is null)
-            return;
-
-        _blur = enabled && WindowBackdrop.IsSupported && !WindowBackdrop.SuppressForCapture;
-        Install(app);
         Changed?.Invoke();
     }
 
@@ -527,7 +512,7 @@ internal static class ThemeManager
         _display = ThemePalette.Display(_light);
         _accent = ThemePalette.ClampLuminance(requested, _display.AccentMin, _display.AccentMax);
 
-        var next = ThemePalette.Build(_accent, state.Surface, state.Card, _light, _blur);
+        var next = ThemePalette.Build(_accent, state.Surface, state.Card, _light);
         var merged = app.Resources.MergedDictionaries;
 
         if (_installed is not null)
@@ -557,7 +542,7 @@ internal static class ThemeManager
         "WellBrush", "LineBrush", "Line2Brush", "TrackBrush", "KeycapBrush", "KeycapEdgeBrush",
         "CardGradBrush", "AccentSoftBrush", "SeriesGpuBrush", "CyanBrush", "ChamferCutSize",
         "UiFontFamily", "NumFontFamily", "TitleGradBrush", "BrandGradBrush", "TitleUnderlineBrush",
-        "DangerSoftBrush", "SolidCardBgBrush", "SolidBg2Brush"
+        "DangerSoftBrush"
     ];
 
     private static void Validate(ResourceDictionary palette)

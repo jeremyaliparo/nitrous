@@ -119,7 +119,7 @@
 
     <Grid Background="Transparent" Margin="20">
         <!-- Main Card -->
-        <Border Background="{DynamicResource SolidCardBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2" Effect="{StaticResource CardShadow}">
+        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2" Effect="{StaticResource CardShadow}">
             <Grid Margin="26,24,26,26">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

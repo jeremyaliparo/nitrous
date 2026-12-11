@@ -33,7 +33,6 @@ internal static class UiCapture
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
             SettingsProfile.Use(page.StartsWith("desktop", StringComparison.OrdinalIgnoreCase) ? "Desktop" : string.Empty);
-            WindowBackdrop.SuppressForCapture = true;
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             ThemeManager.Initialise(app);
@@ -145,10 +144,6 @@ internal static class UiCapture
         {
             Logger.Error("Capture: failed to start.", ex);
             return 1;
-        }
-        finally
-        {
-            WindowBackdrop.SuppressForCapture = false;
         }
     }
 

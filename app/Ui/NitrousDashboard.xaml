@@ -2,7 +2,7 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Nitrous Dashboard" Height="660" Width="375"
-        WindowStyle="None" Background="Transparent"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize"
         Topmost="True"
         IsVisibleChanged="Window_IsVisibleChanged"
@@ -503,7 +503,7 @@
                                    AllowsTransparency="True"
                                    Focusable="False"
                                    PopupAnimation="Slide">
-                                <Border Background="{DynamicResource SolidCardBgBrush}"
+                                <Border Background="{DynamicResource CardBgBrush}"
                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1"
                                         CornerRadius="{DynamicResource ChipCornerRadius}"
@@ -699,7 +699,7 @@
 		</Style>
 	</Window.Resources>
 	<!-- Outer Frame with Rounded Corners -->
-	<Border x:Name="OuterFrame" Background="{DynamicResource WindowBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+	<Border Background="{DynamicResource WindowBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
 		<Grid>
 			<Grid.RowDefinitions>
 				<RowDefinition Height="50"/>
@@ -1807,17 +1807,6 @@
 												Checked="CompactNav_Toggled" Unchecked="CompactNav_Toggled"
 												ToolTip="Hide the bottom bar labels and shorten it."/>
 										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<TextBlock Text="Background blur" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="Frosted blur behind the window drawn by Windows on the GPU."/>
-											<CheckBox Grid.Column="1" x:Name="TogBlur" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center"
-												Checked="Blur_Toggled" Unchecked="Blur_Toggled"
-												ToolTip="Frosted blur behind the window drawn by Windows on the GPU."/>
-										</Grid>
-										<TextBlock x:Name="BlurHintText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="9.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
 										<Grid Margin="0,8,0,0">
 											<Grid.RowDefinitions>
 												<RowDefinition Height="Auto"/>
@@ -2999,7 +2988,7 @@
 				<Border Width="32" Height="3" Background="{DynamicResource TextMutedBrush}" CornerRadius="{DynamicResource MicroCornerRadius}"
 				        HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Margin="0,0,0,1" IsHitTestVisible="False"/>
 				<Thumb x:Name="WindowResizeThumb" Background="Transparent" Cursor="SizeNS"
-				       DragStarted="WindowResizeThumb_DragStarted" DragDelta="WindowResizeThumb_DragDelta" DragCompleted="WindowResizeThumb_DragCompleted"
+				       DragDelta="WindowResizeThumb_DragDelta" DragCompleted="WindowResizeThumb_DragCompleted"
 				       ToolTip="Drag to change the window height.">
 					<Thumb.Template>
 						<ControlTemplate TargetType="Thumb">

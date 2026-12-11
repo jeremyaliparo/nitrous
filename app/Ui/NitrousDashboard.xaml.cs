@@ -64,27 +64,10 @@ public partial class NitrousDashboard : Window
     /// <summary>The effect lists as offered on this machine: a five-effect controller hides the last two.</summary>
     private (string Name, KeyboardEffect Effect)[] _keyboardEffects = KeyboardEffects;
     private (string Name, KeyboardEffect Effect)[] _dynamicEffects = DynamicEffects;
-    private bool _blur;
 
     public NitrousDashboard()
     {
         InitializeComponent();
-
-        _blur = WindowBackdrop.IsEnabled;
-        AllowsTransparency = !_blur;
-        if (_blur)
-        {
-            WindowStyle = WindowStyle.SingleBorderWindow;
-            ResizeMode = ResizeMode.CanMinimize;
-            System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(0),
-                GlassFrameThickness = new Thickness(-1),
-                CornerRadius = new CornerRadius(0),
-                UseAeroCaptionButtons = false
-            });
-        }
 
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
@@ -1254,13 +1237,7 @@ public partial class NitrousDashboard : Window
             CornerStyleBox.SelectedIndex = (int)CornerStyles.Current;
             TemperatureUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
             TogCompactNav.IsChecked = SettingsManager.Get("CompactNav", 0) == 1;
-            var blurSupported = WindowBackdrop.IsSupported;
-            var blurSaved = blurSupported && SettingsProfile.Get("WindowBlur", 0) == 1;
-            TogBlur.IsEnabled = blurSupported;
-            TogBlur.IsChecked = blurSaved;
             WindowOpacitySlider.Value = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100);
-            WindowOpacitySlider.IsEnabled = !blurSaved;
-            UpdateBlurHint(blurSaved);
             TogCardTemperature.IsChecked = SettingsManager.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
             TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
@@ -1306,34 +1283,20 @@ public partial class NitrousDashboard : Window
     private void ApplyCornerStyle(CornerStyle style)
     {
         var radii = CornerStyles.Radii(style);
-        Resources["FrameCornerRadius"] = new CornerRadius(AllowsTransparency ? radii.Frame : 0);
+        Resources["FrameCornerRadius"] = new CornerRadius(radii.Frame);
         Resources["HeroCornerRadius"] = new CornerRadius(radii.Hero);
         Resources["CardCornerRadius"] = new CornerRadius(radii.Card);
         Resources["SurfaceCornerRadius"] = new CornerRadius(radii.Surface);
         Resources["ChipCornerRadius"] = new CornerRadius(radii.Chip);
         Resources["MicroCornerRadius"] = new CornerRadius(radii.Micro);
         Resources["SwatchRingCornerRadius"] = new CornerRadius(radii.Ring);
-        Resources["NavBarCornerRadius"] = new CornerRadius(0, 0, AllowsTransparency ? radii.Nav : 0, AllowsTransparency ? radii.Nav : 0);
+        Resources["NavBarCornerRadius"] = new CornerRadius(0, 0, radii.Nav, radii.Nav);
 
-        if (AllowsTransparency)
-        {
-            OuterFrame.BorderThickness = new Thickness(1);
-            NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
-            NavGpuBtn.Tag = "0,0,0,0";
-            NavKeyboardBtn.Tag = "0,0,0,0";
-            NavScenesBtn.Tag = "0,0,0,0";
-            NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
-        }
-        else
-        {
-            OuterFrame.BorderThickness = new Thickness(0);
-            NavDashBtn.Tag = "0,0,0,0";
-            NavGpuBtn.Tag = "0,0,0,0";
-            NavKeyboardBtn.Tag = "0,0,0,0";
-            NavScenesBtn.Tag = "0,0,0,0";
-            NavSetBtn.Tag = "0,0,0,0";
-            WindowBackdrop.ApplyCorners(this, style);
-        }
+        NavDashBtn.Tag = $"0,0,0,{radii.Nav:0}";
+        NavGpuBtn.Tag = "0,0,0,0";
+        NavKeyboardBtn.Tag = "0,0,0,0";
+        NavScenesBtn.Tag = "0,0,0,0";
+        NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
     }
 
     private void ApplyCompactNav(bool compact)
@@ -1350,7 +1313,7 @@ public partial class NitrousDashboard : Window
     private void ApplyWindowOpacity(int percent)
     {
         percent = Math.Clamp(percent, 90, 100);
-        Opacity = AllowsTransparency ? percent / 100.0 : 1.0;
+        Opacity = percent / 100.0;
         WindowOpacityText.Text = $"{percent}%";
     }
 
@@ -1373,45 +1336,6 @@ public partial class NitrousDashboard : Window
         var compact = TogCompactNav.IsChecked == true;
         SettingsManager.Save("CompactNav", compact ? 1 : 0);
         ApplyCompactNav(compact);
-    }
-
-    private void Blur_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_dashboardOptionsLoading) return;
-
-        var enabled = TogBlur.IsChecked == true;
-        WindowBackdrop.Save(enabled);
-        WindowOpacitySlider.IsEnabled = !enabled;
-
-        if (!AllowsTransparency)
-        {
-            _blur = enabled && WindowBackdrop.IsSupported;
-            WindowBackdrop.Apply(this, _blur, ThemeManager.IsLight, CornerStyles.Current);
-            ThemeManager.SetBlur(System.Windows.Application.Current, _blur);
-            ApplyCornerStyle(CornerStyles.Current);
-        }
-
-        UpdateBlurHint(enabled);
-    }
-
-    private void UpdateBlurHint(bool blurSaved)
-    {
-        if (BlurHintText is null) return;
-
-        if (!WindowBackdrop.IsSupported)
-        {
-            BlurHintText.Text = "Requires Windows 10 or later.";
-            BlurHintText.Visibility = Visibility.Visible;
-        }
-        else if (blurSaved && AllowsTransparency)
-        {
-            BlurHintText.Text = "Takes effect the next time the dashboard opens.";
-            BlurHintText.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            BlurHintText.Visibility = Visibility.Collapsed;
-        }
     }
 
     private void WindowOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -2639,11 +2563,6 @@ public partial class NitrousDashboard : Window
     private static int ReadWindowBaseHeight() =>
         Math.Clamp(SettingsManager.Get("WindowHeight", 660), MinBaseHeight, MaxBaseHeight);
 
-    private void WindowResizeThumb_DragStarted(object sender, DragStartedEventArgs e)
-    {
-        if (_blur) WindowBackdrop.SetPaused(this, true);
-    }
-
     private void WindowResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
     {
         if (Content is not FrameworkElement root ||
@@ -2661,8 +2580,6 @@ public partial class NitrousDashboard : Window
 
     private void WindowResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        if (_blur) WindowBackdrop.SetPaused(this, false);
-
         if (Content is not FrameworkElement root ||
             root.LayoutTransform is not ScaleTransform transform)
         {
@@ -2707,9 +2624,6 @@ public partial class NitrousDashboard : Window
     private void OnThemeChanged()
     {
         ApplyNavColours();
-
-        if (!AllowsTransparency)
-            WindowBackdrop.ApplyTheme(this, ThemeManager.IsLight);
 
         // The accent row shows the clamped accent, so it is rebuilt when the mode or accent moves.
         BuildAppearanceSwatches();
@@ -2860,15 +2774,6 @@ public partial class NitrousDashboard : Window
     {
         base.OnSourceInitialized(e);
 
-        if (!AllowsTransparency)
-            (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WindowMessage);
-
-        if (_blur)
-        {
-            WindowBackdrop.Apply(this, true, ThemeManager.IsLight, CornerStyles.Current);
-            Logger.Info($"Render: compact tier {RenderCapability.Tier >> 16}, layered {AllowsTransparency}, blur {_blur}.");
-        }
-
         Topmost = SettingsManager.Get("IsPinned", false);
 
         var top = SettingsManager.Get("WindowTop", -9999);
@@ -2890,12 +2795,6 @@ public partial class NitrousDashboard : Window
         // The saved position can belong to a monitor that is no longer connected. Wait until
         // layout has produced a real window rect, then recover if necessary.
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(EnsureWindowVisible));
-    }
-
-    private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        if (_blur) WindowBackdrop.HandleDragMessage(this, message);
-        return IntPtr.Zero;
     }
 
     [StructLayout(LayoutKind.Sequential)]

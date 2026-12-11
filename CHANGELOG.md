@@ -3,17 +3,6 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
-## 0.23.0 - 2026-12-11
-
-### Added
-
-- **Classic background blur in both compact and desktop dashboards.** Enable **Background blur** under
-  **Setup → Appearance** (compact) or **Setup → Theme → This window** (desktop) on Windows 10 and
-  11 to apply a neutral behind-window Gaussian blur via `SetWindowCompositionAttribute` without
-  layered software compositing. Pauses during window drag and resize so movement stays smooth,
-  is opt-in per dashboard mode, follows light/dark mode and corner style, and supersedes the layered
-  window opacity slider while active.
-
 ## 0.22.1 - 2026-12-11
 
 A patch release for the 0.22.0 scenes.

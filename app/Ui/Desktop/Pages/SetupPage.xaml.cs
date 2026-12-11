@@ -329,15 +329,7 @@ public partial class SetupPage : UserControl
             var opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
-
-            var blurSupported = WindowBackdrop.IsSupported;
-            var blurSaved = blurSupported && SettingsProfile.Get("WindowBlur", 0) == 1;
-            TogThemeBlur.IsEnabled = blurSupported;
-            TogThemeBlur.IsChecked = blurSaved;
-            if (!blurSupported)
-                ThemeBlurSubtitle.Text = "Requires Windows 10 or later.";
-            ThemeOpacitySlider.IsEnabled = !blurSaved;
-            UpdateBackdropHints(blurSaved);
+            UpdateOpacityHint();
 
             TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
@@ -714,18 +706,6 @@ public partial class SetupPage : UserControl
         Shell?.ApplyDesktopScale(percent);
     }
 
-    private void ThemeBlur_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_themeLoading) return;
-
-        var enabled = TogThemeBlur.IsChecked == true;
-        WindowBackdrop.Save(enabled);
-        Shell?.ApplyWindowBlur(enabled);
-        Shell?.InvalidateDashPill();
-        ThemeOpacitySlider.IsEnabled = !enabled;
-        UpdateBackdropHints(enabled);
-    }
-
     private void ThemeOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_themeLoading) return;
@@ -736,34 +716,17 @@ public partial class SetupPage : UserControl
         // Written now so the next launch can decide whether to create a layered window.
         SettingsProfile.Save("WindowOpacity", percent);
         Shell?.ApplyWindowOpacity(percent);
-        UpdateBackdropHints(TogThemeBlur.IsChecked == true);
+        UpdateOpacityHint();
     }
 
-    private void UpdateBackdropHints(bool blurSaved)
+    /// <summary>A layered window cannot become opaque again, so the hint says when it applies.</summary>
+    private void UpdateOpacityHint()
     {
-        if (ThemeBlurHint is not null)
-        {
-            ThemeBlurHint.Visibility = blurSaved && Shell?.AllowsTransparency == true
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
-
         if (ThemeOpacityHint is null) return;
 
-        if (blurSaved)
-        {
-            ThemeOpacityHint.Text = "Replaced by background blur while it is on.";
-            ThemeOpacityHint.Visibility = Visibility.Visible;
-        }
-        else if (Shell?.AllowsTransparency != true)
-        {
-            ThemeOpacityHint.Text = "Takes effect the next time the dashboard opens: a translucent window is drawn in software, which costs scrolling smoothness.";
-            ThemeOpacityHint.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            ThemeOpacityHint.Visibility = Visibility.Collapsed;
-        }
+        ThemeOpacityHint.Visibility = Shell?.AllowsTransparency == true
+            ? Visibility.Collapsed
+            : Visibility.Visible;
     }
 
     private void ThemeCards_Changed(object sender, RoutedEventArgs e)
