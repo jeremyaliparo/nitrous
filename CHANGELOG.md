@@ -5,6 +5,20 @@ published from the matching section of this file.
 
 ## 0.23.0 - 2026-12-11
 
+### Added
+
+- **Hardware Resource Monitor Overlay.** Added a click-through, zero-WPF monitoring HUD rendered by
+  the tray process through a single persistent `UpdateLayeredWindow` DIB surface that skips redraws
+  when readings are unchanged, only polls sensors the user selected, never wakes a sleeping dGPU in
+  D3, and incurs zero overhead when turned off. Customizable from **Setup -> Theme** in both the
+  Desktop and Compact dashboards (plus a tray menu toggle and optional global hotkey): choose from
+  13 resources (`CPU Temp`, `CPU Load`, `CPU Clock`, `CPU Fan`, `GPU Temp`, `GPU Load`, `GPU Clock`,
+  `GPU Power`, `GPU VRAM`, `GPU Fan`, `RAM`, `Battery`, `Power Mode`), five designs (`Nitro`,
+  `Card`, `Pill`, `Minimal`, `Meters`), `Horizontal` or `Vertical` layouts, six screen positions,
+  `80%`–`150%` sizing, `0%`–`100%` background opacity, `Match theme` / `Dark` / `Light` colour
+  mode, `0.5s`–`5s` refresh rates, thermal colour alerts, and font selection (`Match theme` or any
+  theme font).
+
 ### Changed
 
 - **Reimagined the compact dashboard's power mode icons.** Replaced the five power-mode pill glyphs

@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -30,6 +34,9 @@ internal static class UiCapture
     {
         try
         {
+            if (page.StartsWith("overlay", StringComparison.OrdinalIgnoreCase))
+                return SaveOverlayShowcase(outputPath, scale);
+
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
             SettingsProfile.Use(page.StartsWith("desktop", StringComparison.OrdinalIgnoreCase) ? "Desktop" : string.Empty);
@@ -192,5 +199,122 @@ internal static class UiCapture
         encoder.Save(stream);
 
         Logger.Info($"Capture: wrote {path} ({(int)Math.Round(width * scale)}x{(int)Math.Round(height * scale)}).");
+    }
+
+    private static int SaveOverlayShowcase(string path, double scale)
+    {
+        var s = (float)Math.Clamp(scale, 1.0, 4.0);
+        var metrics = MonitorMetric.CpuTemp | MonitorMetric.CpuLoad | MonitorMetric.CpuClock |
+                      MonitorMetric.GpuTemp | MonitorMetric.GpuLoad | MonitorMetric.GpuPower |
+                      MonitorMetric.Ram | MonitorMetric.Battery | MonitorMetric.PowerMode;
+        var compactMetrics = MonitorMetric.CpuTemp | MonitorMetric.CpuLoad |
+                             MonitorMetric.GpuTemp | MonitorMetric.GpuLoad | MonitorMetric.Ram;
+
+        var items = new List<(string Label, Bitmap Shot, bool OnLight)>
+        {
+            ("NITRO · HORIZONTAL · DARK",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Nitro, OverlayLayout.Horizontal,
+                    OverlayThemeMode.Dark, MonitorOverlayPreferences.FontAuto, 100, 85, compactMetrics, true, s), false),
+            ("CARD · HORIZONTAL · DARK",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Card, OverlayLayout.Horizontal,
+                    OverlayThemeMode.Dark, MonitorOverlayPreferences.FontAuto, 100, 85, compactMetrics, true, s), false),
+            ("PILL · HORIZONTAL · DARK",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Pill, OverlayLayout.Horizontal,
+                    OverlayThemeMode.Dark, MonitorOverlayPreferences.FontAuto, 100, 85, compactMetrics, true, s), false),
+            ("MINIMAL · HORIZONTAL · DARK",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Minimal, OverlayLayout.Horizontal,
+                    OverlayThemeMode.Dark, MonitorOverlayPreferences.FontAuto, 100, 85, compactMetrics, true, s), false),
+            ("METERS · HORIZONTAL · DARK (CASCADIA MONO)",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Meters, OverlayLayout.Horizontal,
+                    OverlayThemeMode.Dark, "Cascadia Mono", 100, 90, compactMetrics, true, s), false),
+            ("NITRO · VERTICAL · DARK",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Nitro, OverlayLayout.Vertical,
+                    OverlayThemeMode.Dark, MonitorOverlayPreferences.FontAuto, 100, 88, metrics, true, s), false),
+            ("METERS · VERTICAL · LIGHT (BAHNSCHRIFT)",
+                HardwareOverlayForm.RenderPreview(OverlayDesign.Meters, OverlayLayout.Vertical,
+                    OverlayThemeMode.Light, "Bahnschrift", 100, 92, metrics, true, s), true)
+        };
+
+        try
+        {
+            var pad = (int)Math.Round(20 * s);
+            var gap = (int)Math.Round(16 * s);
+            var labelH = (int)Math.Round(18 * s);
+
+            using var captionFont = new Font("Segoe UI", 9.5f * s, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+            using var measureBmp = new Bitmap(1, 1);
+            using var measureG = Graphics.FromImage(measureBmp);
+
+            var horizMaxW = 0;
+            var horizTotalH = pad;
+            for (var i = 0; i < 5; i++)
+            {
+                var capW = (int)Math.Ceiling(measureG.MeasureString(items[i].Label, captionFont).Width);
+                horizMaxW = Math.Max(horizMaxW, Math.Max(items[i].Shot.Width, capW));
+                horizTotalH += labelH + items[i].Shot.Height + gap;
+            }
+
+            var col1W = Math.Max(items[5].Shot.Width, (int)Math.Ceiling(measureG.MeasureString(items[5].Label, captionFont).Width));
+            var col2W = Math.Max(items[6].Shot.Width, (int)Math.Ceiling(measureG.MeasureString(items[6].Label, captionFont).Width));
+            var vertW = col1W + gap * 2 + col2W;
+            var vertH = Math.Max(items[5].Shot.Height, items[6].Shot.Height) + labelH + pad;
+
+            var canvasW = Math.Max(horizMaxW, vertW) + pad * 2;
+            var canvasH = horizTotalH + vertH + pad;
+
+            using var canvas = new Bitmap(canvasW, canvasH, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(canvas))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+                using var bg = new System.Drawing.Drawing2D.LinearGradientBrush(
+                    new Rectangle(0, 0, canvasW, canvasH),
+                    System.Drawing.Color.FromArgb(255, 24, 28, 38),
+                    System.Drawing.Color.FromArgb(255, 14, 16, 22),
+                    135f);
+                g.FillRectangle(bg, 0, 0, canvasW, canvasH);
+
+                using var captionBrush = new SolidBrush(System.Drawing.Color.FromArgb(200, 190, 200, 220));
+
+                var y = pad;
+                for (var i = 0; i < 5; i++)
+                {
+                    g.DrawString(items[i].Label, captionFont, captionBrush, pad, y);
+                    y += labelH;
+                    g.DrawImageUnscaled(items[i].Shot, pad, y);
+                    y += items[i].Shot.Height + gap;
+                }
+
+                var vx = pad;
+                for (var i = 5; i < items.Count; i++)
+                {
+                    g.DrawString(items[i].Label, captionFont, captionBrush, vx, y);
+                    var shotY = y + labelH;
+                    if (items[i].OnLight)
+                    {
+                        using var lightBackdrop = new SolidBrush(System.Drawing.Color.FromArgb(255, 224, 230, 238));
+                        var bgPad = (int)Math.Round(10 * s);
+                        g.FillRectangle(lightBackdrop, vx - bgPad / 2, shotY - bgPad / 2,
+                            items[i].Shot.Width + bgPad, items[i].Shot.Height + bgPad);
+                    }
+                    g.DrawImageUnscaled(items[i].Shot, vx, shotY);
+                    vx += (i == 5 ? col1W : col2W) + gap * 2;
+                }
+            }
+
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            canvas.Save(path, ImageFormat.Png);
+            Logger.Info($"Capture: wrote {path} ({canvasW}x{canvasH}).");
+            return 0;
+        }
+        finally
+        {
+            foreach (var item in items)
+                item.Shot.Dispose();
+        }
     }
 }

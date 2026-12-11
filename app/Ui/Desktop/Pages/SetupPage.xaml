@@ -473,6 +473,14 @@
 											</StackPanel>
 											<controls:HotkeyCaptureBox SettingKey="Hotkey_MuteMic" Width="158" HorizontalAlignment="Right"/>
 										</Grid>
+										<Grid Margin="0,8,0,0">
+											<StackPanel VerticalAlignment="Center">
+												<TextBlock Text="Toggle Hardware Overlay" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Shows or hides the live hardware monitor HUD." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<controls:HotkeyCaptureBox SettingKey="Hotkey_ToggleOverlay" Width="158" HorizontalAlignment="Right"/>
+										</Grid>
 
 										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
 
@@ -774,6 +782,111 @@
 											        Click="ResetDesktopSize_Click"
 											        ToolTip="Back to 1280 x 820 and maximised."/>
 										</StackPanel>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder x:Name="HardwareOverlayCard" Style="{StaticResource DashPanel}" Margin="0,0,0,6">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="HARDWARE OVERLAY"/>
+											</StackPanel>
+											<CheckBox x:Name="TogMonitorOverlay" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="MonitorOverlay_Toggled" Unchecked="MonitorOverlay_Toggled"/>
+										</Grid>
+
+										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"
+										           Text="Click-through hardware resource HUD drawn by the tray. Polls only the sensors you pick; zero overhead when off."/>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="Design" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorDesignBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorDesign_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Layout" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorLayoutBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorLayout_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Position" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorPositionBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorPosition_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Size" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorSizeBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorSize_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<TextBlock VerticalAlignment="Center" Text="Background opacity" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock VerticalAlignment="Center" x:Name="MonitorOpacityText" Text="85%" HorizontalAlignment="Right" FontSize="10"
+											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
+											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+										</Grid>
+										<Slider x:Name="MonitorOpacitySlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
+										        Width="170" HorizontalAlignment="Right" Margin="0,2,0,0"
+										        TickFrequency="5" IsSnapToTickEnabled="True"
+										        ValueChanged="MonitorOpacity_Changed"/>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Colour theme" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorThemeBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorTheme_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Font" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorFontBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorFont_Changed"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="Refresh rate" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="MonitorRefreshBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorRefresh_Changed"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+												<TextBlock Text="Thermal colour alerts" FontSize="10" FontWeight="SemiBold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="Highlights high temperatures and loads in warn and danger colours." FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox x:Name="TogMonitorThermalColor" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="MonitorThermalColor_Toggled" Unchecked="MonitorThermalColor_Toggled"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<controls:TrackedTextBlock Text="RESOURCES TO MONITOR" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
+										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,8"
+										                           Foreground="{DynamicResource TextDimBrush}"/>
+
+										<UniformGrid x:Name="MonitorMetricsGrid" Columns="3">
+											<CheckBox Content="CPU TEMP" Tag="cpu_temp" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="CPU LOAD" Tag="cpu_load" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="CPU CLOCK" Tag="cpu_clock" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="CPU FAN" Tag="cpu_fan" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU TEMP" Tag="gpu_temp" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU LOAD" Tag="gpu_load" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU CLOCK" Tag="gpu_clock" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU POWER" Tag="gpu_power" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU VRAM" Tag="gpu_vram" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU FAN" Tag="gpu_fan" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="RAM" Tag="ram" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="BATTERY" Tag="battery" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="POWER MODE" Tag="power_mode" Style="{StaticResource SharpCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+										</UniformGrid>
 									</StackPanel>
 								</controls:ChamferedBorder>
 

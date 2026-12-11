@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Nitrous.Diagnostics;
+using Nitrous.Helpers;
 using Nitrous.Managers;
 
 using Color = System.Windows.Media.Color;
@@ -253,6 +254,7 @@ internal static class ThemeManager
         Install(app);
         SaveActive(ChoiceKey, Active.Choice);
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches the window background preset and keeps everything else.</summary>
@@ -265,6 +267,7 @@ internal static class ThemeManager
         Install(app);
         SaveActive(SurfaceKey, surface.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches the card ("sections") preset and keeps everything else.</summary>
@@ -277,6 +280,7 @@ internal static class ThemeManager
         Install(app);
         SaveActive(CardKey, card.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches the UI font family and keeps everything else.</summary>
@@ -289,6 +293,7 @@ internal static class ThemeManager
         Install(app);
         SettingsProfile.Save(FontKey, _font);
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches light, dark or system and installs the matching saved choices.</summary>
@@ -302,6 +307,7 @@ internal static class ThemeManager
         Install(app);
         SettingsProfile.Save(ModeKey, mode.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>
@@ -325,6 +331,7 @@ internal static class ThemeManager
         SaveActive(SurfaceKey, surface.ToString());
         SaveActive(CardKey, card.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     private static ModeState LoadState(bool light)

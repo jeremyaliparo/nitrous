@@ -91,6 +91,17 @@ public partial class SetupPage : UserControl
         else if (name == "system") SetupSystemTab.IsChecked = true;
         else SetupPowerTab.IsChecked = true;
     }
+
+    internal void ScrollToOverlayForCapture()
+    {
+        UpdateLayout();
+        if (SetupScroller.Content is FrameworkElement content && HardwareOverlayCard is not null)
+        {
+            var top = HardwareOverlayCard.TransformToAncestor(content)
+                .Transform(new System.Windows.Point(0, 0)).Y;
+            SetupScroller.ScrollToVerticalOffset(Math.Max(0, top - 8));
+        }
+    }
     // --- setup: system ------------------------------------------------------------------------
 
     private bool _isDiagnosticsExporting;
@@ -488,6 +499,27 @@ public partial class SetupPage : UserControl
             .Select(seconds => seconds == 1 ? "1 second" : $"{seconds} seconds").ToList();
         OsdSizeBox.ItemsSource = UiPreferences.OsdSizes.Select(percent => $"{percent}%").ToList();
         TrayIconBox.ItemsSource = UiPreferences.TrayIconLabels;
+
+        MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.Designs;
+        MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.Layouts;
+        MonitorPositionBox.ItemsSource = MonitorOverlayPreferences.Positions;
+        MonitorSizeBox.ItemsSource = MonitorOverlayPreferences.Sizes.Select(p => $"{p}%").ToList();
+        MonitorThemeBox.ItemsSource = MonitorOverlayPreferences.ThemeModes;
+        MonitorRefreshBox.ItemsSource = MonitorOverlayPreferences.IntervalLabels;
+
+        MonitorFontBox.Items.Clear();
+        MonitorFontBox.Items.Add(new ComboBoxItem
+        {
+            Content = "Match theme",
+            Tag = MonitorOverlayPreferences.FontMatchTheme
+        });
+        foreach (var (name, family) in ThemeManager.FontFamilies)
+        {
+            var item = new ComboBoxItem { Content = name, Tag = family };
+            if (family != ThemeManager.AutoFont)
+                item.FontFamily = new System.Windows.Media.FontFamily(family);
+            MonitorFontBox.Items.Add(item);
+        }
     }
 
     private void LoadOverlayOptions()
@@ -501,6 +533,50 @@ public partial class SetupPage : UserControl
             Array.IndexOf(UiPreferences.OsdSizes, UiPreferences.OsdSizePercent));
         TrayIconBox.SelectedIndex = Math.Max(0,
             Array.IndexOf(UiPreferences.TrayIconStyles, UiPreferences.TrayIconStyle));
+
+        TogMonitorOverlay.IsChecked = MonitorOverlayPreferences.Enabled;
+        MonitorDesignBox.SelectedIndex = Math.Clamp((int)MonitorOverlayPreferences.Design, 0,
+            MonitorOverlayPreferences.Designs.Length - 1);
+        MonitorLayoutBox.SelectedIndex = Math.Clamp((int)MonitorOverlayPreferences.Layout, 0,
+            MonitorOverlayPreferences.Layouts.Length - 1);
+        MonitorPositionBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(MonitorOverlayPreferences.Positions, MonitorOverlayPreferences.Position));
+        MonitorSizeBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(MonitorOverlayPreferences.Sizes, MonitorOverlayPreferences.SizePercent));
+
+        var overlayOpacity = MonitorOverlayPreferences.OpacityPercent;
+        MonitorOpacitySlider.Value = overlayOpacity;
+        MonitorOpacityText.Text = $"{overlayOpacity}%";
+
+        MonitorThemeBox.SelectedIndex = Math.Clamp((int)MonitorOverlayPreferences.ThemeMode, 0,
+            MonitorOverlayPreferences.ThemeModes.Length - 1);
+
+        var fontChoice = MonitorOverlayPreferences.FontChoice;
+        var fontIndex = 0;
+        for (var i = 0; i < MonitorFontBox.Items.Count; i++)
+        {
+            if (MonitorFontBox.Items[i] is ComboBoxItem { Tag: string tag } &&
+                string.Equals(tag, fontChoice, StringComparison.OrdinalIgnoreCase))
+            {
+                fontIndex = i;
+                break;
+            }
+        }
+        MonitorFontBox.SelectedIndex = fontIndex;
+
+        MonitorRefreshBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(MonitorOverlayPreferences.IntervalsMs, MonitorOverlayPreferences.IntervalMs));
+        TogMonitorThermalColor.IsChecked = MonitorOverlayPreferences.ThermalColor;
+
+        var activeMetrics = MonitorOverlayPreferences.Metrics;
+        foreach (var check in MonitorMetricsGrid.Children.OfType<CheckBox>())
+        {
+            if (check.Tag is string id)
+            {
+                var flag = MonitorOverlayPreferences.ParseMetrics(id);
+                check.IsChecked = flag != MonitorMetric.None && (activeMetrics & flag) != 0;
+            }
+        }
 
         BuildOsdColourSwatches();
     }
@@ -546,6 +622,109 @@ public partial class SetupPage : UserControl
             UiPreferences.TrayIconStyles[Math.Min(TrayIconBox.SelectedIndex, UiPreferences.TrayIconStyles.Length - 1)]);
 
         // The tray redraws its icon from this; no need to wait for its poll.
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorOverlay_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        SettingsManager.Save(MonitorOverlayPreferences.EnabledKey, TogMonitorOverlay.IsChecked == true ? 1 : 0);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorDesign_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorDesignBox.SelectedIndex < 0) return;
+
+        var design = (OverlayDesign)Math.Clamp(MonitorDesignBox.SelectedIndex, 0, MonitorOverlayPreferences.Designs.Length - 1);
+        SettingsManager.Save(MonitorOverlayPreferences.DesignKey, design.ToString());
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorLayout_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorLayoutBox.SelectedIndex < 0) return;
+
+        var layout = (OverlayLayout)Math.Clamp(MonitorLayoutBox.SelectedIndex, 0, MonitorOverlayPreferences.Layouts.Length - 1);
+        SettingsManager.Save(MonitorOverlayPreferences.LayoutKey, layout.ToString());
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorPosition_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorPositionBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save(MonitorOverlayPreferences.PositionKey,
+            MonitorOverlayPreferences.Positions[Math.Min(MonitorPositionBox.SelectedIndex, MonitorOverlayPreferences.Positions.Length - 1)]);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorSizeBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save(MonitorOverlayPreferences.SizeKey,
+            MonitorOverlayPreferences.Sizes[Math.Min(MonitorSizeBox.SelectedIndex, MonitorOverlayPreferences.Sizes.Length - 1)]);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_themeLoading) return;
+
+        var percent = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
+        MonitorOpacityText.Text = $"{percent}%";
+        SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorTheme_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorThemeBox.SelectedIndex < 0) return;
+
+        var mode = (OverlayThemeMode)Math.Clamp(MonitorThemeBox.SelectedIndex, 0, MonitorOverlayPreferences.ThemeModes.Length - 1);
+        SettingsManager.Save(MonitorOverlayPreferences.ThemeKey, MonitorOverlayPreferences.ThemeModeLabel(mode));
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorFont_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorFontBox.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+
+        SettingsManager.Save(MonitorOverlayPreferences.FontKey, tag);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorRefresh_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || MonitorRefreshBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save(MonitorOverlayPreferences.IntervalKey,
+            MonitorOverlayPreferences.IntervalsMs[Math.Min(MonitorRefreshBox.SelectedIndex, MonitorOverlayPreferences.IntervalsMs.Length - 1)]);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorThermalColor_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        SettingsManager.Save(MonitorOverlayPreferences.ThermalColorKey, TogMonitorThermalColor.IsChecked == true ? 1 : 0);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void MonitorMetric_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        var mask = MonitorMetric.None;
+        foreach (var check in MonitorMetricsGrid.Children.OfType<CheckBox>())
+        {
+            if (check.IsChecked == true && check.Tag is string id)
+                mask |= MonitorOverlayPreferences.ParseMetrics(id);
+        }
+
+        SettingsManager.Save(MonitorOverlayPreferences.MetricsKey, MonitorOverlayPreferences.SerializeMetrics(mask));
         AppearanceChangeSignal.Notify();
     }
 
@@ -684,6 +863,7 @@ public partial class SetupPage : UserControl
         if (_themeLoading || ThemeUnitBox.SelectedIndex < 0) return;
 
         SettingsManager.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
+        AppearanceChangeSignal.Notify();
     }
 
     private void ThemeScrollbars_Changed(object sender, RoutedEventArgs e)

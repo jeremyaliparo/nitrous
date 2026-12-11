@@ -173,6 +173,8 @@ public partial class DesktopDashboard : Window
                 key.Contains("sound") ? "sound" :
                 key.Contains("keys") ? "keys" :
                 key.Contains("system") ? "system" : "power");
+            if (key.Contains("overlay"))
+                setup.ScrollToOverlayForCapture();
         }
     }
 

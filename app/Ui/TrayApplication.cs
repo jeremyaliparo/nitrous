@@ -63,6 +63,15 @@ public class TrayApplication : ApplicationContext
     // surfaces and a window handle in every tray session, including sessions that never
     // press the profile hotkey.
     private OsdForm? _osd;
+    private HardwareOverlayForm? _monitorOverlay;
+    private readonly object _overlayGate = new();
+    private CancellationTokenSource? _overlayCts;
+    private readonly OverlayTelemetrySampler _overlaySampler = new();
+    private int _overlayIntervalMs;
+    private MonitorMetric _lastOverlayMetrics;
+    private OverlayTelemetrySnapshot _lastOverlaySnapshot;
+    private bool _hasOverlaySnapshot;
+    private ToolStripMenuItem? _overlayMenuItem;
 
     private readonly Icon _appIcon;
     private Icon? _generatedIcon;
@@ -149,6 +158,7 @@ public class TrayApplication : ApplicationContext
     private const int HK_NVIDIA_APP = 6;
     private const int HK_APP_PROFILES = 7;
     private const int HK_MUTE_MIC = 8;
+    private const int HK_TOGGLE_OVERLAY = 9;
     private const int HK_DASHBOARD = 99;
 
     private static readonly (string Name, KeyboardEffect Effect)[] GlobalEffectCycle =
@@ -301,6 +311,13 @@ public class TrayApplication : ApplicationContext
         menu.Items.Add("Open Nitrous", null, (s, e) => ShowDashboard());
         if (NvidiaTools.Find() is { } vendorTool)
             menu.Items.Add($"Open {vendorTool.Label}", null, (s, e) => NvidiaTools.Open());
+        _overlayMenuItem = new ToolStripMenuItem("Hardware Overlay", null, (s, e) => ToggleMonitorOverlayFromTray());
+        menu.Items.Add(_overlayMenuItem);
+        menu.Opening += (s, e) =>
+        {
+            if (_overlayMenuItem is not null)
+                _overlayMenuItem.Checked = MonitorOverlayPreferences.Enabled;
+        };
         menu.Items.Add("Reset Dashboard Position", null, (s, e) => ResetDashboardPosition());
         menu.Items.Add("Check for Updates...", null, async (s, e) => await UpdateManager.CheckForUpdatesAsync(false, ExitFromAnyThread));
         menu.Items.Add(new ToolStripSeparator());
@@ -372,7 +389,10 @@ public class TrayApplication : ApplicationContext
 
     private static Color AccentColor()
     {
-        var saved = SettingsManager.Get("AccentChoice", "");
+        var prefix = DashboardModes.IsDesktop ? "Desktop" : string.Empty;
+        var saved = SettingsManager.Get(prefix + "AccentChoice", "");
+        if (string.IsNullOrWhiteSpace(saved))
+            saved = SettingsManager.Get("AccentChoice", "");
         if (saved.Length == 7 && saved[0] == '#')
         {
             try { return ColorTranslator.FromHtml(saved); } catch { }
@@ -705,6 +725,7 @@ public class TrayApplication : ApplicationContext
 
         var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
         DisplayManager.Apply(isOnline);
+        RunOnUi(() => _monitorOverlay?.InvalidateLayout());
     }
 
     private static PowerProfile GetBasePowerProfile(bool isOnline)
@@ -2036,7 +2057,7 @@ public class TrayApplication : ApplicationContext
 
         _hotkeys.UnregisterAll(
             HK_CYCLE_POWER, HK_CYCLE_FAN, HK_SCREEN_SYNC, HK_SOUND_SYNC, HK_NEXT_EFFECT,
-            HK_NVIDIA_APP, HK_APP_PROFILES, HK_MUTE_MIC, HK_DASHBOARD);
+            HK_NVIDIA_APP, HK_APP_PROFILES, HK_MUTE_MIC, HK_TOGGLE_OVERLAY, HK_DASHBOARD);
 
         RegisterSavedHotkey("Hotkey_CyclePower", HK_CYCLE_POWER);
         RegisterSavedHotkey("Hotkey_Dashboard", HK_DASHBOARD);
@@ -2044,6 +2065,7 @@ public class TrayApplication : ApplicationContext
         RegisterSavedHotkey("Hotkey_NvidiaApp", HK_NVIDIA_APP);
         RegisterSavedHotkey("Hotkey_AppProfiles", HK_APP_PROFILES);
         RegisterSavedHotkey("Hotkey_MuteMic", HK_MUTE_MIC);
+        RegisterSavedHotkey("Hotkey_ToggleOverlay", HK_TOGGLE_OVERLAY);
         // Registered whether or not a vendor tool was found: detection can fail at logon, when the
         // Start apps list is not populated yet, and the press resolves it then. It also must not
         // live inside a lighting branch - a single-colour keyboard has no zones and would skip it.
@@ -2067,7 +2089,8 @@ public class TrayApplication : ApplicationContext
         string[] keys =
         {
             "Hotkey_CyclePower", "Hotkey_CycleFan", "Hotkey_ScreenSync",
-            "Hotkey_SoundSync", "Hotkey_NextEffect", "Hotkey_MuteMic"
+            "Hotkey_SoundSync", "Hotkey_NextEffect", "Hotkey_MuteMic",
+            "Hotkey_ToggleOverlay"
         };
 
         foreach (var key in keys)
@@ -2124,6 +2147,9 @@ public class TrayApplication : ApplicationContext
                 break;
             case HK_MUTE_MIC:
                 ToggleMicrophoneMute();
+                break;
+            case HK_TOGGLE_OVERLAY:
+                ToggleMonitorOverlayFromHotkey();
                 break;
         }
     }
@@ -2538,6 +2564,160 @@ public class TrayApplication : ApplicationContext
         }
     }
 
+    private void ToggleMonitorOverlayFromTray()
+    {
+        if (_shuttingDown) return;
+
+        var enabled = !MonitorOverlayPreferences.Enabled;
+        MonitorOverlayPreferences.Enabled = enabled;
+        Logger.Info($"Overlay: {(enabled ? "enabled" : "disabled")} from tray menu.");
+        ReconcileMonitorOverlay();
+    }
+
+    private void ToggleMonitorOverlayFromHotkey()
+    {
+        if (_shuttingDown) return;
+
+        var enabled = !MonitorOverlayPreferences.Enabled;
+        MonitorOverlayPreferences.Enabled = enabled;
+        Logger.Info($"Overlay: {(enabled ? "enabled" : "disabled")} by hotkey.");
+        ReconcileMonitorOverlay();
+        ShowStatusOsd(AccentColor(), "HARDWARE OVERLAY", enabled ? "ON" : "OFF");
+    }
+
+    private void ReconcileMonitorOverlay()
+    {
+        if (_shuttingDown)
+        {
+            StopMonitorOverlay();
+            return;
+        }
+
+        var config = MonitorOverlayPreferences.CurrentConfig();
+        if (!config.Enabled)
+        {
+            StopMonitorOverlay();
+            RunOnUi(() =>
+            {
+                if (_monitorOverlay is { } form)
+                {
+                    _monitorOverlay = null;
+                    SafeDispose(form, "hardware overlay");
+                }
+            });
+            return;
+        }
+
+        CancellationToken token;
+        var shouldSampleNow = false;
+        OverlayTelemetrySnapshot cachedSnapshot = default;
+        var hasCachedSnapshot = false;
+
+        lock (_overlayGate)
+        {
+            if (_shuttingDown) return;
+
+            if (_overlayCts is null || _overlayCts.IsCancellationRequested || _overlayIntervalMs != config.IntervalMs)
+            {
+                try { _overlayCts?.Cancel(); } catch { }
+                _overlayCts?.Dispose();
+                _overlayCts = CancellationTokenSource.CreateLinkedTokenSource(_engineCts.Token);
+                _overlayIntervalMs = config.IntervalMs;
+                _lastOverlayMetrics = config.Metrics;
+                token = _overlayCts.Token;
+                _ = Task.Run(() => RunMonitorOverlayLoopAsync(config.IntervalMs, token), token);
+            }
+            else
+            {
+                token = _overlayCts.Token;
+                hasCachedSnapshot = _hasOverlaySnapshot;
+                cachedSnapshot = _lastOverlaySnapshot;
+
+                if (_lastOverlayMetrics != config.Metrics)
+                {
+                    _lastOverlayMetrics = config.Metrics;
+                    shouldSampleNow = true;
+                }
+            }
+        }
+
+        if (hasCachedSnapshot)
+            RunOnUi(() => UpdateMonitorOverlayOnUi(cachedSnapshot));
+
+        if (shouldSampleNow)
+            _ = SampleOverlayOnceAsync(token);
+    }
+
+    private void StopMonitorOverlay()
+    {
+        lock (_overlayGate)
+        {
+            try { _overlayCts?.Cancel(); } catch { }
+            _overlayCts?.Dispose();
+            _overlayCts = null;
+            _overlayIntervalMs = 0;
+            _hasOverlaySnapshot = false;
+            _overlaySampler.Reset();
+        }
+    }
+
+    private async Task RunMonitorOverlayLoopAsync(int intervalMs, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(intervalMs));
+        try
+        {
+            await SampleOverlayOnceAsync(token).ConfigureAwait(false);
+            while (!token.IsCancellationRequested)
+            {
+                await timer.WaitForNextTickAsync(token).ConfigureAwait(false);
+                if (token.IsCancellationRequested || _shuttingDown) break;
+                await SampleOverlayOnceAsync(token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task SampleOverlayOnceAsync(CancellationToken token)
+    {
+        try
+        {
+            var config = MonitorOverlayPreferences.CurrentConfig();
+            if (!config.Enabled || token.IsCancellationRequested || _shuttingDown)
+                return;
+
+            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            var profile = GetActivePowerProfile(isOnline);
+            var snapshot = await _overlaySampler.SampleAsync(config.Metrics, _gpuManager, profile, token)
+                .ConfigureAwait(false);
+
+            if (token.IsCancellationRequested || _shuttingDown)
+                return;
+
+            lock (_overlayGate)
+            {
+                _lastOverlaySnapshot = snapshot;
+                _hasOverlaySnapshot = true;
+            }
+
+            RunOnUi(() => UpdateMonitorOverlayOnUi(snapshot));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Logger.Warn("Overlay: telemetry sample failed.", ex);
+        }
+    }
+
+    private void UpdateMonitorOverlayOnUi(OverlayTelemetrySnapshot snapshot)
+    {
+        if (_shuttingDown || !MonitorOverlayPreferences.Enabled)
+            return;
+
+        _monitorOverlay ??= new HardwareOverlayForm();
+        var config = MonitorOverlayPreferences.CurrentConfig();
+        _monitorOverlay.UpdateTelemetry(in snapshot, in config);
+    }
+
     private void RunOnUi(Action action)
     {
         try
@@ -2606,12 +2786,18 @@ public class TrayApplication : ApplicationContext
                 while (!_engineCts.Token.IsCancellationRequested)
                 {
                     if (WaitHandle.WaitAny(handles) != 0) break;
-                    RunOnUi(RefreshTrayIcon);
+                    RunOnUi(() =>
+                    {
+                        RefreshTrayIcon();
+                        ReconcileMonitorOverlay();
+                    });
                 }
             }
             catch (ObjectDisposedException) { }
             catch (OperationCanceledException) { }
         });
+
+        ReconcileMonitorOverlay();
 
         // Fan curve engine.
         Task.Run(async () =>        {
@@ -2774,7 +2960,14 @@ public class TrayApplication : ApplicationContext
                     await timer.WaitForNextTickAsync(_engineCts.Token);
                     if (_shuttingDown) break;
 
-                    try { RunOnUi(RefreshTrayIcon); }
+                    try
+                    {
+                        RunOnUi(() =>
+                        {
+                            RefreshTrayIcon();
+                            ReconcileMonitorOverlay();
+                        });
+                    }
                     catch (OperationCanceledException) { break; }
                     catch (Exception ex)
                     {
@@ -3021,6 +3214,9 @@ public class TrayApplication : ApplicationContext
         SafeDispose(_appProfileChanged, "app profile change event");
         SafeDispose(_processWatcher, "process event watcher");
         SafeDispose(_osd, "on-screen display");
+        StopMonitorOverlay();
+        SafeDispose(_monitorOverlay, "hardware overlay");
+        _monitorOverlay = null;
         SafeDispose(_uiInvoker, "UI invoker");
         SafeDispose(_gpuManager, "GPU manager");
     }
