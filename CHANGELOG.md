@@ -3,6 +3,21 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.22.1 - 2026-12-11
+
+A patch release for the 0.22.0 scenes.
+
+### Fixed
+
+- **Switching the power mode no longer changes the GPU tuning.** A dashboard click, the hotkey, an
+  app rule's mode, startup, resume or an adapter change used to re-apply the GPU offsets, thermal
+  target and clock cap saved for the mode it switched to, so a scene's GPU tuning or the GPU tab's
+  APPLY only held until the next mode change. GPU tuning now moves only when a scene with GPU tuning
+  applies or the GPU tab applies or resets: that action records the profile it wrote, and the
+  watchdog, boot and resume repair keep re-asserting those values while a mode change leaves them
+  alone. Machines upgrading from 0.22.0 keep their tuning, which still follows the last power mode
+  until a GPU action records a profile of its own. The CPU power cap is still per mode, as before.
+
 ## 0.22.0 - 2026-12-11
 
 **Scenes**, a named bundle of power mode, fans, CPU and GPU tuning, sound and CoolBoost, saved on its

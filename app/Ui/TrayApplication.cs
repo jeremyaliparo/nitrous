@@ -247,8 +247,7 @@ public class TrayApplication : ApplicationContext
             _startupApplyDone = true;
             if (_shuttingDown) return;
 
-            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-            await _gpuManager.ApplyOnBootAsync(GetActivePowerProfile(isOnline));
+            await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
 
             // Build the overlay cards while the machine is idle. This keeps the first hotkey
             // instant without holding GDI+ surfaces for users who never switch profiles.
@@ -668,8 +667,7 @@ public class TrayApplication : ApplicationContext
             await ApplyPowerSettingsAsync(isStartup: false, force: true);
             if (_shuttingDown) return;
 
-            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-            await _gpuManager.ApplyOnBootAsync(GetActivePowerProfile(isOnline));
+            await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
 
             // The dGPU/EC readback is back; reconcile the process set in case WMI events were
             // missed while Windows was asleep.
@@ -854,27 +852,19 @@ public class TrayApplication : ApplicationContext
             var chargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
             await AcerWmiManager.SetChargeLimitAsync(chargeLimit);
 
-            // ApplySceneGpuAsync already saved and applied this profile's offsets; running the generic
-            // apply too would just write the same values a second time.
-            if (autoScene?.SetGpu != true)
-            {
-                await _gpuManager.ApplyPowerProfileOcAsync(
-                    profile,
-                    allowStockReset: true,
-                    source: isStartup ? "startup-apply" : "acdc");
-            }
             ResetFanRamp();
 
             // The cap is bounded by the mode's own request, so it is applied only after the mode and
             // the EC's limits have settled - and re-applied here on every startup, resume and
             // adapter change, because the firmware puts its own value back on resume.
+            // The GPU repair follows the tuning profile: a mode change leaves GPU tuning alone.
             _ = Task.Run(async () =>
             {
                 await Task.Delay(1500);
                 if (_shuttingDown) return;
                 CpuPowerCap.Reassert(profile, modeChanged: true);
-                GpuThermalTarget.Reassert(profile);
-                GpuClockLimit.Reassert(profile);
+                GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
+                GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
             });
         }
         catch (Exception ex)
@@ -1122,7 +1112,7 @@ public class TrayApplication : ApplicationContext
                 _appProfileApplying = true;
                 try
                 {
-                    await ApplyAppRuleProfileAsync(profileTarget, "app-rule");
+                    await ApplyAppRuleProfileAsync(profileTarget);
                     if (newSession) ShowRuleOsd(rule.DisplayName, profileTarget);
                 }
                 catch (Exception ex)
@@ -1148,7 +1138,7 @@ public class TrayApplication : ApplicationContext
             _appProfileApplying = true;
             try
             {
-                await ApplyAppRuleProfileAsync(baseProfile, "app-rule-restore");
+                await ApplyAppRuleProfileAsync(baseProfile);
                 _appAppliedProfile = baseProfile;
             }
             catch (Exception ex)
@@ -1367,7 +1357,7 @@ public class TrayApplication : ApplicationContext
         {
             try
             {
-                await ApplyAppRuleProfileAsync(power, "app-rule-restore");
+                await ApplyAppRuleProfileAsync(power);
             }
             catch (Exception ex)
             {
@@ -1472,7 +1462,7 @@ public class TrayApplication : ApplicationContext
 
 
     /// <summary>Applies just the parts a profile owns; fans, charge and display are not per-app.</summary>
-    private async Task ApplyAppRuleProfileAsync(PowerProfile profile, string source)
+    private async Task ApplyAppRuleProfileAsync(PowerProfile profile)
     {
         await _powerGate.WaitAsync();
         try
@@ -1484,13 +1474,10 @@ public class TrayApplication : ApplicationContext
             await AcerWmiManager.SetPowerModeAsync(profile);            SettingsManager.Save("LastPowerMode", (int)profile);
 
             CpuPowerCap.Reassert(profile, modeChanged: true);
-            GpuThermalTarget.Reassert(profile);
-            GpuClockLimit.Reassert(profile);
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
                 await CpuPowerManager.ApplyProfileLimitsAsync(profile, isOnline);
 
-            await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: source);
             ResetFanRamp();
 
             _ = Task.Run(async () =>
@@ -1498,8 +1485,6 @@ public class TrayApplication : ApplicationContext
                 await Task.Delay(1500);
                 if (_shuttingDown) return;
                 CpuPowerCap.Reassert(profile, modeChanged: true);
-                GpuThermalTarget.Reassert(profile);
-                GpuClockLimit.Reassert(profile);
             });
         }
         finally
@@ -1661,7 +1646,7 @@ public class TrayApplication : ApplicationContext
                 : AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
 
             if (scene.SetProfile)
-                await ApplyAppRuleProfileAsync(mode, "scene");
+                await ApplyAppRuleProfileAsync(mode);
 
             // Quiet and Eco keep the fans on Auto even when the scene does not set a fan mode.
             if (AcerWmiManager.FansLockedForMode(mode))
@@ -1823,8 +1808,9 @@ public class TrayApplication : ApplicationContext
     }
 
     /// <summary>
-    /// A scene's GPU part. Everything is saved onto the profile the scene leaves active, so the
-    /// watchdog and a later mode change keep it instead of reverting to the previous numbers.
+    /// A scene's GPU part. Everything is saved onto the profile the scene leaves active and that
+    /// profile becomes the GPU tuning profile, so the watchdog keeps the values and a later mode
+    /// change leaves them alone.
     /// </summary>
     private async Task ApplySceneGpuAsync(Scene scene)
     {
@@ -1841,6 +1827,7 @@ public class TrayApplication : ApplicationContext
         var core = NvidiaGpuManager.ClampOffsets(scene.GpuCore, scene.GpuMemory, out var memory);
 
         _gpuManager.SaveCustomProfileOc(profile, core, memory);
+        SettingsManager.Save("GpuTuningProfile", (int)profile);
         await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "scene");
 
         GpuThermalTarget.SaveFor(profile, scene.GpuThermal);
@@ -2240,13 +2227,6 @@ public class TrayApplication : ApplicationContext
 
                 if (SettingsManager.Get("ManageCpuPower", 0) == 1)
                     await CpuPowerManager.ApplyProfileLimitsAsync(nextProfile, isOnline).ConfigureAwait(false);
-
-                await _gpuManager.ApplyPowerProfileOcAsync(nextProfile, allowStockReset: true, source: "hotkey").ConfigureAwait(false);
-
-                // These are global driver settings held per profile, so the mode change is where the next
-                // profile's values (or the defaults) are applied.
-                GpuThermalTarget.Reassert(nextProfile);
-                GpuClockLimit.Reassert(nextProfile);
 
                 ResetFanRamp();
             }
@@ -2781,8 +2761,7 @@ public class TrayApplication : ApplicationContext
 
                     try
                     {
-                        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-                        var profile = GetActivePowerProfile(isOnline);
+                        var profile = NvidiaGpuManager.TuningProfile();
                         if (_shuttingDown) break;
 
                         if (!await _gpuManager.EnsureClocksAppliedAsync(profile))

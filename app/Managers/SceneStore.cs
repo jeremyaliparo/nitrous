@@ -52,7 +52,8 @@ public sealed class Scene
 
     /// <summary>
     /// Opt-in GPU tuning: offsets, the thermal target and a clock cap. All of it is saved onto the
-    /// power mode the scene applies, because the watchdog and a mode change re-assert that mode.
+    /// power mode the scene applies and recorded as the GPU tuning profile, so the watchdog keeps
+    /// re-asserting it and a later mode change leaves it alone.
     /// A zero thermal target or clock cap means the driver default / no cap.
     /// </summary>
     public bool SetGpu { get; set; }

@@ -3848,8 +3848,8 @@ public partial class NitrousDashboard : Window
     {
         if (GpuThermalTarget.Managing)
         {
-            GpuThermalTarget.Reassert(ActiveProfile());
-            GpuClockLimit.Reassert(ActiveProfile());
+            GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
+            GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
         }
 
         RefreshGpuThermalTarget();
