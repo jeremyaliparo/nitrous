@@ -35,6 +35,7 @@ public sealed partial class NitrousDashboard : Window
     private bool _isDiagnosticsExporting;
     private bool _isEcProbing;
     private readonly DispatcherTimer _profileSyncTimer;
+    private readonly CpuPowerLimitsSection _cpuLimits;
     private PowerProfile? _lastSyncedPowerMode;
     private FanProfile? _lastSyncedFanMode;
     private RefreshMode? _lastSyncedRefreshMode;
@@ -44,13 +45,6 @@ public sealed partial class NitrousDashboard : Window
     private KeyboardEffect? _lastSyncedGlobalEffect;
     private string _lastSyncedAreaStyle = "";
     private KeyboardEffect? _lastSyncedAreaEffect;
-    private (PowerProfile Mode, bool OnBattery)? _powerLimitsKey;
-    private bool _cpuPowerCapUpdating;
-    private string? _cpuPowerCapMessage;
-
-    /// <summary>What this mode asks for, as read on the last refresh; the sliders' top and RESET land here.</summary>
-    private CpuPowerCap.Limits? _cpuPowerCeiling;
-    private bool _cpuLimitsPreview;
 
     private bool _gpuLimitsReading;
     private bool _gpuMuxReading;
@@ -59,7 +53,6 @@ public sealed partial class NitrousDashboard : Window
     private bool _appProfilesLoading;
     private List<AppProfileRule> _appRules = new();
     private sealed record RunningApp(string Executable, string Title);
-    private Nitrous.Enums.PowerProfile _cpuPowerProfile;
 
     /// <summary>The effect lists as offered on this machine: a five-effect controller hides the last two.</summary>
     private (string Name, KeyboardEffect Effect)[] _keyboardEffects = KeyboardEffects;
@@ -68,6 +61,32 @@ public sealed partial class NitrousDashboard : Window
     public NitrousDashboard()
     {
         InitializeComponent();
+
+        _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
+            CpuPowerLimitsCard,
+            CpuPowerCapTitle,
+            CpuPowerCapSlider,
+            CpuPowerCapValueText,
+            CpuPowerCapFloorText,
+            CpuPowerCapCeilingText,
+            CpuPowerCapBurstRow,
+            CpuPowerCapBurstTitle,
+            CpuPowerCapBurstSlider,
+            CpuPowerCapBurstValueText,
+            CpuPowerCapBurstFloorText,
+            CpuPowerCapBurstCeilingText,
+            CpuPowerCapTdcRow,
+            CpuPowerCapTdcSlider,
+            CpuPowerCapTdcValueText,
+            CpuPowerCapTdcFloorText,
+            CpuPowerCapTdcCeilingText,
+            CpuPowerLimitsText,
+            CpuPowerCapStatus,
+            CpuPowerLimitsCaption,
+            CpuPowerCapApplyButton,
+            CpuPowerCapResetButton,
+            CpuPowerCapHint,
+            CpuPowerCapBurstHint), showWhenUnsupported: false);
 
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
@@ -134,9 +153,10 @@ public sealed partial class NitrousDashboard : Window
         // A cap saved by an older build's single-value model belongs to the active profile now; the
         // ceiling that bounds it is learned per profile and power source when the card refreshes.
         CpuPowerCap.MigrateLegacyCap(ActiveProfile());
-        PrepareCpuPowerLimits();
+        var initialPowerMode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        _cpuLimits.Prepare(initialPowerMode);
         RefreshGpuThermalTarget();
-        RefreshCpuPowerLimits((PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance));
+        _cpuLimits.Refresh(initialPowerMode);
         InitializeCoolBoost();
 
         if (DataContext is DashboardViewModel batteryVm)
@@ -189,7 +209,7 @@ public sealed partial class NitrousDashboard : Window
                 Dispatcher.InvokeAsync(() =>
                 {
                     RefreshDashboardState();
-                    if (_powerLimitsKey is { } key) RefreshCpuPowerLimits(key.Mode, force: true);
+                    _cpuLimits.Refresh(ActiveProfile(), force: true);
                 });
             });
         }
@@ -251,7 +271,7 @@ public sealed partial class NitrousDashboard : Window
             DisplayManager.GetCurrentRefreshRate() == _lastSyncedRefreshHz)
             return;
 
-        RefreshCpuPowerLimits(activeMode);
+        _cpuLimits.Refresh(activeMode);
 
         // The GPU's limit cards show driver state, not the saved setting, so a mode change while the page
         // is open has to refresh them - after the tray has had time to re-assert the new profile's values.
@@ -686,8 +706,8 @@ public sealed partial class NitrousDashboard : Window
         // without an override. "setup-limits" previews the not-installed state; "setup-limits-card"
         // fills the card with representative numbers so the site shot can show the sliders.
         var requested = page?.ToLowerInvariant() ?? string.Empty;
-        if (requested.Contains("limits-card")) ShowCpuPowerCapPreview();
-        else if (requested.Contains("limits")) ShowCpuPowerLimitsInstallNeeded();
+        if (requested.Contains("limits-card")) _cpuLimits.ShowIntelPreview();
+        else if (requested.Contains("limits")) _cpuLimits.ShowInstallNeeded();
 
         var key = requested;
 
@@ -1721,14 +1741,15 @@ public sealed partial class NitrousDashboard : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        // Boost is offered on every board; the package power limits only where PawnIo can read an
-        // Intel MSR, so a machine without them simply has nothing to set.
+        // Boost is offered on every board; package power limits on Intel MSR or mapped AMD SMU.
         CompactSceneCpuBoostBox.Items.Clear();
         CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
 
-        CompactSceneCpuLimitsFields.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
-        CompactSceneCpuToggle.IsEnabled = PawnIo.HasIntelCpu;
-        CompactSceneCpuToggle.ToolTip = "Set processor boost and, on an Intel board, the package power limits.";
+        CompactSceneCpuLimitsFields.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
+        CompactSceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu;
+        CompactSceneCpuToggle.ToolTip = PawnIo.HasAmdCpu
+            ? "Set processor boost and AMD SMU package power / current limits."
+            : "Set processor boost and, on an Intel board, the package power limits.";
 
         LoadCompactBoostModesAsync();
 
@@ -1744,36 +1765,133 @@ public sealed partial class NitrousDashboard : Window
 
     /// <summary>
     /// The package limits belong to a mode, so their sliders are bounded by that mode's ceilings. The
-    /// ceilings only exist once the machine has switched into the mode at least once.
+    /// ceilings only exist once the machine has switched into the mode at least once (or on AMD,
+    /// after a live SMU table read).
     /// </summary>
     private void UpdateCompactSceneCpuLimits()
     {
-        if (!PawnIo.HasIntelCpu) return;
+        if (!PawnIo.HasSupportedCpu) return;
 
         var profile = CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox);
+
+        if (PawnIo.HasAmdCpu)
+        {
+            var requestId = ++_compactCpuLimitsRequestId;
+            var cached = CpuPowerCap.AmdCeilingsCached(profile);
+            if (cached is not null)
+            {
+                ApplyCompactAmdCpuLimits(cached.Value);
+                return;
+            }
+
+            CompactSceneCpuLimitsFields.IsEnabled = false;
+            CompactSceneCpuLimitsFields.Visibility = Visibility.Collapsed;
+
+            _ = Task.Run(() =>
+            {
+                var fetched = CpuPowerCap.AmdCeilings(profile);
+                try
+                {
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        if (requestId != _compactCpuLimitsRequestId) return;
+                        if (fetched is not { FastWatts: > 0 } mode)
+                        {
+                            CompactSceneCpuLimitsFields.IsEnabled = false;
+                            CompactSceneCpuLimitsFields.Visibility = Visibility.Collapsed;
+                            return;
+                        }
+
+                        ApplyCompactAmdCpuLimits(mode);
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
+            return;
+        }
+
         var ceilings = CpuPowerCap.Ceilings(profile);
 
         CompactSceneCpuLimitsFields.IsEnabled = ceilings is not null;
-        if (ceilings is not { } mode)
+        if (ceilings is not { } intelMode)
         {
             CompactSceneCpuLimitsFields.Visibility = Visibility.Collapsed;
             return;
         }
 
         CompactSceneCpuLimitsFields.Visibility = Visibility.Visible;
+        CompactScenePl1Label.Text = "Sustained (PL1)";
+        CompactScenePl2Label.Text = "Burst (PL2)";
+        CompactScenePl2Row.Visibility = Visibility.Visible;
+        CompactSceneTdcRow.Visibility = Visibility.Collapsed;
 
         _compactSceneFieldsLoading = true;
         try
         {
             CompactScenePl1Slider.Minimum = CpuPowerCap.FloorWatts;
-            CompactScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, mode.Pl1);
+            CompactScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, intelMode.Pl1);
             CompactScenePl2Slider.Minimum = CpuPowerCap.FloorWatts;
-            CompactScenePl2Slider.Maximum = Math.Max(mode.Pl1 + 1, mode.Pl2);
+            CompactScenePl2Slider.Maximum = Math.Max(intelMode.Pl1 + 1, intelMode.Pl2);
         }
         finally
         {
             _compactSceneFieldsLoading = false;
         }
+    }
+
+    private void ApplyCompactAmdCpuLimits(CpuPowerCap.AmdCeiling mode)
+    {
+        CompactSceneCpuLimitsFields.IsEnabled = true;
+        CompactSceneCpuLimitsFields.Visibility = Visibility.Visible;
+        CompactScenePl1Label.Text = "Package power (PPT)";
+        CompactScenePl2Label.Text = "Peak current (EDC)";
+
+        _compactSceneFieldsLoading = true;
+        try
+        {
+            var minPpt = Math.Min(CpuPowerCap.FloorWatts, mode.FastWatts);
+            CompactScenePl1Slider.Minimum = minPpt;
+            CompactScenePl1Slider.Maximum = Math.Max(minPpt, mode.FastWatts);
+            CompactScenePl1Slider.Value = _compactEditing is { CpuPl1: > 0 } e1
+                ? Math.Clamp(e1.CpuPl1, CompactScenePl1Slider.Minimum, CompactScenePl1Slider.Maximum)
+                : CompactScenePl1Slider.Maximum;
+
+            if (mode.EdcAmps > 0)
+            {
+                CompactScenePl2Row.Visibility = Visibility.Visible;
+                var minEdc = Math.Min(CpuPowerCap.FloorAmps, mode.EdcAmps);
+                CompactScenePl2Slider.Minimum = minEdc;
+                CompactScenePl2Slider.Maximum = Math.Max(minEdc, mode.EdcAmps);
+                CompactScenePl2Slider.Value = _compactEditing is { CpuPl2: > 0 } e2
+                    ? Math.Clamp(e2.CpuPl2, CompactScenePl2Slider.Minimum, CompactScenePl2Slider.Maximum)
+                    : CompactScenePl2Slider.Maximum;
+            }
+            else
+            {
+                CompactScenePl2Row.Visibility = Visibility.Collapsed;
+            }
+
+            if (mode.TdcAmps > 0)
+            {
+                CompactSceneTdcRow.Visibility = Visibility.Visible;
+                var minTdc = Math.Min(CpuPowerCap.FloorAmps, mode.TdcAmps);
+                CompactSceneTdcSlider.Minimum = minTdc;
+                CompactSceneTdcSlider.Maximum = Math.Max(minTdc, mode.TdcAmps);
+                CompactSceneTdcSlider.Value = _compactEditing is { CpuTdc: > 0 } e3
+                    ? Math.Clamp(e3.CpuTdc, CompactSceneTdcSlider.Minimum, CompactSceneTdcSlider.Maximum)
+                    : CompactSceneTdcSlider.Maximum;
+            }
+            else
+            {
+                CompactSceneTdcRow.Visibility = Visibility.Collapsed;
+            }
+        }
+        finally
+        {
+            _compactSceneFieldsLoading = false;
+        }
+
+        UpdateCompactSceneSliderLabels();
     }
 
     /// <summary>
@@ -1842,10 +1960,12 @@ public sealed partial class NitrousDashboard : Window
                         CompactSceneSelectTag(CompactSceneCpuBoostBox,
                             _compactEditing is not null ? _compactEditing.CpuBoost : selectedTag);
 
-                        var cpuAvailable = _compactBoostModes.Count > 0 || PawnIo.HasIntelCpu;
+                        var cpuAvailable = _compactBoostModes.Count > 0 || PawnIo.HasSupportedCpu;
                         CompactSceneCpuToggle.IsEnabled = cpuAvailable;
                         CompactSceneCpuToggle.ToolTip = cpuAvailable
-                            ? "Set processor boost and, on an Intel board, the package power limits."
+                            ? (PawnIo.HasAmdCpu
+                                ? "Set processor boost and AMD SMU package power / current limits."
+                                : "Set processor boost and, on an Intel board, the package power limits.")
                             : "This machine exposes no processor boost modes.";
                     }
                     finally
@@ -1953,8 +2073,12 @@ public sealed partial class NitrousDashboard : Window
     private void CompactScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateCompactSceneSliderLabels();
 
+    private void CompactSceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateCompactSceneSliderLabels();
+
     private int _compactSceneGpuClockStock;
     private int _compactGpuBoundsRequestId;
+    private int _compactCpuLimitsRequestId;
     private bool _compactGpuThermalTouched;
     private bool _compactGpuClockTouched;
 
@@ -1991,12 +2115,22 @@ public sealed partial class NitrousDashboard : Window
     private void UpdateCompactSceneSliderLabels()
     {
         // The sliders raise ValueChanged while the page is still being parsed.
-        if (CompactScenePl1Text is null || CompactScenePl2Text is null || CompactSceneGpuCoreText is null ||
-            CompactSceneGpuMemoryText is null || CompactSceneGpuThermalText is null || CompactSceneGpuClockText is null)
+        if (CompactScenePl1Text is null || CompactScenePl2Text is null || CompactSceneTdcText is null ||
+            CompactSceneGpuCoreText is null || CompactSceneGpuMemoryText is null ||
+            CompactSceneGpuThermalText is null || CompactSceneGpuClockText is null)
             return;
 
-        CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
-        CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} W";
+        if (PawnIo.HasAmdCpu)
+        {
+            CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
+            CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} A";
+            CompactSceneTdcText.Text = $"{(int)Math.Round(CompactSceneTdcSlider.Value)} A";
+        }
+        else
+        {
+            CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
+            CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} W";
+        }
         CompactSceneGpuCoreText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuCoreSlider.Value))} MHz";
         CompactSceneGpuMemoryText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuMemorySlider.Value))} MHz";
         CompactSceneGpuThermalText.Text = AtSliderMaximum(CompactSceneGpuThermalSlider)
@@ -2290,18 +2424,42 @@ public sealed partial class NitrousDashboard : Window
             ? label
             : "";
 
-        if (PawnIo.HasIntelCpu)
+        if (PawnIo.HasAmdCpu)
+        {
+            if (_compactEditing.SetCpu && CompactSceneCpuLimitsFields.Visibility == Visibility.Visible)
+            {
+                var ppt = (int)Math.Round(CompactScenePl1Slider.Value);
+                _compactEditing.CpuPl1 = AtSliderMaximum(CompactScenePl1Slider) ? 0 : ppt;
+                _compactEditing.CpuPl2 = CompactScenePl2Row.Visibility == Visibility.Visible &&
+                                         !AtSliderMaximum(CompactScenePl2Slider)
+                    ? (int)Math.Round(CompactScenePl2Slider.Value)
+                    : 0;
+                _compactEditing.CpuTdc = CompactSceneTdcRow.Visibility == Visibility.Visible &&
+                                         !AtSliderMaximum(CompactSceneTdcSlider)
+                    ? (int)Math.Round(CompactSceneTdcSlider.Value)
+                    : 0;
+            }
+            else
+            {
+                _compactEditing.CpuPl1 = 0;
+                _compactEditing.CpuPl2 = 0;
+                _compactEditing.CpuTdc = 0;
+            }
+        }
+        else if (PawnIo.HasIntelCpu)
         {
             var pl2 = (int)Math.Round(CompactScenePl2Slider.Value);
             var pl1 = Math.Min((int)Math.Round(CompactScenePl1Slider.Value), pl2);
 
             _compactEditing.CpuPl1 = _compactEditing.SetCpu ? pl1 : 0;
             _compactEditing.CpuPl2 = _compactEditing.SetCpu ? pl2 : 0;
+            _compactEditing.CpuTdc = 0;
         }
         else
         {
             _compactEditing.CpuPl1 = 0;
             _compactEditing.CpuPl2 = 0;
+            _compactEditing.CpuTdc = 0;
         }
 
         var gpuOn = CompactSceneGpuToggle.IsChecked == true && NvidiaGpuManager.IsClockManagementEnabled();
@@ -3746,196 +3904,6 @@ public sealed partial class NitrousDashboard : Window
     private bool _brightnessSyncUpdating;
 
     /// <summary>
-    /// Reads both copies of the package power limit when PawnIO is installed, and offers the caps.
-    /// Read-only until the user asks otherwise: nothing here writes until a value is chosen.
-    /// </summary>
-    private void RefreshCpuPowerLimits(PowerProfile mode, bool force = false)
-    {
-        // Keyed on the power source as well as the mode: Acer re-applies the limits when the adapter
-        // comes out, and a write to 0x610 has been measured moving 0x59A0.
-        var onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus !=
-                        System.Windows.Forms.PowerLineStatus.Online;
-        if (!force && _powerLimitsKey == (mode, onBattery)) return;
-
-        // A refusal describes the mode it happened in, so it should not outlive the mode.
-        if (_powerLimitsKey is { } previous && previous.Mode != mode) _cpuPowerCapMessage = null;
-
-        _powerLimitsKey = (mode, onBattery);
-
-        _ = Task.Run(async () =>
-        {
-            // The EC applies a mode a moment after the request and MCHBAR follows it, so read after
-            // it settles rather than catching the previous mode's numbers.
-            await Task.Delay(1500);
-
-            // A mode change does not rewrite the register, so a cap set in a higher mode can sit above
-            // what the new mode asks for. Correct that before reading, never upward. A forced refresh
-            // follows a write, where the register already holds the choice - skipping it keeps a
-            // selection down to its own write and read-back instead of adding four more driver calls,
-            // which is the shortest path on a machine where this IOCTL is audible.
-            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
-
-            var firmware = CpuPowerLimits.ReadFirmware();
-            var register = CpuPowerLimits.ReadRegister();
-            if (firmware is null && register is null)
-            {
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    if (_cpuLimitsPreview) return;
-
-                    // No limits on this machine at all: the card does not exist on AMD Nitros.
-                    if (!PawnIo.HasIntelCpu)
-                    {
-                        CpuPowerLimitsCard.Visibility = Visibility.Collapsed;
-                        return;
-                    }
-
-                    ApplyCpuPowerLimitsUnavailable(
-                        "PawnIO did not answer, so these limits cannot be read.",
-                        "Check that the PawnIO driver is running; the log has the reason.");
-                });
-                return;
-            }
-
-            // Read here rather than on the UI thread: every one of these goes through the driver.
-            var writable = CpuPowerCap.IsWritable();
-            var ceilings = CpuPowerCap.Ceilings(mode);
-
-            var source = onBattery ? "on battery" : "on AC";
-            var detail = $"CPU power limits: {mode} mode {source}";
-            if (firmware is { } asks)
-                detail += $", MCHBAR 0x59A0 asks {asks.Pl1Watts:0} W / {asks.Pl2Watts:0} W" +
-                          $"{(asks.Locked ? " (locked)" : "")}";
-            if (register is { } holds)
-                detail += $", MSR 0x610 holds {holds.Pl1Watts:0} W / {holds.Pl2Watts:0} W" +
-                          $"{(holds.Locked ? " (locked)" : "")}";
-
-            Logger.Info($"{detail}.");
-
-            // Neither copy stands alone: 0x610 is seeded at boot and is what a tuning tool writes,
-            // and writing it has been measured moving 0x59A0. Both are shown, labelled, unranked.
-            var agree = firmware is { } left && register is { } right &&
-                        Math.Abs(left.Pl1Watts - right.Pl1Watts) < 0.5 &&
-                        Math.Abs(left.Pl2Watts - right.Pl2Watts) < 0.5;
-
-            await Dispatcher.InvokeAsync(() =>
-            {
-                var text = $"{mode} mode";
-
-                if (agree && register is { } same)
-                {
-                    text += $" · {same.Pl1Watts:0} W / {same.Pl2Watts:0} W";
-                }
-                else
-                {
-                    if (firmware is { } asking)
-                        text += $" · asks {asking.Pl1Watts:0} W / {asking.Pl2Watts:0} W";
-                    if (register is { } holding)
-                        text += $" · register {holding.Pl1Watts:0} W / {holding.Pl2Watts:0} W";
-                }
-
-                if (onBattery) text += " · on battery";
-
-                CpuPowerLimitsText.Text = text;
-                CpuPowerLimitsCard.Visibility = Visibility.Visible;
-                CpuPowerLimitsCaption.Visibility = Visibility.Visible;
-                PopulateCpuPowerCap(ceilings, writable, mode);
-            });
-        });
-    }
-
-    /// <summary>
-    /// Intel machines always see the card, so the feature is discoverable and says what it needs.
-    /// Anything else keeps it hidden: these limits do not exist there, and an empty control would be
-    /// noise on every AMD Nitro.
-    /// </summary>
-    private void PrepareCpuPowerLimits()
-    {
-        if (!PawnIo.HasIntelCpu) return;
-
-        CpuPowerLimitsCard.Visibility = Visibility.Visible;
-        if (PawnIo.IsInstalled) return;
-
-        ShowCpuPowerLimitsInstallNeeded();
-    }
-
-    /// <summary>The card on an Intel machine where PawnIO is absent: present, explained, not usable.</summary>
-    private void ShowCpuPowerLimitsInstallNeeded()
-    {
-        _cpuLimitsPreview = true;
-        ApplyCpuPowerLimitsUnavailable("PawnIO is not installed, so these limits cannot be read.", string.Empty);
-    }
-
-    /// <summary>
-    /// Capture-only: the Intel card with representative numbers. The card is hidden on this AMD machine,
-    /// and a site screenshot of it has no other way to exist. Nothing is read or written; the values are
-    /// the known ANV15-51 case - Balanced asks 45 W / 115 W, capped to 29 W sustained.
-    /// </summary>
-    private void ShowCpuPowerCapPreview()
-    {
-        _cpuLimitsPreview = true;
-
-        CpuPowerLimitsCard.Visibility = Visibility.Visible;
-        CpuPowerLimitsText.Text = "Balanced mode · asks 45 W / 115 W · register 29 W / 115 W";
-        CpuPowerLimitsCaption.Visibility = Visibility.Visible;
-
-        _cpuPowerCapUpdating = true;
-        try
-        {
-            CpuPowerCapSlider.Minimum = CpuPowerCap.FloorWatts;
-            CpuPowerCapSlider.Maximum = 45;
-            CpuPowerCapSlider.Value = 29;
-
-            CpuPowerCapBurstSlider.Minimum = 29;
-            CpuPowerCapBurstSlider.Maximum = 115;
-            CpuPowerCapBurstSlider.Value = 115;
-
-            UpdateCpuPowerCapLabels(new CpuPowerCap.Limits(45, 115));
-        }
-        finally
-        {
-            _cpuPowerCapUpdating = false;
-        }
-
-        CpuPowerCapSlider.IsEnabled = true;
-        CpuPowerCapBurstSlider.IsEnabled = true;
-        CpuPowerCapApplyButton.IsEnabled = true;
-        CpuPowerCapResetButton.IsEnabled = true;
-
-        CpuPowerCapStatus.Text = "Holding 29 W sustained / 115 W burst.";
-        CpuPowerCapStatus.Visibility = Visibility.Visible;
-    }
-
-    /// <summary>
-    /// The single shape of "no numbers to show": present, explained, the controls inert. Both the
-    /// not-installed and the did-not-answer cases go through here so they cannot drift apart.
-    /// </summary>
-    private void ApplyCpuPowerLimitsUnavailable(string text, string hint)
-    {
-        _cpuPowerCapUpdating = true;
-        try
-        {
-            CpuPowerLimitsCard.Visibility = Visibility.Visible;
-            CpuPowerLimitsText.Text = text;
-            CpuPowerLimitsCaption.Visibility = Visibility.Collapsed;
-
-            _cpuPowerCeiling = null;
-            CpuPowerCapSlider.IsEnabled = false;
-            CpuPowerCapBurstSlider.IsEnabled = false;
-            CpuPowerCapApplyButton.IsEnabled = false;
-            CpuPowerCapResetButton.IsEnabled = false;
-            CpuPowerCapValueText.Text = "—";
-            CpuPowerCapBurstValueText.Text = "—";
-
-            CpuPowerCapStatus.Text = hint;
-            CpuPowerCapStatus.Visibility = hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-        finally
-        {
-            _cpuPowerCapUpdating = false;
-        }
-    }
-    /// <summary>
     /// The GPU thermal target and clock cap. Both are read on a background thread: NVAPI and NVML
     /// initialisation are driver calls that block for a moment, and doing them while switching to this page
     /// made that switch feel slow. The cards render when the reads land; until then they keep what they had.
@@ -4152,185 +4120,23 @@ public sealed partial class NitrousDashboard : Window
         AcerWmiManager.GetEcPowerMode()
         ?? (Nitrous.Enums.PowerProfile)SettingsManager.Get("LastPowerMode", (int)Nitrous.Enums.PowerProfile.Performance);
 
-    /// <summary>
-    /// Fills both sliders from this mode's ceiling and stages what is in use. The sustained slider's top
-    /// is the mode's own request and the burst slider starts where sustained sits, so an invalid pair
-    /// cannot be chosen. A cap already above today's request keeps its value instead of being pulled down.
-    /// </summary>
-    private void PopulateCpuPowerCap(CpuPowerCap.Limits? ceilings, bool writable, PowerProfile profile)
+    private void CpuPowerCapSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits?.OnSustainedChanged();
+
+    private void CpuPowerCapBurstSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits?.OnBurstChanged();
+
+    private void CpuPowerCapTdcSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits?.OnTdcChanged();
+
+    private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e)
     {
-        _cpuPowerProfile = profile;
-
-        _cpuPowerCapUpdating = true;
-        try
-        {
-            if (ceilings is not { } mode)
-            {
-                _cpuPowerCeiling = null;
-                CpuPowerCapSlider.IsEnabled = false;
-                CpuPowerCapBurstSlider.IsEnabled = false;
-                CpuPowerCapApplyButton.IsEnabled = false;
-                CpuPowerCapResetButton.IsEnabled = false;
-                return;
-            }
-
-            _cpuPowerCeiling = mode;
-
-            var saved = CpuPowerCap.SavedFor(CpuPowerCap.TuningProfile());
-            var applied = CpuPowerCap.Applied() ?? mode;
-
-            // The sliders reach up to the mode's request, but never hide the value the register or the
-            // saved cap already holds while that request has dipped below it: the slider would otherwise
-            // show 20 W over a register holding 25 W, which reads exactly like the cap being reset.
-            var sustainedCeiling = Math.Max(CpuPowerCap.FloorWatts,
-                Math.Max(Math.Min(mode.Pl1, mode.Pl2), Math.Max(saved.Pl1, applied.Pl1)));
-            var burstCeiling = Math.Max(sustainedCeiling, Math.Max(mode.Pl2, Math.Max(saved.Pl2, applied.Pl2)));
-
-            var sustained = Math.Clamp(saved.Pl1 > 0 ? saved.Pl1 : applied.Pl1,
-                CpuPowerCap.FloorWatts, sustainedCeiling);
-            var burst = Math.Clamp(saved.Pl2 > 0 ? saved.Pl2 : applied.Pl2,
-                Math.Max(CpuPowerCap.FloorWatts, sustained), burstCeiling);
-
-            CpuPowerCapSlider.Minimum = CpuPowerCap.FloorWatts;
-            CpuPowerCapSlider.Maximum = sustainedCeiling;
-            CpuPowerCapSlider.Value = sustained;
-
-            CpuPowerCapBurstSlider.Minimum = sustained;
-            CpuPowerCapBurstSlider.Maximum = burstCeiling;
-            CpuPowerCapBurstSlider.Value = burst;
-
-            UpdateCpuPowerCapLabels(mode);
-
-            CpuPowerCapSlider.IsEnabled = writable;
-            CpuPowerCapBurstSlider.IsEnabled = writable;
-            CpuPowerCapApplyButton.IsEnabled = writable;
-            CpuPowerCapResetButton.IsEnabled = writable;
-
-            // Results and refusals land on the status line the way the other cards report state.
-            CpuPowerCapStatus.Text = !writable
-                ? "The firmware has locked the power limit until the next reboot."
-                : _cpuPowerCapMessage
-                  ?? (applied.Pl1 == mode.Pl1 && applied.Pl2 == mode.Pl2
-                      ? "Following this mode's own limits."
-                      : $"Holding {applied.Pl1} W sustained / {applied.Pl2} W burst.");
-            CpuPowerCapStatus.Visibility =
-                CpuPowerCapStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-        finally
-        {
-            _cpuPowerCapUpdating = false;
-        }
+        if (_cpuLimits is not null) await _cpuLimits.ApplyAsync();
     }
 
-    /// <summary>The live number beside each slider, and the ends of its range.</summary>
-    private void UpdateCpuPowerCapLabels(CpuPowerCap.Limits? mode)
-    {
-        var sustained = (int)Math.Round(CpuPowerCapSlider.Value);
-        var burst = (int)Math.Round(CpuPowerCapBurstSlider.Value);
-
-        CpuPowerCapValueText.Text = $"{sustained} W";
-        CpuPowerCapBurstValueText.Text = $"{burst} W";
-
-        CpuPowerCapFloorText.Text = $"{CpuPowerCap.FloorWatts} W";
-        CpuPowerCapBurstFloorText.Text = $"{sustained} W";
-
-        // Only call the top "this mode" when it really is the mode's request; a value kept above a
-        // request that has since dipped needs no such claim.
-        var top = (int)Math.Round(CpuPowerCapSlider.Maximum);
-        CpuPowerCapCeilingText.Text = mode?.Pl1 == top ? $"{top} W · this mode" : $"{top} W";
-        CpuPowerCapBurstCeilingText.Text = $"{Math.Round(CpuPowerCapBurstSlider.Maximum)} W";
-    }
-
-    private void CpuPowerCapSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        // Minimum/Maximum in the markup fire this while the window is still being parsed, before the
-        // elements declared below the slider exist; there is nothing to show yet in that case.
-        if (_cpuPowerCapUpdating || !IsLoaded) return;
-
-        // PL1 above PL2 is not a valid pair, so raising sustained pushes burst along with it.
-        CpuPowerCapBurstSlider.Minimum = CpuPowerCapSlider.Value;
-        UpdateCpuPowerCapLabels(_cpuPowerCeiling);
-    }
-
-    private void CpuPowerCapBurstSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_cpuPowerCapUpdating || !IsLoaded) return;
-        UpdateCpuPowerCapLabels(_cpuPowerCeiling);
-    }
-
-    private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e) =>
-        await ApplyCpuPowerCapAsync();
-
-    /// <summary>
-    /// Returns both limits to this mode's own values. The sliders land on the mode's request and that pair
-    /// is applied like any other, so the register keeps following the mode and the saved cap is cleared.
-    /// </summary>
     private async void CpuPowerCapReset_Click(object sender, RoutedEventArgs e)
     {
-        if (_cpuPowerCapUpdating) return;
-        if (_cpuPowerCeiling is not { } mode) return;
-
-        _cpuPowerCapUpdating = true;
-        try
-        {
-            CpuPowerCapSlider.Minimum = CpuPowerCap.FloorWatts;
-            CpuPowerCapSlider.Maximum = Math.Max(CpuPowerCap.FloorWatts, mode.Pl1);
-            CpuPowerCapSlider.Value = CpuPowerCapSlider.Maximum;
-
-            CpuPowerCapBurstSlider.Minimum = CpuPowerCapSlider.Value;
-            CpuPowerCapBurstSlider.Maximum = Math.Max(CpuPowerCapSlider.Value, mode.Pl2);
-            CpuPowerCapBurstSlider.Value = CpuPowerCapBurstSlider.Maximum;
-
-            UpdateCpuPowerCapLabels(mode);
-        }
-        finally
-        {
-            _cpuPowerCapUpdating = false;
-        }
-
-        await ApplyCpuPowerCapAsync();
-    }
-
-    private async Task ApplyCpuPowerCapAsync()
-    {
-        if (_cpuPowerCapUpdating) return;
-        if (_cpuPowerCeiling is null) return;
-
-        var sustained = (int)Math.Round(CpuPowerCapSlider.Value);
-        var burst = (int)Math.Round(CpuPowerCapBurstSlider.Value);
-
-        CpuPowerCapSlider.IsEnabled = false;
-        CpuPowerCapBurstSlider.IsEnabled = false;
-        CpuPowerCapApplyButton.IsEnabled = false;
-        CpuPowerCapResetButton.IsEnabled = false;
-
-        var result = await Task.Run(() => CpuPowerCap.Apply(_cpuPowerProfile, sustained, burst));
-
-        if (result.Ok && CpuPowerCap.Ceilings(_cpuPowerProfile) is { } ceilings)
-        {
-            CpuPowerCap.SaveFor(_cpuPowerProfile,
-                sustained == ceilings.Pl1 ? 0 : sustained,
-                burst == ceilings.Pl2 ? 0 : burst);
-            SettingsManager.Save("CpuTuningProfile", (int)_cpuPowerProfile);
-        }
-
-        // The window can be closed while a write is in flight; nothing here is safe to touch then.
-        if (Dispatcher.HasShutdownStarted) return;
-
-        _cpuPowerCapMessage = result.Ok ? null : result.Message;
-        CpuPowerCapStatus.Text = result.Message;
-        CpuPowerCapStatus.Visibility = Visibility.Visible;
-
-        // The register line on the card changed with the write; rebuild it instead of leaving the
-        // numbers from before the write on screen.
-        if (_powerLimitsKey is { } key) RefreshCpuPowerLimits(key.Mode, force: true);
-        else
-        {
-            CpuPowerCapSlider.IsEnabled = true;
-            CpuPowerCapBurstSlider.IsEnabled = true;
-            CpuPowerCapApplyButton.IsEnabled = true;
-            CpuPowerCapResetButton.IsEnabled = true;
-        }
+        if (_cpuLimits is not null) await _cpuLimits.ResetAsync();
     }
 
     /// <summary>

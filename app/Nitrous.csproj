@@ -15,7 +15,7 @@
 		     that property is ignored when a custom manifest is supplied. -->
 		<NoWarn>$(NoWarn);WFO0003</NoWarn>
 		<ApplicationIcon>../assets/icon.ico</ApplicationIcon>
-		<Version>0.23.0-test.9</Version>
+		<Version>0.23.0-test.10</Version>
 		<Product>Nitrous</Product>
 		<Company>Jeremy Aliparo</Company>
 		<Authors>Jeremy Aliparo</Authors>
@@ -45,11 +45,13 @@
 		<!-- The Nitro toast's angular N mark, derived from the supplied boot logo. -->
 		<EmbeddedResource Include="..\assets\osd-nitro-n.png" Link="assets\osd-nitro-n.png"
 		                  LogicalName="Nitrous.assets.osd-nitro-n.png" />
-		<!-- PawnIO module for MSR reads; LGPL-2.1, licence in assets/pawnio/COPYING. -->
+		<!-- PawnIO modules for MSR/MCHBAR/SMU reads and lower-only caps; LGPL-2.1, licence in assets/pawnio/COPYING. -->
 		<EmbeddedResource Include="..\assets\pawnio\IntelMSR.bin" Link="assets\pawnio\IntelMSR.bin"
 		                  LogicalName="Nitrous.assets.pawnio.IntelMSR.bin" />
 		<EmbeddedResource Include="..\assets\pawnio\IntelMCHBAR.bin" Link="assets\pawnio\IntelMCHBAR.bin"
 		                  LogicalName="Nitrous.assets.pawnio.IntelMCHBAR.bin" />
+		<EmbeddedResource Include="..\assets\pawnio\RyzenSMU.bin" Link="assets\pawnio\RyzenSMU.bin"
+		                  LogicalName="Nitrous.assets.pawnio.RyzenSMU.bin" />
 	</ItemGroup>
 </Project>
 

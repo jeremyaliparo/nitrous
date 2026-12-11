@@ -112,6 +112,88 @@ public sealed class AuditRegressionTests
         Assert.True(CpuPowerCap.ShouldWrite(now, askMatch, desiredLower, modeChanged: false));
     }
 
+    [Theory]
+    [InlineData("AMD64 Family 26 Model 96 Stepping 0", 26, 96)]
+    [InlineData("Intel64 Family 6 Model 186 Stepping 2", 6, 186)]
+    [InlineData("unknown", 0, 0)]
+    [InlineData(null, 0, 0)]
+    public void CpuVendor_ParseIdentifier_ParsesFamilyAndModel(string? identifier, int family, int model)
+    {
+        Assert.Equal((family, model), CpuVendor.ParseIdentifier(identifier));
+    }
+
+    [Fact]
+    public void AmdSmuPowerLimit_Resolve_MapsSupportedChipsAndRejectsUnsupported()
+    {
+        var krackan = AmdSmuPowerLimit.Resolve(26, 96);
+        Assert.NotNull(krackan);
+        Assert.Contains("Krackan Point", krackan!.Name);
+        Assert.Equal(0x3B10928u, krackan.Mp1.Message);
+
+        var hawk = AmdSmuPowerLimit.Resolve(25, 117);
+        Assert.NotNull(hawk);
+        Assert.Contains("Hawk Point", hawk!.Name);
+
+        Assert.Null(AmdSmuPowerLimit.Resolve(25, 33)); // Vermeer desktop without APU messages
+        Assert.Null(AmdSmuPowerLimit.Resolve(23, 113)); // Matisse
+        Assert.Null(AmdSmuPowerLimit.Resolve(0, 0));
+    }
+
+    [Fact]
+    public void AmdSmuPowerLimit_CurrentOffsets_MapsKnownVersionsAndRejectsUnknown()
+    {
+        Assert.Equal((0x28, 0x18), AmdSmuPowerLimit.CurrentOffsets(0x001E0005));
+        Assert.Equal((0x30, 0x20), AmdSmuPowerLimit.CurrentOffsets(0x004C0009));
+        Assert.Equal((-1, 0x30), AmdSmuPowerLimit.CurrentOffsets(0x005D0009));
+        Assert.Equal((-1, 0x30), AmdSmuPowerLimit.CurrentOffsets(0x00650005));
+        Assert.Equal((-1, 0x30), AmdSmuPowerLimit.CurrentOffsets(0x00650007)); // AN16S-61 probe: TDC 90 A at 0x30
+        Assert.Equal((-1, -1), AmdSmuPowerLimit.CurrentOffsets(0x99999999));
+    }
+
+    [Fact]
+    public void CpuPowerCap_ClampAmdTargets_EnforcesStrictlyLowerOnlyAndStockRestore()
+    {
+        var ceiling = new CpuPowerCap.AmdCeiling(FastWatts: 54, SlowWatts: 45, StapmWatts: 35, EdcAmps: 110, TdcAmps: 75);
+
+        // Attempting to raise above ceiling clamps each field strictly to its own firmware ceiling.
+        var raised = CpuPowerCap.ClampAmdTargets(ceiling, pptWatts: 80, edcAmps: 150, tdcAmps: 90);
+        Assert.Equal((54, 45, 35, 110, 75), raised);
+
+        // Lowering PPT clamps Slow/STAPM below their own ceilings without ever raising them.
+        var lowered = CpuPowerCap.ClampAmdTargets(ceiling, pptWatts: 28, edcAmps: 80, tdcAmps: 50);
+        Assert.Equal((28, 28, 28, 80, 50), lowered);
+
+        // Below usability floor clamps up to floor.
+        var floored = CpuPowerCap.ClampAmdTargets(ceiling, pptWatts: 2, edcAmps: 2, tdcAmps: 2);
+        Assert.Equal((CpuPowerCap.FloorWatts, CpuPowerCap.FloorWatts, CpuPowerCap.FloorWatts,
+            CpuPowerCap.FloorAmps, CpuPowerCap.FloorAmps), floored);
+
+        // Null means restore to each field's firmware ceiling; unexposed currents stay null.
+        var noEdcCeiling = new CpuPowerCap.AmdCeiling(54, 45, 35, EdcAmps: 0, TdcAmps: 75);
+        var restored = CpuPowerCap.ClampAmdTargets(noEdcCeiling, null, null, null);
+        Assert.Equal((54, 45, 35, null, 75), restored);
+    }
+
+    [Fact]
+    public void CpuPowerCap_ParseAmdKeys_RoundTripsAndRejectsMalformed()
+    {
+        Assert.Equal(new CpuPowerCap.AmdLimits(35, 90, 60), CpuPowerCap.ParseAmdLimits("35,90,60"));
+        Assert.Null(CpuPowerCap.ParseAmdLimits("35,90"));
+        Assert.Null(CpuPowerCap.ParseAmdLimits("bad,data,here"));
+
+        Assert.Equal(new CpuPowerCap.AmdCeiling(54, 45, 35, 0, 75), CpuPowerCap.ParseAmdCeiling("54,45,35,0,75"));
+        Assert.Null(CpuPowerCap.ParseAmdCeiling("0,45,35,0,75"));
+        Assert.Null(CpuPowerCap.ParseAmdCeiling("54,45"));
+    }
+
+    [Fact]
+    public void Scene_FormatAmdCpuSummary_FormatsLimitsWithUnits()
+    {
+        Assert.Equal("35 W PPT · 60 A TDC", Scene.FormatAmdCpuSummary(35, 0, 60));
+        Assert.Equal("45 W PPT · 90 A EDC · 65 A TDC", Scene.FormatAmdCpuSummary(45, 90, 65));
+        Assert.Equal("", Scene.FormatAmdCpuSummary(0, 0, 0));
+    }
+
     [Fact]
     public void SceneStore_Sanitize_PreservesNegativeOffsetsAndFormatsCleanly()
     {

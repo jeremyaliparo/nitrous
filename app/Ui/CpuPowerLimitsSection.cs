@@ -1,7 +1,6 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Threading;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
@@ -14,33 +13,38 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace Nitrous.Ui;
 
 /// <summary>
-/// The CPU power limits card: PL1 and PL2 as staged sliders, the per-profile ceiling, the register
-/// line and Apply/Reset. Written for the desktop SILICON page; the compact dashboard still carries
-/// its own copy of this logic on its Setup page, which is why the two are separate for now.
-///
-/// The protocol is the one proven on Intel Nitros: the mode's request lives in MCHBAR 0x59A0, the
-/// register the CPU holds is MSR 0x610, a cap only ever lowers the register, and PL2 can never sit
-/// below PL1. On a machine without an Intel CPU the card still appears - it says why it is empty
-/// rather than vanishing.
+/// The CPU power limits card: staged sliders, per-profile learned ceilings, live readout, and
+/// Apply/Reset for both Intel (PL1/PL2 via MSR 0x610 + MCHBAR 0x59A0) and AMD (PPT/EDC/TDC via
+/// RyzenSMU mailboxes and power table). Shared by the desktop SILICON page and compact Setup.
 /// </summary>
 internal sealed class CpuPowerLimitsSection
 {
     /// <summary>The controls this section drives. The host owns the markup.</summary>
     public sealed record Controls(
         FrameworkElement Card,
+        TextBlock SustainedTitle,
         Slider Sustained,
-        Slider Burst,
         TextBlock SustainedValue,
-        TextBlock BurstValue,
         TextBlock SustainedFloor,
-        TextBlock BurstFloor,
         TextBlock SustainedCeiling,
+        FrameworkElement BurstRow,
+        TextBlock BurstTitle,
+        Slider Burst,
+        TextBlock BurstValue,
+        TextBlock BurstFloor,
         TextBlock BurstCeiling,
+        FrameworkElement TdcRow,
+        Slider Tdc,
+        TextBlock TdcValue,
+        TextBlock TdcFloor,
+        TextBlock TdcCeiling,
         TextBlock Summary,
         TextBlock Status,
         TextBlock Caption,
         Button Apply,
-        Button Reset);
+        Button Reset,
+        TextBlock? SustainedHint = null,
+        TextBlock? BurstHint = null);
 
     private readonly Dispatcher _dispatcher;
     private readonly Controls _ui;
@@ -48,7 +52,9 @@ internal sealed class CpuPowerLimitsSection
 
     private bool _updating = true;
     private bool _prepared;
-    private CpuPowerCap.Limits? _ceiling;
+    private bool _preview;
+    private CpuPowerCap.Limits? _intelCeiling;
+    private CpuPowerCap.AmdCeiling? _amdCeiling;
     private string? _message;
     private PowerProfile _profile;
     private (PowerProfile Mode, bool OnBattery)? _key;
@@ -65,20 +71,25 @@ internal sealed class CpuPowerLimitsSection
     }
 
     /// <summary>
-    /// Shows the card with the reason when the hardware or the driver cannot support it, so the page
-    /// never has a silently missing section.
+    /// Shows the card with the reason when the hardware or driver cannot support it, so the page
+    /// never has a silently missing section on supported platforms.
     /// </summary>
     public void Prepare(PowerProfile profile)
     {
         _profile = profile;
+        if (_preview) return;
 
-        if (!PawnIo.HasIntelCpu)
+        if (!PawnIo.HasSupportedCpu)
         {
             if (_showWhenUnsupported)
             {
-                Unavailable(
-                    "CPU power limits need an Intel CPU.",
-                    "MCHBAR 0x59A0 and MSR 0x610 are Intel-only registers, so there is nothing to tune on this machine.");
+                var headline = PawnIo.HasAmdCpu
+                    ? "This AMD CPU has no known SMU power-limit messages."
+                    : "CPU power limits require an Intel or supported AMD CPU.";
+                var detail = PawnIo.HasAmdCpu
+                    ? AmdSmuPowerLimit.UnsupportedReason()
+                    : "This processor does not expose Intel MSR 0x610 or a mapped AMD SMU mailbox.";
+                Unavailable(headline, detail);
             }
             else
             {
@@ -90,6 +101,7 @@ internal sealed class CpuPowerLimitsSection
             return;
         }
 
+        ConfigureRouteChrome();
         _ui.Card.Visibility = Visibility.Visible;
 
         if (!PawnIo.IsInstalled)
@@ -106,10 +118,63 @@ internal sealed class CpuPowerLimitsSection
         _updating = false;
     }
 
+    /// <summary>Capture-only helper: shows the PawnIO-not-installed state on any machine.</summary>
+    public void ShowInstallNeeded()
+    {
+        _preview = true;
+        ConfigureRouteChrome();
+        Unavailable("PawnIO is not installed, so these limits cannot be read.", string.Empty);
+    }
+
+    /// <summary>
+    /// Capture-only helper: shows the Intel card with representative numbers on any machine so
+    /// documentation captures can render the sliders without hardware dependencies.
+    /// </summary>
+    public void ShowIntelPreview()
+    {
+        _preview = true;
+        _updating = true;
+        try
+        {
+            _ui.Card.Visibility = Visibility.Visible;
+            _ui.SustainedTitle.Text = "Sustained limit (PL1)";
+            _ui.BurstTitle.Text = "Burst limit (PL2)";
+            _ui.BurstRow.Visibility = Visibility.Visible;
+            _ui.TdcRow.Visibility = Visibility.Collapsed;
+            _ui.Summary.Text = "Balanced mode \u00b7 asks 45 W / 115 W \u00b7 register 29 W / 115 W";
+            _ui.Caption.Text =
+                "The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). " +
+                "A cap only lowers the register, never above what the mode asks for; Apply writes both.";
+            _ui.Caption.Visibility = Visibility.Visible;
+            if (_ui.SustainedHint is not null)
+                _ui.SustainedHint.Text = "Held across mode changes.";
+            if (_ui.BurstHint is not null)
+                _ui.BurstHint.Text = "Short bursts of extra power.";
+
+            _ui.Sustained.Minimum = CpuPowerCap.FloorWatts;
+            _ui.Sustained.Maximum = 45;
+            _ui.Sustained.Value = 29;
+
+            _ui.Burst.Minimum = 29;
+            _ui.Burst.Maximum = 115;
+            _ui.Burst.Value = 115;
+
+            UpdateIntelLabels(new CpuPowerCap.Limits(45, 115));
+            SetEnabled(true);
+
+            _ui.Status.Text = "Holding 29 W sustained / 115 W burst.";
+            _ui.Status.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            _updating = false;
+        }
+    }
+
     /// <summary>Loads this profile's request and the values in force, in the background.</summary>
     public void Refresh(PowerProfile mode, bool force = false)
     {
-        if (!_prepared || !PawnIo.HasIntelCpu) return;
+        if (_preview || !_prepared || !PawnIo.HasSupportedCpu) return;
 
         var onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus !=
                         System.Windows.Forms.PowerLineStatus.Online;
@@ -122,10 +187,18 @@ internal sealed class CpuPowerLimitsSection
         _key = (mode, onBattery);
         _profile = mode;
 
+        if (PawnIo.HasAmdCpu)
+            RefreshAmdAsync(mode, onBattery, force);
+        else
+            RefreshIntelAsync(mode, onBattery, force);
+    }
+
+    private void RefreshIntelAsync(PowerProfile mode, bool onBattery, bool force)
+    {
         _ = Task.Run(async () =>
         {
             // The EC applies a mode a moment after the request and MCHBAR follows it.
-            await Task.Delay(1500);
+            await Task.Delay(force ? 100 : 1500);
 
             // A mode change does not rewrite the register, so a cap set in a higher mode can sit
             // above what the new mode asks for. Correct that before reading, never upward.
@@ -136,17 +209,13 @@ internal sealed class CpuPowerLimitsSection
 
             if (firmware is null && register is null)
             {
-                try
+                await DispatchAsync(() =>
                 {
-                    await _dispatcher.InvokeAsync(() =>
-                        Unavailable(
-                            "PawnIO did not answer, so these limits cannot be read.",
-                            "Check that the PawnIO driver is running; the log has the reason."));
-                }
-                catch (InvalidOperationException)
-                {
-                }
-
+                    if (_preview) return;
+                    Unavailable(
+                        "PawnIO did not answer, so these limits cannot be read.",
+                        "Check that the PawnIO driver is running; the log has the reason.");
+                });
                 return;
             }
 
@@ -168,64 +237,173 @@ internal sealed class CpuPowerLimitsSection
                         Math.Abs(left.Pl1Watts - right.Pl1Watts) < 0.5 &&
                         Math.Abs(left.Pl2Watts - right.Pl2Watts) < 0.5;
 
-            try
+            await DispatchAsync(() =>
             {
-                await _dispatcher.InvokeAsync(() =>
+                if (_preview) return;
+
+                var text = $"{mode} mode";
+
+                if (agree && register is { } same)
                 {
-                    var text = $"{mode} mode";
+                    text += $" \u00b7 {same.Pl1Watts:0} W / {same.Pl2Watts:0} W";
+                }
+                else
+                {
+                    if (firmware is { } asking)
+                        text += $" \u00b7 asks {asking.Pl1Watts:0} W / {asking.Pl2Watts:0} W";
+                    if (register is { } holding)
+                        text += $" \u00b7 register {holding.Pl1Watts:0} W / {holding.Pl2Watts:0} W";
+                }
 
-                    if (agree && register is { } same)
-                    {
-                        text += $" \u00b7 {same.Pl1Watts:0} W / {same.Pl2Watts:0} W";
-                    }
-                    else
-                    {
-                        if (firmware is { } asking)
-                            text += $" \u00b7 asks {asking.Pl1Watts:0} W / {asking.Pl2Watts:0} W";
-                        if (register is { } holding)
-                            text += $" \u00b7 register {holding.Pl1Watts:0} W / {holding.Pl2Watts:0} W";
-                    }
+                if (onBattery) text += " \u00b7 on battery";
 
-                    if (onBattery) text += " \u00b7 on battery";
+                _ui.Summary.Text = text;
+                _ui.Card.Visibility = Visibility.Visible;
+                _ui.Caption.Visibility = Visibility.Visible;
 
-                    _ui.Summary.Text = text;
-                    _ui.Card.Visibility = Visibility.Visible;
-                    _ui.Caption.Visibility = Visibility.Visible;
-
-                    Populate(ceilings, writable, mode);
-                });
-            }
-            catch (InvalidOperationException)
-            {
-                // The window closed while the read was in flight.
-            }
+                PopulateIntel(ceilings, writable, mode);
+            });
         });
     }
 
-    /// <summary>PL1 above PL2 is not a valid pair, so raising sustained pushes burst with it.</summary>
+    private void RefreshAmdAsync(PowerProfile mode, bool onBattery, bool force)
+    {
+        _ = Task.Run(async () =>
+        {
+            // Give the EC / SMU a moment to apply the mode's own limits before sampling.
+            await Task.Delay(force ? 100 : 1500);
+
+            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
+
+            var snapshot = CpuPowerCap.ReadAmdSnapshot(mode);
+            if (snapshot is not { } snap)
+            {
+                await DispatchAsync(() =>
+                {
+                    if (_preview) return;
+                    Unavailable(
+                        "PawnIO did not answer, so these limits cannot be read.",
+                        "Check that the PawnIO driver is running; the log has the reason.");
+                });
+                return;
+            }
+
+            var source = onBattery ? "on battery" : "on AC";
+            Logger.Info(
+                $"CPU power limits (AMD SMU): {mode} mode {source}, " +
+                $"PPT {snap.Live.PptWatts} W (ceiling {snap.Ceiling.FastWatts} W)" +
+                (snap.Ceiling.EdcAmps > 0 ? $", EDC {snap.Live.EdcAmps} A (ceiling {snap.Ceiling.EdcAmps} A)" : "") +
+                (snap.Ceiling.TdcAmps > 0 ? $", TDC {snap.Live.TdcAmps} A (ceiling {snap.Ceiling.TdcAmps} A)" : "") +
+                $" [table 0x{snap.Table.Version:X}].");
+
+            await DispatchAsync(() =>
+            {
+                if (_preview) return;
+
+                var text = $"{mode} mode \u00b7 {snap.Live.PptWatts} W PPT";
+                if (snap.Ceiling.EdcAmps > 0) text += $" \u00b7 {snap.Live.EdcAmps} A EDC";
+                if (snap.Ceiling.TdcAmps > 0) text += $" \u00b7 {snap.Live.TdcAmps} A TDC";
+                if (onBattery) text += " \u00b7 on battery";
+                if (!string.IsNullOrEmpty(AmdSmuPowerLimit.ChipName))
+                    text += $" \u00b7 {AmdSmuPowerLimit.ChipName}";
+
+                _ui.Summary.Text = text;
+                _ui.Card.Visibility = Visibility.Visible;
+                _ui.Caption.Visibility = Visibility.Visible;
+
+                PopulateAmd(snap, mode);
+            });
+        });
+    }
+
+    /// <summary>On Intel, PL1 above PL2 is invalid so raising sustained pushes burst with it.</summary>
     public void OnSustainedChanged()
     {
-        if (_updating) return;
+        if (_updating || !_prepared) return;
+
+        if (PawnIo.HasAmdCpu)
+        {
+            UpdateAmdLabels(_amdCeiling);
+            return;
+        }
 
         _ui.Burst.Minimum = _ui.Sustained.Value;
-        UpdateLabels(_ceiling);
+        UpdateIntelLabels(_intelCeiling);
     }
 
     public void OnBurstChanged()
     {
-        if (_updating) return;
-        UpdateLabels(_ceiling);
+        if (_updating || !_prepared) return;
+
+        if (PawnIo.HasAmdCpu)
+            UpdateAmdLabels(_amdCeiling);
+        else
+            UpdateIntelLabels(_intelCeiling);
+    }
+
+    public void OnTdcChanged()
+    {
+        if (_updating || !_prepared) return;
+        if (PawnIo.HasAmdCpu) UpdateAmdLabels(_amdCeiling);
     }
 
     public async Task ApplyAsync() => await ApplyCurrentAsync();
 
     /// <summary>
-    /// Returns both limits to this mode's own values. The sliders land on the mode's request and
-    /// that pair is applied like any other, so the register keeps following the mode.
+    /// Returns limits to this mode's own learned values and clears the saved cap for the profile.
     /// </summary>
     public async Task ResetAsync()
     {
-        if (_updating || _ceiling is not { } mode) return;
+        if (_updating) return;
+
+        if (PawnIo.HasAmdCpu)
+        {
+            if (_amdCeiling is not { } amdMode) return;
+
+            _updating = true;
+            try
+            {
+                var minPpt = Math.Min(CpuPowerCap.FloorWatts, amdMode.FastWatts);
+                _ui.Sustained.Minimum = minPpt;
+                _ui.Sustained.Maximum = Math.Max(minPpt, amdMode.FastWatts);
+                _ui.Sustained.Value = _ui.Sustained.Maximum;
+
+                if (amdMode.EdcAmps > 0)
+                {
+                    var minEdc = Math.Min(CpuPowerCap.FloorAmps, amdMode.EdcAmps);
+                    _ui.Burst.Minimum = minEdc;
+                    _ui.Burst.Maximum = Math.Max(minEdc, amdMode.EdcAmps);
+                    _ui.Burst.Value = _ui.Burst.Maximum;
+                }
+
+                if (amdMode.TdcAmps > 0)
+                {
+                    var minTdc = Math.Min(CpuPowerCap.FloorAmps, amdMode.TdcAmps);
+                    _ui.Tdc.Minimum = minTdc;
+                    _ui.Tdc.Maximum = Math.Max(minTdc, amdMode.TdcAmps);
+                    _ui.Tdc.Value = _ui.Tdc.Maximum;
+                }
+
+                UpdateAmdLabels(amdMode);
+            }
+            finally
+            {
+                _updating = false;
+            }
+
+            SetEnabled(false);
+            var resetResult = await Task.Run(() => CpuPowerCap.ResetAmd(_profile));
+            if (resetResult.Ok)
+            {
+                CpuPowerCap.SaveAmdFor(_profile, 0, 0, 0);
+                SettingsManager.Save("CpuTuningProfile", (int)_profile);
+            }
+
+            FinishWrite(resetResult);
+            return;
+        }
+
+        if (_intelCeiling is not { } mode) return;
 
         _updating = true;
         try
@@ -238,7 +416,7 @@ internal sealed class CpuPowerLimitsSection
             _ui.Burst.Maximum = Math.Max(_ui.Sustained.Value, mode.Pl2);
             _ui.Burst.Value = _ui.Burst.Maximum;
 
-            UpdateLabels(mode);
+            UpdateIntelLabels(mode);
         }
         finally
         {
@@ -250,35 +428,98 @@ internal sealed class CpuPowerLimitsSection
 
     private async Task ApplyCurrentAsync()
     {
-        if (_updating || _ceiling is null) return;
+        if (_updating) return;
+
+        if (PawnIo.HasAmdCpu)
+        {
+            if (_amdCeiling is null) return;
+
+            var ppt = (int)Math.Round(_ui.Sustained.Value);
+            int? edc = _ui.BurstRow.Visibility == Visibility.Visible ? (int)Math.Round(_ui.Burst.Value) : null;
+            int? tdc = _ui.TdcRow.Visibility == Visibility.Visible ? (int)Math.Round(_ui.Tdc.Value) : null;
+
+            SetEnabled(false);
+
+            var result = await Task.Run(() => CpuPowerCap.ApplyAmd(_profile, ppt, edc, tdc));
+            if (result.Ok && CpuPowerCap.AmdCeilings(_profile) is { } ceilings)
+            {
+                CpuPowerCap.SaveAmdFor(
+                    _profile,
+                    ppt == ceilings.FastWatts ? 0 : ppt,
+                    edc is null || edc.Value == ceilings.EdcAmps ? 0 : edc.Value,
+                    tdc is null || tdc.Value == ceilings.TdcAmps ? 0 : tdc.Value);
+                SettingsManager.Save("CpuTuningProfile", (int)_profile);
+            }
+
+            FinishWrite(result);
+            return;
+        }
+
+        if (_intelCeiling is null) return;
 
         var sustained = (int)Math.Round(_ui.Sustained.Value);
         var burst = (int)Math.Round(_ui.Burst.Value);
 
         SetEnabled(false);
 
-        var result = await Task.Run(() => CpuPowerCap.Apply(_profile, sustained, burst));
+        var intelResult = await Task.Run(() => CpuPowerCap.Apply(_profile, sustained, burst));
 
-        if (result.Ok && CpuPowerCap.Ceilings(_profile) is { } ceilings)
+        if (intelResult.Ok && CpuPowerCap.Ceilings(_profile) is { } intelCeilings)
         {
             CpuPowerCap.SaveFor(_profile,
-                sustained == ceilings.Pl1 ? 0 : sustained,
-                burst == ceilings.Pl2 ? 0 : burst);
+                sustained == intelCeilings.Pl1 ? 0 : sustained,
+                burst == intelCeilings.Pl2 ? 0 : burst);
             SettingsManager.Save("CpuTuningProfile", (int)_profile);
         }
 
+        FinishWrite(intelResult);
+    }
+
+    private void FinishWrite(CpuPowerCap.Result result)
+    {
         if (_dispatcher.HasShutdownStarted) return;
 
         _message = result.Ok ? null : result.Message;
         _ui.Status.Text = result.Message;
         _ui.Status.Visibility = Visibility.Visible;
 
-        // The register line changed with the write; rebuild it instead of leaving the old numbers.
         if (_key is { } key) Refresh(key.Mode, force: true);
         else SetEnabled(true);
     }
 
-    private void Populate(CpuPowerCap.Limits? ceilings, bool writable, PowerProfile profile)
+    private void ConfigureRouteChrome()
+    {
+        if (PawnIo.HasAmdCpu)
+        {
+            _ui.SustainedTitle.Text = "Package power (PPT)";
+            _ui.BurstTitle.Text = "Peak current (EDC)";
+            _ui.BurstRow.Visibility = Visibility.Collapsed;
+            _ui.TdcRow.Visibility = Visibility.Collapsed;
+            _ui.Caption.Text =
+                "Package power (PPT) and VRM current limits (EDC / TDC) via the AMD SMU (PawnIO). " +
+                "A cap only lowers the limit, never above what this mode reports; Apply writes the SMU.";
+            if (_ui.SustainedHint is not null)
+                _ui.SustainedHint.Text = "Package power cap, held across mode changes.";
+            if (_ui.BurstHint is not null)
+                _ui.BurstHint.Text = "Peak VRM current limit.";
+        }
+        else
+        {
+            _ui.SustainedTitle.Text = "Sustained limit (PL1)";
+            _ui.BurstTitle.Text = "Burst limit (PL2)";
+            _ui.BurstRow.Visibility = Visibility.Visible;
+            _ui.TdcRow.Visibility = Visibility.Collapsed;
+            _ui.Caption.Text =
+                "The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). " +
+                "A cap only lowers the register, never above what the mode asks for; Apply writes both.";
+            if (_ui.SustainedHint is not null)
+                _ui.SustainedHint.Text = "Held across mode changes.";
+            if (_ui.BurstHint is not null)
+                _ui.BurstHint.Text = "Short bursts of extra power.";
+        }
+    }
+
+    private void PopulateIntel(CpuPowerCap.Limits? ceilings, bool writable, PowerProfile profile)
     {
         _profile = profile;
         _updating = true;
@@ -287,12 +528,14 @@ internal sealed class CpuPowerLimitsSection
         {
             if (ceilings is not { } mode)
             {
-                _ceiling = null;
+                _intelCeiling = null;
                 SetEnabled(false);
                 return;
             }
 
-            _ceiling = mode;
+            _intelCeiling = mode;
+            _ui.BurstRow.Visibility = Visibility.Visible;
+            _ui.TdcRow.Visibility = Visibility.Collapsed;
 
             var saved = CpuPowerCap.SavedFor(CpuPowerCap.TuningProfile());
             var applied = CpuPowerCap.Applied() ?? mode;
@@ -316,7 +559,7 @@ internal sealed class CpuPowerLimitsSection
             _ui.Burst.Maximum = burstCeiling;
             _ui.Burst.Value = burst;
 
-            UpdateLabels(mode);
+            UpdateIntelLabels(mode);
 
             SetEnabled(writable);
 
@@ -334,7 +577,87 @@ internal sealed class CpuPowerLimitsSection
         }
     }
 
-    private void UpdateLabels(CpuPowerCap.Limits? mode)
+    private void PopulateAmd(CpuPowerCap.AmdSnapshot snap, PowerProfile profile)
+    {
+        _profile = profile;
+        _updating = true;
+
+        try
+        {
+            var ceiling = snap.Ceiling;
+            if (ceiling.FastWatts <= 0)
+            {
+                _amdCeiling = null;
+                SetEnabled(false);
+                return;
+            }
+
+            _amdCeiling = ceiling;
+
+            var saved = CpuPowerCap.SavedAmdFor(CpuPowerCap.TuningProfile());
+            var live = snap.Live;
+
+            var pptMin = Math.Min(CpuPowerCap.FloorWatts, ceiling.FastWatts);
+            var pptMax = Math.Max(pptMin, Math.Max(ceiling.FastWatts, Math.Max(saved.PptWatts, live.PptWatts)));
+            var ppt = Math.Clamp(saved.PptWatts > 0 ? saved.PptWatts : live.PptWatts, pptMin, pptMax);
+
+            _ui.Sustained.Minimum = pptMin;
+            _ui.Sustained.Maximum = pptMax;
+            _ui.Sustained.Value = ppt;
+
+            if (ceiling.EdcAmps > 0)
+            {
+                _ui.BurstRow.Visibility = Visibility.Visible;
+                var edcMin = Math.Min(CpuPowerCap.FloorAmps, ceiling.EdcAmps);
+                var edcMax = Math.Max(edcMin, Math.Max(ceiling.EdcAmps, Math.Max(saved.EdcAmps, live.EdcAmps)));
+                var edc = Math.Clamp(saved.EdcAmps > 0 ? saved.EdcAmps : live.EdcAmps, edcMin, edcMax);
+
+                _ui.Burst.Minimum = edcMin;
+                _ui.Burst.Maximum = edcMax;
+                _ui.Burst.Value = edc;
+            }
+            else
+            {
+                _ui.BurstRow.Visibility = Visibility.Collapsed;
+            }
+
+            if (ceiling.TdcAmps > 0)
+            {
+                _ui.TdcRow.Visibility = Visibility.Visible;
+                var tdcMin = Math.Min(CpuPowerCap.FloorAmps, ceiling.TdcAmps);
+                var tdcMax = Math.Max(tdcMin, Math.Max(ceiling.TdcAmps, Math.Max(saved.TdcAmps, live.TdcAmps)));
+                var tdc = Math.Clamp(saved.TdcAmps > 0 ? saved.TdcAmps : live.TdcAmps, tdcMin, tdcMax);
+
+                _ui.Tdc.Minimum = tdcMin;
+                _ui.Tdc.Maximum = tdcMax;
+                _ui.Tdc.Value = tdc;
+            }
+            else
+            {
+                _ui.TdcRow.Visibility = Visibility.Collapsed;
+            }
+
+            UpdateAmdLabels(ceiling);
+            SetEnabled(true);
+
+            var atCeiling = live.PptWatts == ceiling.FastWatts &&
+                            (ceiling.EdcAmps <= 0 || live.EdcAmps == ceiling.EdcAmps) &&
+                            (ceiling.TdcAmps <= 0 || live.TdcAmps == ceiling.TdcAmps);
+
+            var holding = $"Holding {live.PptWatts} W PPT" +
+                          (ceiling.EdcAmps > 0 ? $" / {live.EdcAmps} A EDC" : "") +
+                          (ceiling.TdcAmps > 0 ? $" / {live.TdcAmps} A TDC" : "") + ".";
+
+            _ui.Status.Text = _message ?? (atCeiling ? "Following this mode's own limits." : holding);
+            _ui.Status.Visibility = _ui.Status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            _updating = false;
+        }
+    }
+
+    private void UpdateIntelLabels(CpuPowerCap.Limits? mode)
     {
         var sustained = (int)Math.Round(_ui.Sustained.Value);
         var burst = (int)Math.Round(_ui.Burst.Value);
@@ -351,10 +674,38 @@ internal sealed class CpuPowerLimitsSection
         _ui.BurstCeiling.Text = $"{Math.Round(_ui.Burst.Maximum)} W";
     }
 
+    private void UpdateAmdLabels(CpuPowerCap.AmdCeiling? mode)
+    {
+        var ppt = (int)Math.Round(_ui.Sustained.Value);
+        _ui.SustainedValue.Text = $"{ppt} W";
+        _ui.SustainedFloor.Text = $"{Math.Round(_ui.Sustained.Minimum)} W";
+        var pptTop = (int)Math.Round(_ui.Sustained.Maximum);
+        _ui.SustainedCeiling.Text = mode?.FastWatts == pptTop ? $"{pptTop} W \u00b7 this mode" : $"{pptTop} W";
+
+        if (_ui.BurstRow.Visibility == Visibility.Visible)
+        {
+            var edc = (int)Math.Round(_ui.Burst.Value);
+            _ui.BurstValue.Text = $"{edc} A";
+            _ui.BurstFloor.Text = $"{Math.Round(_ui.Burst.Minimum)} A";
+            var edcTop = (int)Math.Round(_ui.Burst.Maximum);
+            _ui.BurstCeiling.Text = mode?.EdcAmps == edcTop ? $"{edcTop} A \u00b7 this mode" : $"{edcTop} A";
+        }
+
+        if (_ui.TdcRow.Visibility == Visibility.Visible)
+        {
+            var tdc = (int)Math.Round(_ui.Tdc.Value);
+            _ui.TdcValue.Text = $"{tdc} A";
+            _ui.TdcFloor.Text = $"{Math.Round(_ui.Tdc.Minimum)} A";
+            var tdcTop = (int)Math.Round(_ui.Tdc.Maximum);
+            _ui.TdcCeiling.Text = mode?.TdcAmps == tdcTop ? $"{tdcTop} A \u00b7 this mode" : $"{tdcTop} A";
+        }
+    }
+
     private void SetEnabled(bool enabled)
     {
         _ui.Sustained.IsEnabled = enabled;
         _ui.Burst.IsEnabled = enabled;
+        _ui.Tdc.IsEnabled = enabled;
         _ui.Apply.IsEnabled = enabled;
         _ui.Reset.IsEnabled = enabled;
     }
@@ -368,10 +719,12 @@ internal sealed class CpuPowerLimitsSection
             _ui.Summary.Text = hint;
             _ui.Caption.Visibility = Visibility.Collapsed;
 
-            _ceiling = null;
+            _intelCeiling = null;
+            _amdCeiling = null;
             SetEnabled(false);
-            _ui.SustainedValue.Text = "-";
-            _ui.BurstValue.Text = "-";
+            _ui.SustainedValue.Text = "\u2014";
+            _ui.BurstValue.Text = "\u2014";
+            _ui.TdcValue.Text = "\u2014";
 
             // The headline goes on the status line so it reads before the explanation.
             _ui.Status.Text = text;
@@ -380,6 +733,18 @@ internal sealed class CpuPowerLimitsSection
         finally
         {
             _updating = false;
+        }
+    }
+
+    private async Task DispatchAsync(Action action)
+    {
+        try
+        {
+            await _dispatcher.InvokeAsync(action);
+        }
+        catch (InvalidOperationException)
+        {
+            // The window closed while the read was in flight.
         }
     }
 }

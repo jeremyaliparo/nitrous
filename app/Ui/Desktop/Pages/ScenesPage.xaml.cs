@@ -83,14 +83,15 @@ public sealed partial class ScenesPage : UserControl
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        // Boost is offered on every board; the package power limits only where PawnIo can read an
-        // Intel MSR, so a machine without them simply has nothing to set.
+        // Boost is offered on every board; package power limits on Intel MSR or mapped AMD SMU.
         SceneCpuBoostBox.Items.Clear();
         SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
 
-        SceneCpuLimitsFields.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
-        SceneCpuToggle.IsEnabled = PawnIo.HasIntelCpu;
-        SceneCpuToggle.ToolTip = "Set processor boost and, on an Intel board, the package power limits.";
+        SceneCpuLimitsFields.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
+        SceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu;
+        SceneCpuToggle.ToolTip = PawnIo.HasAmdCpu
+            ? "Set processor boost and AMD SMU package power / current limits."
+            : "Set processor boost and, on an Intel board, the package power limits.";
 
         LoadBoostModesAsync();
 
@@ -134,35 +135,133 @@ public sealed partial class ScenesPage : UserControl
 
     /// <summary>
     /// The package limits belong to a mode, so their sliders are bounded by that mode's ceilings. The
-    /// ceilings only exist once the machine has switched into the mode at least once.
+    /// ceilings only exist once the machine has switched into the mode at least once (or on AMD,
+    /// after a live SMU table read).
     /// </summary>
     private void UpdateCpuLimits()
     {
-        if (!PawnIo.HasIntelCpu) return;
+        if (!PawnIo.HasSupportedCpu) return;
 
-        var ceilings = CpuPowerCap.Ceilings(TagOf<PowerProfile>(SceneProfileBox));
+        var profile = TagOf<PowerProfile>(SceneProfileBox);
+
+        if (PawnIo.HasAmdCpu)
+        {
+            var requestId = ++_cpuLimitsRequestId;
+            var cached = CpuPowerCap.AmdCeilingsCached(profile);
+            if (cached is not null)
+            {
+                ApplyAmdCpuLimits(cached.Value);
+                return;
+            }
+
+            SceneCpuLimitsFields.IsEnabled = false;
+            SceneCpuLimitsFields.Visibility = Visibility.Collapsed;
+
+            _ = Task.Run(() =>
+            {
+                var fetched = CpuPowerCap.AmdCeilings(profile);
+                try
+                {
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        if (requestId != _cpuLimitsRequestId) return;
+                        if (fetched is not { FastWatts: > 0 } mode)
+                        {
+                            SceneCpuLimitsFields.IsEnabled = false;
+                            SceneCpuLimitsFields.Visibility = Visibility.Collapsed;
+                            return;
+                        }
+
+                        ApplyAmdCpuLimits(mode);
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
+            return;
+        }
+
+        var ceilings = CpuPowerCap.Ceilings(profile);
 
         SceneCpuLimitsFields.IsEnabled = ceilings is not null;
-        if (ceilings is not { } mode)
+        if (ceilings is not { } intelMode)
         {
             SceneCpuLimitsFields.Visibility = Visibility.Collapsed;
             return;
         }
 
         SceneCpuLimitsFields.Visibility = Visibility.Visible;
+        ScenePl1Label.Text = "Sustained (PL1)";
+        ScenePl2Label.Text = "Burst (PL2)";
+        ScenePl2Row.Visibility = Visibility.Visible;
+        SceneTdcRow.Visibility = Visibility.Collapsed;
 
         _loading = true;
         try
         {
             ScenePl1Slider.Minimum = CpuPowerCap.FloorWatts;
-            ScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, mode.Pl1);
+            ScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, intelMode.Pl1);
             ScenePl2Slider.Minimum = CpuPowerCap.FloorWatts;
-            ScenePl2Slider.Maximum = Math.Max(mode.Pl1 + 1, mode.Pl2);
+            ScenePl2Slider.Maximum = Math.Max(intelMode.Pl1 + 1, intelMode.Pl2);
         }
         finally
         {
             _loading = false;
         }
+    }
+
+    private void ApplyAmdCpuLimits(CpuPowerCap.AmdCeiling mode)
+    {
+        SceneCpuLimitsFields.IsEnabled = true;
+        SceneCpuLimitsFields.Visibility = Visibility.Visible;
+        ScenePl1Label.Text = "Package power (PPT)";
+        ScenePl2Label.Text = "Peak current (EDC)";
+
+        _loading = true;
+        try
+        {
+            var minPpt = Math.Min(CpuPowerCap.FloorWatts, mode.FastWatts);
+            ScenePl1Slider.Minimum = minPpt;
+            ScenePl1Slider.Maximum = Math.Max(minPpt, mode.FastWatts);
+            ScenePl1Slider.Value = _editing is { CpuPl1: > 0 } e1
+                ? Math.Clamp(e1.CpuPl1, ScenePl1Slider.Minimum, ScenePl1Slider.Maximum)
+                : ScenePl1Slider.Maximum;
+
+            if (mode.EdcAmps > 0)
+            {
+                ScenePl2Row.Visibility = Visibility.Visible;
+                var minEdc = Math.Min(CpuPowerCap.FloorAmps, mode.EdcAmps);
+                ScenePl2Slider.Minimum = minEdc;
+                ScenePl2Slider.Maximum = Math.Max(minEdc, mode.EdcAmps);
+                ScenePl2Slider.Value = _editing is { CpuPl2: > 0 } e2
+                    ? Math.Clamp(e2.CpuPl2, ScenePl2Slider.Minimum, ScenePl2Slider.Maximum)
+                    : ScenePl2Slider.Maximum;
+            }
+            else
+            {
+                ScenePl2Row.Visibility = Visibility.Collapsed;
+            }
+
+            if (mode.TdcAmps > 0)
+            {
+                SceneTdcRow.Visibility = Visibility.Visible;
+                var minTdc = Math.Min(CpuPowerCap.FloorAmps, mode.TdcAmps);
+                SceneTdcSlider.Minimum = minTdc;
+                SceneTdcSlider.Maximum = Math.Max(minTdc, mode.TdcAmps);
+                SceneTdcSlider.Value = _editing is { CpuTdc: > 0 } e3
+                    ? Math.Clamp(e3.CpuTdc, SceneTdcSlider.Minimum, SceneTdcSlider.Maximum)
+                    : SceneTdcSlider.Maximum;
+            }
+            else
+            {
+                SceneTdcRow.Visibility = Visibility.Collapsed;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        UpdateSliderLabels();
     }
 
     private void SceneCpu_Changed(object sender, RoutedEventArgs e)
@@ -205,10 +304,12 @@ public sealed partial class ScenesPage : UserControl
 
                         SelectTag(SceneCpuBoostBox, _editing is not null ? _editing.CpuBoost : selectedTag);
 
-                        var cpuAvailable = _boostModes.Count > 0 || PawnIo.HasIntelCpu;
+                        var cpuAvailable = _boostModes.Count > 0 || PawnIo.HasSupportedCpu;
                         SceneCpuToggle.IsEnabled = cpuAvailable;
                         SceneCpuToggle.ToolTip = cpuAvailable
-                            ? "Set processor boost and, on an Intel board, the package power limits."
+                            ? (PawnIo.HasAmdCpu
+                                ? "Set processor boost and AMD SMU package power / current limits."
+                                : "Set processor boost and, on an Intel board, the package power limits.")
                             : "This machine exposes no processor boost modes.";
                     }
                     finally
@@ -306,8 +407,11 @@ public sealed partial class ScenesPage : UserControl
 
     private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
 
+    private void SceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
+
     private int _sceneGpuClockStock;
     private int _gpuBoundsRequestId;
+    private int _cpuLimitsRequestId;
     private bool _gpuThermalTouched;
     private bool _gpuClockTouched;
 
@@ -343,12 +447,22 @@ public sealed partial class ScenesPage : UserControl
     private void UpdateSliderLabels()
     {
         // The sliders raise ValueChanged while the page is still being parsed.
-        if (ScenePl1Text is null || ScenePl2Text is null || SceneGpuCoreText is null ||
-            SceneGpuMemoryText is null || SceneGpuThermalText is null || SceneGpuClockText is null)
+        if (ScenePl1Text is null || ScenePl2Text is null || SceneTdcText is null ||
+            SceneGpuCoreText is null || SceneGpuMemoryText is null ||
+            SceneGpuThermalText is null || SceneGpuClockText is null)
             return;
 
-        ScenePl1Text.Text = $"{(int)Math.Round(ScenePl1Slider.Value)} W";
-        ScenePl2Text.Text = $"{(int)Math.Round(ScenePl2Slider.Value)} W";
+        if (PawnIo.HasAmdCpu)
+        {
+            ScenePl1Text.Text = $"{(int)Math.Round(ScenePl1Slider.Value)} W";
+            ScenePl2Text.Text = $"{(int)Math.Round(ScenePl2Slider.Value)} A";
+            SceneTdcText.Text = $"{(int)Math.Round(SceneTdcSlider.Value)} A";
+        }
+        else
+        {
+            ScenePl1Text.Text = $"{(int)Math.Round(ScenePl1Slider.Value)} W";
+            ScenePl2Text.Text = $"{(int)Math.Round(ScenePl2Slider.Value)} W";
+        }
         SceneGpuCoreText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value))} MHz";
         SceneGpuMemoryText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value))} MHz";
         SceneGpuThermalText.Text = AtSliderMaximum(SceneGpuThermalSlider)
@@ -621,18 +735,40 @@ public sealed partial class ScenesPage : UserControl
             ? cpuLabel
             : "";
 
-        if (PawnIo.HasIntelCpu)
+        if (PawnIo.HasAmdCpu)
+        {
+            if (_editing.SetCpu && SceneCpuLimitsFields.Visibility == Visibility.Visible)
+            {
+                var ppt = (int)Math.Round(ScenePl1Slider.Value);
+                _editing.CpuPl1 = AtSliderMaximum(ScenePl1Slider) ? 0 : ppt;
+                _editing.CpuPl2 = ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider)
+                    ? (int)Math.Round(ScenePl2Slider.Value)
+                    : 0;
+                _editing.CpuTdc = SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider)
+                    ? (int)Math.Round(SceneTdcSlider.Value)
+                    : 0;
+            }
+            else
+            {
+                _editing.CpuPl1 = 0;
+                _editing.CpuPl2 = 0;
+                _editing.CpuTdc = 0;
+            }
+        }
+        else if (PawnIo.HasIntelCpu)
         {
             var pl2 = (int)Math.Round(ScenePl2Slider.Value);
             var pl1 = Math.Min((int)Math.Round(ScenePl1Slider.Value), pl2);
 
             _editing.CpuPl1 = _editing.SetCpu ? pl1 : 0;
             _editing.CpuPl2 = _editing.SetCpu ? pl2 : 0;
+            _editing.CpuTdc = 0;
         }
         else
         {
             _editing.CpuPl1 = 0;
             _editing.CpuPl2 = 0;
+            _editing.CpuTdc = 0;
         }
 
         var gpuOn = SceneGpuToggle.IsChecked == true && NvidiaGpuManager.IsClockManagementEnabled();

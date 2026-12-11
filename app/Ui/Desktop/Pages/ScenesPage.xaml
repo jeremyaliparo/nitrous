@@ -155,19 +155,30 @@
 
                             <StackPanel x:Name="SceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
                                 <Grid>
-                                    <TextBlock Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                    <TextBlock x:Name="ScenePl1Label" Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
                                     <TextBlock x:Name="ScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
                                                FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
                                 </Grid>
                                 <Slider x:Name="ScenePl1Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
                                         TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl1_Changed"/>
-                                <Grid Margin="0,6,0,0">
-                                    <TextBlock Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                    <TextBlock x:Name="ScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Slider x:Name="ScenePl2Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
-                                        TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl2_Changed"/>
+                                <StackPanel x:Name="ScenePl2Row">
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock x:Name="ScenePl2Label" Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                        <TextBlock x:Name="ScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="ScenePl2Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
+                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl2_Changed"/>
+                                </StackPanel>
+                                <StackPanel x:Name="SceneTdcRow" Visibility="Collapsed">
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="Sustained current (TDC)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                        <TextBlock x:Name="SceneTdcText" Text="0 A" Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SceneTdcSlider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="100"
+                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SceneTdc_Changed"/>
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
 

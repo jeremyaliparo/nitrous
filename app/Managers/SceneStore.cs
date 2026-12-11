@@ -38,8 +38,8 @@ public sealed class Scene
     public bool CoolBoostOn { get; set; }
 
     /// <summary>
-    /// CPU tuning: the processor boost mode on every board, plus the package power limits on an Intel
-    /// board where PawnIo is present. The min/max state is not here; it is a property of the profile.
+    /// CPU tuning: the processor boost mode on every board, plus package power limits on Intel
+    /// (PL1/PL2) or AMD SMU (PPT/EDC/TDC) where PawnIO is present.
     /// </summary>
     public bool SetCpu { get; set; }
     public int CpuBoost { get; set; } = -1;
@@ -49,6 +49,7 @@ public sealed class Scene
 
     public int CpuPl1 { get; set; }
     public int CpuPl2 { get; set; }
+    public int CpuTdc { get; set; }
 
     /// <summary>
     /// Opt-in GPU tuning: offsets, the thermal target and a clock cap. All of it is saved onto the
@@ -87,8 +88,24 @@ public sealed class Scene
         var text = CpuBoost >= 0
             ? $"CPU {CpuBoostName}".TrimEnd()
             : "CPU";
+
+        if (PawnIo.HasAmdCpu)
+        {
+            var amd = FormatAmdCpuSummary(CpuPl1, CpuPl2, CpuTdc);
+            return amd.Length > 0 ? $"{text} {amd}" : text;
+        }
+
         if (CpuPl1 > 0 || CpuPl2 > 0) text += $" {CpuPl1}/{CpuPl2} W";
         return text;
+    }
+
+    internal static string FormatAmdCpuSummary(int pptWatts, int edcAmps, int tdcAmps)
+    {
+        var parts = new List<string>(3);
+        if (pptWatts > 0) parts.Add($"{pptWatts} W PPT");
+        if (edcAmps > 0) parts.Add($"{edcAmps} A EDC");
+        if (tdcAmps > 0) parts.Add($"{tdcAmps} A TDC");
+        return parts.Count > 0 ? string.Join(" · ", parts) : "";
     }
 
     private string GpuSummary()
@@ -255,6 +272,7 @@ public static class SceneStore
             scene.CpuBoostName = (scene.CpuBoostName ?? "").Trim();
             scene.CpuPl1 = Math.Clamp(scene.CpuPl1, 0, 500);
             scene.CpuPl2 = Math.Clamp(scene.CpuPl2, 0, 500);
+            scene.CpuTdc = Math.Clamp(scene.CpuTdc, 0, 500);
 
             scene.GpuCore = Math.Clamp(scene.GpuCore, NvidiaGpuManager.NegativeMinCoreOffset, NvidiaGpuManager.MaxCoreOffset);
             scene.GpuMemory = Math.Clamp(scene.GpuMemory, NvidiaGpuManager.NegativeMinMemoryOffset, NvidiaGpuManager.MaxMemoryOffset);
@@ -292,6 +310,7 @@ public static class SceneStore
                 cpuBoostName = scene.SetCpu ? scene.CpuBoostName : null,
                 cpuPl1 = scene.SetCpu ? (int?)scene.CpuPl1 : null,
                 cpuPl2 = scene.SetCpu ? (int?)scene.CpuPl2 : null,
+                cpuTdc = scene.SetCpu ? (int?)scene.CpuTdc : null,
                 scene.SetGpu,
                 gpuCore = scene.SetGpu ? (int?)scene.GpuCore : null,
                 gpuMemory = scene.SetGpu ? (int?)scene.GpuMemory : null,

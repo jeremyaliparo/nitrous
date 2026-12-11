@@ -297,16 +297,15 @@
 
 										<Border Height="1" Margin="0,8,0,8" Background="{DynamicResource LineBrush}"/>
 
-										<!-- Power limits: staged here, written by Apply. On a machine without an
-										     Intel CPU the card stays and says so. -->
-<Border x:Name="CpuPowerLimitsCard" IsEnabled="{Binding ManageCpuPower}">
+										<!-- Power limits: staged here, written by Apply. Intel MSR/MCHBAR or AMD SMU via PawnIO. -->
+										<Border x:Name="CpuPowerLimitsCard" IsEnabled="{Binding ManageCpuPower}">
 											<StackPanel>
 												<controls:TrackedTextBlock Text="POWER LIMITS" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
 												                           FontFamily="{DynamicResource UiFontFamily}"
 												                           Foreground="{DynamicResource TextMutedBrush}"/>
 
 												<Grid Margin="0,8,0,0">
-													<TextBlock VerticalAlignment="Center" Text="Sustained limit (PL1)" FontSize="10"
+													<TextBlock x:Name="CpuPowerCapTitle" VerticalAlignment="Center" Text="Sustained limit (PL1)" FontSize="10"
 													           Foreground="{DynamicResource TextMutedBrush}"/>
 													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapValueText" Text="-" HorizontalAlignment="Right"
 													           FontSize="10" FontWeight="SemiBold"
@@ -325,25 +324,49 @@
 													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
 												</Grid>
 
-												<Grid Margin="0,8,0,0">
-													<TextBlock VerticalAlignment="Center" Text="Burst limit (PL2)" FontSize="10"
-													           Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstValueText" Text="-" HorizontalAlignment="Right"
-													           FontSize="10" FontWeight="SemiBold"
-													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
-												</Grid>
-												<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource DiamondSlider}"
-												        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
-												        ValueChanged="CpuPowerCapBurstSlider_Changed"/>
-												<Grid Margin="0,1,0,0">
-													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstFloorText" FontSize="8"
-													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
-													<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstCeilingText" FontSize="8" HorizontalAlignment="Right"
-													           FontFamily="{DynamicResource NumFontFamily}"
-													           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
-												</Grid>
+												<StackPanel x:Name="CpuPowerCapBurstRow">
+													<Grid Margin="0,8,0,0">
+														<TextBlock x:Name="CpuPowerCapBurstTitle" VerticalAlignment="Center" Text="Burst limit (PL2)" FontSize="10"
+														           Foreground="{DynamicResource TextMutedBrush}"/>
+														<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstValueText" Text="-" HorizontalAlignment="Right"
+														           FontSize="10" FontWeight="SemiBold"
+														           FontFamily="{DynamicResource NumFontFamily}"
+														           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+													</Grid>
+													<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource DiamondSlider}"
+													        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
+													        ValueChanged="CpuPowerCapBurstSlider_Changed"/>
+													<Grid Margin="0,1,0,0">
+														<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstFloorText" FontSize="8"
+														           FontFamily="{DynamicResource NumFontFamily}"
+														           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+														<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapBurstCeilingText" FontSize="8" HorizontalAlignment="Right"
+														           FontFamily="{DynamicResource NumFontFamily}"
+														           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+													</Grid>
+												</StackPanel>
+
+												<StackPanel x:Name="CpuPowerCapTdcRow" Visibility="Collapsed">
+													<Grid Margin="0,8,0,0">
+														<TextBlock VerticalAlignment="Center" Text="Sustained current (TDC)" FontSize="10"
+														           Foreground="{DynamicResource TextMutedBrush}"/>
+														<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapTdcValueText" Text="-" HorizontalAlignment="Right"
+														           FontSize="10" FontWeight="SemiBold"
+														           FontFamily="{DynamicResource NumFontFamily}"
+														           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
+													</Grid>
+													<Slider x:Name="CpuPowerCapTdcSlider" Style="{StaticResource DiamondSlider}"
+													        Margin="0,2,0,0" IsSnapToTickEnabled="True" TickFrequency="1"
+													        ValueChanged="CpuPowerCapTdcSlider_Changed"/>
+													<Grid Margin="0,1,0,0">
+														<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapTdcFloorText" FontSize="8"
+														           FontFamily="{DynamicResource NumFontFamily}"
+														           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+														<TextBlock VerticalAlignment="Center" x:Name="CpuPowerCapTdcCeilingText" FontSize="8" HorizontalAlignment="Right"
+														           FontFamily="{DynamicResource NumFontFamily}"
+														           Foreground="{DynamicResource TextDimBrush}" Margin="0,1,0,0"/>
+													</Grid>
+												</StackPanel>
 
 												<TextBlock x:Name="CpuPowerCapStatus" Text="" Margin="0,7,0,0" FontSize="9.5"
 												           TextWrapping="Wrap" LineHeight="14"
@@ -396,7 +419,7 @@
 										<Grid Margin="0,4,0,0">
 											<Ellipse Width="3" Height="3" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="2,6,0,0"
 											         HorizontalAlignment="Left"/>
-											<TextBlock VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
+											<TextBlock x:Name="DisciplineLimitRule" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextMutedBrush}"
 											           Text="PL2 can never sit below PL1 - raising PL1 pushes PL2 with it."/>
 										</Grid>

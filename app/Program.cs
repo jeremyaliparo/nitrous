@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
@@ -57,6 +58,31 @@ static class Program
         {
             Environment.ExitCode = Nitrous.Ui.UiCapture.Run(
                 capture.Page, capture.Output, capture.Scale, capture.SettleMs);
+            return;
+        }
+
+        if (args.Any(arg => string.Equals(arg, "--probe-smu", StringComparison.OrdinalIgnoreCase)))
+        {
+            var stdout = GetStdHandle(StdOutputHandle);
+            var hasStdout = stdout != IntPtr.Zero && stdout != new IntPtr(-1);
+            var attached = !hasStdout && AttachConsole(AttachParentProcess);
+            if (attached)
+                Console.SetOut(new System.IO.StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            try
+            {
+                if (attached) Console.WriteLine();
+                foreach (var line in AmdSmuPowerLimit.Probe())
+                {
+                    Console.WriteLine(line);
+                    Logger.Info($"SMU probe: {line}");
+                }
+            }
+            finally
+            {
+                if (attached) FreeConsole();
+            }
+
+            Environment.ExitCode = 0;
             return;
         }
 
@@ -310,6 +336,19 @@ static class Program
         dashboardMutex = null;
         return false;
     }
+
+    private const int AttachParentProcess = -1;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool FreeConsole();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GetStdHandle(int nStdHandle);
+
+    private const int StdOutputHandle = -11;
 
     private static bool IsAdministrator()
     {

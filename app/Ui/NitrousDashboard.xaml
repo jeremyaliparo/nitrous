@@ -2354,7 +2354,7 @@
 											<TextBlock x:Name="CpuPowerLimitsCaption" Text="The mode&apos;s request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). The cap below only lowers the register, never above what this mode asks for; APPLY writes both." Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
 											<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,0"/>
 											<Grid Margin="0,10,0,2">
-												<TextBlock Text="Sustained Limit (PL1)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+												<TextBlock x:Name="CpuPowerCapTitle" Text="Sustained Limit (PL1)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 												<TextBlock x:Name="CpuPowerCapValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
 											</Grid>
 											<Slider x:Name="CpuPowerCapSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapSlider_Changed"/>
@@ -2363,17 +2363,32 @@
 												<TextBlock x:Name="CpuPowerCapCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
 											</Grid>
 											<TextBlock x:Name="CpuPowerCapHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Held across mode changes."/>
-											<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
-											<Grid Margin="0,0,0,2">
-												<TextBlock Text="Burst Limit (PL2)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-												<TextBlock x:Name="CpuPowerCapBurstValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-											</Grid>
-											<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="115" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapBurstSlider_Changed"/>
-											<Grid Margin="0,2,0,2">
-												<TextBlock x:Name="CpuPowerCapBurstFloorText" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
-												<TextBlock x:Name="CpuPowerCapBurstCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
-											</Grid>
-											<TextBlock x:Name="CpuPowerCapBurstHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Short bursts of extra power."/>
+											<StackPanel x:Name="CpuPowerCapBurstRow">
+												<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
+												<Grid Margin="0,0,0,2">
+													<TextBlock x:Name="CpuPowerCapBurstTitle" Text="Burst Limit (PL2)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+													<TextBlock x:Name="CpuPowerCapBurstValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="115" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapBurstSlider_Changed"/>
+												<Grid Margin="0,2,0,2">
+													<TextBlock x:Name="CpuPowerCapBurstFloorText" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
+													<TextBlock x:Name="CpuPowerCapBurstCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
+												</Grid>
+												<TextBlock x:Name="CpuPowerCapBurstHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Short bursts of extra power."/>
+											</StackPanel>
+											<StackPanel x:Name="CpuPowerCapTdcRow" Visibility="Collapsed">
+												<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
+												<Grid Margin="0,0,0,2">
+													<TextBlock Text="Sustained Current (TDC)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+													<TextBlock x:Name="CpuPowerCapTdcValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapTdcSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapTdcSlider_Changed"/>
+												<Grid Margin="0,2,0,2">
+													<TextBlock x:Name="CpuPowerCapTdcFloorText" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
+													<TextBlock x:Name="CpuPowerCapTdcCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
+												</Grid>
+												<TextBlock Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Sustained VRM current limit."/>
+											</StackPanel>
 											<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
 											<Grid>
 												<Grid.ColumnDefinitions>
@@ -2740,17 +2755,27 @@
 									<ComboBox x:Name="CompactSceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>
 									<StackPanel x:Name="CompactSceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
 										<Grid>
-											<TextBlock Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+											<TextBlock x:Name="CompactScenePl1Label" Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
 											<TextBlock x:Name="CompactScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
 										</Grid>
 										<Slider x:Name="CompactScenePl1Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
 											        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl1_Changed"/>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
-											<TextBlock x:Name="CompactScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-										</Grid>
-										<Slider x:Name="CompactScenePl2Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
-											        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl2_Changed"/>
+										<StackPanel x:Name="CompactScenePl2Row">
+											<Grid Margin="0,6,0,0">
+												<TextBlock x:Name="CompactScenePl2Label" Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+												<TextBlock x:Name="CompactScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+											</Grid>
+											<Slider x:Name="CompactScenePl2Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
+												        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl2_Changed"/>
+										</StackPanel>
+										<StackPanel x:Name="CompactSceneTdcRow" Visibility="Collapsed">
+											<Grid Margin="0,6,0,0">
+												<TextBlock Text="Sustained current (TDC)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+												<TextBlock x:Name="CompactSceneTdcText" Text="0 A" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+											</Grid>
+											<Slider x:Name="CompactSceneTdcSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="100" TickFrequency="1"
+												        IsSnapToTickEnabled="True" ValueChanged="CompactSceneTdc_Changed"/>
+										</StackPanel>
 									</StackPanel>
 								</StackPanel>
 

@@ -19,6 +19,15 @@ published from the matching section of this file.
   mode, `0.5s`–`5s` refresh rates, thermal colour alerts, and font selection (`Match theme` or any
   theme font).
 
+- **AMD CPU power limits.** On supported Ryzen chips, the Silicon page (Desktop and Compact),
+  Scenes and the tray now lower PPT and, where the firmware's power table exposes them, EDC and
+  TDC, through PawnIO's `RyzenSMU` module (shipped unmodified) and UXTU's SMU mailbox map. Limits
+  are strictly lower-only: they are clamped to the firmware's own ceiling per power mode and AC/DC,
+  re-applied on mode, power-source and resume events with no polling, and Reset restores the
+  firmware values. Current rows the power table does not expose stay hidden. Verified on the Nitro
+  AN16S-61 (Ryzen AI 7 350, PM table `0x00650007`: TDC 90 A, no EDC). `Nitrous.exe --probe-smu`
+  prints a read-only report for diagnostics.
+
 ### Changed
 
 - **Reimagined the compact dashboard's power mode icons.** Replaced the five power-mode pill glyphs

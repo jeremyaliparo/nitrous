@@ -30,8 +30,12 @@ internal static class CpuPowerCap
     /// <summary>Below this a laptop is not usable for anything. A usability floor, not a vendor limit.</summary>
     public const int FloorWatts = 10;
 
+    /// <summary>Usability floor for AMD VRM current caps (EDC / TDC), in amps.</summary>
+    public const int FloorAmps = 10;
+
     private const string LegacyPl1Key = "CpuPowerCapWatts";
     private const string LegacyPl2Key = "CpuPowerCapBurstWatts";
+    private const string AmdOriginalKey = "AmdPowerCapOriginal";
 
     private const ulong Pl1Mask = 0x7FFF;
     private const ulong Pl2Mask = 0x7FFFUL << 32;
@@ -41,11 +45,21 @@ internal static class CpuPowerCap
     private static readonly object Gate = new();
 
     private static readonly Dictionary<(PowerProfile Profile, bool Online), Limits> Learned = new();
+    private static readonly Dictionary<(PowerProfile Profile, bool Online), AmdCeiling> LearnedAmd = new();
     private static (Limits Now, Limits Ask)? _dipNoted;
 
     public readonly record struct Limits(int Pl1, int Pl2);
 
+    public readonly record struct AmdLimits(int PptWatts, int EdcAmps, int TdcAmps);
+
+    public readonly record struct AmdCeiling(int FastWatts, int SlowWatts, int StapmWatts, int EdcAmps, int TdcAmps);
+
+    public readonly record struct AmdSnapshot(AmdCeiling Ceiling, AmdLimits Live, AmdSmuPowerLimit.TableLimits Table);
+
     public readonly record struct Result(bool Ok, string Message);
+
+    public static bool IsSupported => PawnIo.HasSupportedCpu;
+    public static bool IsAmd => PawnIo.HasAmdCpu;
 
     /// <summary>The caps chosen for a profile; both zero when that profile follows the mode's own limits.</summary>
     public static Limits SavedFor(PowerProfile profile) =>
@@ -264,6 +278,12 @@ internal static class CpuPowerCap
     /// </param>
     public static void Reassert(PowerProfile activeMode, PowerProfile savedFrom, bool modeChanged = false)
     {
+        if (PawnIo.HasAmdCpu)
+        {
+            ReassertAmd(activeMode, savedFrom);
+            return;
+        }
+
         if (!Configured) return;
 
         if (Ceilings(activeMode) is not { } mode) return;
@@ -324,6 +344,281 @@ internal static class CpuPowerCap
                     $"{live.Pl1}/{live.Pl2} W. A dip in the mode's own request is not written over the cap.");
     }
 
+
+    // --- AMD SMU lower-only cap model -----------------------------------------------------------
+
+    public static AmdLimits SavedAmdFor(PowerProfile profile) =>
+        ParseAmdLimits(SettingsManager.Get(AmdKeyFor(profile), "")) ?? default;
+
+    public static void SaveAmdFor(PowerProfile profile, int pptWatts, int edcAmps, int tdcAmps)
+    {
+        var ppt = Math.Max(0, pptWatts);
+        var edc = Math.Max(0, edcAmps);
+        var tdc = Math.Max(0, tdcAmps);
+        SettingsManager.Save(AmdKeyFor(profile), $"{ppt},{edc},{tdc}");
+
+        if (ppt > 0 || edc > 0 || tdc > 0)
+            SettingsManager.Save("CpuPowerCapConfigured", 1);
+    }
+
+    private static string AmdKeyFor(PowerProfile profile) => $"AmdPowerCap_{profile}";
+
+    private static string AmdMaxKey((PowerProfile Profile, bool Online) key) =>
+        $"AmdPowerCapMax_{key.Profile}_{(key.Online ? "AC" : "DC")}";
+
+    /// <summary>
+    /// Cached or persisted AMD ceiling for this profile on the current power source, without touching
+    /// PawnIO. Safe to read on the UI thread when opening the Scene editor.
+    /// </summary>
+    public static AmdCeiling? AmdCeilingsCached(PowerProfile profile)
+    {
+        lock (Gate)
+        {
+            var key = (profile, IsOnline());
+            if (LearnedAmd.TryGetValue(key, out var cached) && cached.FastWatts > 0)
+                return cached;
+
+            var stored = ParseAmdCeiling(SettingsManager.Get(AmdMaxKey(key), ""));
+            if (stored is { FastWatts: > 0 } loaded)
+            {
+                LearnedAmd[key] = loaded;
+                return loaded;
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the live AMD PM table, learns any higher per-profile/power-source ceiling, records the
+    /// initial stock snapshot if none exists, and returns both the ceiling and live limits.
+    /// </summary>
+    public static AmdSnapshot? ReadAmdSnapshot(PowerProfile profile)
+    {
+        if (!AmdSmuPowerLimit.IsChipSupported || !PawnIo.IsInstalled)
+            return null;
+
+        if (!AmdSmuPowerLimit.TryReadTable(out var live, out _))
+            return null;
+
+        lock (Gate)
+        {
+            RememberAmdOriginal(live);
+
+            var key = (profile, IsOnline());
+            if (!LearnedAmd.TryGetValue(key, out var known))
+                known = ParseAmdCeiling(SettingsManager.Get(AmdMaxKey(key), "")) ?? default;
+
+            var updated = new AmdCeiling(
+                Math.Max(known.FastWatts, live.FastWatts),
+                Math.Max(known.SlowWatts, live.SlowWatts),
+                Math.Max(known.StapmWatts, live.StapmWatts),
+                Math.Max(known.EdcAmps, live.EdcAmps ?? 0),
+                Math.Max(known.TdcAmps, live.TdcAmps ?? 0));
+
+            if (updated != known)
+            {
+                SettingsManager.Save(AmdMaxKey(key),
+                    $"{updated.FastWatts},{updated.SlowWatts},{updated.StapmWatts},{updated.EdcAmps},{updated.TdcAmps}");
+            }
+
+            LearnedAmd[key] = updated;
+
+            return new AmdSnapshot(
+                updated,
+                new AmdLimits(live.FastWatts, live.EdcAmps ?? 0, live.TdcAmps ?? 0),
+                live);
+        }
+    }
+
+    public static AmdCeiling? AmdCeilings(PowerProfile profile) =>
+        ReadAmdSnapshot(profile)?.Ceiling ?? AmdCeilingsCached(profile);
+
+    /// <summary>
+    /// Computes strictly lower-only targets for every SMU field against the learned firmware ceiling.
+    /// A null or non-positive request keeps that field at the mode's own ceiling.
+    /// </summary>
+    internal static (int Fast, int Slow, int Stapm, int? Edc, int? Tdc) ClampAmdTargets(
+        AmdCeiling ceiling,
+        int? pptWatts,
+        int? edcAmps,
+        int? tdcAmps)
+    {
+        var fast = Math.Clamp(
+            pptWatts is > 0 ? pptWatts.Value : ceiling.FastWatts,
+            Math.Min(FloorWatts, ceiling.FastWatts),
+            ceiling.FastWatts);
+        var slow = Math.Clamp(fast, Math.Min(FloorWatts, ceiling.SlowWatts), ceiling.SlowWatts);
+        var stapm = Math.Clamp(fast, Math.Min(FloorWatts, ceiling.StapmWatts), ceiling.StapmWatts);
+
+        int? edc = ceiling.EdcAmps > 0
+            ? Math.Clamp(
+                edcAmps is > 0 ? edcAmps.Value : ceiling.EdcAmps,
+                Math.Min(FloorAmps, ceiling.EdcAmps),
+                ceiling.EdcAmps)
+            : null;
+
+        int? tdc = ceiling.TdcAmps > 0
+            ? Math.Clamp(
+                tdcAmps is > 0 ? tdcAmps.Value : ceiling.TdcAmps,
+                Math.Min(FloorAmps, ceiling.TdcAmps),
+                ceiling.TdcAmps)
+            : null;
+
+        return (fast, slow, stapm, edc, tdc);
+    }
+
+    public static Result ApplyAmd(PowerProfile profile, int? pptWatts, int? edcAmps, int? tdcAmps)
+    {
+        if (!AmdSmuPowerLimit.IsChipSupported)
+            return Fail(AmdSmuPowerLimit.UnsupportedReason());
+
+        if (!PawnIo.IsInstalled)
+            return Fail("PawnIO is not installed.");
+
+        var ceiling = AmdCeilings(profile);
+        if (ceiling is not { FastWatts: > 0 } mode)
+            return Fail("this mode's SMU power table could not be read, so no restore point exists.");
+
+        var (fast, slow, stapm, edc, tdc) = ClampAmdTargets(mode, pptWatts, edcAmps, tdcAmps);
+
+        lock (Gate)
+        {
+            if (!AmdSmuPowerLimit.TryWriteLimits(fast, slow, stapm, edc, tdc, out var verified, out var message))
+                return Fail(message);
+
+            Logger.Info($"CPU power cap (AMD SMU): applied {verified.FastWatts} W PPT" +
+                        (edc is > 0 ? $", {verified.EdcAmps ?? edc.Value} A EDC" : "") +
+                        (tdc is > 0 ? $", {verified.TdcAmps ?? tdc.Value} A TDC" : "") +
+                        $" (mode ceiling {mode.FastWatts} W" +
+                        (mode.EdcAmps > 0 ? $" / {mode.EdcAmps} A EDC" : "") +
+                        (mode.TdcAmps > 0 ? $" / {mode.TdcAmps} A TDC" : "") + ").");
+
+            var atCeiling = fast == mode.FastWatts &&
+                            (edc is null || edc.Value == mode.EdcAmps) &&
+                            (tdc is null || tdc.Value == mode.TdcAmps);
+
+            if (atCeiling)
+                return new Result(true, "Following this mode's own limits.");
+
+            var summary = $"Capped to {verified.FastWatts} W PPT";
+            if (edc is > 0) summary += $" · {verified.EdcAmps ?? edc.Value} A EDC";
+            if (tdc is > 0) summary += $" · {verified.TdcAmps ?? tdc.Value} A TDC";
+            return new Result(true, summary + ".");
+        }
+    }
+
+    public static Result ResetAmd(PowerProfile profile) => ApplyAmd(profile, null, null, null);
+
+    private static void ReassertAmd(PowerProfile activeMode, PowerProfile savedFrom)
+    {
+        if (!Configured || !AmdSmuPowerLimit.IsChipSupported || !PawnIo.IsInstalled) return;
+
+        var saved = SavedAmdFor(savedFrom);
+        if (saved == default) return;
+
+        if (ReadAmdSnapshot(activeMode) is not { } snap || snap.Ceiling.FastWatts <= 0) return;
+
+        var (fast, slow, stapm, edc, tdc) = ClampAmdTargets(
+            snap.Ceiling,
+            saved.PptWatts > 0 ? saved.PptWatts : null,
+            saved.EdcAmps > 0 ? saved.EdcAmps : null,
+            saved.TdcAmps > 0 ? saved.TdcAmps : null);
+
+        if (snap.Live.PptWatts == fast &&
+            (edc is null || snap.Live.EdcAmps == edc.Value) &&
+            (tdc is null || snap.Live.TdcAmps == tdc.Value))
+            return;
+
+        lock (Gate)
+        {
+            if (AmdSmuPowerLimit.TryWriteLimits(fast, slow, stapm, edc, tdc, out var verified, out var message))
+            {
+                Logger.Info($"CPU power cap (AMD SMU): re-asserted {verified.FastWatts} W PPT" +
+                            (edc is > 0 ? $", {verified.EdcAmps ?? edc.Value} A EDC" : "") +
+                            (tdc is > 0 ? $", {verified.TdcAmps ?? tdc.Value} A TDC" : "") +
+                            $" for {activeMode}.");
+            }
+            else
+            {
+                Logger.Warn($"CPU power cap (AMD SMU): re-assert skipped ({message}).");
+            }
+        }
+    }
+
+    /// <summary>One-line summary for Desktop DASH, safe to run off the UI thread.</summary>
+    public static string ReadSummaryText()
+    {
+        if (PawnIo.HasAmdCpu)
+        {
+            if (!AmdSmuPowerLimit.IsChipSupported || !PawnIo.IsInstalled)
+                return "Not managed";
+
+            if (!AmdSmuPowerLimit.TryReadTable(out var table, out _))
+                return "Not managed";
+
+            var text = $"{table.FastWatts} W";
+            if (table.EdcAmps is { } edc && table.TdcAmps is { } tdc)
+                text += $" · {edc}/{tdc} A";
+            else if (table.EdcAmps is { } edcOnly)
+                text += $" · {edcOnly} A EDC";
+            else if (table.TdcAmps is { } tdcOnly)
+                text += $" · {tdcOnly} A TDC";
+            return text;
+        }
+
+        if (!PawnIo.HasIntelCpu) return "Not managed";
+        return Applied() is { } applied ? $"{applied.Pl1} / {applied.Pl2} W" : "Not managed";
+    }
+
+    internal static AmdLimits? ParseAmdLimits(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return null;
+
+        var parts = stored.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 3 ||
+            !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var ppt) ||
+            !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var edc) ||
+            !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var tdc))
+        {
+            return null;
+        }
+
+        return new AmdLimits(Math.Max(0, ppt), Math.Max(0, edc), Math.Max(0, tdc));
+    }
+
+    internal static AmdCeiling? ParseAmdCeiling(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return null;
+
+        var parts = stored.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 5 ||
+            !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var fast) ||
+            !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var slow) ||
+            !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var stapm) ||
+            !int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var edc) ||
+            !int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var tdc) ||
+            fast <= 0)
+        {
+            return null;
+        }
+
+        return new AmdCeiling(
+            fast,
+            slow > 0 ? slow : fast,
+            stapm > 0 ? stapm : fast,
+            Math.Max(0, edc),
+            Math.Max(0, tdc));
+    }
+
+    private static void RememberAmdOriginal(AmdSmuPowerLimit.TableLimits stock)
+    {
+        if (!string.IsNullOrWhiteSpace(SettingsManager.Get(AmdOriginalKey, "")))
+            return;
+
+        SettingsManager.Save(AmdOriginalKey,
+            $"{stock.FastWatts},{stock.SlowWatts},{stock.StapmWatts},{stock.EdcAmps ?? 0},{stock.TdcAmps ?? 0}");
+    }
 
     private static Result Fail(string message)
     {

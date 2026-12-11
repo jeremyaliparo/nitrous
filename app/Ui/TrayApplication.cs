@@ -1812,7 +1812,19 @@ public sealed class TrayApplication : ApplicationContext
             }
         }
 
-        if (scene.SetCpu && PawnIo.HasIntelCpu)
+        if (scene.SetCpu && PawnIo.HasAmdCpu)
+        {
+            var cap = CpuPowerCap.SavedAmdFor(CpuPowerCap.TuningProfile());
+
+            if (cap.PptWatts != scene.CpuPl1 || cap.EdcAmps != scene.CpuPl2 || cap.TdcAmps != scene.CpuTdc)
+            {
+                scene.CpuPl1 = cap.PptWatts;
+                scene.CpuPl2 = cap.EdcAmps;
+                scene.CpuTdc = cap.TdcAmps;
+                changed = true;
+            }
+        }
+        else if (scene.SetCpu && PawnIo.HasIntelCpu)
         {
             // The caps in force belong to the CPU tuning profile as well: a manual APPLY/RESET on the
             // card becomes the scene's new pair, while a mode change leaves the scene's pair alone.
@@ -1854,10 +1866,10 @@ public sealed class TrayApplication : ApplicationContext
         Logger.Info($"Scenes: '{scene.Name}' now records the changed setting.");
     }
     /// <summary>
-    /// A scene's CPU part: the processor boost mode on every board, plus the package power limits on an
-    /// Intel board where PawnIo is present. The limits are saved onto the active mode and that mode
-    /// becomes the CPU tuning profile, so the re-assert paths keep the values and a later mode change
-    /// leaves them alone.
+    /// A scene's CPU part: the processor boost mode on every board, plus package power limits on
+    /// Intel (MSR 0x610) or AMD SMU (PPT/EDC/TDC) where PawnIO is present. The limits are saved onto
+    /// the active mode and that mode becomes the CPU tuning profile, so the re-assert paths keep the
+    /// values and a later mode change leaves them alone.
     /// </summary>
     private async Task ApplySceneCpuAsync(Scene scene, bool isOnline)
     {
@@ -1867,10 +1879,28 @@ public sealed class TrayApplication : ApplicationContext
             if (!boost.Success) Logger.Warn($"Scene: processor boost not applied: {boost.Message}");
         }
 
-        if (!PawnIo.HasIntelCpu) return;
-        if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
+        if (!PawnIo.HasSupportedCpu) return;
 
         var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+
+        if (PawnIo.HasAmdCpu)
+        {
+            if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0 && scene.CpuTdc <= 0) return;
+
+            CpuPowerCap.SaveAmdFor(profile, scene.CpuPl1, scene.CpuPl2, scene.CpuTdc);
+            SettingsManager.Save("CpuTuningProfile", (int)profile);
+
+            var amdResult = CpuPowerCap.ApplyAmd(
+                profile,
+                scene.CpuPl1 > 0 ? scene.CpuPl1 : null,
+                scene.CpuPl2 > 0 ? scene.CpuPl2 : null,
+                scene.CpuTdc > 0 ? scene.CpuTdc : null);
+            if (!amdResult.Ok) Logger.Warn($"Scene: AMD CPU power limits not applied: {amdResult.Message}");
+            return;
+        }
+
+        if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
+
         CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
         SettingsManager.Save("CpuTuningProfile", (int)profile);
 
@@ -3269,6 +3299,7 @@ public sealed class TrayApplication : ApplicationContext
         SafeDispose(_gpuManager, "GPU manager");
         SafeDispose(_engineCts, "engine cancellation source");
         SafeDispose(_powerGate, "power gate");
+        PawnIo.CloseAll();
     }
 
     /// <summary>

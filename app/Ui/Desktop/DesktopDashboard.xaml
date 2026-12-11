@@ -819,7 +819,7 @@
 									</Grid.ColumnDefinitions>
 									<StackPanel Grid.Column="0">
 										<Grid>
-											<TextBlock VerticalAlignment="Center" Text="CPU PL1 / PL2" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+											<TextBlock x:Name="DashCpuPowerLabel" VerticalAlignment="Center" Text="CPU PL1 / PL2" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
 											<TextBlock VerticalAlignment="Center" x:Name="DashCpuPowerText" Text="--" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
 											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>

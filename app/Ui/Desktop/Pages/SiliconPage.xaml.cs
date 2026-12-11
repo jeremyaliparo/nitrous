@@ -44,14 +44,22 @@ public sealed partial class SiliconPage : UserControl
 
         _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
             CpuPowerLimitsCard,
+            CpuPowerCapTitle,
             CpuPowerCapSlider,
-            CpuPowerCapBurstSlider,
             CpuPowerCapValueText,
-            CpuPowerCapBurstValueText,
             CpuPowerCapFloorText,
-            CpuPowerCapBurstFloorText,
             CpuPowerCapCeilingText,
+            CpuPowerCapBurstRow,
+            CpuPowerCapBurstTitle,
+            CpuPowerCapBurstSlider,
+            CpuPowerCapBurstValueText,
+            CpuPowerCapBurstFloorText,
             CpuPowerCapBurstCeilingText,
+            CpuPowerCapTdcRow,
+            CpuPowerCapTdcSlider,
+            CpuPowerCapTdcValueText,
+            CpuPowerCapTdcFloorText,
+            CpuPowerCapTdcCeilingText,
             CpuPowerLimitsText,
             CpuPowerCapStatus,
             CpuPowerLimitsCaption,
@@ -367,12 +375,18 @@ public sealed partial class SiliconPage : UserControl
     internal void OnShown()
     {
         // The service key outlives an uninstall, so "installed" proves nothing; the badge reports
-        // what the driver actually answers, and on a non-Intel package it does not apply at all.
-        PawnIoBadge.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+        // what the driver actually answers, and on an unsupported package it does not apply at all.
+        PawnIoBadge.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
 
         var pawnIo = PawnIo.Answers;
         PawnIoTag.Text = pawnIo ? "PAWNIO READY" : "PAWNIO OFF";
         PawnIoTag.Foreground = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
+
+        if (PawnIo.HasAmdCpu)
+        {
+            DisciplineLimitRule.Text =
+                "PPT, EDC and TDC are strictly lower-only caps - Nitrous never raises a limit above what the firmware reports.";
+        }
 
         if (Vm is { } vm)
         {
@@ -392,6 +406,9 @@ public sealed partial class SiliconPage : UserControl
 
     private void CpuPowerCapBurstSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         _cpuLimits.OnBurstChanged();
+
+    private void CpuPowerCapTdcSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits.OnTdcChanged();
 
     private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e) =>
         await _cpuLimits.ApplyAsync();

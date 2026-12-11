@@ -132,6 +132,19 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "cpu-power.json", cpuPower);
             }
 
+            var cpuLimits = await CollectSectionAsync(
+                "cpu-limits",
+                () => Task.Run(CollectCpuLimitsDiagnostics, cancellationToken),
+                CpuTimeout,
+                errors,
+                cancellationToken).ConfigureAwait(false);
+
+            if (cpuLimits != null)
+            {
+                report["cpu-limits"] = cpuLimits;
+                WriteJson(temporaryDirectory, "cpu-limits.json", cpuLimits);
+            }
+
             progress?.Report("Inspecting Acer services...");
             var acerServices = await CollectSectionAsync(
                 "acer-services",
@@ -505,6 +518,25 @@ public static class DiagnosticsCollector
         }
     }
 
+    private static Dictionary<string, object?> CollectCpuLimitsDiagnostics()
+    {
+        var snapshot = new Dictionary<string, object?>
+        {
+            ["vendor"] = CpuVendor.Kind.ToString(),
+            ["cpuName"] = CpuVendor.Name,
+            ["family"] = CpuVendor.Family,
+            ["model"] = CpuVendor.Model,
+            ["routeSupported"] = PawnIo.HasSupportedCpu,
+            ["pawnIoInstalled"] = PawnIo.IsInstalled,
+            ["pawnIoAnswers"] = PawnIo.Answers
+        };
+
+        if (PawnIo.HasAmdCpu)
+            snapshot["smuProbe"] = AmdSmuPowerLimit.Probe();
+
+        return snapshot;
+    }
+
     private static string BuildSummary(
         Dictionary<string, object?> report,
         List<string> errors,
@@ -578,6 +610,15 @@ public static class DiagnosticsCollector
             builder.AppendLine($"CPU boost: AC {Text(boost, "ac")}, DC {Text(boost, "dc")}, " +
                                $"options {Rows(boost, "options").Count}, " +
                                $"fallback={Text(boost, "usedFallback")}");
+        }
+
+        var cpuLimits = Section(report, "cpu-limits");
+        if (cpuLimits.Count > 0)
+        {
+            builder.AppendLine($"CPU limits: vendor={Text(cpuLimits, "vendor")}, " +
+                               $"supported={Text(cpuLimits, "routeSupported")}, " +
+                               $"pawnIoInstalled={Text(cpuLimits, "pawnIoInstalled")}, " +
+                               $"pawnIoAnswers={Text(cpuLimits, "pawnIoAnswers")}");
         }
 
         var acerServices = Section(report, "acer-services");
