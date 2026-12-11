@@ -92,9 +92,16 @@ internal static class LightingSync
             if (DateTime.UtcNow - _failedAt < TimeSpan.FromSeconds(10)) return;
 
             var hasLighting = KeyboardLighting.IsAvailable();
+
+            // The dashboard probes the steps and saves them; the tray reads that list rather than
+            // writing levels the firmware refuses.
+            AcerWmiManager.LoadKeyboardBrightnessLevels();
+
+            var path = AcerWmiManager.GetKeyboardBacklightPath();
             var hasBrightness = !hasLighting
-                && AcerWmiManager.GetKeyboardBacklightPath()
-                != AcerWmiManager.KeyboardBacklightPath.None;
+                && path != AcerWmiManager.KeyboardBacklightPath.None
+                && !(path == AcerWmiManager.KeyboardBacklightPath.Wmi
+                     && AcerWmiManager.KeyboardBrightnessStepsReduced);
 
             // A model with no lighting controller can still pulse its backlight with sound. There
             // are no colours to follow, so screen sync is not offered on that path.
@@ -102,9 +109,6 @@ internal static class LightingSync
 
             _source = normalized;
             _brightnessOnly = !hasLighting;
-        // The dashboard probes the steps and saves them; the tray reads that list rather than
-        // writing levels the firmware refuses.
-        AcerWmiManager.LoadKeyboardBrightnessLevels();
         _diagnostic = SettingsManager.Get("KbSyncDiagnostic", "").Trim().ToLowerInvariant();
             _writeWarned = false;
             _brightnessWarned = false;

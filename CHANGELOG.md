@@ -9,6 +9,11 @@ A patch release for the 0.22.0 scenes.
 
 ### Fixed
 
+- **The backlight brightness control no longer appears on a three-step keyboard.** The ANV15-41 keeps
+  only off, 50 and 100 and the Fn key already steps those, so the brightness box and the sound pulse
+  that writes the same path are hidden on keyboards whose probed levels are fewer than five; the
+  backlight auto-off card stays. The existing step sweep and model-profile detection do the gating,
+  so nothing new runs.
 - **Switching the power mode no longer changes the GPU tuning.** A dashboard click, the hotkey, an
   app rule's mode, startup, resume or an adapter change used to re-apply the GPU offsets, thermal
   target and clock cap saved for the mode it switched to, so a scene's GPU tuning or the GPU tab's

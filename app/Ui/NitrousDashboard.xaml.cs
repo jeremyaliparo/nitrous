@@ -4257,13 +4257,15 @@ public partial class NitrousDashboard : Window
         // APGeAction keeps it on the WMI-only ones. ENEK models already have it on the LIGHT page.
         var wmiBrightness = _keyboardTimeoutAvailable ? null : AcerWmiManager.GetWmiKeyboardBacklight();
         _keyboardBrightnessViaWmi = wmiBrightness is not null;
-        _keyboardBrightnessAvailable = !_keyboardAvailable &&
-            (_keyboardTimeoutAvailable || _keyboardBrightnessViaWmi);
 
         // Learn which steps this keyboard keeps, once. henry's ANV15-41 takes off, 50 and 100 and
         // refuses 25 and 75, so the box and the beat effect were writing levels it discards.
         if (_keyboardBrightnessViaWmi)
             AcerWmiManager.ProbeKeyboardBrightnessLevels();
+
+        _keyboardBrightnessAvailable = !_keyboardAvailable &&
+            !(_keyboardBrightnessViaWmi && AcerWmiManager.KeyboardBrightnessStepsReduced) &&
+            (_keyboardTimeoutAvailable || _keyboardBrightnessViaWmi);
 
         var savedBrightness = SettingsManager.Get("KbBrightLevel", 100);
         if (_keyboardBrightnessViaWmi && !AcerWmiManager.BacklightLevelReadbackBlind &&

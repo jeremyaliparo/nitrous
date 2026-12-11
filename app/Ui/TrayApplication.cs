@@ -179,10 +179,19 @@ public class TrayApplication : ApplicationContext
         KeyboardLighting.IsAvailable() &&
         AcerCapabilitiesProvider.Current.Smbios.KeyboardColor is not 1;
 
-    /// <summary>Whether sound sync has a path: RGB zones or the five-step backlight.</summary>
-    private static bool SoundSyncAvailable() =>
-        LightingZoned() ||
-        AcerWmiManager.GetKeyboardBacklightPath() != AcerWmiManager.KeyboardBacklightPath.None;
+    /// <summary>Whether sound sync has a path: RGB zones or a backlight with all five steps.</summary>
+    private static bool SoundSyncAvailable()
+    {
+        if (LightingZoned()) return true;
+
+        var path = AcerWmiManager.GetKeyboardBacklightPath();
+        if (path == AcerWmiManager.KeyboardBacklightPath.None) return false;
+
+        // A WMI backlight with fewer than five steps has no control to pulse: the Fn key covers them.
+        AcerWmiManager.LoadKeyboardBrightnessLevels();
+        return path != AcerWmiManager.KeyboardBacklightPath.Wmi
+            || !AcerWmiManager.KeyboardBrightnessStepsReduced;
+    }
 
     private static bool SyncOn()
     {

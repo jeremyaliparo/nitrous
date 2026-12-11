@@ -486,6 +486,13 @@ public static class AcerWmiManager
     /// </summary>
     public static IReadOnlyList<int> KeyboardBrightnessLevels => _keyboardBrightnessLevels;
 
+    /// <summary>
+    /// True when this keyboard keeps fewer than five steps; the Fn key already covers that reduced
+    /// set, so Nitrous offers no brightness control there.
+    /// </summary>
+    public static bool KeyboardBrightnessStepsReduced =>
+        _keyboardBrightnessLevels.Count < DefaultKeyboardBrightnessLevels.Length;
+
     /// <summary>The nearest level the firmware keeps; anything else is discarded or coerced.</summary>
     public static int NearestKeyboardBrightness(int percent) =>
         KeyboardBrightnessLevels.MinBy(level => Math.Abs(level - percent));
