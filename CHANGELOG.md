@@ -28,6 +28,10 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **Keep NVML's ~20 MB native commit out of the resident tray process.** `GpuClockLimit` now checks
+  NVAPI first when clearing or re-applying an unchanged GPU clock limit, and isolates one-shot NVML
+  clock-limit reads and writes into a short-lived `--nvml-helper` child process (`NvmlHost`) so
+  Auto-Switch scene applies and clock-cap changes never leave NVML resident in the tray.
 - **Never touch or wake a sleeping dGPU in D3.** Closed the remaining paths that probed or
   initialized NVIDIA APIs while the dGPU was powered down, including the 30-second tray watchdog,
   `WhisperMode` NVAPI requests on power-mode changes, `NvidiaDds` (`nvcpl.dll`) probes when opening

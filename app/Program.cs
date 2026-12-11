@@ -32,13 +32,22 @@ static class Program
         var isUi = args.Any(arg => string.Equals(arg, "--ui", StringComparison.OrdinalIgnoreCase));
         var desktopUi = args.Any(arg => string.Equals(arg, "--desktop", StringComparison.OrdinalIgnoreCase));
         var isDtsHelper = args.Any(arg => string.Equals(arg, DtsHost.Argument, StringComparison.OrdinalIgnoreCase));
-        Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : "tray");
+        var isNvmlHelper = args.Any(arg => string.Equals(arg, NvmlHost.Argument, StringComparison.OrdinalIgnoreCase));
+        Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : isNvmlHelper ? "nvml" : "tray");
 
         // TrueHarmony runs in a short-lived child: every DTS controller instantiation commits ~22 MB
         // that the controller never returns, and the tray switches presets for app rules all day.
         if (isDtsHelper)
         {
             Environment.ExitCode = DtsHost.Run(args);
+            return;
+        }
+
+        // One-shot NVML clock-limit operations also run in a child so nvmlInit_v2's ~20 MB native
+        // commit never stays resident in the tray process.
+        if (isNvmlHelper)
+        {
+            Environment.ExitCode = NvmlHost.Run(args);
             return;
         }
 
