@@ -95,8 +95,9 @@ Anything handed to testers is never a plain version number. Suffix it:
   `AssemblyVersion` is numeric only, so a suffixed build would otherwise display as a plain `0.10.0`.
   It has to be visible in the dashboard header, the tray, the log start line and the diagnostics
   bundle.
-- `app/Nitrous.csproj` `<Version>`, the `CHANGELOG.md` heading and the git tag must all carry the
-  same string, or the release workflow cannot find the notes and fails on a pushed tag.
+- The git tag carries a `v` prefix (`v0.22.0`) while `app/Nitrous.csproj` `<Version>` and the
+  `CHANGELOG.md` heading stay unprefixed (`0.22.0`). The release workflow accepts `v[0-9]*` tags and
+  strips the `v` before matching the changelog heading, so a mismatch still fails on a pushed tag.
 - Test builds publish as GitHub prereleases, so `releases/latest`, the updater's default check and
   the website keep pointing at the last stable build.
 - Promoting to a release drops the suffix and reuses the same changelog section.

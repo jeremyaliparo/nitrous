@@ -3,641 +3,128 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
-## 0.22.0-test.49 - 2026-12-10
+## 0.22.0 - 2026-12-11
 
-### Fixed
-
-- **Run on startup survives a test build or a moved exe.** The scheduled task stores the absolute
-  path it was created with, so a versioned test build (`Nitrous-0.22.0-test.49.exe`) or a new folder
-  left it pointing at the old build or a file that no longer existed. The toggle still read On
-  because it only checks that the task exists, and at logon the old build started or nothing did.
-  The tray now re-points an existing task at its own executable at startup; a task that was removed
-  stays removed.
-
-## 0.22.0-test.48 - 2026-12-10
-
-### Changed
-
-- **A scene in Quiet or Eco no longer offers Max or Custom fans.** The tray already forced Auto for
-  those modes, so the editor accepted a fan setting that could never be applied. The fan box now
-  shows Auto, is disabled, and says "Quiet and Eco keep the fans on Auto", in both scene editors.
-  Saving such a scene stores Auto, so its summary matches what runs.
-
-## 0.22.0-test.47 - 2026-12-09
-
-### Changed
-
-- **WhisperMode is requested in Eco as well as Quiet.** Eco is the low-power mode, so nvtopps gets
-  the same WhisperMode request there and the NVIDIA App offers its controls in both. The dashboard
-  label now claims Whisper On in either mode, and a stale request still cannot follow Balanced,
-  Performance or Turbo.
-
-## 0.22.0-test.46 - 2026-12-09
-
-### Changed
-
-- **The Eco keyboard flash is green, captured from NitroSense.** Switching NitroSense to Eco on
-  battery wrote `color=0X00dc10` to the keyboard's `OPMODE` profile
-  (`%ProgramData%\OEM\AcerLightingService\LightingProfile\LightingProfile.ini`) and flashed green.
-  The value is stored in BGR, as the Turbo entry was (`0xff00c7` -> wire `C7 00 FF`), so Eco's
-  palette selector is `10 DC 00`. White was a placeholder; the flash is re-enabled with the real
-  selector.
-
-## 0.22.0-test.45 - 2026-12-09
-
-### Changed
-
-- **Eco is battery-only, matching NitroSense.** On AC the Eco pill/tile is hidden, and an Eco mode
-  coming from a scene or a saved profile clamps to Balanced. NitroSense's own strings say Eco can
-  only be used on battery, its battery Mode-key cycle is Balanced > Eco, and it disables fan control
-  in Eco. The OpenSense rule that allowed Eco on AC is not what Acer's software does.
-
-- **The Eco keyboard flash is skipped until its palette selector is captured.** The captured OEM
-  palette has Quiet white, Balanced orange, Performance red and Turbo violet; Eco was never captured,
-  and white was a placeholder. A wrong-coloured flash is worse than none. The next step is to read
-  `%ProgramData%\OEM\AcerLightingService\LightingProfile\LightingProfile.ini`
-  (`[AcerHIDKeyboard Device_OPMODE] color=`) after NitroSense switches to Eco on battery, or hook
-  OpenRGB's `HidD_SetFeature`, then add the selector here.
-
-## 0.22.0-test.44 - 2026-12-09
-
-### Changed
-
-- **Compact power icons, second pass.** Eco is a leaf, Quiet a crescent, Balanced scales, Performance a
-  lightning bolt and Turbo double chevrons. The first gauge/rocket set was hard to read at 14 px.
-
-- **Desktop: the Eco tile's gap matches the others** (a 2 px row gap) instead of a separate 8 px gap
-  between it and the Quiet/Balanced row.
-
-## 0.22.0-test.43 - 2026-12-09
-
-### Changed
-
-- **The compact power icons were redrawn**: Eco is a leaf, Quiet a crescent moon, Balanced a pair of
-  scales, Performance a gauge and Turbo a rocket, replacing the old abstract rings.
-
-- **Desktop: Eco moved to the top** of the POWER PROFILE card, above the Quiet/Balanced/Performance/
-  Turbo grid, instead of sitting full-width underneath it.
-
-## 0.22.0-test.42 - 2026-12-09
-
-### Changed
-
-- **Eco follows the power source.** On battery the mode row offers Eco, Quiet and Balanced; Performance
-  and Turbo are hidden, and a stored or scene mode the source does not allow falls back to Balanced.
-  On battery and on a limited AC supply the controller's own rules now decide (a 2024+ Predator with
-  Quick Access rules goes to Quiet/Balanced; a Nitro keeps Eco on battery). The EC's battery-boost,
-  adapter, mode-limit and overclock-profile statuses are read once for this and logged in the
-  capabilities line.
-
-- **Quiet and Eco keep the fans on Auto.** Applying either mode (pill, scene, startup, AC/DC) forces
-  the fans to Auto, disables Max/Custom with a note, and overrides a scene's fan part.
-
-- **Battery Mode key is Balanced <-> Eco** (Balanced <-> Quiet without Eco); the AC cycle is unchanged.
-
-## 0.22.0-test.41 - 2026-12-09
+**Scenes**, a named bundle of power mode, fans, CPU and GPU tuning, sound and CoolBoost, saved on its
+own page and applied in one click. **Eco** joins the firmware power modes as a fifth, battery-only
+profile that follows the power source the way NitroSense does.
 
 ### Added
 
-- **Eco power profile.** Where the firmware lists Acer's five operating modes (EC HID capability
-  5, or bit 6 of the WMI supported-modes mask), Eco joins Quiet, Balanced, Performance and Turbo on
-  both dashboards, in scene and app-profile pickers, with its own toast/tray colour and a leaf icon.
-  The controller owns Eco's power limits; Nitrous adds no Windows CPU cap of its own. On battery the
-  Mode key cycle is Quiet -> Balanced -> Eco -> Quiet. Verified on the dev AN16S-61: the EC HID
-  accepted Eco and read it back. Battery endurance still needs a tester on DC.
-
-## 0.22.0-test.40 - 2026-12-09
-
-### Fixed
-
-- **Activating a scene could rewrite it with the settings it was leaving.** The scene tracker runs
-  every two seconds and compares the active scene with the live hardware; a click or a save sets the
-  active scene before the tray applies it, so a tracker tick that landed in that gap recorded the old
-  power mode (and fan, CPU and GPU values) into the new scene and then applied those old values. This
-  is why Daily occasion kept returning to Quiet while Gaming occasion usually worked. The tracker now
-  stands down while an apply request is pending or a save has just landed, and re-checks both before
-  writing.
-
-## 0.22.0-test.39 - 2026-12-09
-
-### Fixed
-
-- **The merged compact TELEMETRY card had no vertical padding**, so both rows sat against the card
-  edge with the divider almost invisible. The card now pads its content top and bottom.
-
-## 0.22.0-test.38 - 2026-12-09
-
-### Added
-
-- **Processor clock telemetry.** SILICON > Processor now plots the processor's effective core clock
-  over 2, 5 or 15 minutes, with a hover readout for clock, load and temperature, and the live clock
-  above the plot, on both dashboards. The value is Windows' own performance ratio against the CPU's
-  nominal clock (2.6-3.7 GHz across idle and load on the dev Ryzen), sampled every 2 s only while the
-  page is open. Package power is still not shown: it needs a vendor driver and has no cross-vendor
-  source.
-
-- **Deep CPU telemetry.** Setup > System now has one TELEMETRY card with the GPU and CPU switches
-  together; Run on startup moved to its own STARTUP card on the desktop. Off leaves temperature, load
-  and fan speed updating and replaces the plot with a note.
-
-### Changed
-
-- **The wheel eases on frame time.** The test.37 scroll animation now measures each frame's duration
-  (clamped, so a stall shortens the step rather than ending the gesture) and yields to the thumb or
-  keyboard through `ScrollChanged` instead of guessing from the offset.
-
-## 0.22.0-test.37 - 2026-12-08
-
-### Changed
-
-- **The mouse wheel eases the page instead of jumping it.** Both dashboards in every window scroll
-  the same 48 px per notch, spread over about 150 ms with an ease-out, instead of teleporting. The
-  frame hook exists only while a gesture is settling and the system "reduce motion" preference keeps
-  the stock scrolling, so idle CPU is unchanged. Text boxes keep their line scrolling.
-
-## 0.22.0-test.36 - 2026-12-08
-
-### Changed
-
-- **One boost picker instead of AC and battery.** The processor boost choice now writes both the
-  plugged-in and the battery value of the active Windows plan, because a per-source difference belongs
-  to a scene, which carries its own boost part. Both dashboards show one "Boost mode" row.
-
-- **Saving the scene that is running re-applies it.** Editing the active scene used to save the new
-  bundle and leave the machine on the old one until something else happened to apply it; the save now
-  asks for the active scene again, so mode, fans, CPU, GPU and sound match the edit immediately.
-
-- **Scene cards join the rest of the app.** Each card gets the accent bar beside its name, the running
-  one gets an ACTIVE badge and an accent edge, and the name trims instead of wrapping, on both
-  dashboards.
-
-## 0.22.0-test.35 - 2026-12-08
-
-### Changed
-
-- **Compact: the GPU page is now SILICON**, with Processor and Graphics tabs that carry the same icons
-  as the desktop page. The header and the tabs stay put; the tab content scrolls beneath them, and the
-  nav icon matches the desktop rail.
-
-- **Compact CPU tuning moved to Silicon > Processor.** Processor boost and the PL1/PL2 limits share one
-  card and one "Manage CPU power" switch, the way the desktop card already groups them. SETUP keeps
-  battery, charging and calibration, under "Battery & charging".
-
-- **PL1/PL2 is read-only while "Manage CPU power" is off, on both dashboards.** With the switch off the
-  tray restores Windows' own CPU power values at the next mode change, so writing the limits anyway
-  only looked applied until something reverted it. The whole limits section dims with the switch.
-
-## 0.22.0-test.34 - 2026-12-08
-
-### Fixed
-
-- **The Nitro key now brings the dashboard to the front.** A window started by a process that did not
-  receive the last key press - the key is pressed in another app - is created behind whatever has focus,
-  so the key looked like it opened the dashboard minimised while the tray icon (a click, and therefore
-  allowed to set the foreground) did not. The tray now waits for the new window and puts it in front,
-  borrowing the foreground thread's input queue for the call when Windows refuses outright.
-
-- **Press again no longer restores a maximised window to normal size.** The tray called
-  `ShowWindow(SW_RESTORE)` on every press, and on an already-visible maximised window that means
-  "un-maximise". It only restores when the window is actually minimised, and leaves the state alone
-  otherwise.
-
-## 0.22.0-test.33 - 2026-12-08
-
-### Fixed
-
-- **Starting Nitrous while it is already running opens the dashboard** instead of exiting silently.
-  The second launch signals the running tray over a cross-process event and the tray raises its
-  window, so double-clicking the exe behaves the way people expect.
-
-- **A tray that has outlived its own file now says so.** When the download is renamed, replaced or
-  removed while Nitrous keeps running, every attempt to open the dashboard fails with "the system
-  cannot find the file specified" and a fresh copy cannot start either, because the old instance holds
-  the single-instance mutex - the app looks dead until it is ended in Task Manager (reported on
-  0.22.0-test.17). The tray now explains what happened and offers to quit so the new file can start.
-
-### Changed
-
-- **The desktop pill shows the active scene alone** ("Gaming occasion") instead of "Performance \u00b7
-  Gaming occasion", and falls back to the power mode when no scene is active.
-
-- **The scene OSD keeps the scene's own spelling** - "Gaming occasion", not "GAMING OCASSION".
-
-## 0.22.0-test.32 - 2026-12-08
-
-### Fixed
-
-- **The core clock limit follows the core offset.** The cap's range and its top value now run from the
-  driver's maximum to that plus the staged offset, so with `+100` the card reads "Up to 3190 MHz with
-  the +100 offset (driver maximum 3090)" instead of a stale 3090, and a cap can be set above the stock
-  maximum - measured on the AN16S-61: a 3150 MHz lock on a 3090 MHz stock card was accepted and read
-  back as held. The cap itself is still an absolute ceiling; the offset lifts the curve under it.
-
-- **"No cap" no longer silently becomes a cap at the previous top** when the ceiling moves, on either
-  dashboard. The watchdog also compares against what Apply actually holds rather than the raw setting,
-  so a saved cap that resolves to "no cap" is not re-written on every tick.
-
-- **Scenes:** the clock slider in the editor follows the scene's own core offset, so a scene can cap
-  above the stock maximum too.
-
-## 0.22.0-test.31 - 2026-12-08
-
-### Added
-
-- **A negative-offsets switch on the GPU card, off by default.** Turned on, the floor becomes
-  `-300 MHz` core and `-1000 MHz` memory instead of `0`; the card then keeps a standing warning and
-  the sliders and typed fields accept negatives. It is not a tested hardware setting: a memory offset
-  low enough corrupted the display on a tester's machine, which is why the floor was 0 in the first
-  place, and the 30-second watchdog re-writes whatever is saved. Turning the switch back off clamps
-  the values on screen, and the next watchdog pass writes the clamped ones to the GPU - so a value
-  cannot outlive the switch. Scenes follow the same floor, in the editor and on apply.
-
-## 0.22.0-test.30 - 2026-12-08
-
-### Changed
-
-- **The core clock limit is editable**, like the two offsets: type a frequency and the cap lands
-  there (clamped to the driver's range), or type `0`, `no cap`, `none`, `off` or `max` to remove the
-  cap. Invalid text is rejected and the box falls back to the value in force. Same box, focus border
-  and read-only behaviour as the offsets, on both dashboards.
-
-## 0.22.0-test.29 - 2026-12-08
-
-### Changed
-
-- **The GPU offsets look like fields you can type into.** Compact already had an editable box but
-  it was invisible against the card, and the "MHz" unit was bolder than the value. The value is the
-  bold one now, and the box carries a subtle border and recessed background that turns accent on
-  focus.
-
-- **Desktop offsets are editable too**, matching compact: a borderless readout became the same box,
-  and a typed value reformats (and an invalid one cannot linger) when it loses focus.
-
-## 0.22.0-test.28 - 2026-12-08
-
-### Fixed
-
-- **Compact GPU tuning values dim as a whole when read-only.** The offset value is a TextBox; its
-  accent Foreground survived the disabled state while only the separate " MHz" label dimmed, so the
-  value looked half-enabled. The box now has its own style whose trigger follows the same editable
-  flag, matching the desktop card.
-
-## 0.22.0-test.27 - 2026-12-08
-
-### Fixed
-
-- **Compact: the "MHz" unit dims with the rest of the tuning card** when a sleeping dGPU turns it
-  read-only. The value labels share a style that follows the same editable flag as the sliders.
-
-- **Desktop tuning values match the compact card**: "+100 MHz" and "0 MHz" instead of a bare
-  "+100"/"0", and the clock limit shows the same text ("No cap" / a dash) rather than "0 MHz".
-
-## 0.22.0-test.26 - 2026-12-08
-
-### Changed
-
-- **The compact GPU page puts GPU Tuning above the MUX / Advanced Optimus card**, so the tuning is
-  what you land on.
-
-- **A sleeping dGPU puts the whole tuning card read-only**, not just the thermal and clock sliders.
-  Core and memory offsets are disabled with the rest, and the card shows the offsets saved for the
-  active profile instead of zeros (the thermal target and clock cap show a dash, because their
-  driver range cannot be read while asleep). Same behaviour on desktop; Reset and Apply are disabled.
-
-## 0.22.0-test.25 - 2026-12-08
-
-### Changed
-
-- Internal tidy-up after reviewing the scene feature: the unused fan list and the unreachable
-  rule-label suffixes are gone, the legacy app-rule fields are marked as such, the scene description
-  is in the diagnostics bundle, and an Auto-Switch scene that carries GPU tuning no longer writes
-  the same offsets twice in one power apply.
-
-## 0.22.0-test.24 - 2026-12-08
-
-### Added
-
-- **Scenes have a description.** An optional line in the editor, shown under the summary on the
-  scene card.
-
-### Changed
-
-- Picking the Auto-Switch scene for the source you are on applies it immediately, the same way a
-  scene click does, instead of waiting for the next adapter change.
-
-### Fixed
-
-- A scene applied while the dGPU is in D3 saves its thermal target and clock cap to the profile but
-  cannot write them; the 30 s GPU watchdog now re-asserts both when the GPU is awake, so they land
-  without waiting for a profile change or the next start.
-
-## 0.22.0-test.23 - 2026-12-08
-
-### Fixed
-
-- **The compact Auto-Switch pickers list the scenes.** They were only built when Power happened to
-  be the restored SETUP tab (or in a capture); opening the category by hand left both dropdowns
-  empty. They are built whenever the Power category is shown.
-
-### Changed
-
-- Desktop: the active scene moved into the top-right power-profile pill, which now reads
-  `Performance · Gaming occasion`; the POWER PROFILE header keeps only its title and WHISPER chip.
-
-- Compact: the gap under the temperature card matches the other sections, so POWER, DISPLAY and
-  SOUND sit on the same rhythm.
-
-## 0.22.0-test.22 - 2026-12-08
-
-### Changed
-
-- **The startup wait depends on how the tray started.** The 8 s existed because a login-time apply
-  did not stick while the firmware was still settling; it now applies after 8 s only when the process
-  starts within a few minutes of boot, and after 3 s on a manual launch. An adapter change is back to
-  the original 3.5 s, the margin an Advanced Optimus display flip needs before the apply.
-
-### Fixed
-
-- The scene tracker waited for the startup apply: before it ran, the live values were the pre-apply
-  ones and could be recorded as a manual edit, which rewrote the active scene's fan to Auto.
-
-## 0.22.0-test.21 - 2026-12-08
-
-### Fixed
-
-- **The Auto-Switch scene pickers save.** The change handler matched the combo's `Tag` as an integer,
-  but the markup supplies the string "1"/"0", so every selection was silently dropped and the picker
-  came back on the default after a restart. The handler reads the tag as text now.
-
-### Changed
-
-- The startup apply runs 3 s after the tray starts instead of 8 s, and an adapter change waits 2 s
-  instead of 3.5 s, so the Auto-Switch scene is in force much sooner. Measured: 3.4 s from process
-  start to `Power: applying`.
-
-## 0.22.0-test.20 - 2026-12-08
-
-### Changed
-
-- **Auto-Switch announces the scene.** When it applies on startup or an adapter change, the SCENE
-  OSD names the scene and the scene is marked active, so the POWER row shows it on AC and DC instead
-  of only the keyboard flashing the power profile.
-
-## 0.22.0-test.19 - 2026-12-08
-
-### Changed
-
-- The Auto-Switch scene pickers show plain scene names; the "(default for AC/DC)" suffixes were only
-  a note in the request, not a label. The defaults themselves are unchanged.
-
-## 0.22.0-test.18 - 2026-12-08
-
-### Changed
-
-- **The applied scene moved to the power row**: `POWER   Quiet occasion` on the compact card and the
-  POWER PROFILE header on desktop, so it reads next to the mode pills instead of a separate line.
-
-- **Auto-Switch is scene-based.** SETUP > Power now has "Auto-Switch Scene" with an AC and a DC
-  picker; AC starts on Daily occasion and DC on Quiet occasion, both labelled as the default. On an
-  adapter change and at startup the chosen scene applies in full - mode, fans, CPU, GPU, CoolBoost
-  and sound - instead of only the saved power profile. A rule's transient values are never
-  overwritten by it.
-
-## 0.22.0-test.17 - 2026-12-06
-
-### Changed
-
-- **A manual processor-boost or CoolBoost change during an app rule now sticks.** It becomes the
-  restore target the way the mode, fans and sound already did, so leaving the app keeps the value
-  you chose instead of putting back the one from before the rule. The scene still applies again the
-  next time the rule starts.
-
-## 0.22.0-test.16 - 2026-12-06
-
-### Changed
-
-- **App rules lose the per-rule toggle.** The global App Profiles switch governs them all, so a rule
-  is now a name, a scene and an executable; the row no longer crowds a long app name against a
-  switch that was mostly redundant.
-
-- **A rule's name is drawn as an input** - a bordered field that takes the accent on focus - because a
-  plain label read as fixed text and renaming was hard to discover.
-
-## 0.22.0-test.15 - 2026-12-06
-
-### Changed
-
-- **App profiles are scenes only.** A rule maps one app to one scene; the mode, fans and sound
-  pickers are gone, and a rule without a scene does nothing. The rule keeps its editable name, so a
-  list reads "Cyberpunk → Gaming occasion" instead of "cyberpunk2077".
-
-## 0.22.0-test.14 - 2026-12-06
-
-### Added
-
-- **CoolBoost belongs to a scene** where the model reports the function: Leave unchanged, On or Off.
-  The row stays hidden on a model whose Acer function 7 is not CoolBoost.
-
-- **An app profile can apply a scene.** Each rule has a scene picker next to its executable;
-  "Own settings" keeps the previous behaviour, and a scene rule applies the scene's mode, fans,
-  sound, CPU, GPU and CoolBoost together. Rules can also be renamed, so a card can read "Cyberpunk"
-  instead of "cyberpunk2077".
-
-### Changed
-
-- Leaving an app undoes what its scene set: the mode, fans and sound come back, and the processor
-  boost and CoolBoost are put back from the values taken before the rule started.
-
-## 0.22.0-test.13 - 2026-12-06
-
-### Fixed
-
-- **The desktop LIGHT page finished loading its sync sliders after writing their labels**, so the
-  sensitivity number could read 1 while its handle sat at 7 (Silence floor and Saturation were read
-  the same way). The values are assigned before the labels now; the stored setting was correct all
-  along, only the number was stale.
-
-## 0.22.0-test.12 - 2026-12-06
-
-### Fixed
-
-- **Opening SETUP no longer overwrites the sound sensitivity.** The slider's first layout pass ran its
-  change handler as if the user had moved it, writing the markup default over the saved value (10
-  became 4; a first-run default could land on 1). The handler now ignores events raised before the
-  page is loaded.
-
-- The desktop scene editor's "off leaves it unchanged" hint is no longer clipped by the label column.
-
-## 0.22.0-test.11 - 2026-12-06
-
-### Changed
-
-- The scene editor labels both tuning toggles with "off leaves it unchanged", so a disabled CPU or
-  GPU section is not read as "set to stock".
-
-### Fixed
-
-- **Sound sync recovers when a capture is invalidated.** A headset or controller that disconnects
-  invalidates the audio client even when Windows keeps the same virtual endpoint as the default, so
-  the old capture returned an error instead of audio and the lighting stalled until sync was toggled
-  off and on. The loop now sees that error and rebuilds the capture; measured at 35 ms on the dev
-  machine when the captured endpoint was removed.
-
-## 0.22.0-test.10 - 2026-12-06
-
-### Changed
-
-- The compact DASH puts the applied scene above POWER, and the desktop window header carries it as
-  a SCENE chip beside the power badge, so it is visible on every page.
-
-- The scene editor's button row is separated from the GPU tuning toggle, which was touching it when
-  the GPU fields were collapsed.
-
-### Added
-
-- The lighting-sync snapshot now records the current default output beside the captured endpoint,
-  and opening the capture logs both, so a device-switch report can be settled from one export.
-
-## 0.22.0-test.9 - 2026-12-06
-
-### Added
-
-- **The DASH page names the applied scene** under the power pills, and the desktop POWER PROFILE
-  card carries the same row, so the current bundle is visible without opening SCENES.
-
-### Changed
-
-- The scenes editor puts the sound preset directly under the fans, gives the CPU and GPU tuning
-  toggles their own spacing, and the compact SCENES header carries the tagline the other pages use.
-
-### Fixed
-
-- **Sound sync follows a change of output device.** The loopback capture stays bound to the endpoint
-  it opened, so switching speakers left it listening to a device that only returns silence and the
-  backlight sat at zero. The sound loop now checks the default output once a second and reopens on
-  the new endpoint, falling back to the peak meter when that endpoint refuses loopback capture.
-
-## 0.22.0-test.8 - 2026-12-06
-
-### Changed
-
-- **CPU tuning**, renamed from CPU boost, is opt-in like GPU tuning. The toggle reveals every
-  processor boost mode Windows reports, and on an Intel board with PawnIo the package power limits
-  (PL1/PL2) as well. A board without PawnIo simply has no limit fields and leaves them alone.
-
-- **GPU tuning carries all four controls**: core and memory offsets, the thermal target and a clock
-  cap. The two new sliders take their range from the driver, and the top of each range means driver
-  default or no cap, which is what a scene stores as "not set". Both reads return without waking a
-  sleeping GPU; if the GPU is asleep the pair is disabled rather than guessed.
-
-- **Changing a setting a scene owns by hand updates the scene.** The tray compares the live power
-  mode, fans, boost and GPU tuning with the active scene twice a second and records a difference, so
-  switching the DASH pills after applying a scene no longer leaves the scene describing the old
-  state. The tray's own base re-apply (startup, resume, adapter change) is not treated as an edit,
-  and "active" now means applied in this session, so a restart cannot rewrite a scene.
-
-## 0.22.0-test.7 - 2026-12-06
-
-### Changed
-
-- **A scene no longer sets the display rate.** Per-monitor rates already belong to the display's own
-  AC/DC setting, and a scene carrying one would fight an undock.
-
-- **A scene can carry CPU and GPU tuning.** The CPU part is processor boost, Disabled or Aggressive,
-  on an AMD board; on Intel it is the package power limits (PL1/PL2) where the board reports them.
-  GPU offsets are opt-in behind a toggle, offered only when Nitrous manages GPU clocks, and are
-  saved onto the power mode the scene sets so the watchdog keeps them. A "Custom" scene fan follows
-  the fan curve saved for that mode, and the editor says so.
-
-- The SCENES page on the compact card now opens with the Nitrous header the other pages have.
-
-### Added
-
-- **Three starter scenes**: Quiet occasion, Daily occasion and Gaming occasion. They are written
-  once, on the first load after the upgrade; deleting one does not bring it back.
-
-## 0.22.0-test.6 - 2026-12-06
-
-### Added
-
-- **Scenes**, on their own page in both dashboards: a named bundle of power mode, fans, display
-  rate and TrueHarmony preset, applied in one click. Only the parts a scene sets are changed, so a
-  scene that just silences the fans leaves the mode and the display alone. Applying the same scene
-  again re-runs it, which puts an undocked or resumed machine back where it was. The GPU tuning that
-  belongs to the power mode follows it, and the per-app rules keep their own triggers.
-
-### Changed
-
-- The compact card is five tabs: DASH, GPU, LIGHT, SCENES and SETUP, and the desktop rail gains a
-  SCENES page between LIGHT and SETUP.
-
-## 0.22.0-test.5 - 2026-12-06
-
-### Added
-
-- **Battery calibration**, in SETUP > Power on both dashboards. It turns on the controller's own
-  calibration mode: the pack is drained to empty and charged back to full once, which relearns its
-  capacity. The card appears only where the battery controller reports the function, asks for
-  confirmation first, requires the adapter, and offers Stop while the mode is on. The write is the
-  same `SetBatteryHealthControl` call as the 80 % limit, with the calibration function instead of the
-  health function (`uFunctionMask` 2 rather than 1).
-
-## 0.22.0-test.4 - 2026-12-06
-
-### Added
-
-- **The diagnostics bundle carries the lighting sync.** `lighting-sync.json` records the endpoint the
-  sound capture opened, the four band levels of the last frame, the decoded peak, the raw RMS of the
-  captured signal, whether the last keyboard write was accepted and which backend the keyboard uses.
-  This is to settle why Spectrum can look silent on a machine whose log shows it running: the numbers
-  say whether the capture is quiet or the write is refused.
-
-### Changed
-
-- The sync logs the output endpoint it opened when it starts, so a log names the device instead of
-  only naming a failure.
-## 0.22.0-test.3 - 2026-12-06
-
-### Changed
-
-- **The power-mode cycle follows the power source.** On battery the cycle hotkey and the physical
-  Mode key step between Quiet and Balanced only; plugged in they walk the full cycle - Quiet,
-  Balanced, Performance and Turbo where the model has it. A machine that is already in Performance
-  or Turbo on battery (an app rule, or just unplugged) steps down to Quiet on the first press.
-
-## 0.22.0-test.2 - 2026-12-05
-
-### Added
-
-- **An About category in SETUP**, in both dashboards. It carries the version and the build hash, the
-  MIT licence and copyright, and links to the repository, the issue tracker, releases, the changelog,
-  the licence text, the third-party notices and the Discord server. The "what leaves the machine"
-  note moved here from the bottom of System.
-
-### Changed
-
-- The GitHub button that sat beside the version now lives in About, and the compact SETUP header is
-  back to its plain logo and tagline.
-## 0.22.0-test.1 - 2026-12-05
-
-### Added
-
+- **Scenes, on their own page in both dashboards.** A scene carries a power mode, fans, a TrueHarmony
+  preset, CoolBoost and opt-in CPU and GPU tuning, and an apply changes only the parts the scene sets
+  - one that silences the fans leaves the mode alone. Applying the same scene again re-runs it, which
+  puts an undocked or resumed machine back where it was, and saving the running scene re-applies it so
+  the hardware matches the edit at once. Three starter scenes - Quiet occasion, Daily occasion and
+  Gaming occasion - are written once, on the first load after the upgrade; deleting one does not
+  bring it back. The compact card becomes five tabs, DASH, GPU, LIGHT, SCENES and SETUP, and the
+  desktop rail gains SCENES between LIGHT and SETUP.
+- **The active scene is named wherever you are.** Under the compact DASH power pills, in the power
+  row (`POWER  Quiet occasion`), as a SCENE chip in the desktop header, and alone in the desktop pill
+  ("Gaming occasion", falling back to the power mode when none is active). Each scene card gets the
+  accent bar beside its name, an ACTIVE badge and an accent edge, and the scene OSD keeps the scene's
+  own spelling.
+- **Editing a scene** offers an optional description line under the summary, and both tuning toggles
+  are labelled "off leaves it unchanged" so a disabled CPU or GPU section is not read as "set to
+  stock". A manual change to the mode, fans, boost or GPU tuning updates the active scene, so
+  switching the DASH pills after applying one no longer leaves it describing the old state; the
+  tray's own startup, resume and adapter-change re-apply is not treated as an edit, and "active" means
+  applied in this session, so a restart cannot rewrite a scene.
+- **App rules apply a scene.** A rule is now a renamable name, a scene and an executable, and reads
+  "Cyberpunk -> Gaming occasion"; a rule without a scene does nothing. Leaving the app puts back the
+  mode, fans, sound, processor boost and CoolBoost from before the rule started, and a manual change
+  made during the rule becomes the restore target.
+- **Auto-Switch is scene-based.** SETUP > Power has an AC and a DC scene picker (Daily occasion on AC,
+  Quiet occasion on DC by default), and the chosen scene applies in full on startup and on an adapter
+  change - announced on the SCENE OSD and marked active. A rule's transient values are never
+  overwritten by it, and a scene applied while the dGPU is asleep has its thermal target and clock cap
+  re-asserted by the GPU watchdog once the GPU wakes.
+- **Eco power profile.** Where the firmware lists Acer's five operating modes, Eco joins Quiet,
+  Balanced, Performance and Turbo on both dashboards, in scene and app-profile pickers, with its own
+  toast/tray colour and a leaf icon; the controller owns its power limits. It is battery-only, as
+  NitroSense has it: on AC the tile is hidden and an Eco mode from a scene or a saved profile clamps
+  to Balanced, while on battery the row offers Eco, Quiet and Balanced and the Mode key cycle is
+  Balanced <-> Eco. Quiet and Eco keep the fans on Auto - Max and Custom are disabled with a note, a
+  scene's fan part is overridden and the editor stores Auto - and WhisperMode is requested in Eco as
+  well as Quiet.
+- **Battery calibration** in SETUP > Power on both dashboards: the controller's own mode drains the
+  pack and charges it back once to relearn its capacity. It appears only where the controller reports
+  the function, asks for confirmation, requires the adapter, and offers Stop while it runs.
 - **Global mute.** Ctrl + Alt + Shift + M mutes every input device, because a call, a game and a
-  recorder can each pick a different one. The same press restores the devices it muted and leaves
-  one you had already muted alone, with a MICROPHONES MUTED / LIVE overlay. The row is in SETUP >
-  Keyboard in both dashboards; Escape clears it and any other combination can be bound.
-- **A GitHub link by the version.** The compact SETUP header carries the GitHub mark next to the
-  version, and the desktop SETUP > System has an ABOUT row with the version and a GitHub button.
-  Both open the repository in the default browser.
+  recorder can each pick a different one. The same press restores what it muted and leaves a device
+  you had already muted alone, with a MICROPHONES MUTED / LIVE overlay. Escape clears it and any other
+  combination can be bound.
+- **An About category in SETUP** on both dashboards: version and build hash, the MIT licence and
+  copyright, and links to the repository, the issue tracker, releases, the changelog, the licence
+  text, the third-party notices and the Discord server. The "what leaves the machine" note moved here
+  from the bottom of System.
+- **Processor clock telemetry.** SILICON > Processor plots the effective core clock over 2, 5 or 15
+  minutes, with a hover readout for clock, load and temperature, sampled every 2 s only while the page
+  is open. Setup > System has one TELEMETRY card for the GPU and CPU switches, and Run on startup
+  moved to its own STARTUP card on the desktop.
+- **A negative-offsets switch on the GPU card**, off by default. Turned on, the floor becomes
+  `-300 MHz` core and `-1000 MHz` memory, with a standing warning; it is not a tested hardware
+  setting. Turning it back off clamps the values on screen and the next watchdog pass writes the
+  clamped ones to the GPU, and scenes follow the same floor.
 
 ### Changed
 
-- The compact SETUP category tabs - Power, System, Keyboard, Sound, Theme - are labels only. Their
+- **The compact GPU page is now SILICON**, with Processor and Graphics tabs carrying the desktop
+  page's icons, the header and tabs fixed above scrolling content, and the matching rail icon. The
+  compact CPU tuning moved to Silicon > Processor, where processor boost and the PL1/PL2 limits share
+  one card and one "Manage CPU power" switch as they already did on desktop, while SETUP keeps
+  battery, charging and calibration under "Battery & charging". PL1/PL2 stays read-only while that
+  switch is off on both dashboards, because the tray restores Windows' own values at the next mode
+  change anyway.
+- **The GPU offsets and the clock cap are editable fields.** Type a frequency and the cap lands
+  there, clamped to the driver's range, or type `0`, `no cap`, `none`, `off` or `max` to remove it;
+  invalid text is rejected. The cap's range runs to the driver maximum plus the staged offset, "no
+  cap" no longer becomes a cap at the previous top when the ceiling moves, and a scene's clock slider
+  follows the scene's own offset.
+- **A sleeping dGPU puts the whole tuning card read-only**, offsets included, showing the offsets
+  saved for the active profile instead of zeros; the compact page puts GPU tuning above MUX, and the
+  desktop values read like compact ("+100 MHz", "No cap").
+- **One boost picker instead of AC and battery.** The processor boost choice writes both the
+  plugged-in and the battery value of the active plan, since a per-source difference belongs to a
+  scene, and both dashboards show one "Boost mode" row.
+- **The mouse wheel eases the page instead of jumping it**: 48 px per notch spread over about 150 ms
+  with an ease-out, frame-time aware, on both dashboards in every window. The system "reduce motion"
+  preference keeps the stock scrolling and text boxes keep their line scrolling.
+- **New compact power icons** - a leaf for Eco, a crescent moon for Quiet, scales for Balanced, a
+  gauge for Performance and a rocket for Turbo - and the desktop POWER PROFILE card puts the Eco tile
+  at the top of the mode grid, with the same row gap as the rest.
+- **The Eco keyboard flash is green.** Switching to Eco flashes the OEM palette's Eco entry, captured
+  from NitroSense on battery, instead of the placeholder white it used before.
+- **The startup wait depends on how the tray started**: 8 s only when the process starts within a few
+  minutes of boot, 3 s on a manual launch, and 2 s after an adapter change.
+- **The power-mode cycle follows the power source.** On battery the hotkey and the physical Mode key
+  step between Quiet and Balanced only; plugged in they walk the full Quiet, Balanced, Performance,
+  Turbo cycle, and a machine already in a mode the source does not allow steps down on the first
+  press.
+- **Opening SETUP no longer overwrites the saved sound sensitivity**, the desktop LIGHT page reads its
+  sync sliders before labelling them, and the compact SETUP category tabs are labels only - their
   icons were taking the width the five labels need at 375 px.
 
 ### Fixed
 
-- The compact SETUP header tagline wraps instead of clipping now that the GitHub mark shares its row.
+- **A scene can no longer be rewritten with the settings it was leaving.** A tracker tick that landed
+  between choosing a scene and the tray applying it recorded the old mode, fans, CPU and GPU values
+  into the new scene, which is why one scene kept returning to Quiet. The tracker now stands down
+  while an apply is pending or a save has just landed, and ignores the startup apply, whose
+  pre-apply values could be read as a manual edit.
+- **Sound sync follows a change of output device** and rebuilds its capture when a headset or
+  controller invalidates it, falling back to the peak meter when the new endpoint refuses loopback.
+  The diagnostics bundle carries `lighting-sync.json` - the captured endpoint, the four band levels,
+  the peak, the raw RMS, whether the last keyboard write was accepted and which backend the keyboard
+  uses - and the capture also logs the current default output.
+- **The Nitro key brings the dashboard to the front**, and pressing it again no longer un-maximises
+  the window. Starting Nitrous while it is running opens the dashboard instead of exiting silently,
+  and a tray that has outlived its own file now says so and offers to quit.
+- **Run on startup survives a test build or a moved exe.** The scheduled task stores the absolute path
+  it was created with, so the tray now re-points an existing task at its own executable at startup; a
+  task that was removed stays removed.
+- The compact TELEMETRY card pads its content again, the desktop scene editor's hint is no longer
+  clipped by the label column, and the compact GPU "MHz" unit dims with the rest of a read-only card.
 
 ## 0.21.1 - 2026-12-05
 
