@@ -3,6 +3,15 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.23.0 - 2026-12-11
+
+### Changed
+
+- **Reimagined the compact dashboard's power mode icons.** Replaced the five power-mode pill glyphs
+  with a cohesive hardware-silhouette set tuned for 14 px legibility and equal visual weight: an
+  upright veined leaf for Eco, a diagonal feather for Quiet, a centered equilibrium gauge for
+  Balanced, a sharper high-voltage bolt for Performance, and a sculpted flame for Turbo.
+
 ## 0.22.1 - 2026-12-11
 
 A patch release for the 0.22.0 scenes.
