@@ -12,9 +12,9 @@ using Brushes = System.Windows.Media.Brushes;
 namespace Nitrous.Ui.Theme;
 
 /// <summary>
-/// Native Windows 11 DWM Acrylic backdrop (DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_TRANSIENTWINDOW).
+/// Native Windows 11 DWM Mica backdrop (DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_MAINWINDOW).
 /// Requires a non-layered window (AllowsTransparency = false) on Windows 11 22H2+ (build 22621+),
-/// so WPF stays on the hardware Direct3D path while DWM composites the blur on the GPU.
+/// so WPF stays on the hardware Direct3D path while DWM composites the wallpaper tint on the GPU.
 /// </summary>
 internal static partial class WindowBackdrop
 {
@@ -23,7 +23,7 @@ internal static partial class WindowBackdrop
     private const int DwmwaSystemBackdropType = 38;
 
     private const int DwmsbtNone = 1;
-    private const int DwmsbtTransientWindow = 3;
+    private const int DwmsbtMainWindow = 2;
 
     private const int DwmwcpDoNotRound = 1;
     private const int DwmwcpRound = 2;
@@ -49,9 +49,9 @@ internal static partial class WindowBackdrop
 
     public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
 
-    public static bool IsEnabled => !SuppressForCapture && IsSupported && SettingsProfile.Get("WindowAcrylic", 0) == 1;
+    public static bool IsEnabled => !SuppressForCapture && IsSupported && SettingsProfile.Get("WindowMica", 0) == 1;
 
-    public static void Save(bool enabled) => SettingsProfile.Save("WindowAcrylic", enabled ? 1 : 0);
+    public static void Save(bool enabled) => SettingsProfile.Save("WindowMica", enabled ? 1 : 0);
 
     public static bool Apply(Window window, bool enabled, bool light, CornerStyle corners)
     {
@@ -76,14 +76,14 @@ internal static partial class WindowBackdrop
             var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
             var extendHr = DwmExtendFrameIntoClientArea(hwnd, ref margins);
 
-            var backdrop = DwmsbtTransientWindow;
+            var backdrop = DwmsbtMainWindow;
             var backdropHr = DwmSetWindowAttribute(hwnd, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
 
             ApplyCorners(window, corners);
 
             if (extendHr != 0 || backdropHr != 0)
             {
-                Logger.Warn($"WindowBackdrop: DWM acrylic apply returned extend=0x{extendHr:X8}, backdrop=0x{backdropHr:X8}.");
+                Logger.Warn($"WindowBackdrop: DWM mica apply returned extend=0x{extendHr:X8}, backdrop=0x{backdropHr:X8}.");
                 return false;
             }
 
@@ -104,7 +104,7 @@ internal static partial class WindowBackdrop
                 target.BackgroundColor = light ? Colors.White : Colors.Black;
 
             if (backdropHr != 0 || extendHr != 0)
-                Logger.Warn($"WindowBackdrop: DWM acrylic clear returned backdrop=0x{backdropHr:X8}, extend=0x{extendHr:X8}.");
+                Logger.Warn($"WindowBackdrop: DWM mica clear returned backdrop=0x{backdropHr:X8}, extend=0x{extendHr:X8}.");
 
             return true;
         }

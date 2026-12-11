@@ -1812,12 +1812,12 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Text="Acrylic blur" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="Frosted translucent background drawn by Windows on the GPU."/>
-											<CheckBox Grid.Column="1" x:Name="TogAcrylic" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center"
-												Checked="Acrylic_Toggled" Unchecked="Acrylic_Toggled"
-												ToolTip="Frosted translucent background drawn by Windows on the GPU."/>
+											<TextBlock Text="Mica backdrop" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="Subtle wallpaper tint drawn by Windows on the GPU."/>
+											<CheckBox Grid.Column="1" x:Name="TogMica" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center"
+												Checked="Mica_Toggled" Unchecked="Mica_Toggled"
+												ToolTip="Subtle wallpaper tint drawn by Windows on the GPU."/>
 										</Grid>
-										<TextBlock x:Name="AcrylicHintText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="9.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+										<TextBlock x:Name="MicaHintText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="9.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
 										<Grid Margin="0,8,0,0">
 											<Grid.RowDefinitions>
 												<RowDefinition Height="Auto"/>

@@ -64,7 +64,7 @@ internal static class ThemeManager
     private static Color _accent = ThemePalette.DefaultAccent;
     private static ThemePalette.DisplayColors _display = ThemePalette.Display(false);
     private static string _font = AutoFont;
-    private static bool _acrylic;
+    private static bool _mica;
 
     /// <summary>One mode's saved choices. Surface and card belong to the same light/dark family.</summary>
     private sealed class ModeState
@@ -165,7 +165,7 @@ internal static class ThemeManager
 
     public static string FontChoice => _font;
 
-    public static bool IsAcrylic => _acrylic;
+    public static bool IsMica => _mica;
 
     /// <summary>The family the windows inherit. Resolved on every install, never cached.</summary>
     public static FontFamily FontFamily => ResolveFont(_font);
@@ -198,7 +198,7 @@ internal static class ThemeManager
         _lightState = LoadState(light: true);
         _font = ReadFont(SettingsProfile.Get(FontKey, AutoFont));
         _light = ResolveLight(_mode);
-        _acrylic = WindowBackdrop.IsEnabled;
+        _mica = WindowBackdrop.IsEnabled;
         Install(app);
 
         // Diagnostics answer "why don't I see Inter?" without a round trip: it lists what this
@@ -206,7 +206,7 @@ internal static class ThemeManager
         Logger.Info($"Font: saved '{_font}' resolved to '{FontFamily.Source}'; " +
                     $"{FontFamilies.Length - 1} of {FontCandidates.Length} candidate families installed.");
         Logger.Info($"Theme: mode {_mode} resolved to {(_light ? "light" : "dark")}; " +
-                    $"accent {ThemePalette.Hex(_accent)}; acrylic {_acrylic}.");
+                    $"accent {ThemePalette.Hex(_accent)}; mica {_mica}.");
 
         var drift = ThemePalette.BlueprintDrift();
         if (drift is not null)
@@ -295,13 +295,13 @@ internal static class ThemeManager
         Changed?.Invoke();
     }
 
-    /// <summary>Applies or removes translucent shell brushes for native DWM Acrylic.</summary>
-    public static void SetAcrylic(Application? app, bool enabled)
+    /// <summary>Applies or removes translucent shell brushes for native DWM Mica.</summary>
+    public static void SetMica(Application? app, bool enabled)
     {
         if (app is null)
             return;
 
-        _acrylic = enabled && WindowBackdrop.IsSupported && !WindowBackdrop.SuppressForCapture;
+        _mica = enabled && WindowBackdrop.IsSupported && !WindowBackdrop.SuppressForCapture;
         Install(app);
         Changed?.Invoke();
     }
@@ -527,7 +527,7 @@ internal static class ThemeManager
         _display = ThemePalette.Display(_light);
         _accent = ThemePalette.ClampLuminance(requested, _display.AccentMin, _display.AccentMax);
 
-        var next = ThemePalette.Build(_accent, state.Surface, state.Card, _light, _acrylic);
+        var next = ThemePalette.Build(_accent, state.Surface, state.Card, _light, _mica);
         var merged = app.Resources.MergedDictionaries;
 
         if (_installed is not null)

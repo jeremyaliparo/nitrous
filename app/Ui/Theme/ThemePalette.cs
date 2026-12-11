@@ -435,7 +435,7 @@ internal static class ThemePalette
         ThemeSurface surface,
         ThemeCard card,
         bool light,
-        bool acrylic = false)
+        bool mica = false)
     {
         var display = Display(light);
         var accent = ClampLuminance(requestedAccent, display.AccentMin, display.AccentMax);
@@ -462,13 +462,13 @@ internal static class ThemePalette
 
         var d = new ResourceDictionary();
 
-        byte winAlpha = acrylic ? (byte)(light ? 190 : 175) : (byte)255;
-        byte chromeAlpha = acrylic ? (byte)(light ? 175 : 155) : (byte)255;
-        byte cardAlpha = acrylic ? (byte)(light ? 205 : 185) : (byte)255;
-        byte cardHoverAlpha = acrylic ? (byte)(light ? 220 : 205) : (byte)255;
-        byte wellAlpha = acrylic ? (byte)(light ? 185 : 170) : (byte)255;
+        byte winAlpha = mica ? (byte)(light ? 80 : 64) : (byte)255;
+        byte chromeAlpha = mica ? (byte)(light ? 105 : 95) : (byte)255;
+        byte cardAlpha = mica ? (byte)(light ? 170 : 145) : (byte)255;
+        byte cardHoverAlpha = mica ? (byte)(light ? 195 : 170) : (byte)255;
+        byte wellAlpha = mica ? (byte)(light ? 155 : 135) : (byte)255;
 
-        // Opaque surfaces for popups and non-acrylic dialogs.
+        // Opaque surfaces for popups and non-mica dialogs.
         Add(d, "SolidCardBgBrush", chrome.Card);
         Add(d, "SolidBg2Brush", canvas.Bg2);
 

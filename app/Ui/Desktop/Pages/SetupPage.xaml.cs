@@ -330,14 +330,14 @@ public partial class SetupPage : UserControl
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
 
-            var acrylicSupported = WindowBackdrop.IsSupported;
-            var acrylicSaved = acrylicSupported && SettingsProfile.Get("WindowAcrylic", 0) == 1;
-            TogThemeAcrylic.IsEnabled = acrylicSupported;
-            TogThemeAcrylic.IsChecked = acrylicSaved;
-            if (!acrylicSupported)
-                ThemeAcrylicSubtitle.Text = "Requires Windows 11 22H2 or later.";
-            ThemeOpacitySlider.IsEnabled = !acrylicSaved;
-            UpdateBackdropHints(acrylicSaved);
+            var micaSupported = WindowBackdrop.IsSupported;
+            var micaSaved = micaSupported && SettingsProfile.Get("WindowMica", 0) == 1;
+            TogThemeMica.IsEnabled = micaSupported;
+            TogThemeMica.IsChecked = micaSaved;
+            if (!micaSupported)
+                ThemeMicaSubtitle.Text = "Requires Windows 11 22H2 or later.";
+            ThemeOpacitySlider.IsEnabled = !micaSaved;
+            UpdateBackdropHints(micaSaved);
 
             TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
@@ -714,13 +714,13 @@ public partial class SetupPage : UserControl
         Shell?.ApplyDesktopScale(percent);
     }
 
-    private void ThemeAcrylic_Changed(object sender, RoutedEventArgs e)
+    private void ThemeMica_Changed(object sender, RoutedEventArgs e)
     {
         if (_themeLoading) return;
 
-        var enabled = TogThemeAcrylic.IsChecked == true;
+        var enabled = TogThemeMica.IsChecked == true;
         WindowBackdrop.Save(enabled);
-        Shell?.ApplyWindowAcrylic(enabled);
+        Shell?.ApplyWindowMica(enabled);
         Shell?.InvalidateDashPill();
         ThemeOpacitySlider.IsEnabled = !enabled;
         UpdateBackdropHints(enabled);
@@ -736,23 +736,23 @@ public partial class SetupPage : UserControl
         // Written now so the next launch can decide whether to create a layered window.
         SettingsProfile.Save("WindowOpacity", percent);
         Shell?.ApplyWindowOpacity(percent);
-        UpdateBackdropHints(TogThemeAcrylic.IsChecked == true);
+        UpdateBackdropHints(TogThemeMica.IsChecked == true);
     }
 
-    private void UpdateBackdropHints(bool acrylicSaved)
+    private void UpdateBackdropHints(bool micaSaved)
     {
-        if (ThemeAcrylicHint is not null)
+        if (ThemeMicaHint is not null)
         {
-            ThemeAcrylicHint.Visibility = acrylicSaved && Shell?.AllowsTransparency == true
+            ThemeMicaHint.Visibility = micaSaved && Shell?.AllowsTransparency == true
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
 
         if (ThemeOpacityHint is null) return;
 
-        if (acrylicSaved)
+        if (micaSaved)
         {
-            ThemeOpacityHint.Text = "Replaced by Acrylic blur while it is on.";
+            ThemeOpacityHint.Text = "Replaced by Mica backdrop while it is on.";
             ThemeOpacityHint.Visibility = Visibility.Visible;
         }
         else if (Shell?.AllowsTransparency != true)

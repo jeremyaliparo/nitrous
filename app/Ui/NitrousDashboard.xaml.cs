@@ -64,15 +64,15 @@ public partial class NitrousDashboard : Window
     /// <summary>The effect lists as offered on this machine: a five-effect controller hides the last two.</summary>
     private (string Name, KeyboardEffect Effect)[] _keyboardEffects = KeyboardEffects;
     private (string Name, KeyboardEffect Effect)[] _dynamicEffects = DynamicEffects;
-    private bool _acrylic;
+    private bool _mica;
 
     public NitrousDashboard()
     {
         InitializeComponent();
 
-        _acrylic = WindowBackdrop.IsEnabled;
-        AllowsTransparency = !_acrylic;
-        if (_acrylic)
+        _mica = WindowBackdrop.IsEnabled;
+        AllowsTransparency = !_mica;
+        if (_mica)
         {
             WindowStyle = WindowStyle.SingleBorderWindow;
             ResizeMode = ResizeMode.CanMinimize;
@@ -1254,13 +1254,13 @@ public partial class NitrousDashboard : Window
             CornerStyleBox.SelectedIndex = (int)CornerStyles.Current;
             TemperatureUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
             TogCompactNav.IsChecked = SettingsManager.Get("CompactNav", 0) == 1;
-            var acrylicSupported = WindowBackdrop.IsSupported;
-            var acrylicSaved = acrylicSupported && SettingsProfile.Get("WindowAcrylic", 0) == 1;
-            TogAcrylic.IsEnabled = acrylicSupported;
-            TogAcrylic.IsChecked = acrylicSaved;
+            var micaSupported = WindowBackdrop.IsSupported;
+            var micaSaved = micaSupported && SettingsProfile.Get("WindowMica", 0) == 1;
+            TogMica.IsEnabled = micaSupported;
+            TogMica.IsChecked = micaSaved;
             WindowOpacitySlider.Value = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100);
-            WindowOpacitySlider.IsEnabled = !acrylicSaved;
-            UpdateAcrylicHint(acrylicSaved);
+            WindowOpacitySlider.IsEnabled = !micaSaved;
+            UpdateMicaHint(micaSaved);
             TogCardTemperature.IsChecked = SettingsManager.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsManager.Get("ShowPowerCard", 1) == 1;
             TogCardDisplay.IsChecked = SettingsManager.Get("ShowDisplayCard", 1) == 1;
@@ -1375,42 +1375,42 @@ public partial class NitrousDashboard : Window
         ApplyCompactNav(compact);
     }
 
-    private void Acrylic_Toggled(object sender, RoutedEventArgs e)
+    private void Mica_Toggled(object sender, RoutedEventArgs e)
     {
         if (_dashboardOptionsLoading) return;
 
-        var enabled = TogAcrylic.IsChecked == true;
+        var enabled = TogMica.IsChecked == true;
         WindowBackdrop.Save(enabled);
         WindowOpacitySlider.IsEnabled = !enabled;
 
         if (!AllowsTransparency)
         {
-            _acrylic = enabled && WindowBackdrop.IsSupported;
-            WindowBackdrop.Apply(this, _acrylic, ThemeManager.IsLight, CornerStyles.Current);
-            ThemeManager.SetAcrylic(System.Windows.Application.Current, _acrylic);
+            _mica = enabled && WindowBackdrop.IsSupported;
+            WindowBackdrop.Apply(this, _mica, ThemeManager.IsLight, CornerStyles.Current);
+            ThemeManager.SetMica(System.Windows.Application.Current, _mica);
             ApplyCornerStyle(CornerStyles.Current);
         }
 
-        UpdateAcrylicHint(enabled);
+        UpdateMicaHint(enabled);
     }
 
-    private void UpdateAcrylicHint(bool acrylicSaved)
+    private void UpdateMicaHint(bool micaSaved)
     {
-        if (AcrylicHintText is null) return;
+        if (MicaHintText is null) return;
 
         if (!WindowBackdrop.IsSupported)
         {
-            AcrylicHintText.Text = "Requires Windows 11 22H2 or later.";
-            AcrylicHintText.Visibility = Visibility.Visible;
+            MicaHintText.Text = "Requires Windows 11 22H2 or later.";
+            MicaHintText.Visibility = Visibility.Visible;
         }
-        else if (acrylicSaved && AllowsTransparency)
+        else if (micaSaved && AllowsTransparency)
         {
-            AcrylicHintText.Text = "Takes effect the next time the dashboard opens.";
-            AcrylicHintText.Visibility = Visibility.Visible;
+            MicaHintText.Text = "Takes effect the next time the dashboard opens.";
+            MicaHintText.Visibility = Visibility.Visible;
         }
         else
         {
-            AcrylicHintText.Visibility = Visibility.Collapsed;
+            MicaHintText.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -2853,10 +2853,10 @@ public partial class NitrousDashboard : Window
     {
         base.OnSourceInitialized(e);
 
-        if (_acrylic)
+        if (_mica)
         {
             WindowBackdrop.Apply(this, true, ThemeManager.IsLight, CornerStyles.Current);
-            Logger.Info($"Render: compact tier {RenderCapability.Tier >> 16}, layered {AllowsTransparency}, acrylic {_acrylic}.");
+            Logger.Info($"Render: compact tier {RenderCapability.Tier >> 16}, layered {AllowsTransparency}, mica {_mica}.");
         }
 
         Topmost = SettingsManager.Get("IsPinned", false);

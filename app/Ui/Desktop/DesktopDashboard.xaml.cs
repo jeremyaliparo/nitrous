@@ -68,9 +68,9 @@ public partial class DesktopDashboard : Window
     private int _hoverSampleIndex = -1;
     private int _opacity = 100;
     private bool _opacityPending;
-    private bool _acrylic;
+    private bool _mica;
 
-    internal bool IsAcrylicActive => _acrylic;
+    internal bool IsMicaActive => _mica;
 
     public DesktopDashboard()
     {
@@ -79,12 +79,12 @@ public partial class DesktopDashboard : Window
         // A translucent window has to be layered, and a layered window is rendered in software -
         // which is what made the cards crawl while scrolling. So the window is only layered when
         // the user has actually asked for opacity; AllowsTransparency is fixed at creation, hence
-        // "takes effect when the dashboard reopens" on the slider. Native DWM Acrylic requires
+        // "takes effect when the dashboard reopens" on the slider. Native DWM Mica requires
         // AllowsTransparency = false and supersedes the layered opacity path.
-        _acrylic = WindowBackdrop.IsEnabled;
+        _mica = WindowBackdrop.IsEnabled;
         _opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
-        AllowsTransparency = !_acrylic && _opacity < 100;
-        if (_acrylic) WindowStyle = WindowStyle.SingleBorderWindow;
+        AllowsTransparency = !_mica && _opacity < 100;
+        if (_mica) WindowStyle = WindowStyle.SingleBorderWindow;
 
         // A model with no lighting controller gets no LIGHT tab, exactly as on the compact card:
         // a page that can only say it cannot do anything invites a click that never works.
@@ -190,7 +190,7 @@ public partial class DesktopDashboard : Window
         TitleVersionText.Text = UpdateManager.CurrentVersion;
 
         // Testers' scrolling reports hinge on this: tier 2 is hardware, 0 is the software rasteriser.
-        Logger.Info($"Render: tier {System.Windows.Media.RenderCapability.Tier >> 16}, layered {AllowsTransparency}, opacity {_opacity}%, acrylic {_acrylic}.");
+        Logger.Info($"Render: tier {System.Windows.Media.RenderCapability.Tier >> 16}, layered {AllowsTransparency}, opacity {_opacity}%, mica {_mica}.");
         ApplyDesktopScale(SettingsProfile.Get("UiScale", 100));
         ApplyScrollbars(SettingsProfile.Get("ShowScrollbars", 1) == 1);
         ApplyCardVisibility();
@@ -259,13 +259,13 @@ public partial class DesktopDashboard : Window
         base.OnSourceInitialized(e);
         (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WindowMessage);
         ThemeManager.Changed += OnThemeChanged;
-        if (_acrylic)
+        if (_mica)
             WindowBackdrop.Apply(this, true, ThemeManager.IsLight, CornerStyles.Current);
     }
 
     private void OnThemeChanged()
     {
-        if (!_acrylic) return;
+        if (!_mica) return;
         WindowBackdrop.ApplyTheme(this, ThemeManager.IsLight);
         WindowBackdrop.ApplyCorners(this, CornerStyles.Current);
     }
@@ -394,13 +394,13 @@ public partial class DesktopDashboard : Window
             // corner a pointer flung at the top right lands on - where the close button has to be
             // reachable, as it is on a standard frame.
             chrome.ResizeBorderThickness = new Thickness(maximized ? 0 : 6);
-            chrome.GlassFrameThickness = new Thickness(_acrylic ? -1 : 0);
+            chrome.GlassFrameThickness = new Thickness(_mica ? -1 : 0);
         }
 
         // The 1 px frame is part of the window when restored. Maximised it sits on the screen edge,
-        // where all it does is own the corner pixel the close button needs. With DWM Acrylic, DWM
+        // where all it does is own the corner pixel the close button needs. With DWM Mica, DWM
         // draws the native window border and rounded corners itself.
-        Root.BorderThickness = (maximized || _acrylic) ? new Thickness(0) : new Thickness(1);
+        Root.BorderThickness = (maximized || _mica) ? new Thickness(0) : new Thickness(1);
 
         if (BtnMaximize is not null)
             BtnMaximize.ToolTip = maximized ? "Restore" : "Maximise";
@@ -1048,18 +1048,18 @@ public partial class DesktopDashboard : Window
     /// The window is layered (AllowsTransparency), which is the only way Windows will fade a
     /// top-level window: Window.Opacity is silently dropped without it.
     /// </summary>
-    internal bool ApplyWindowAcrylic(bool enabled)
+    internal bool ApplyWindowMica(bool enabled)
     {
         // A layered window cannot host DWM system backdrops; takes effect when reopened.
         if (AllowsTransparency) return false;
 
-        _acrylic = enabled && WindowBackdrop.IsSupported;
-        WindowStyle = _acrylic ? WindowStyle.SingleBorderWindow : WindowStyle.None;
-        WindowBackdrop.Apply(this, _acrylic, ThemeManager.IsLight, CornerStyles.Current);
-        if (!_acrylic)
+        _mica = enabled && WindowBackdrop.IsSupported;
+        WindowStyle = _mica ? WindowStyle.SingleBorderWindow : WindowStyle.None;
+        WindowBackdrop.Apply(this, _mica, ThemeManager.IsLight, CornerStyles.Current);
+        if (!_mica)
             SetResourceReference(BackgroundProperty, "Bg1Brush");
 
-        ThemeManager.SetAcrylic(Application.Current, _acrylic);
+        ThemeManager.SetMica(Application.Current, _mica);
         UpdateChrome();
         return true;
     }
