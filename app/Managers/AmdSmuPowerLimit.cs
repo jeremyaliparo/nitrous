@@ -61,7 +61,11 @@ internal static class AmdSmuPowerLimit
         int StapmWatts,
         int? EdcAmps,
         int? TdcAmps,
-        uint Version);
+        uint Version,
+        CurrentLayoutSource Layout = CurrentLayoutSource.Unknown);
+
+    /// <summary>How the EDC/TDC offsets of a power table were established.</summary>
+    internal enum CurrentLayoutSource { Verified, Probed, Unknown }
 
     // Sockets, as Universal x86 Tuning Utility addresses them.
     private static readonly Mailbox Mp1Apu = new(0x3B10528, 0x3B10564, 0x3B10998);
@@ -234,24 +238,24 @@ internal static class AmdSmuPowerLimit
         if (stapm <= 0) stapm = fast;
 
         var version = (uint)resolved[0];
-        var offsets = CurrentOffsets(version);
+        var layout = ResolveCurrentLayout(version, floats);
 
         int? edc = null;
         int? tdc = null;
 
-        if (offsets.Edc >= 0 && offsets.Edc / 4 < floats.Length)
+        if (layout.Edc >= 0)
         {
-            var amps = (int)Math.Round(floats[offsets.Edc / 4]);
+            var amps = (int)MathF.Round(floats[layout.Edc / 4]);
             if (amps > 0) edc = amps;
         }
 
-        if (offsets.Tdc >= 0 && offsets.Tdc / 4 < floats.Length)
+        if (layout.Tdc >= 0)
         {
-            var amps = (int)Math.Round(floats[offsets.Tdc / 4]);
+            var amps = (int)MathF.Round(floats[layout.Tdc / 4]);
             if (amps > 0) tdc = amps;
         }
 
-        limits = new TableLimits(fast, slow, stapm, edc, tdc, version);
+        limits = new TableLimits(fast, slow, stapm, edc, tdc, version, layout.Source);
         reason = "";
         return true;
     }
@@ -344,6 +348,9 @@ internal static class AmdSmuPowerLimit
             or 0x00450004 or 0x00450005
             or 0x004C0006 or 0x004C0007 or 0x004C0008 or 0x004C0009 => (0x30, 0x20),
 
+        // Dragon Range / Raphael (RyzenAdj): only TDC.
+        0x00540208 => (-1, 0x20),
+
         // Strix Point and Krackan Point: only the sustained current (TDC) is a known field.
         // 0x00650007 confirmed on the Nitro AN16S-61 (Ryzen AI 7 350) by the --probe-smu head dump:
         // TDC limit 90 A at 0x30, live value at 0x34. No EDC field was found in the head.
@@ -352,6 +359,69 @@ internal static class AmdSmuPowerLimit
 
         _ => (-1, -1)
     };
+
+    /// <summary>
+    /// Offsets by table family (the high 16 bits of the version), from RyzenAdj's layouts. Used only for
+    /// versions not in <see cref="CurrentOffsets"/>, and always validated against the live table.
+    /// </summary>
+    internal static (int Edc, int Tdc) FamilyOffsets(uint version) => (version >> 16) switch
+    {
+        0x001E => (0x28, 0x18),
+        0x0037 or 0x0040 or 0x0045 or 0x004C => (0x30, 0x20),
+        0x0054 => (-1, 0x20),
+        0x005D or 0x0065 => (-1, 0x30),
+        _ => (-1, -1)
+    };
+
+    /// <summary>
+    /// Picks EDC/TDC byte offsets: an exact verified version first, else the family layout, which is
+    /// kept only where the live table's fields look like a current limit and its live value.
+    /// </summary>
+    internal static (int Edc, int Tdc, CurrentLayoutSource Source) ResolveCurrentLayout(uint version, float[] floats)
+    {
+        var source = CurrentLayoutSource.Verified;
+        var (edc, tdc) = CurrentOffsets(version);
+
+        if (edc < 0 && tdc < 0)
+        {
+            (edc, tdc) = FamilyOffsets(version);
+            if (edc < 0 && tdc < 0) return (-1, -1, CurrentLayoutSource.Unknown);
+            source = CurrentLayoutSource.Probed;
+        }
+
+        if (edc >= 0 && !IsPlausibleCurrentRow(floats, edc)) edc = -1;
+        if (tdc >= 0 && !IsPlausibleCurrentRow(floats, tdc)) tdc = -1;
+
+        if (source == CurrentLayoutSource.Probed)
+        {
+            var major = version >> 16;
+            if (major is 0x005D or 0x0065)
+            {
+                // RyzenAdj: on Strix/Krackan the bytes 0x1C..0x2C are all zero.
+                for (var offset = 0x1C; offset <= 0x2C; offset += 4)
+                    if (offset / 4 >= floats.Length || floats[offset / 4] != 0f)
+                        return (-1, -1, source);
+            }
+
+            if (edc >= 0 && tdc >= 0 && floats[edc / 4] < floats[tdc / 4])
+                return (-1, -1, source);
+        }
+
+        return (edc, tdc, source);
+    }
+
+    private static bool IsPlausibleCurrentRow(float[] floats, int offset)
+    {
+        var index = offset / 4;
+        if (index + 1 >= floats.Length) return false;
+
+        var limit = floats[index];
+        var live = floats[index + 1];
+        if (!float.IsFinite(limit) || !float.IsFinite(live)) return false;
+        if (limit < 10f || limit > 400f) return false;
+        if (MathF.Abs(limit - MathF.Round(limit)) >= 0.05f) return false;
+        return live >= 0f && live <= limit * 1.25f;
+    }
 
     private static bool Send(Chip chip, Command command, uint millis, string what, out string reason)
     {
@@ -504,6 +574,11 @@ internal static class AmdSmuPowerLimit
         return floats;
     }
 
+    private static string MailboxLine(Mailbox mailbox) =>
+        Read32(mailbox.Response, out var status, out _) && status != 0
+            ? $"answering (status 0x{status:X})"
+            : "no answer (status 0)";
+
     /// <summary>
     /// A read-only report of what the SMU route sees on this machine. Writes no SMU message and saves
     /// no settings.
@@ -561,6 +636,11 @@ internal static class AmdSmuPowerLimit
 
         lines.Add("RyzenSMU:  module loaded");
 
+        lock (Gate)
+        {
+            lines.Add($"MP1 mailbox:  {MailboxLine(chip.Mp1)}");
+            lines.Add($"RSMU mailbox: {MailboxLine(chip.Rsmu)}");
+        }
         if (!TryReadTable(out var limits, out var reason))
         {
             lines.Add($"PM table:  {reason}");
@@ -569,16 +649,22 @@ internal static class AmdSmuPowerLimit
             return lines.ToArray();
         }
 
-        var offsets = CurrentOffsets(limits.Version);
-        lines.Add($"PM table:  version 0x{limits.Version:X}  offsets EDC {(offsets.Edc >= 0 ? $"0x{offsets.Edc:X}" : "none")}  TDC {(offsets.Tdc >= 0 ? $"0x{offsets.Tdc:X}" : "none")}");
+        var offsets = limits.Layout == CurrentLayoutSource.Probed
+            ? FamilyOffsets(limits.Version)
+            : CurrentOffsets(limits.Version);
+        if (limits.EdcAmps is null) offsets.Edc = -1;
+        if (limits.TdcAmps is null) offsets.Tdc = -1;
+        var layoutName = limits.Layout.ToString().ToLowerInvariant();
+        lines.Add($"PM table:  version 0x{limits.Version:X}  layout {layoutName}  offsets EDC {(offsets.Edc >= 0 ? $"0x{offsets.Edc:X}" : "none")}  TDC {(offsets.Tdc >= 0 ? $"0x{offsets.Tdc:X}" : "none")}");
         lines.Add($"Limits:    PPT (fast) {limits.FastWatts} W  slow {limits.SlowWatts} W  " +
                   $"STAPM {limits.StapmWatts} W  " +
                   $"EDC {(limits.EdcAmps is { } e ? $"{e} A" : "not exposed")}  " +
                   $"TDC {(limits.TdcAmps is { } t ? $"{t} A" : "not exposed")}");
 
-        if (offsets.Edc < 0 || offsets.Tdc < 0)
+        if (limits.Layout != CurrentLayoutSource.Verified || offsets.Edc < 0 || offsets.Tdc < 0)
         {
-            var dump = ReadTable();
+            float[]? dump;
+            lock (Gate) dump = ReadTable();
             if (dump is not null)
             {
                 lines.Add("Head floats (0x00..0x5C):");

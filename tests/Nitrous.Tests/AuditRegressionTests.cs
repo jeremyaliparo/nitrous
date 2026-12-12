@@ -150,6 +150,57 @@ public sealed class AuditRegressionTests
         Assert.Equal((-1, -1), AmdSmuPowerLimit.CurrentOffsets(0x99999999));
     }
 
+    private static float[] AnSixtyOneDump()
+    {
+        var f = new float[256];
+        void Set(int offset, float value) => f[offset / 4] = value;
+        Set(0x00, 124.95f); Set(0x04, 15.8f); Set(0x08, 125f); Set(0x0C, 24.7f);
+        Set(0x10, 70f); Set(0x14, 16.69f); Set(0x18, 41f);
+        Set(0x30, 90f); Set(0x34, 16.66f); Set(0x38, 30f); Set(0x3C, 2.29f);
+        Set(0x40, 100f); Set(0x44, 72.02f); Set(0x48, 100f); Set(0x4C, 60.02f);
+        Set(0x50, 53f); Set(0x54, 40.51f); Set(0x58, 53f); Set(0x5C, 40.74f);
+        return f;
+    }
+
+    [Fact]
+    public void AmdSmuPowerLimit_ResolveCurrentLayout_VerifiesThenProbesAndRejectsImplausible()
+    {
+        var dump = AnSixtyOneDump();
+        Assert.Equal((-1, 0x30, AmdSmuPowerLimit.CurrentLayoutSource.Verified),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x00650007, dump));
+        Assert.Equal((-1, 0x30, AmdSmuPowerLimit.CurrentLayoutSource.Probed),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x00650009, dump));
+
+        var fractional = AnSixtyOneDump();
+        fractional[0x30 / 4] = 55.3f;
+        Assert.Equal((-1, -1, AmdSmuPowerLimit.CurrentLayoutSource.Probed),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x00650009, fractional));
+
+        var marker = AnSixtyOneDump();
+        marker[0x24 / 4] = 12f;
+        Assert.Equal((-1, -1, AmdSmuPowerLimit.CurrentLayoutSource.Probed),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x00650009, marker));
+
+        var phoenix = new float[256];
+        phoenix[0x20 / 4] = 80f; phoenix[0x24 / 4] = 20f;
+        phoenix[0x30 / 4] = 120f; phoenix[0x34 / 4] = 30f;
+        Assert.Equal((0x30, 0x20, AmdSmuPowerLimit.CurrentLayoutSource.Probed),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x004C000A, phoenix));
+        phoenix[0x30 / 4] = 60f;
+        Assert.Equal((-1, -1, AmdSmuPowerLimit.CurrentLayoutSource.Probed),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x004C000A, phoenix));
+
+        var raphael = new float[256];
+        raphael[0x20 / 4] = 150f; raphael[0x24 / 4] = 40f;
+        Assert.Equal((-1, 0x20, AmdSmuPowerLimit.CurrentLayoutSource.Verified),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x00540208, raphael));
+
+        Assert.Equal((-1, -1, AmdSmuPowerLimit.CurrentLayoutSource.Unknown),
+            AmdSmuPowerLimit.ResolveCurrentLayout(0x00770001, dump));
+        Assert.Equal((0x28, 0x18), AmdSmuPowerLimit.FamilyOffsets(0x001E0099));
+        Assert.Equal((-1, -1), AmdSmuPowerLimit.FamilyOffsets(0x00770001));
+    }
+
     [Fact]
     public void CpuPowerCap_ClampAmdTargets_EnforcesStrictlyLowerOnlyAndStockRestore()
     {

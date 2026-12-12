@@ -24,7 +24,9 @@ published from the matching section of this file.
   TDC, through PawnIO's `RyzenSMU` module (shipped unmodified) and UXTU's SMU mailbox map. Limits
   are strictly lower-only: they are clamped to the firmware's own ceiling per power mode and AC/DC,
   re-applied on mode, power-source and resume events with no polling, and Reset restores the
-  firmware values. Current rows the power table does not expose stay hidden. Verified on the Nitro
+  firmware values. EDC/TDC offsets come from RyzenAdj's documented table layouts; newer firmware
+  revisions of a known layout are probed against the live table and kept only if the fields check
+  out, otherwise the row stays hidden. Verified on the Nitro
   AN16S-61 (Ryzen AI 7 350, PM table `0x00650007`: TDC 90 A, no EDC). `Nitrous.exe --probe-smu`
   prints a read-only report for diagnostics.
 
