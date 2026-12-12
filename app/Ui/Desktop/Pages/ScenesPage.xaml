@@ -154,10 +154,6 @@
                         </Grid>
                         <Border Height="1" Margin="0,12,0,0" Background="{DynamicResource LineBrush}"/>
 
-                        <CheckBox x:Name="SceneAdvancedToggle" Content="Advanced tuning (CPU / GPU)" Style="{StaticResource SharpCheckBox}" Margin="0,12,0,0" Checked="SceneAdvanced_Changed" Unchecked="SceneAdvanced_Changed"/>
-                        <TextBlock x:Name="SceneAdvancedNote" Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}" Text="Leave off to use the selected power mode&apos;s CPU and GPU tuning."/>
-                        <StackPanel x:Name="SceneAdvancedFields" Visibility="Collapsed">
-
                         <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>
@@ -271,7 +267,6 @@
                                                Text="This scene overrides the selected power mode while active; the mode&apos;s values return when it closes."/>
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
                         </StackPanel>
 
                         <Border Height="1" Margin="0,12,0,0" Background="{DynamicResource LineBrush}"/>

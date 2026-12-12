@@ -2846,17 +2846,6 @@
 								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
 								<Grid>
 									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-										<TextBlock Text="Advanced tuning (CPU / GPU)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-									</StackPanel>
-									<CheckBox x:Name="CompactSceneAdvancedToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
-										          VerticalAlignment="Center" Checked="CompactSceneAdvanced_Changed" Unchecked="CompactSceneAdvanced_Changed"/>
-								</Grid>
-								<TextBlock x:Name="CompactSceneAdvancedNote" Text="Leave off to use the selected power mode&apos;s CPU and GPU tuning."
-									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
-								<StackPanel x:Name="CompactSceneAdvancedFields" Visibility="Collapsed">
-								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
-								<Grid>
-									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="CPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
 									</StackPanel>
 									<CheckBox x:Name="CompactSceneCpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
@@ -2930,7 +2919,6 @@
 										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuClock_Changed"/>
 									<TextBlock Text="This scene overrides the selected power mode while active; the mode&apos;s values return when it closes."
 										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
-								</StackPanel>
 								</StackPanel>
 
 								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,12,0,10"/>

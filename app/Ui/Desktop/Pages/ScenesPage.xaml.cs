@@ -292,9 +292,6 @@ public sealed partial class ScenesPage : UserControl
         SceneGpuInherit.Text = SceneTuningText.GpuNote(profile, SceneGpuToggle.IsChecked == true);
     }
 
-    private void SceneAdvanced_Changed(object sender, RoutedEventArgs e) =>
-        SceneAdvancedFields.Visibility = SceneAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-
     private void LoadBoostModesAsync()
     {
         _ = Task.Run(() =>
@@ -699,8 +696,6 @@ public sealed partial class ScenesPage : UserControl
 
         SceneCpuFields.Visibility = scene.SetCpu ? Visibility.Visible : Visibility.Collapsed;
         SceneGpuFields.Visibility = scene.SetGpu ? Visibility.Visible : Visibility.Collapsed;
-        SceneAdvancedToggle.IsChecked = scene.SetCpu || scene.SetGpu;
-        SceneAdvancedFields.Visibility = SceneAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         UpdateSliderLabels();
         UpdateTuningNotes();
 

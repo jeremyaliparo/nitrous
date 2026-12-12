@@ -1947,11 +1947,6 @@ public sealed partial class NitrousDashboard : Window
         CompactSceneGpuInherit.Text = SceneTuningText.GpuNote(profile, CompactSceneGpuToggle.IsChecked == true);
     }
 
-    private void CompactSceneAdvanced_Changed(object sender, RoutedEventArgs e) =>
-        CompactSceneAdvancedFields.Visibility = CompactSceneAdvancedToggle.IsChecked == true
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
     private void LoadCompactBoostModesAsync()
     {
         _ = Task.Run(() =>
@@ -2387,10 +2382,6 @@ public sealed partial class NitrousDashboard : Window
 
         CompactSceneCpuFields.Visibility = scene.SetCpu ? Visibility.Visible : Visibility.Collapsed;
         CompactSceneGpuFields.Visibility = scene.SetGpu ? Visibility.Visible : Visibility.Collapsed;
-        CompactSceneAdvancedToggle.IsChecked = scene.SetCpu || scene.SetGpu;
-        CompactSceneAdvancedFields.Visibility = CompactSceneAdvancedToggle.IsChecked == true
-            ? Visibility.Visible
-            : Visibility.Collapsed;
         UpdateCompactSceneSliderLabels();
         UpdateCompactSceneTuningNotes();
 
