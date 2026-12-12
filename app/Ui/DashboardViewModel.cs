@@ -857,6 +857,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private bool _disposed;
 
     private bool _loadingBoostModes;
+    private const string BoostOffWarning = "Boost is off: the CPU stays at base clock; games may lose FPS.";
     private bool _boostRestoreInProgress;
     private IReadOnlyList<CpuPowerManager.BoostModeOption> _boostModes =
         Array.Empty<CpuPowerManager.BoostModeOption>();
@@ -2287,13 +2288,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                               ?? sceneBoost.CpuBoost.ToString();
 
                         if (sceneBoost.CpuBoost == 0)
-                            warning = $"Boost is off: the CPU stays at base clock; games may lose FPS. Active scene '{sceneBoost.Name}' sets it.";
+                            warning = $"{BoostOffWarning} Active scene '{sceneBoost.Name}' sets it.";
                         else if (sceneBoostName != BoostMode?.Name)
                             warning = $"Active scene '{sceneBoost.Name}' overrides boost to {sceneBoostName}.";
                     }
                     else if (BoostMode?.Value == 0)
                     {
-                        warning = "Boost is off: the CPU stays at base clock; games may lose FPS.";
+                        warning = BoostOffWarning;
                     }
 
                     if (warning is not null)
@@ -2326,9 +2327,17 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             if (!ac.Success || !dc.Success)
                 await LoadBoostModesAsync();
 
-            await RunOnUiAsync(() => BoostStatusText = ac.Success && dc.Success
-                ? $"Boost set to {BoostMode?.Name ?? value.ToString()} on AC and battery."
-                : ac.Success ? dc.Message : ac.Message);
+            await RunOnUiAsync(() =>
+            {
+                var status = ac.Success && dc.Success
+                    ? $"Boost set to {BoostMode?.Name ?? value.ToString()} on AC and battery."
+                    : ac.Success ? dc.Message : ac.Message;
+
+                if (ac.Success && dc.Success && value == 0)
+                    status += " " + BoostOffWarning;
+
+                BoostStatusText = status;
+            });
         }
         catch (Exception ex)
         {
