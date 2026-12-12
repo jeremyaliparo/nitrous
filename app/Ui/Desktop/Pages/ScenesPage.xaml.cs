@@ -525,9 +525,11 @@ public sealed partial class ScenesPage : UserControl
                 {
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Padding = new Thickness(6, 1, 6, 1),
-                    CornerRadius = new CornerRadius(3),
-                    Background = (Brush)FindResource("AccentWashBrush")
+                    Height = 18,
+                    Padding = new Thickness(6, 0, 6, 0),
+                    BorderThickness = new Thickness(1),
+                    Background = (Brush)FindResource("AccentSoftBrush"),
+                    BorderBrush = (Brush)FindResource("AccentBrush")
                 };
 
                 badge.Child = new TextBlock
@@ -536,6 +538,7 @@ public sealed partial class ScenesPage : UserControl
                     FontFamily = (FontFamily)FindResource("UiFontFamily"),
                     FontSize = 7.5,
                     FontWeight = FontWeights.Bold,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Foreground = (Brush)FindResource("AccentBrush")
                 };
 
@@ -547,7 +550,7 @@ public sealed partial class ScenesPage : UserControl
             body.Children.Add(new TextBlock
             {
                 Text = scene.Summary,
-                Margin = new Thickness(0, 5, 0, 0),
+                Margin = new Thickness(0, 6, 0, 0),
                 FontSize = 9,
                 LineHeight = 13,
                 TextWrapping = TextWrapping.Wrap,
@@ -567,12 +570,23 @@ public sealed partial class ScenesPage : UserControl
                 });
             }
 
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            var footerDivider = new Border
+            {
+                Height = 1,
+                Margin = new Thickness(0, 10, 0, 8),
+                Background = (Brush)FindResource("LineBrush")
+            };
+            body.Children.Add(footerDivider);
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
 
             var apply = new Button
             {
                 Content = scene.Id == active ? "Applied" : "Apply",
-                Style = (Style)FindResource("SmallButton"),
+                Style = (Style)FindResource(scene.Id == active ? "SmallButton" : "AccentButton"),
+                Height = 22,
+                Padding = new Thickness(10, 0, 10, 0),
+                FontSize = 8,
                 IsEnabled = scene.Id != active
             };
             apply.Click += (_, _) =>
@@ -591,14 +605,17 @@ public sealed partial class ScenesPage : UserControl
             var card = new ChamferedBorder
             {
                 Style = (Style)FindResource("DashPanel"),
-                Width = 260,
+                Width = 280,
                 Margin = new Thickness(0, 0, 10, 10),
                 Child = body
             };
 
             // The running scene keeps an accent edge, so it reads at a glance without opening a card.
             if (scene.Id == active)
-                card.SetResourceReference(ChamferedBorder.BorderBrushProperty, "AccentBrush");
+            {
+                card.IsActive = true;
+                card.SetResourceReference(ChamferedBorder.ActiveBrushProperty, "AccentBrush");
+            }
 
             SceneCards.Children.Add(card);
         }

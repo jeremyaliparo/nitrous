@@ -402,7 +402,7 @@ public sealed partial class SetupPage : UserControl
             {
                 Width = 26,
                 Height = 22,
-                Margin = new Thickness(0, 0, 5, 0),
+                Margin = new Thickness(0, 0, 6, 4),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 BorderThickness = new Thickness(selected ? 2 : 1),
                 BorderBrush = selected
@@ -413,6 +413,20 @@ public sealed partial class SetupPage : UserControl
                     : new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice)),
                 ToolTip = label
             };
+
+            if (choice == ThemeManager.Auto)
+            {
+                var autoLabel = new TextBlock
+                {
+                    Text = "A",
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                autoLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+                swatch.Child = autoLabel;
+            }
 
             swatch.MouseLeftButtonUp += (_, _) =>
             {
@@ -761,7 +775,7 @@ public sealed partial class SetupPage : UserControl
             {
                 Width = 26,
                 Height = 22,
-                Margin = new Thickness(0, 0, 5, 0),
+                Margin = new Thickness(0, 0, 6, 4),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 BorderThickness = new Thickness(1),
                 BorderBrush = (Brush)FindResource("Line2Brush"),
@@ -1172,9 +1186,8 @@ public sealed partial class SetupPage : UserControl
             Text = rule.DisplayName,
             FontSize = 10,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.Transparent,
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(5, 2, 5, 2),
+            Padding = new Thickness(6, 3, 6, 3),
             Tag = index,
             Width = 280,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
@@ -1182,7 +1195,9 @@ public sealed partial class SetupPage : UserControl
             ToolTip = "Click to rename this rule; the executable stays the same."
         };
         name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
-        name.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
+        name.SetResourceReference(TextBox.BackgroundProperty, "WellBrush");
+        name.SetResourceReference(TextBox.BorderBrushProperty, "LineBrush");
+        name.SetResourceReference(TextBox.CaretBrushProperty, "AccentBrush");
         name.GotFocus += (_, _) => name.SetResourceReference(TextBox.BorderBrushProperty, "AccentBrush");
         name.LostFocus += AppRuleName_LostFocus;
 
@@ -1219,8 +1234,9 @@ public sealed partial class SetupPage : UserControl
         var remove = new Button
         {
             Content = "\u00d7",
-            Style = (Style)FindResource("SmallButton"),
-            Padding = new Thickness(6, 0, 6, 0),
+            Style = (Style)FindResource("DangerButton"),
+            Height = 22,
+            Padding = new Thickness(7, 0, 7, 0),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "Remove this rule."
@@ -1554,7 +1570,7 @@ public sealed partial class SetupPage : UserControl
         };
         status.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
 
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
         left.Children.Add(name);
         left.Children.Add(status);
 
@@ -1618,7 +1634,7 @@ public sealed partial class SetupPage : UserControl
 
         var controls = new StackPanel
         {
-            Width = 360,
+            Width = 300,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -1835,6 +1851,18 @@ public sealed partial class SetupPage : UserControl
         // The category that just appeared eases in from the direction of travel. Horizontal, to
         // match the page slides: the rail is static, so only the content reads as moving.
         var category = power ? 0 : system ? 1 : keys ? 2 : theme ? 3 : sound ? 4 : 5;
+        if (SetupCategoryTitle is not null && SetupCategorySub is not null)
+        {
+            (SetupCategoryTitle.Text, SetupCategorySub.Text) = category switch
+            {
+                0 => ("POWER", "/ battery & automation"),
+                1 => ("SYSTEM", "/ telemetry & diagnostics"),
+                2 => ("KEYBOARD", "/ hotkeys & backlight"),
+                3 => ("THEME", "/ appearance & overlay"),
+                4 => ("SOUND", "/ microphone guard"),
+                _ => ("ABOUT", "/ version & links")
+            };
+        }
         var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
         _categoryIndex = category;
 

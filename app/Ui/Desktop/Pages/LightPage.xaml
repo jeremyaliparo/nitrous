@@ -13,7 +13,7 @@
 						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
 					</ScrollViewer.Resources>
 
-					<Grid Margin="24,12,24,14">
+					<Grid Margin="20,10,20,12">
 						<Grid.RowDefinitions>
 							<RowDefinition Height="Auto"/>
 							<RowDefinition Height="Auto"/>
@@ -37,7 +37,7 @@
 							</Border>
 						</Grid>
 
-						<Grid Grid.Row="1" Margin="0,8,-6,0">
+						<Grid Grid.Row="1" Margin="0,8,-8,0">
 							<Grid.ColumnDefinitions>
 								<ColumnDefinition Width="*"/>
 								<ColumnDefinition Width="*"/>
@@ -59,7 +59,7 @@
 
 							<!-- Preview -->
 							<controls:ChamferedBorder Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="7"
-							                          Style="{StaticResource DashPanel}" Margin="0,0,6,6">
+							                          Style="{StaticResource DashPanel}" Margin="0,0,8,8">
 								<StackPanel>
 									<Grid>
 										<StackPanel Orientation="Horizontal">
@@ -90,7 +90,7 @@
 
 							<!-- Preset -->
 							<controls:ChamferedBorder Grid.Row="0" Grid.Column="7" Grid.ColumnSpan="5"
-							                          Style="{StaticResource DashPanel}" Margin="0,0,6,6">
+							                          Style="{StaticResource DashPanel}" Margin="0,0,8,8">
 								<StackPanel>
 									<Grid>
 										<StackPanel Orientation="Horizontal">
@@ -105,15 +105,15 @@
 										</Border>
 									</Grid>
 
-									<Border HorizontalAlignment="Left" Style="{StaticResource SegmentedBar}" Margin="0,8,0,0">
-										<StackPanel Orientation="Horizontal">
+									<Border HorizontalAlignment="Stretch" Style="{StaticResource SegmentedBar}" Margin="0,8,0,0">
+										<UniformGrid Columns="2">
 											<RadioButton x:Name="LightGlobalTab" Content="Global" GroupName="LightTab" Margin="0"
 											             Style="{StaticResource SegmentOption}" IsChecked="True"
 											             Checked="LightTab_Checked"/>
 											<RadioButton x:Name="LightAreaTab" Content="Area" GroupName="LightTab" Margin="2,0,0,0"
 											             Style="{StaticResource SegmentOption}"
 											             Checked="LightTab_Checked"/>
-										</StackPanel>
+										</UniformGrid>
 									</Border>
 
 									<!-- Global -->
@@ -290,7 +290,7 @@
 
 							<!-- Sync -->
 							<controls:ChamferedBorder Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="8"
-							                          Style="{StaticResource DashPanel}" Margin="0,0,6,0">
+							                          Style="{StaticResource DashPanel}" Margin="0,0,8,0">
 								<StackPanel>
 									<Grid>
 										<StackPanel Orientation="Horizontal">
@@ -310,80 +310,103 @@
 									           Text="Follow the screen or the system audio. The tray keeps rendering while this window is closed, and brightness is the cap."/>
 
 									<Grid Margin="0,10,0,0">
-										<StackPanel VerticalAlignment="Center">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto"/>
+										</Grid.ColumnDefinitions>
+										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
 											<TextBlock Text="Screen sync" FontSize="10.5" FontWeight="Bold"
 											           Foreground="{DynamicResource TextPrimaryBrush}"/>
 											<TextBlock Text="Follows the screen's colours." FontSize="9" Margin="0,2,0,0"
+											           TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextDimBrush}"/>
 										</StackPanel>
-										<CheckBox x:Name="TogScreenSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+										<CheckBox x:Name="TogScreenSync" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
 										          Style="{StaticResource ToggleSwitch}" Checked="Sync_Toggled" Unchecked="Sync_Toggled"/>
 									</Grid>
 
-									<StackPanel x:Name="SaturationPanel" Margin="0,6,0,0" Visibility="Collapsed">
-										<Grid>
-											<TextBlock VerticalAlignment="Center" Text="Screen saturation" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock VerticalAlignment="Center" x:Name="SaturationText" Text="100%" HorizontalAlignment="Right" FontSize="9.5"
-											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
-										</Grid>
-										<Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
-										        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
-										        ValueChanged="Saturation_Changed"/>
+									<StackPanel x:Name="SaturationPanel" Margin="0,8,0,0" Visibility="Collapsed">
+										<Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Line2Brush}" Padding="12,4,0,2">
+											<StackPanel>
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Screen saturation" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="SaturationText" Text="100%" HorizontalAlignment="Right" FontSize="9.5"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
+												        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+												        ValueChanged="Saturation_Changed"/>
 
-										<!-- Screen sync's own sub-option: the screen supplies the colour, the audio
-										     only moves the brightness. It is not the sound-sync source. -->
-										<Grid Margin="0,10,0,0">
-											<StackPanel VerticalAlignment="Center">
-												<TextBlock Text="Pulse with sound" FontSize="10" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="Brightness follows the system audio; the screen supplies the colour."
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
+												<!-- Screen sync's own sub-option: the screen supplies the colour, the audio
+												     only moves the brightness. It is not the sound-sync source. -->
+												<Grid Margin="0,10,0,0">
+													<Grid.ColumnDefinitions>
+														<ColumnDefinition Width="*"/>
+														<ColumnDefinition Width="Auto"/>
+													</Grid.ColumnDefinitions>
+													<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+														<TextBlock Text="Pulse with sound" FontSize="10" FontWeight="Bold"
+														           Foreground="{DynamicResource TextPrimaryBrush}"/>
+														<TextBlock Text="Brightness follows the system audio; the screen supplies the colour."
+														           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
+														           Foreground="{DynamicResource TextDimBrush}"/>
+													</StackPanel>
+													<CheckBox x:Name="TogScreenPulse" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+													          Style="{StaticResource ToggleSwitch}"
+													          Checked="ScreenPulse_Toggled" Unchecked="ScreenPulse_Toggled"/>
+												</Grid>
 											</StackPanel>
-											<CheckBox x:Name="TogScreenPulse" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="ScreenPulse_Toggled" Unchecked="ScreenPulse_Toggled"/>
-										</Grid>
+										</Border>
 									</StackPanel>
 
+									<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
 									<Grid Margin="0,10,0,0">
-										<StackPanel VerticalAlignment="Center">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto"/>
+										</Grid.ColumnDefinitions>
+										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
 											<TextBlock Text="Sound sync" FontSize="10.5" FontWeight="Bold"
 											           Foreground="{DynamicResource TextPrimaryBrush}"/>
 											<TextBlock Text="Follows the system audio: the preset's effect runs, brightness follows the sound."
 											           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextDimBrush}"/>
 										</StackPanel>
-										<CheckBox x:Name="TogSoundSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+										<CheckBox x:Name="TogSoundSync" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
 										          Style="{StaticResource ToggleSwitch}" Checked="SoundSync_Toggled" Unchecked="SoundSync_Toggled"/>
 									</Grid>
 
-									<StackPanel x:Name="SoundPanel" Margin="0,6,0,0" Visibility="Collapsed">
-										<Grid>
-											<TextBlock VerticalAlignment="Center" Text="Silence floor" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock VerticalAlignment="Center" x:Name="FloorText" Text="0%" HorizontalAlignment="Right" FontSize="9.5"
-											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
-										</Grid>
-										<Slider x:Name="FloorSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="10"
-										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
-										        ValueChanged="Floor_Changed"/>
-										<Grid Margin="0,8,0,0">
-											<TextBlock VerticalAlignment="Center" Text="Sensitivity" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock VerticalAlignment="Center" x:Name="SensitivityText" Text="4" HorizontalAlignment="Right" FontSize="9.5"
-											           FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
-										</Grid>
-										<Slider x:Name="SensitivitySlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="10"
-										        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
-										        ValueChanged="Sensitivity_Changed"/>
-										<Grid Margin="0,8,0,0">
-											<TextBlock VerticalAlignment="Center" Text="Sound mode" FontSize="9.5"
-											           Foreground="{DynamicResource TextDimBrush}"/>
-											<ComboBox x:Name="SoundModeBox" Width="130" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="SoundMode_Changed"/>
-										</Grid>
+									<StackPanel x:Name="SoundPanel" Margin="0,8,0,0" Visibility="Collapsed">
+										<Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Line2Brush}" Padding="12,4,0,2">
+											<StackPanel>
+												<Grid>
+													<TextBlock VerticalAlignment="Center" Text="Silence floor" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="FloorText" Text="0%" HorizontalAlignment="Right" FontSize="9.5"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider x:Name="FloorSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="10"
+												        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+												        ValueChanged="Floor_Changed"/>
+												<Grid Margin="0,8,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Sensitivity" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"/>
+													<TextBlock VerticalAlignment="Center" x:Name="SensitivityText" Text="4" HorizontalAlignment="Right" FontSize="9.5"
+													           FontFamily="{DynamicResource NumFontFamily}"
+													           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+												</Grid>
+												<Slider x:Name="SensitivitySlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="10"
+												        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0"
+												        ValueChanged="Sensitivity_Changed"/>
+												<Grid Margin="0,8,0,0">
+													<TextBlock VerticalAlignment="Center" Text="Sound mode" FontSize="9.5"
+													           Foreground="{DynamicResource TextDimBrush}"/>
+													<ComboBox x:Name="SoundModeBox" Width="130" HorizontalAlignment="Right"
+													          Style="{StaticResource DarkComboBox}" SelectionChanged="SoundMode_Changed"/>
+												</Grid>
+											</StackPanel>
+										</Border>
 									</StackPanel>
 
 									<Grid x:Name="SyncTargetRow" Margin="0,10,0,0" Visibility="Collapsed">
@@ -401,7 +424,8 @@
 
 							<!-- Mode flash -->
 							<controls:ChamferedBorder Grid.Row="1" Grid.Column="8" Grid.ColumnSpan="4"
-							                          Style="{StaticResource DashPanel}" Margin="0,0,6,0">
+							                          Style="{StaticResource DashPanel}" Margin="0,0,8,0"
+							                          VerticalAlignment="Top">
 								<StackPanel>
 									<Grid>
 										<StackPanel Orientation="Horizontal">
@@ -411,14 +435,18 @@
 									</Grid>
 
 									<Grid Margin="0,10,0,0">
-										<StackPanel VerticalAlignment="Center">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto"/>
+										</Grid.ColumnDefinitions>
+										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
 											<TextBlock Text="Flash on mode change" FontSize="10.5" FontWeight="Bold"
 											           Foreground="{DynamicResource TextPrimaryBrush}"/>
 											<TextBlock Text="The keyboard flashes the new profile's colour for a moment." FontSize="9"
 											           Margin="0,2,0,0" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextDimBrush}"/>
 										</StackPanel>
-										<CheckBox x:Name="TogBlinkOnMode" HorizontalAlignment="Right" VerticalAlignment="Center"
+										<CheckBox x:Name="TogBlinkOnMode" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
 										          Style="{StaticResource ToggleSwitch}" Checked="Blink_Changed" Unchecked="Blink_Changed"/>
 									</Grid>
 								</StackPanel>

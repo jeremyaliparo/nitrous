@@ -336,9 +336,9 @@ internal static class ThemePalette
             EndPoint = new Point(0.6875, 0.9635)
         };
 
-        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardTop, lift), 0));
-        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardMid, lift), 0.46));
-        brush.GradientStops.Add(new GradientStop(Lift(canvas.CardBottom, lift), 1));
+        brush.GradientStops.Add(new GradientStop(Nudge(canvas.CardTop, lift), 0));
+        brush.GradientStops.Add(new GradientStop(Nudge(canvas.CardMid, lift), 0.46));
+        brush.GradientStops.Add(new GradientStop(Nudge(canvas.CardBottom, lift), 1));
         return brush;
     }
 
@@ -420,6 +420,10 @@ internal static class ThemePalette
         return null;
     }
 
+    /// <summary>A positive amount lifts, a negative one shades: white cards cannot be lifted.</summary>
+    private static Color Nudge(Color colour, int amount) =>
+        amount >= 0 ? Lift(colour, amount) : Shade(colour, -amount);
+
     private static Color Lift(Color colour, int amount) => Color.FromRgb(
         (byte)Math.Min(255, colour.R + amount),
         (byte)Math.Min(255, colour.G + amount),
@@ -490,7 +494,7 @@ internal static class ThemePalette
         Add(d, "KeycapBrush", canvas.Keycap);
         Add(d, "KeycapEdgeBrush", canvas.KeycapEdge);
         d["CardGradBrush"] = CardGradient(canvas);
-        d["CardHoverGradBrush"] = CardGradient(canvas, 9);
+        d["CardHoverGradBrush"] = CardGradient(canvas, light ? -4 : 5);
 
         // The shell's own gradients: the titlebar fades from the chrome into the body, the brand
         // glyph runs accent to near-black, and the underline under the titlebar fades out.
@@ -520,7 +524,17 @@ internal static class ThemePalette
         Add(d, "SuccessBrush", display.Success);
         Add(d, "HotBrush", hot);
         Add(d, "CyanBrush", Parse("#00E5FF"));
-        Add(d, "SeriesGpuBrush", SeriesGpu(accent));
+        var seriesGpu = SeriesGpu(accent);
+        Add(d, "SeriesGpuBrush", seriesGpu);
+        Add(d, "SeriesGpuSoftBrush", Color.FromArgb(36, seriesGpu.R, seriesGpu.G, seriesGpu.B));
+        Add(d, "CyanSoftBrush", Color.FromArgb(light ? (byte)22 : (byte)26, 0x00, 0xE5, 0xFF));
+        Add(d, "QuietModeBrush", light ? Parse("#64748B") : Parse("#E2E8F0"));
+        d["GridHatchBrush"] = new SolidColorBrush(light
+            ? Color.FromArgb(0x07, 0x14, 0x1A, 0x28)
+            : Color.FromArgb(0x04, 0xFF, 0xFF, 0xFF));
+        d["GridLineOverlayBrush"] = new SolidColorBrush(light
+            ? Color.FromArgb(0x09, 0x14, 0x1A, 0x28)
+            : Color.FromArgb(0x05, 0xFF, 0xFF, 0xFF));
         Add(d, "DangerSoftBrush", Color.FromArgb(20, display.Danger.R, display.Danger.G, display.Danger.B));
         Add(d, "SuccessSoftBrush", Color.FromArgb(20, display.Success.R, display.Success.G, display.Success.B));
         Add(d, "ScrimBrush", display.Scrim);

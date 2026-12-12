@@ -17,6 +17,11 @@
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
@@ -26,16 +31,28 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="24,14,24,10">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="3" Height="12" Margin="0,0,8,0" Background="{DynamicResource AccentBrush}"/>
-                <controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="SCENES"/>
-            </StackPanel>
-            <Button x:Name="NewSceneButton" Content="New scene" Style="{StaticResource SmallButton}"
-                    HorizontalAlignment="Right" VerticalAlignment="Center" Click="NewScene_Click"/>
+        <Grid Grid.Row="0" Margin="20,10,20,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0">
+                <StackPanel>
+                    <controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="AUTOMATION" Margin="0,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <controls:TrackedTextBlock Style="{StaticResource PageTitle}" Text="SCENES"/>
+                        <TextBlock Text="/ one-click profiles" FontSize="10" Margin="8,0,0,2" VerticalAlignment="Bottom"
+                                   Foreground="{DynamicResource TextDimBrush}"/>
+                    </StackPanel>
+                </StackPanel>
+                <Button x:Name="NewSceneButton" Content="New scene" Style="{StaticResource AccentButton}"
+                        Height="26" Padding="12,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="NewScene_Click"/>
+            </Grid>
+            <Border Grid.Row="1" Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
         </Grid>
 
-        <ScrollViewer x:Name="ScenesScroller" Grid.Row="1" Margin="24,0,24,12"
+        <ScrollViewer x:Name="ScenesScroller" Grid.Row="1" Margin="20,0,20,12"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
             <ScrollViewer.Resources>
@@ -54,7 +71,7 @@
                            Text="No scenes yet. New scene creates the first one."/>
 
                 <controls:ChamferedBorder x:Name="SceneEditor" Style="{StaticResource DashPanel}"
-                                          Margin="0,12,0,0" Width="620" HorizontalAlignment="Left" Visibility="Collapsed">
+                                          Margin="0,12,0,0" Width="660" HorizontalAlignment="Left" Visibility="Collapsed">
                     <StackPanel>
                         <Grid>
                             <StackPanel Orientation="Horizontal">
@@ -135,6 +152,8 @@
                                        Foreground="{DynamicResource TextMutedBrush}"/>
                             <ComboBox x:Name="SceneAudioBox" Grid.Column="1" Style="{StaticResource DarkComboBox}"/>
                         </Grid>
+                        <Border Height="1" Margin="0,12,0,0" Background="{DynamicResource LineBrush}"/>
+
                         <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>
@@ -149,38 +168,47 @@
                                       VerticalAlignment="Center" Checked="SceneCpu_Changed" Unchecked="SceneCpu_Changed"/>
                         </Grid>
 
-                        <StackPanel x:Name="SceneCpuFields" Visibility="Collapsed" Margin="120,6,0,0">
-                            <TextBlock Text="Processor boost" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
-                            <ComboBox x:Name="SceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource DarkComboBox}"/>
+                        <StackPanel x:Name="SceneCpuFields" Visibility="Collapsed" Margin="120,8,0,0">
+                            <Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Line2Brush}" Padding="12,2,0,2">
+                                <StackPanel>
+                                    <TextBlock Text="Processor boost" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="SceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource DarkComboBox}"/>
 
-                            <StackPanel x:Name="SceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
-                                <Grid>
-                                    <TextBlock x:Name="ScenePl1Label" Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                    <TextBlock x:Name="ScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Slider x:Name="ScenePl1Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
-                                        TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl1_Changed"/>
-                                <StackPanel x:Name="ScenePl2Row">
-                                    <Grid Margin="0,6,0,0">
-                                        <TextBlock x:Name="ScenePl2Label" Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                        <TextBlock x:Name="ScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
-                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                                    </Grid>
-                                    <Slider x:Name="ScenePl2Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
-                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl2_Changed"/>
+                                    <StackPanel x:Name="SceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
+                                        <Grid>
+                                            <TextBlock x:Name="ScenePl1Label" Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                            <TextBlock x:Name="ScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
+                                                       FontFamily="{DynamicResource NumFontFamily}"
+                                                       FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Slider x:Name="ScenePl1Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
+                                                TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl1_Changed"/>
+                                        <StackPanel x:Name="ScenePl2Row">
+                                            <Grid Margin="0,6,0,0">
+                                                <TextBlock x:Name="ScenePl2Label" Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                                <TextBlock x:Name="ScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}"
+                                                           FontFamily="{DynamicResource NumFontFamily}"
+                                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <Slider x:Name="ScenePl2Slider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="45"
+                                                    TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="ScenePl2_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="SceneTdcRow" Visibility="Collapsed">
+                                            <Grid Margin="0,6,0,0">
+                                                <TextBlock Text="Sustained current (TDC)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                                <TextBlock x:Name="SceneTdcText" Text="0 A" Foreground="{DynamicResource AccentBrush}"
+                                                           FontFamily="{DynamicResource NumFontFamily}"
+                                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <Slider x:Name="SceneTdcSlider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="100"
+                                                    TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SceneTdc_Changed"/>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="SceneTdcRow" Visibility="Collapsed">
-                                    <Grid Margin="0,6,0,0">
-                                        <TextBlock Text="Sustained current (TDC)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                        <TextBlock x:Name="SceneTdcText" Text="0 A" Foreground="{DynamicResource AccentBrush}"
-                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                                    </Grid>
-                                    <Slider x:Name="SceneTdcSlider" Style="{StaticResource DiamondSlider}" Minimum="10" Maximum="100"
-                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SceneTdc_Changed"/>
-                                </StackPanel>
-                            </StackPanel>
+                            </Border>
                         </StackPanel>
+
+                        <Border Height="1" Margin="0,12,0,0" Background="{DynamicResource LineBrush}"/>
 
                         <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
@@ -199,52 +227,64 @@
                                    Foreground="{DynamicResource TextDimBrush}"
                                    Text="Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning."/>
 
-                        <StackPanel x:Name="SceneGpuFields" Visibility="Collapsed" Margin="120,6,0,0">
-                            <Grid>
-                                <TextBlock Text="Core offset" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                <TextBlock x:Name="SceneGpuCoreText" Text="+0 MHz" Foreground="{DynamicResource AccentBrush}"
-                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Slider x:Name="SceneGpuCoreSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
-                                    TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="SceneGpuCore_Changed"/>
-                            <Grid Margin="0,6,0,0">
-                                <TextBlock Text="Memory offset" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                <TextBlock x:Name="SceneGpuMemoryText" Text="+0 MHz" Foreground="{DynamicResource AccentBrush}"
-                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Slider x:Name="SceneGpuMemorySlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
-                                    TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="SceneGpuMemory_Changed"/>
-                            <Grid Margin="0,6,0,0">
-                                <TextBlock Text="Thermal target" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                <TextBlock x:Name="SceneGpuThermalText" Text="Default" Foreground="{DynamicResource AccentBrush}"
-                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Slider x:Name="SceneGpuThermalSlider" Style="{StaticResource DiamondSlider}" Minimum="70" Maximum="90"
-                                    TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SceneGpuThermal_Changed"/>
-                            <Grid Margin="0,6,0,0">
-                                <TextBlock Text="Clock cap" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
-                                <TextBlock x:Name="SceneGpuClockText" Text="No cap" Foreground="{DynamicResource AccentBrush}"
-                                           FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Slider x:Name="SceneGpuClockSlider" Style="{StaticResource DiamondSlider}" Minimum="400" Maximum="2500"
-                                    TickFrequency="25" IsSnapToTickEnabled="True" ValueChanged="SceneGpuClock_Changed"/>
-                            <TextBlock Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextDimBrush}"
-                                       Text="These settings are saved onto the power mode this scene sets."/>
+                        <StackPanel x:Name="SceneGpuFields" Visibility="Collapsed" Margin="120,8,0,0">
+                            <Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Line2Brush}" Padding="12,2,0,2">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="Core offset" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                        <TextBlock x:Name="SceneGpuCoreText" Text="+0 MHz" Foreground="{DynamicResource AccentBrush}"
+                                                   FontFamily="{DynamicResource NumFontFamily}"
+                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SceneGpuCoreSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="300"
+                                            TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="SceneGpuCore_Changed"/>
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="Memory offset" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                        <TextBlock x:Name="SceneGpuMemoryText" Text="+0 MHz" Foreground="{DynamicResource AccentBrush}"
+                                                   FontFamily="{DynamicResource NumFontFamily}"
+                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SceneGpuMemorySlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="1000"
+                                            TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="SceneGpuMemory_Changed"/>
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="Thermal target" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                        <TextBlock x:Name="SceneGpuThermalText" Text="Default" Foreground="{DynamicResource AccentBrush}"
+                                                   FontFamily="{DynamicResource NumFontFamily}"
+                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SceneGpuThermalSlider" Style="{StaticResource DiamondSlider}" Minimum="70" Maximum="90"
+                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SceneGpuThermal_Changed"/>
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="Clock cap" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
+                                        <TextBlock x:Name="SceneGpuClockText" Text="No cap" Foreground="{DynamicResource AccentBrush}"
+                                                   FontFamily="{DynamicResource NumFontFamily}"
+                                                   FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SceneGpuClockSlider" Style="{StaticResource DiamondSlider}" Minimum="400" Maximum="2500"
+                                            TickFrequency="25" IsSnapToTickEnabled="True" ValueChanged="SceneGpuClock_Changed"/>
+                                    <TextBlock Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextDimBrush}"
+                                               Text="These settings are saved onto the power mode this scene sets."/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
+
+                        <Border Height="1" Margin="0,12,0,0" Background="{DynamicResource LineBrush}"/>
 
                         <TextBlock Margin="0,10,0,0" FontSize="9" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextDimBrush}"
                                    Text="App rules still apply on their own triggers while a scene is active. A scene that does not set the fans, the CPU or the GPU leaves them alone, and changing one of its settings by hand updates the scene."/>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                            <Button x:Name="SceneDeleteButton" Content="Delete" Style="{StaticResource SmallButton}"
-                                    Margin="0,0,8,0" Click="DeleteScene_Click"/>
-                            <Button Content="Cancel" Style="{StaticResource SmallButton}" Margin="0,0,8,0"
-                                    Click="CancelScene_Click"/>
-                            <Button Content="Save scene" Style="{StaticResource AccentButton}"
-                                    Click="SaveScene_Click"/>
-                        </StackPanel>
+                        <Grid Margin="0,12,0,0">
+                            <Button x:Name="SceneDeleteButton" Content="Delete" Style="{StaticResource DangerButton}"
+                                    Height="24" Padding="10,0" HorizontalAlignment="Left" Click="DeleteScene_Click"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Cancel" Style="{StaticResource SmallButton}" Height="24" Padding="10,0"
+                                        Margin="0,0,8,0" Click="CancelScene_Click"/>
+                                <Button Content="Save scene" Style="{StaticResource AccentButton}" Height="24" Padding="12,0"
+                                        Click="SaveScene_Click"/>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </controls:ChamferedBorder>
             </StackPanel>

@@ -557,7 +557,8 @@ internal static class ThemeManager
         "WellBrush", "LineBrush", "Line2Brush", "TrackBrush", "KeycapBrush", "KeycapEdgeBrush",
         "CardGradBrush", "AccentSoftBrush", "SeriesGpuBrush", "CyanBrush", "ChamferCutSize",
         "UiFontFamily", "NumFontFamily", "TitleGradBrush", "BrandGradBrush", "TitleUnderlineBrush",
-        "DangerSoftBrush"
+        "DangerSoftBrush", "QuietModeBrush", "SeriesGpuSoftBrush", "CyanSoftBrush",
+        "GridHatchBrush", "GridLineOverlayBrush"
     ];
 
     private static void Validate(ResourceDictionary palette)

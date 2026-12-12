@@ -91,7 +91,12 @@ public sealed class SegmentedMeter : FrameworkElement
             return;
 
         var gap = Math.Max(0, Gap);
-        var segment = (width - (gap * (count - 1))) / count;
+        var rawSegment = (width - (gap * (count - 1))) / count;
+        if (rawSegment <= 0.5)
+            return;
+
+        var slant = Math.Clamp(Slant, 0, Math.Min(height, rawSegment * 0.4));
+        var segment = (width - slant - (gap * (count - 1))) / count;
 
         if (segment <= 0.5)
             return;
@@ -110,11 +115,10 @@ public sealed class SegmentedMeter : FrameworkElement
             {
                 var x = index * (segment + gap);
                 var target = index < lit ? active : inactive;
-                var slant = Math.Min(Slant, segment);
 
-                target.BeginFigure(new Point(x, 0), isFilled: true, isClosed: true);
-                target.LineTo(new Point(x + segment, 0), true, false);
-                target.LineTo(new Point(x + segment - slant, height), true, false);
+                target.BeginFigure(new Point(x + slant, 0), isFilled: true, isClosed: true);
+                target.LineTo(new Point(x + slant + segment, 0), true, false);
+                target.LineTo(new Point(x + segment, height), true, false);
                 target.LineTo(new Point(x, height), true, false);
             }
         }

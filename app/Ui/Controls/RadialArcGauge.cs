@@ -190,7 +190,11 @@ public sealed class RadialArcGauge : FrameworkElement
 
     private static Pen FrozenPen(Brush brush, double thickness)
     {
-        var pen = new Pen(brush, thickness);
+        var pen = new Pen(brush, thickness)
+        {
+            StartLineCap = PenLineCap.Flat,
+            EndLineCap = PenLineCap.Flat
+        };
         if (pen.CanFreeze) pen.Freeze();
         return pen;
     }

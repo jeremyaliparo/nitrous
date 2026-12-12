@@ -36,12 +36,16 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         nameof(ZoneColors), typeof(IList<Color>), typeof(KeyboardPreviewControl),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private static readonly SolidColorBrush KeyCapBrush = CreateFrozenBrush(Color.FromRgb(0x1A, 0x1E, 0x28));
-    private static readonly Pen KeyEdgePen = CreateFrozenPen(Color.FromRgb(0x2A, 0x30, 0x40), 1);
+    private static readonly SolidColorBrush KeyCapFallbackBrush = CreateFrozenBrush(Color.FromRgb(0x1A, 0x1E, 0x28));
+    private static readonly Pen KeyEdgeFallbackPen = CreateFrozenPen(Color.FromRgb(0x2A, 0x30, 0x40), 1);
     private static readonly Typeface LidTypeface = new(
         new FontFamily("Bahnschrift"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     private readonly Dictionary<Color, SolidColorBrush> _brushCache = new(16);
+    private Brush? _cachedEdgeBrush;
+    private Pen? _cachedEdgePen;
+    private Brush? _cachedLineBrush;
+    private Pen? _cachedLinePen;
 
     public KeyboardPreviewControl()
     {
@@ -227,6 +231,22 @@ public sealed class KeyboardPreviewControl : FrameworkElement
     private bool IsStatic => string.Equals(EffectName, "Static", StringComparison.OrdinalIgnoreCase) ||
                              string.IsNullOrWhiteSpace(EffectName);
 
+    private Pen CachedPen(Brush? resource, Pen fallback, ref Brush? cachedBrush, ref Pen? cachedPen)
+    {
+        if (resource is null)
+            return fallback;
+
+        if (!ReferenceEquals(cachedBrush, resource) || cachedPen is null)
+        {
+            var pen = new Pen(resource, 1);
+            if (pen.CanFreeze) pen.Freeze();
+            cachedBrush = resource;
+            cachedPen = pen;
+        }
+
+        return cachedPen;
+    }
+
     protected override Size MeasureOverride(Size availableSize) => new(360, 160);
 
     protected override void OnRender(DrawingContext dc)
@@ -235,14 +255,26 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         var height = RenderSize.Height;
         if (width <= 1 || height <= 1) return;
 
+        var keyCapBrush = TryFindResource("KeycapBrush") as Brush ?? KeyCapFallbackBrush;
+        var edgePen = CachedPen(TryFindResource("KeycapEdgeBrush") as Brush, KeyEdgeFallbackPen, ref _cachedEdgeBrush, ref _cachedEdgePen);
+        var wellBrush = TryFindResource("WellBrush") as Brush;
+        var linePen = CachedPen(TryFindResource("LineBrush") as Brush, KeyEdgeFallbackPen, ref _cachedLineBrush, ref _cachedLinePen);
+
         var stage = ShowLid ? height - 34 : height;
+        if (wellBrush is not null && stage > 4)
+            dc.DrawRoundedRectangle(wellBrush, linePen, new Rect(0, 0, width, stage), 2, 2);
+
         var keyGap = 2.0;
-        var gridWidth = width - 8;
-        var rowHeight = Math.Min((stage - (4 * keyGap)) / 5.0, (gridWidth - (14 * keyGap)) / 15.0);
+        var padX = 8.0;
+        var padY = 6.0;
+        var gridWidth = Math.Max(1, width - (padX * 2));
+        var innerStage = Math.Max(1, stage - (padY * 2));
+        var rowHeight = Math.Min((innerStage - (4 * keyGap)) / 5.0, (gridWidth - (14 * keyGap)) / 15.0);
         if (rowHeight <= 2) return;
 
+        var totalGridHeight = (5 * rowHeight) + (4 * keyGap);
         var left = (width - gridWidth) / 2;
-        var top = 0.0;
+        var top = Math.Max(padY, (stage - totalGridHeight) / 2);
 
         for (var row = 0; row < Rows.Length; row++)
         {
@@ -261,13 +293,19 @@ public sealed class KeyboardPreviewControl : FrameworkElement
                 var keyWidth = usable * (weight / totalWeight);
                 var rect = new Rect(x, y, keyWidth, rowHeight);
 
-                dc.DrawRoundedRectangle(KeyCapBrush, KeyEdgePen, rect, 2, 2);
+                dc.DrawRoundedRectangle(keyCapBrush, edgePen, rect, 2, 2);
 
-                // The coloured strip along the bottom edge is the key's light.
+                // The coloured strip along the bottom edge and a soft lower-half backlight wash.
                 var zone = ZoneAt(x + (rect.Width / 2), left, gridWidth, row, rect);
                 var colour = Tint(zone, row, x / Math.Max(1, gridWidth), rect);
-                var strip = new Rect(rect.X + 2, rect.Bottom - 3, Math.Max(1, rect.Width - 4), 2);
+                if (rect.Width > 3 && rect.Height > 5)
+                {
+                    var washHeight = Math.Max(2, rect.Height * 0.55);
+                    var wash = new Rect(rect.X + 1, rect.Bottom - washHeight - 1, rect.Width - 2, washHeight);
+                    dc.DrawRectangle(GetFrozenBrush(Color.FromArgb(46, colour.R, colour.G, colour.B)), null, wash);
+                }
 
+                var strip = new Rect(rect.X + 2, rect.Bottom - 3, Math.Max(1, rect.Width - 4), 2);
                 dc.DrawRectangle(GetFrozenBrush(colour), null, strip);
 
                 x += keyWidth + keyGap;
@@ -278,8 +316,8 @@ public sealed class KeyboardPreviewControl : FrameworkElement
 
         // The lid's N: a wide, tracked initial with the logo colour behind it. Its level is the
         // cover logo's own slider - a logo at 0% is off, and the preview has to say so.
-        var lidTop = stage + 6;
-        var lid = new Rect((width - 46) / 2, lidTop, 46, 26);
+        var lidTop = stage + 8;
+        var lid = new Rect((width - 72) / 2, lidTop, 72, 26);
         var lidLevel = Math.Clamp(LidBrightness, 0, 1);
 
         var lidInk = Color.FromRgb(
@@ -287,8 +325,11 @@ public sealed class KeyboardPreviewControl : FrameworkElement
             (byte)Math.Clamp(LidColor.G * lidLevel, 0, 255),
             (byte)Math.Clamp(LidColor.B * lidLevel, 0, 255));
 
-        var glow = GetFrozenBrush(Color.FromArgb((byte)(28 * lidLevel), LidColor.R, LidColor.G, LidColor.B));
-        var lidPen = new Pen(GetFrozenBrush(Color.FromArgb((byte)(90 * lidLevel), LidColor.R, LidColor.G, LidColor.B)), 1);
+        if (wellBrush is not null)
+            dc.DrawRoundedRectangle(wellBrush, null, lid, 2, 2);
+
+        var glow = GetFrozenBrush(Color.FromArgb((byte)(34 * lidLevel), LidColor.R, LidColor.G, LidColor.B));
+        var lidPen = new Pen(GetFrozenBrush(Color.FromArgb((byte)Math.Max(45, 110 * lidLevel), LidColor.R, LidColor.G, LidColor.B)), 1);
         lidPen.Freeze();
         dc.DrawRoundedRectangle(glow, lidPen, lid, 2, 2);
 

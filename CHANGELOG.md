@@ -32,6 +32,14 @@ published from the matching section of this file.
 
 ### Changed
 
+- **Polished the desktop dashboard design and fixed layout/rendering defects.** Fixed `ChamferedBorder`
+  clipping off its own 1 px border ring across cards, buttons, mode tiles and rail items; made
+  `SegmentedMeter` draw uniform parallelograms; made `KeyboardPreviewControl` follow theme keycap
+  tokens with a recessed stage and backlight wash; added Light-mode card hover shading and
+  theme-aware Quiet/grid/callout tokens without changing blueprint hexes; fixed `RailButtonStyle`
+  hover order, `LIMITS & AUTOMATION` label/value collisions, the stale `Boost` readout binding on
+  SILICON, and the `MODE FLASH` toggle overlap on LIGHT; and added a pinned dynamic category header
+  and `820 px` content column on SETUP alongside refined SCENES cards and editor structure.
 - **Reimagined the compact dashboard's power mode icons.** Replaced the five power-mode pill glyphs
   with a cohesive hardware-silhouette set tuned for 14 px legibility and equal visual weight: an
   upright veined leaf for Eco, a diagonal feather for Quiet, a centered equilibrium gauge for
