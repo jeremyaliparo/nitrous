@@ -536,6 +536,7 @@ internal static class ThemePalette
             ? Color.FromArgb(0x09, 0x14, 0x1A, 0x28)
             : Color.FromArgb(0x05, 0xFF, 0xFF, 0xFF));
         Add(d, "DangerSoftBrush", Color.FromArgb(20, display.Danger.R, display.Danger.G, display.Danger.B));
+        Add(d, "WarnSoftBrush", Color.FromArgb(20, display.Warn.R, display.Warn.G, display.Warn.B));
         Add(d, "SuccessSoftBrush", Color.FromArgb(20, display.Success.R, display.Success.G, display.Success.B));
         Add(d, "ScrimBrush", display.Scrim);
 

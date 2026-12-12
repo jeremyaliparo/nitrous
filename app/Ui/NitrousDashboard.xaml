@@ -2442,8 +2442,32 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Grid.Column="0" Text="{Binding BoostStatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"
-											           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+										<Border Grid.Column="0" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,8,0">
+											<Border.Style>
+												<Style TargetType="Border">
+													<Setter Property="BorderBrush" Value="Transparent"/>
+													<Setter Property="Background" Value="Transparent"/>
+													<Style.Triggers>
+														<DataTrigger Binding="{Binding BoostWarning}" Value="True">
+															<Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}"/>
+															<Setter Property="Background" Value="{DynamicResource WarnSoftBrush}"/>
+														</DataTrigger>
+													</Style.Triggers>
+												</Style>
+											</Border.Style>
+											<TextBlock Text="{Binding BoostStatusText}" FontSize="9" TextWrapping="Wrap" VerticalAlignment="Center">
+												<TextBlock.Style>
+													<Style TargetType="TextBlock">
+														<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding BoostWarning}" Value="True">
+																<Setter Property="Foreground" Value="{DynamicResource WarnBrush}"/>
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</TextBlock.Style>
+											</TextBlock>
+										</Border>
 											<Button Grid.Column="1" Content="RESTORE" Command="{Binding RestoreBoostCommand}"
 											        Style="{StaticResource SetupActionButtonStyle}"
 											        ToolTip="Restore the boost values Windows had before Nitrous changed them."

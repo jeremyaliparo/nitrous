@@ -1667,6 +1667,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _boostStatusText, value);
     }
 
+    private bool _boostWarning;
+    public bool BoostWarning
+    {
+        get => _boostWarning;
+        private set => SetProperty(ref _boostWarning, value);
+    }
+
     public string AcerServicesStatusText
     {
         get => _acerServicesStatusText;
@@ -2270,6 +2277,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                         : snapshot.UsedFallback
                             ? "Windows did not expose the supported list; using the standard modes."
                             : "Applies to the active Windows power plan.";
+                BoostWarning = false;
 
                 // A disabled boost leaves the CPU at base clock, which a game notices; say so, and say
                 // when a scene is the reason the picker disagrees with the hardware. When the fallback
@@ -2301,6 +2309,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                         BoostStatusText = snapshot.UsedFallback
                             ? BoostStatusText + " " + warning
                             : warning;
+
+                    BoostWarning = warning is not null;
                 }
 
                 _loadingBoostModes = false;
@@ -2313,6 +2323,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             {
                 IsBoostSupported = false;
                 BoostStatusText = "Could not read the Windows boost modes.";
+                BoostWarning = false;
             });
         }
     }
@@ -2337,12 +2348,17 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                     status += " " + BoostOffWarning;
 
                 BoostStatusText = status;
+                BoostWarning = ac.Success && dc.Success && value == 0;
             });
         }
         catch (Exception ex)
         {
             Logger.Warn("CPU boost: apply command failed.", ex);
-            await RunOnUiAsync(() => BoostStatusText = ex.Message);
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = ex.Message;
+                BoostWarning = false;
+            });
         }
     }
 
@@ -2353,15 +2369,27 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         try
         {
-            await RunOnUiAsync(() => BoostStatusText = "Restoring the original boost values...");
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = "Restoring the original boost values...";
+                BoostWarning = false;
+            });
             var result = await CpuPowerManager.RestoreBoostOriginalAsync();
             await LoadBoostModesAsync();
-            await RunOnUiAsync(() => BoostStatusText = result.Message);
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = result.Message;
+                BoostWarning = false;
+            });
         }
         catch (Exception ex)
         {
             Logger.Warn("CPU boost: restore command failed.", ex);
-            await RunOnUiAsync(() => BoostStatusText = ex.Message);
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = ex.Message;
+                BoostWarning = false;
+            });
         }
         finally
         {

@@ -557,7 +557,7 @@ internal static class ThemeManager
         "WellBrush", "LineBrush", "Line2Brush", "TrackBrush", "KeycapBrush", "KeycapEdgeBrush",
         "CardGradBrush", "AccentSoftBrush", "SeriesGpuBrush", "CyanBrush", "ChamferCutSize",
         "UiFontFamily", "NumFontFamily", "TitleGradBrush", "BrandGradBrush", "TitleUnderlineBrush",
-        "DangerSoftBrush", "QuietModeBrush", "SeriesGpuSoftBrush", "CyanSoftBrush",
+        "DangerSoftBrush", "WarnSoftBrush", "QuietModeBrush", "SeriesGpuSoftBrush", "CyanSoftBrush",
         "GridHatchBrush", "GridLineOverlayBrush"
     ];
 
