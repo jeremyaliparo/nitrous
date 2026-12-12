@@ -1223,7 +1223,7 @@ public sealed partial class SetupPage : UserControl
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 6, 0),
-            ToolTip = "Apply a scene while this app runs. The mode, fans and sound are ignored then."
+            ToolTip = "Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none."
         };
         foreach (var (id, label) in sceneChoices)
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
@@ -1267,7 +1267,7 @@ public sealed partial class SetupPage : UserControl
     {
         var choices = new List<(string Id, string Label)> { ("", "Choose a scene") };
         foreach (var scene in SceneStore.Load())
-            choices.Add((scene.Id, scene.Name));
+            choices.Add((scene.Id, $"{scene.Name} · {scene.Profile}"));
         return choices;
     }
 

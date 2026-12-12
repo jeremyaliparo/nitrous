@@ -143,11 +143,13 @@ internal sealed class CpuPowerLimitsSection
             _ui.TdcRow.Visibility = Visibility.Collapsed;
             _ui.Summary.Text = "Balanced mode \u00b7 asks 45 W / 115 W \u00b7 register 29 W / 115 W";
             _ui.Caption.Text =
-                "The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). " +
-                "A cap only lowers the register, never above what the mode asks for; Apply writes both.";
+                "These are the active power mode's own limits. A scene with CPU tuning uses its own values " +
+                "while active; these return when the scene closes. The mode's request (MCHBAR 0x59A0) and " +
+                "the register the CPU holds (MSR 0x610); a cap only lowers the register, never above what " +
+                "the mode asks for; Apply writes both.";
             _ui.Caption.Visibility = Visibility.Visible;
             if (_ui.SustainedHint is not null)
-                _ui.SustainedHint.Text = "Held across mode changes.";
+                _ui.SustainedHint.Text = "This mode's own value; a scene can override it.";
             if (_ui.BurstHint is not null)
                 _ui.BurstHint.Text = "Short bursts of extra power.";
 
@@ -497,10 +499,12 @@ internal sealed class CpuPowerLimitsSection
             _ui.BurstRow.Visibility = Visibility.Collapsed;
             _ui.TdcRow.Visibility = Visibility.Collapsed;
             _ui.Caption.Text =
-                "Package power (PPT) and VRM current limits (EDC / TDC) via the AMD SMU (PawnIO). " +
-                "A cap only lowers the limit, never above what this mode reports; Apply writes the SMU.";
+                "These are the active power mode's own limits. A scene with CPU tuning uses its own values " +
+                "while active; these return when the scene closes. Package power (PPT) and VRM current " +
+                "limits (EDC / TDC) via the AMD SMU (PawnIO); a cap only lowers the limit, never above what " +
+                "this mode reports.";
             if (_ui.SustainedHint is not null)
-                _ui.SustainedHint.Text = "Package power cap, held across mode changes.";
+                _ui.SustainedHint.Text = "This mode's own value; a scene can override it.";
             if (_ui.BurstHint is not null)
                 _ui.BurstHint.Text = "Peak VRM current limit.";
         }
@@ -511,10 +515,12 @@ internal sealed class CpuPowerLimitsSection
             _ui.BurstRow.Visibility = Visibility.Visible;
             _ui.TdcRow.Visibility = Visibility.Collapsed;
             _ui.Caption.Text =
-                "The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). " +
-                "A cap only lowers the register, never above what the mode asks for; Apply writes both.";
+                "These are the active power mode's own limits. A scene with CPU tuning uses its own values " +
+                "while active; these return when the scene closes. The mode's request (MCHBAR 0x59A0) and " +
+                "the register the CPU holds (MSR 0x610); a cap only lowers the register, never above what " +
+                "the mode asks for; Apply writes both.";
             if (_ui.SustainedHint is not null)
-                _ui.SustainedHint.Text = "Held across mode changes.";
+                _ui.SustainedHint.Text = "This mode's own value; a scene can override it.";
             if (_ui.BurstHint is not null)
                 _ui.BurstHint.Text = "Short bursts of extra power.";
         }

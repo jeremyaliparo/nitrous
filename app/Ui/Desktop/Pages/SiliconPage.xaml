@@ -395,7 +395,7 @@
 
 										<TextBlock x:Name="CpuPowerLimitsCaption" FontSize="9" TextWrapping="Wrap" LineHeight="13"
 										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). A cap only lowers the register, never above what the mode asks for; Apply writes both."/>
+										           Text="These are the active power mode's own limits. A scene with CPU tuning uses its own values while active; these return when the scene closes. The mode's request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610); a cap only lowers the register, never above what the mode asks for; Apply writes both."/>
 									</StackPanel>
 								</controls:ChamferedBorder>
 
@@ -420,7 +420,7 @@
 											      Width="5" Height="5" VerticalAlignment="Top" Margin="2,5,0,0" HorizontalAlignment="Left"/>
 											<TextBlock VerticalAlignment="Center" Margin="13,0,0,0" FontSize="9.5" LineHeight="14" TextWrapping="Wrap"
 											           Foreground="{DynamicResource TextMutedBrush}"
-											           Text="Saved CPU tuning: a cap follows the last Apply or Reset, not a mode change."/>
+											           Text="Saved CPU tuning: each power mode keeps its own cap. A scene with CPU tuning overrides it while active."/>
 										</Grid>
 										<Grid Margin="0,4,0,0">
 											<Path Data="M2.5,0 L5,2.5 L2.5,5 L0,2.5 Z" Fill="{DynamicResource AccentBrush}"
@@ -825,7 +825,7 @@
 
 										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap"
 										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="One Apply writes all four: both offsets, the thermal target and the clock cap."/>
+										           Text="The active power mode's GPU tuning. A scene with GPU tuning overrides it while active; these values return when the scene closes. One Apply writes all four: both offsets, the thermal target and the clock cap."/>
 									</StackPanel>
 								</controls:ChamferedBorder>
 

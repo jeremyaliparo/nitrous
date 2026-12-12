@@ -66,6 +66,7 @@ public sealed partial class ScenesPage : UserControl
             if (_loading) return;
             UpdateCpuLimits();
             UpdateFanLock();
+            UpdateTuningNotes();
         };
 
         SceneFanBox.Items.Clear();
@@ -272,6 +273,7 @@ public sealed partial class ScenesPage : UserControl
         SceneCpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         UpdateCpuLimits();
         UpdateSliderLabels();
+        UpdateTuningNotes();
     }
 
     private void SceneGpu_Changed(object sender, RoutedEventArgs e)
@@ -280,7 +282,18 @@ public sealed partial class ScenesPage : UserControl
         SceneGpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
         if (on) UpdateGpuBounds();
+        UpdateTuningNotes();
     }
+
+    private void UpdateTuningNotes()
+    {
+        var profile = TagOf<PowerProfile>(SceneProfileBox);
+        SceneCpuInherit.Text = SceneTuningText.CpuNote(profile, SceneCpuToggle.IsChecked == true);
+        SceneGpuInherit.Text = SceneTuningText.GpuNote(profile, SceneGpuToggle.IsChecked == true);
+    }
+
+    private void SceneAdvanced_Changed(object sender, RoutedEventArgs e) =>
+        SceneAdvancedFields.Visibility = SceneAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
     private void LoadBoostModesAsync()
     {
@@ -686,7 +699,10 @@ public sealed partial class ScenesPage : UserControl
 
         SceneCpuFields.Visibility = scene.SetCpu ? Visibility.Visible : Visibility.Collapsed;
         SceneGpuFields.Visibility = scene.SetGpu ? Visibility.Visible : Visibility.Collapsed;
+        SceneAdvancedToggle.IsChecked = scene.SetCpu || scene.SetGpu;
+        SceneAdvancedFields.Visibility = SceneAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         UpdateSliderLabels();
+        UpdateTuningNotes();
 
         SceneNameBox.Focus();
         SceneNameBox.SelectAll();
