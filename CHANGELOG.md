@@ -56,6 +56,13 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **Serialize cross-process Acer WMI calls and move the temperature tray icon off the UI thread.**
+  `AcerWmiManager` now serializes `AcerGamingFunction`, `BatteryControl`, and `APGeAction` calls
+  across the tray and dashboard processes using a session-scoped `Local\NitrousAcerWmi` mutex with
+  fail-closed timeout handling and a cached `APGeAction` instance. When the `"temperature"` tray
+  icon style is selected, `TrayApplication` now reads only CPU temperature (`0x0101`, 1 ACPI call
+  instead of 5–6) off the WinForms UI thread and reuses fresh CPU temperatures from the fan-curve
+  and hardware-overlay loops.
 - **Stability, resource hygiene, and zero-behavior-change optimizations across the tray and dashboards.**
   Fixed the 64-bit `PropVariant` marshaling size (24 bytes) in `MicrophoneManager`, eliminated
   per-tick GDI `Font`/`FontFamily` leaks and redundant registry reads in the Hardware Monitor Overlay,

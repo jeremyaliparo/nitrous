@@ -80,6 +80,9 @@ public sealed class TrayApplication : ApplicationContext
     private readonly Icon _appIcon;
     private Icon? _generatedIcon;
     private string _trayIconKey = "";
+    private int _recentCpuTemp;
+    private long _recentCpuTempTick;
+    private const long TrayCpuTempCacheMs = 3000;
 
     // App profiles: the rule currently owning the mode and fans, and what to restore afterwards.
     private volatile int _appRuleProfileValue = -1;
@@ -229,6 +232,17 @@ public sealed class TrayApplication : ApplicationContext
         BuildContextMenu();
         RefreshTrayIcon();
 
+        if (string.Equals(UiPreferences.TrayIconStyle, "temperature", StringComparison.Ordinal))
+        {
+            _ = Task.Run(() =>
+            {
+                if (_shuttingDown) return;
+                var temp = ReadTrayCpuTempOffUi();
+                if (temp > 0 && !_shuttingDown)
+                    RunOnUi(() => RefreshTrayIcon(temp));
+            });
+        }
+
         SystemEvents.PowerModeChanged += OnPowerStateChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
@@ -330,11 +344,42 @@ public sealed class TrayApplication : ApplicationContext
         trayIcon.ContextMenuStrip = menu;
     }
 
+    private void RecordCpuTemp(int temp)
+    {
+        if (temp <= 0) return;
+        Volatile.Write(ref _recentCpuTemp, temp);
+        Volatile.Write(ref _recentCpuTempTick, Environment.TickCount64);
+    }
+
+    private int ReadCachedCpuTemp()
+    {
+        var cached = Volatile.Read(ref _recentCpuTemp);
+        if (cached <= 0) return 0;
+
+        var age = Environment.TickCount64 - Volatile.Read(ref _recentCpuTempTick);
+        return age >= 0 && age <= TrayCpuTempCacheMs ? cached : 0;
+    }
+
+    private int ReadTrayCpuTempOffUi()
+    {
+        if (!string.Equals(UiPreferences.TrayIconStyle, "temperature", StringComparison.Ordinal))
+            return 0;
+
+        var cached = ReadCachedCpuTemp();
+        if (cached > 0) return cached;
+
+        var temp = AcerWmiManager.GetCpuTemperature();
+        RecordCpuTemp(temp);
+        return temp;
+    }
+
     /// <summary>
     /// Rebuilds the tray icon from the Theme choice: the app logo, the active mode's initial, or
     /// the CPU temperature. The dashboard writes the preference; this reads it on a slow timer.
+    /// Temperature reads are supplied from a background thread so the WinForms UI thread never
+    /// blocks on WMI.
     /// </summary>
-    private void RefreshTrayIcon()
+    private void RefreshTrayIcon(int? cpuTemp = null)
     {
         if (_shuttingDown || trayIcon == null) return;
 
@@ -357,7 +402,7 @@ public sealed class TrayApplication : ApplicationContext
         }
         else if (string.Equals(style, "temperature", StringComparison.Ordinal))
         {
-            var temperature = AcerWmiManager.GetSystemTelemetry().CpuTemp;
+            var temperature = cpuTemp is > 0 ? cpuTemp.Value : ReadCachedCpuTemp();
             if (temperature > 0)
             {
                 var accent = AccentColor();
@@ -2763,6 +2808,8 @@ public sealed class TrayApplication : ApplicationContext
             var snapshot = await _overlaySampler.SampleAsync(config.Metrics, _gpuManager, profile, token, deepGpu)
                 .ConfigureAwait(false);
 
+            if (snapshot.CpuTemp > 0) RecordCpuTemp(snapshot.CpuTemp);
+
             if (token.IsCancellationRequested || _shuttingDown)
                 return;
 
@@ -2862,9 +2909,10 @@ public sealed class TrayApplication : ApplicationContext
                 while (!_engineCts.Token.IsCancellationRequested)
                 {
                     if (WaitHandle.WaitAny(handles) != 0) break;
+                    var cpuTemp = ReadTrayCpuTempOffUi();
                     RunOnUi(() =>
                     {
-                        RefreshTrayIcon();
+                        RefreshTrayIcon(cpuTemp);
                         ReconcileMonitorOverlay();
                     });
                 }
@@ -2910,6 +2958,7 @@ public sealed class TrayApplication : ApplicationContext
                             isCurveEnabled)
                         {
                             var telemetry = AcerWmiManager.GetSystemTelemetry();
+                            RecordCpuTemp(telemetry.CpuTemp);
                             var effectiveGpuTemp = telemetry.GpuTemp;
                             var deepTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
 
@@ -3038,9 +3087,10 @@ public sealed class TrayApplication : ApplicationContext
 
                     try
                     {
+                        var cpuTemp = ReadTrayCpuTempOffUi();
                         RunOnUi(() =>
                         {
-                            RefreshTrayIcon();
+                            RefreshTrayIcon(cpuTemp);
                             ReconcileMonitorOverlay();
                         });
                     }

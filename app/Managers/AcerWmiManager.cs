@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Management;
+using System.Threading;
 using System.Threading.Tasks;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
@@ -15,6 +16,11 @@ public readonly record struct UsbChargingState(bool On, int? Floor);
 public static class AcerWmiManager
 {
     private static readonly object Gate = new();
+    internal const string WmiMutexName = @"Local\NitrousAcerWmi";
+    private static readonly TimeSpan WmiLockTimeout = TimeSpan.FromSeconds(3);
+    private static readonly Mutex? CrossProcessGate = OpenWmiMutex();
+    [ThreadStatic] private static int _crossProcessLockDepth;
+    private static long _lastWmiLockTimeoutLogTick;
 
     // A cached WMI instance avoids creating a searcher + collection for every sensor read
     // (the old code did that up to six times every two seconds, in two processes).
@@ -26,13 +32,120 @@ public static class AcerWmiManager
     private static ManagementObjectCollection? _batteryCollection;
     private static ManagementObject? _battery;
 
+    private static ManagementObjectSearcher? _actionSearcher;
+    private static ManagementObjectCollection? _actionCollection;
+    private static ManagementObject? _action;
+
     private static bool? _hardwareSupported;
     private static bool _telemetryFailureLogged;
+    private static bool _cpuTempFailureLogged;
     private static bool _batteryFailureLogged;
+
+    private static Mutex? OpenWmiMutex()
+    {
+        try
+        {
+            return new Mutex(false, WmiMutexName);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            try
+            {
+                return Mutex.TryOpenExisting(WmiMutexName, out var existing) ? existing : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static bool TryWithCrossProcessMutex(Mutex? mutex, TimeSpan timeout, Action action)
+    {
+        if (mutex is null)
+        {
+            action();
+            return true;
+        }
+
+        if (_crossProcessLockDepth > 0)
+        {
+            _crossProcessLockDepth++;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                _crossProcessLockDepth--;
+            }
+            return true;
+        }
+
+        var acquired = false;
+        try
+        {
+            acquired = mutex.WaitOne(timeout);
+        }
+        catch (AbandonedMutexException)
+        {
+            // Previous holder exited mid-call; WaitOne still grants ownership on abandonment.
+            acquired = true;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+
+        if (!acquired)
+        {
+            var now = Environment.TickCount64;
+            var prev = Interlocked.Read(ref _lastWmiLockTimeoutLogTick);
+            if (prev == 0 || now - prev >= 60_000)
+            {
+                if (Interlocked.CompareExchange(ref _lastWmiLockTimeoutLogTick, now, prev) == prev)
+                    Logger.Warn("WMI: timed out waiting for the cross-process WMI lock; skipping call.");
+            }
+            return false;
+        }
+
+        _crossProcessLockDepth = 1;
+        try
+        {
+            action();
+            return true;
+        }
+        finally
+        {
+            _crossProcessLockDepth = 0;
+            try { mutex.ReleaseMutex(); } catch { }
+        }
+    }
+
+    private static T TryWithWmiLock<T>(Func<T> action, T fallback)
+    {
+        lock (Gate)
+        {
+            var result = fallback;
+            return TryWithCrossProcessMutex(CrossProcessGate, WmiLockTimeout, () => { result = action(); })
+                ? result
+                : fallback;
+        }
+    }
+
+    private static bool TryWithWmiLock(Action action)
+    {
+        lock (Gate)
+            return TryWithCrossProcessMutex(CrossProcessGate, WmiLockTimeout, action);
+    }
 
     public static bool IsHardwareSupported()
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             if (_hardwareSupported.HasValue) return _hardwareSupported.Value;
 
@@ -51,7 +164,7 @@ public static class AcerWmiManager
                 Logger.Warn("WMI: Acer gaming WMI interface not found (unsupported model, or not elevated).");
 
             return _hardwareSupported.Value;
-        }
+        }, fallback: false);
     }
 
     /// <summary>
@@ -175,10 +288,9 @@ public static class AcerWmiManager
             }
             else
             {
-                lock (Gate)
-                {
-                    applied = SetPowerModeViaWmiLocked(profile, capabilities.Profile);
-                }
+                applied = TryWithWmiLock(
+                    () => SetPowerModeViaWmiLocked(profile, capabilities.Profile),
+                    fallback: false);
             }
 
             if (!applied)
@@ -392,51 +504,39 @@ public static class AcerWmiManager
     /// </summary>
     public static UsbChargingState? GetUsbCharging()
     {
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(
-                AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
-
-            using var results = searcher.Get();
-            foreach (ManagementObject instance in results)
+        UsbChargingState? parsed = null;
+        var ok = TryInvokeAction(
+            "GetFunction",
+            AcerWmiProtocol.UsbChargingQuery,
+            outParams =>
             {
-                using (instance)
+                var raw = outParams?.Properties["uiOutput"]?.Value;
+                if (raw == null) return false;
+
+                var value = Convert.ToUInt64(raw);
+                var state = (int)((value >> 8) & 0xFF);
+                var floor = (int)((value >> 16) & 0xFF);
+
+                // The firmware answers 0x0F or 0x1F for this function. Anything else means it
+                // does not implement it, and reading that as "off" would offer a toggle that
+                // cannot do anything. A BIOS that answers a constant for every function does
+                // exactly this.
+                if (state != AcerWmiProtocol.UsbChargingOn &&
+                    state != AcerWmiProtocol.UsbChargingOff)
                 {
-                    using var inParams = instance.GetMethodParameters("GetFunction");
-                    inParams["uiInput"] = AcerWmiProtocol.UsbChargingQuery;
-                    using var outParams = instance.InvokeMethod("GetFunction", inParams, null);
-
-                    var raw = outParams?.Properties["uiOutput"]?.Value;
-                    if (raw == null) return null;
-
-                    var value = Convert.ToUInt64(raw);
-                    var state = (int)((value >> 8) & 0xFF);
-                    var floor = (int)((value >> 16) & 0xFF);
-
-                    // The firmware answers 0x0F or 0x1F for this function. Anything else means it
-                    // does not implement it, and reading that as "off" would offer a toggle that
-                    // cannot do anything. A BIOS that answers a constant for every function does
-                    // exactly this.
-                    if (state != AcerWmiProtocol.UsbChargingOn &&
-                        state != AcerWmiProtocol.UsbChargingOff)
-                    {
-                        Logger.Info($"WMI: USB charging answered 0x{value:X} " +
-                                    $"(state 0x{state:X2}); treating it as unsupported.");
-                        return null;
-                    }
-
-                    return new UsbChargingState(
-                        state == AcerWmiProtocol.UsbChargingOn,
-                        AcerWmiProtocol.UsbChargingFloors.Contains(floor) ? floor : null);
+                    Logger.Info($"WMI: USB charging answered 0x{value:X} " +
+                                $"(state 0x{state:X2}); treating it as unsupported.");
+                    return false;
                 }
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("WMI: could not read USB charging.", ex);
-        }
 
-        return null;
+                parsed = new UsbChargingState(
+                    state == AcerWmiProtocol.UsbChargingOn,
+                    AcerWmiProtocol.UsbChargingFloors.Contains(floor) ? floor : null);
+                return true;
+            },
+            "WMI: could not read USB charging.");
+
+        return ok ? parsed : null;
     }
 
     /// <summary>
@@ -770,65 +870,68 @@ public static class AcerWmiManager
 
     private static bool TryReadActionFunction(uint input, out ulong value)
     {
-        value = 0;
-
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(
-                AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
-
-            using var results = searcher.Get();
-            foreach (ManagementObject instance in results)
+        ulong readValue = 0;
+        var ok = TryInvokeAction(
+            "GetFunction",
+            input,
+            outParams =>
             {
-                using (instance)
-                {
-                    using var inParams = instance.GetMethodParameters("GetFunction");
-                    inParams["uiInput"] = input;
-                    using var outParams = instance.InvokeMethod("GetFunction", inParams, null);
-                    LogActionStatus("GetFunction", input, ActionStatus(outParams));
+                LogActionStatus("GetFunction", input, ActionStatus(outParams));
 
-                    var raw = outParams?.Properties["uiOutput"]?.Value;
-                    if (raw == null) return false;
+                var raw = outParams?.Properties["uiOutput"]?.Value;
+                if (raw == null) return false;
 
-                    value = Convert.ToUInt64(raw);
-                    return true;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"WMI: GetFunction(0x{input:X}) failed.", ex);
-        }
+                readValue = Convert.ToUInt64(raw);
+                return true;
+            },
+            $"WMI: GetFunction(0x{input:X}) failed.");
 
-        return false;
+        value = ok ? readValue : 0;
+        return ok;
     }
 
     private static bool TryWriteActionFunction(ulong value)
     {
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(
-                AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
-
-            using var results = searcher.Get();
-            foreach (ManagementObject instance in results)
+        return TryInvokeAction(
+            "SetFunction",
+            value,
+            outParams =>
             {
-                using (instance)
+                LogActionStatus("SetFunction", value, ActionStatus(outParams));
+                return outParams != null;
+            },
+            "WMI: SetFunction for the keyboard auto-off failed.");
+    }
+
+    private static bool TryInvokeAction(
+        string methodName,
+        object input,
+        Func<ManagementBaseObject?, bool> handleOutput,
+        string failureWarning)
+    {
+        return TryWithWmiLock(() =>
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                try
                 {
-                    using var inParams = instance.GetMethodParameters("SetFunction");
-                    inParams["uiInput"] = value;
-                    using var outParams = instance.InvokeMethod("SetFunction", inParams, null);
-                    LogActionStatus("SetFunction", value, ActionStatus(outParams));
-                    return outParams != null;
+                    var instance = GetActionInstanceLocked();
+                    if (instance == null) return false;
+
+                    using var inParams = instance.GetMethodParameters(methodName);
+                    inParams["uiInput"] = input;
+                    using var outParams = instance.InvokeMethod(methodName, inParams, null);
+                    return handleOutput(outParams);
+                }
+                catch (Exception ex)
+                {
+                    InvalidateActionLocked();
+                    if (attempt == 1) Logger.Warn(failureWarning, ex);
                 }
             }
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("WMI: SetFunction for the keyboard auto-off failed.", ex);
-        }
 
-        return false;
+            return false;
+        }, fallback: false);
     }
 
     /// <summary>
@@ -877,29 +980,11 @@ public static class AcerWmiManager
     {
         if (!AcerWmiProtocol.UsbChargingFloors.Contains(floor)) return false;
 
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(
-                AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
-
-            using var results = searcher.Get();
-            foreach (ManagementObject instance in results)
-            {
-                using (instance)
-                {
-                    using var inParams = instance.GetMethodParameters("SetFunction");
-                    inParams["uiInput"] = AcerWmiProtocol.UsbChargingPayload(on, floor);
-                    using var outParams = instance.InvokeMethod("SetFunction", inParams, null);
-                    return outParams != null;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("WMI: could not set USB charging.", ex);
-        }
-
-        return false;
+        return TryInvokeAction(
+            "SetFunction",
+            AcerWmiProtocol.UsbChargingPayload(on, floor),
+            outParams => outParams != null,
+            "WMI: could not set USB charging.");
     }
 
     /// <summary>
@@ -908,7 +993,7 @@ public static class AcerWmiManager
     /// </summary>
     public static (bool Supported, bool On)? GetLcdOverdrive()
     {
-        lock (Gate)
+        return TryWithWmiLock<(bool Supported, bool On)?>(() =>
         {
             if (ReadGamingMethodLocked(AcerWmiProtocol.GetGamingProfile, AcerWmiProtocol.ProfileQuery)
                 is not { } raw)
@@ -918,18 +1003,15 @@ public static class AcerWmiManager
 
             var supported = AcerWmiProtocol.LcdOverdriveSupported(raw);
             return (supported, supported && AcerWmiProtocol.LcdOverdriveOn(raw));
-        }
+        }, fallback: null);
     }
 
     /// <summary>Turns LCD overdrive on or off.</summary>
     public static bool SetLcdOverdrive(bool on)
     {
-        lock (Gate)
-        {
-            return InvokeGamingLocked(
-                AcerWmiProtocol.SetGamingProfile,
-                AcerWmiProtocol.LcdOverdrivePayload(on).ToString());
-        }
+        return TryWithWmiLock(() => InvokeGamingLocked(
+            AcerWmiProtocol.SetGamingProfile,
+            AcerWmiProtocol.LcdOverdrivePayload(on).ToString()), fallback: false);
     }
 
     /// <summary>Invokes a gaming method that answers a value; used by the profile reads.</summary>
@@ -1021,7 +1103,7 @@ public static class AcerWmiManager
     {
         return Task.Run(() =>
         {
-            lock (Gate)
+            return TryWithWmiLock(() =>
             {
                 switch (profile)
                 {
@@ -1040,7 +1122,7 @@ public static class AcerWmiManager
                         var gpuB = InvokeFanSpeedLocked(AcerWmiProtocol.GpuFanDeviceB, speed);
                         return behavior && cpu && gpuA && gpuB;
                 }
-            }
+            }, fallback: false);
         });
     }
 
@@ -1053,20 +1135,20 @@ public static class AcerWmiManager
 
         return Task.Run(() =>
         {
-            lock (Gate)
+            return TryWithWmiLock(() =>
             {
                 var behavior = InvokeGamingLocked(AcerWmiProtocol.SetGamingFanBehavior, AcerWmiProtocol.FanBehaviorCustom.ToString());
                 var cpu = InvokeFanSpeedLocked(AcerWmiProtocol.CpuFanDevice, cpuSpeed);
                 var gpuA = InvokeFanSpeedLocked(AcerWmiProtocol.GpuFanDeviceA, gpuSpeed);
                 var gpuB = InvokeFanSpeedLocked(AcerWmiProtocol.GpuFanDeviceB, gpuSpeed);
                 return behavior && cpu && gpuA && gpuB;
-            }
+            }, fallback: false);
         });
     }
 
     public static (int CpuTemp, int CpuRpm, int GpuTemp, int GpuRpm) GetSystemTelemetry()
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             for (var attempt = 0; attempt < 2; attempt++)
             {
@@ -1103,7 +1185,43 @@ public static class AcerWmiManager
             }
 
             return default;
-        }
+        }, fallback: ((int CpuTemp, int CpuRpm, int GpuTemp, int GpuRpm))default);
+    }
+
+    /// <summary>Reads only the CPU temperature sensor (1 ACPI call instead of all 5–6).</summary>
+    public static int GetCpuTemperature()
+    {
+        return TryWithWmiLock(() =>
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                try
+                {
+                    var instance = GetGamingInstanceLocked();
+                    if (instance == null) return 0;
+
+                    var cpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.CpuTemperature, AcerWmiProtocol.ByteMask);
+                    if (cpuTemp == null)
+                        throw new InvalidOperationException("Acer CPU temperature read failed.");
+
+                    _cpuTempFailureLogged = false;
+                    return cpuTemp.Value;
+                }
+                catch (Exception ex)
+                {
+                    InvalidateGamingLocked();
+                    if (attempt == 0) continue;
+
+                    if (!_cpuTempFailureLogged)
+                    {
+                        Logger.Warn("WMI: CPU temperature read failed; will retry on the next poll.", ex);
+                        _cpuTempFailureLogged = true;
+                    }
+                }
+            }
+
+            return 0;
+        }, fallback: 0);
     }
 
     public static Dictionary<string, object?> GetDiagnosticsSnapshot()
@@ -1137,7 +1255,7 @@ public static class AcerWmiManager
         result["gamingClassAvailable"] = false;
         result["batteryClassAvailable"] = false;
 
-        lock (Gate)
+        if (!TryWithWmiLock(() =>
         {
             try
             {
@@ -1186,6 +1304,9 @@ public static class AcerWmiManager
                 errors.Add($"batteryClass: {ex.Message}");
                 Logger.Warn("WMI: diagnostics battery-class probe failed.", ex);
             }
+        }))
+        {
+            errors.Add("wmiLock: timed out waiting for the cross-process WMI lock.");
         }
 
         result["errors"] = errors;
@@ -1274,7 +1395,7 @@ public static class AcerWmiManager
     {
         return Task.Run(() =>
         {
-            lock (Gate)
+            return TryWithWmiLock(() =>
             {
                 try
                 {
@@ -1308,7 +1429,7 @@ public static class AcerWmiManager
                     InvalidateBatteryLocked();
                     return false;
                 }
-            }
+            }, fallback: false);
         });
     }
 
@@ -1320,7 +1441,7 @@ public static class AcerWmiManager
     /// </summary>
     public static (bool Supported, bool Active)? GetBatteryCalibration()
     {
-        lock (Gate)
+        return TryWithWmiLock<(bool Supported, bool Active)?>(() =>
         {
             try
             {
@@ -1350,7 +1471,7 @@ public static class AcerWmiManager
                 InvalidateBatteryLocked();
                 return null;
             }
-        }
+        }, fallback: null);
     }
 
     /// <summary>Starts or stops the controller's own calibration. The write is the same call as the
@@ -1359,7 +1480,7 @@ public static class AcerWmiManager
     {
         return Task.Run(() =>
         {
-            lock (Gate)
+            return TryWithWmiLock(() =>
             {
                 try
                 {
@@ -1395,7 +1516,7 @@ public static class AcerWmiManager
                     InvalidateBatteryLocked();
                     return false;
                 }
-            }
+            }, fallback: false);
         });
     }
     private static bool InvokeFanSpeedLocked(ulong deviceMask, int percent)
@@ -1416,15 +1537,15 @@ public static class AcerWmiManager
     /// </summary>
     public static Task<(byte Mask, byte Mode)?> ReadGpuMuxAsync() => Task.Run(() =>
     {
-        lock (Gate)
+        return TryWithWmiLock<(byte Mask, byte Mode)?>(() =>
         {
             var mask = ReadMiscLocked(AcerWmiProtocol.GpuMuxSupportSetting);
             var mode = ReadMiscLocked(AcerWmiProtocol.GpuMuxSetting);
-            if (mask is not { } m || mode is not { } c) return ((byte Mask, byte Mode)?)null;
+            if (mask is not { } m || mode is not { } c) return null;
             if ((m & 0xFF) != 0 || (c & 0xFF) != 0) return null;
 
             return ((byte)((m >> 8) & 0xFF), (byte)((c >> 8) & 0xFF));
-        }
+        }, fallback: null);
     });
 
     /// <summary>
@@ -1433,7 +1554,7 @@ public static class AcerWmiManager
     /// </summary>
     public static Task<(bool Ok, byte Status, byte Stored)> SetGpuMuxAsync(byte mode) => Task.Run(() =>
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             var raw = InvokeGamingRawLocked(AcerWmiProtocol.SetGamingMiscSetting,
                 AcerWmiProtocol.GpuMuxPayload(mode).ToString());
@@ -1443,7 +1564,7 @@ public static class AcerWmiManager
             var readBack = ReadMiscLocked(AcerWmiProtocol.GpuMuxSetting);
             var stored = readBack is { } c ? (byte)((c >> 8) & 0xFF) : (byte)0;
             return (status is 0 or 8, status, stored);
-        }
+        }, fallback: (false, (byte)0xFF, (byte)0));
     });
 
     private static ulong? ReadMiscLocked(uint setting) =>
@@ -1505,7 +1626,7 @@ public static class AcerWmiManager
     /// </summary>
     internal static ulong? ReadGamingScalar(string methodName, ulong input)
     {
-        lock (Gate)
+        return TryWithWmiLock<ulong?>(() =>
         {
             try
             {
@@ -1524,7 +1645,7 @@ public static class AcerWmiManager
                 Logger.Warn($"WMI: {methodName} could not be read.", ex);
                 return null;
             }
-        }
+        }, fallback: null);
     }
 
     /// <summary>
@@ -1534,7 +1655,7 @@ public static class AcerWmiManager
     /// </summary>
     internal static bool WriteGamingScalar(string methodName, ulong input)
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             try
             {
@@ -1555,7 +1676,7 @@ public static class AcerWmiManager
                 Logger.Warn($"WMI: {methodName} failed.", ex);
                 return false;
             }
-        }
+        }, fallback: false);
     }
 
     /// <summary>
@@ -1565,7 +1686,7 @@ public static class AcerWmiManager
     /// </summary>
     internal static bool WriteGamingArray(string methodName, byte[] input)
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             try
             {
@@ -1589,13 +1710,13 @@ public static class AcerWmiManager
                 Logger.Warn($"WMI: {methodName} failed.", ex);
                 return false;
             }
-        }
+        }, fallback: false);
     }
 
     /// <summary>A gaming-class read whose answer is an array, for a method that takes no input.</summary>
     internal static byte[]? ReadGamingArray(string methodName)
     {
-        lock (Gate)
+        return TryWithWmiLock<byte[]?>(() =>
         {
             try
             {
@@ -1616,13 +1737,13 @@ public static class AcerWmiManager
                 Logger.Warn($"WMI: {methodName} could not be read.", ex);
                 return null;
             }
-        }
+        }, fallback: null);
     }
 
     /// <summary>Whether the firmware declares this method's input as an array (it varies by BIOS).</summary>
     internal static bool GamingInputIsArray(string methodName)
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             try
             {
@@ -1638,7 +1759,7 @@ public static class AcerWmiManager
                 Logger.Warn($"WMI: {methodName} parameters could not be read.", ex);
                 return false;
             }
-        }
+        }, fallback: false);
     }
 
     /// <summary>
@@ -1647,7 +1768,7 @@ public static class AcerWmiManager
     /// </summary>
     internal static string GamingInputShape(string methodName)
     {
-        lock (Gate)
+        return TryWithWmiLock(() =>
         {
             try
             {
@@ -1664,7 +1785,7 @@ public static class AcerWmiManager
                 Logger.Warn($"WMI: {methodName} parameters could not be read.", ex);
                 return "unknown";
             }
-        }
+        }, fallback: "unavailable");
     }
 
     /// <summary>The method's one input parameter, skipping the return value.</summary>
@@ -1732,6 +1853,27 @@ public static class AcerWmiManager
         return _battery;
     }
 
+    private static ManagementObject? GetActionInstanceLocked()
+    {
+        if (_action != null) return _action;
+
+        _actionSearcher = new ManagementObjectSearcher(
+            AcerWmiProtocol.WmiNamespace,
+            $"SELECT * FROM {AcerWmiProtocol.ActionClass}");
+        _actionCollection = _actionSearcher.Get();
+
+        foreach (ManagementObject instance in _actionCollection)
+        {
+            _action = instance;
+            break;
+        }
+
+        if (_action == null)
+            InvalidateActionLocked();
+
+        return _action;
+    }
+
     private static void InvalidateGamingLocked()
     {
         try { _gaming?.Dispose(); } catch { }
@@ -1750,5 +1892,15 @@ public static class AcerWmiManager
         _battery = null;
         _batteryCollection = null;
         _batterySearcher = null;
+    }
+
+    private static void InvalidateActionLocked()
+    {
+        try { _action?.Dispose(); } catch { }
+        try { _actionCollection?.Dispose(); } catch { }
+        try { _actionSearcher?.Dispose(); } catch { }
+        _action = null;
+        _actionCollection = null;
+        _actionSearcher = null;
     }
 }

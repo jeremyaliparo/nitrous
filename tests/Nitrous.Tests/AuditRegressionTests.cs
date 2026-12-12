@@ -429,4 +429,128 @@ public sealed class AuditRegressionTests
             Assert.True(ioctl.DischargeRateMw >= 0);
         }
     }
+
+    [Fact]
+    public void AcerWmiManager_CrossProcessMutex_FailsClosedOnTimeout()
+    {
+        var name = $@"Local\NitrousTestWmi_{Guid.NewGuid():N}";
+        using var mutex = new Mutex(false, name);
+        using var held = new ManualResetEventSlim(false);
+        using var release = new ManualResetEventSlim(false);
+
+        var holder = new Thread(() =>
+        {
+            Assert.True(mutex.WaitOne(TimeSpan.FromSeconds(2)));
+            try
+            {
+                held.Set();
+                release.Wait(TimeSpan.FromSeconds(5));
+            }
+            finally
+            {
+                mutex.ReleaseMutex();
+            }
+        }) { IsBackground = true };
+        holder.Start();
+
+        Assert.True(held.Wait(TimeSpan.FromSeconds(2)));
+
+        var ranWhileHeld = false;
+        var acquiredWhileHeld = AcerWmiManager.TryWithCrossProcessMutex(
+            mutex,
+            TimeSpan.FromMilliseconds(50),
+            () => { ranWhileHeld = true; });
+
+        Assert.False(acquiredWhileHeld);
+        Assert.False(ranWhileHeld);
+
+        release.Set();
+        Assert.True(holder.Join(TimeSpan.FromSeconds(2)));
+
+        var ranAfterRelease = false;
+        var acquiredAfterRelease = AcerWmiManager.TryWithCrossProcessMutex(
+            mutex,
+            TimeSpan.FromSeconds(1),
+            () => { ranAfterRelease = true; });
+
+        Assert.True(acquiredAfterRelease);
+        Assert.True(ranAfterRelease);
+    }
+
+    [Fact]
+    public void AcerWmiManager_CrossProcessMutex_RecoversFromAbandonedMutex()
+    {
+        var name = $@"Local\NitrousTestWmi_{Guid.NewGuid():N}";
+        using var mutex = new Mutex(false, name);
+
+        var abandoner = new Thread(() =>
+        {
+            Assert.True(mutex.WaitOne(TimeSpan.FromSeconds(2)));
+            // Deliberately exit without calling ReleaseMutex() to abandon it.
+        }) { IsBackground = true };
+        abandoner.Start();
+        Assert.True(abandoner.Join(TimeSpan.FromSeconds(2)));
+
+        var ranFirst = false;
+        var recovered = AcerWmiManager.TryWithCrossProcessMutex(
+            mutex,
+            TimeSpan.FromSeconds(1),
+            () => { ranFirst = true; });
+
+        Assert.True(recovered);
+        Assert.True(ranFirst);
+
+        // Confirm the helper released the recovered mutex cleanly on exit.
+        var ranSecond = false;
+        var reacquired = false;
+        var checker = new Thread(() =>
+        {
+            reacquired = AcerWmiManager.TryWithCrossProcessMutex(
+                mutex,
+                TimeSpan.FromMilliseconds(200),
+                () => { ranSecond = true; });
+        }) { IsBackground = true };
+        checker.Start();
+        Assert.True(checker.Join(TimeSpan.FromSeconds(2)));
+
+        Assert.True(reacquired);
+        Assert.True(ranSecond);
+    }
+
+    [Fact]
+    public void AcerWmiManager_CrossProcessMutex_SupportsReentrantNestingAndReleasesCleanly()
+    {
+        var name = $@"Local\NitrousTestWmi_{Guid.NewGuid():N}";
+        using var mutex = new Mutex(false, name);
+
+        var outerRan = false;
+        var innerRan = false;
+        var outerOk = AcerWmiManager.TryWithCrossProcessMutex(mutex, TimeSpan.FromSeconds(1), () =>
+        {
+            outerRan = true;
+            var innerOk = AcerWmiManager.TryWithCrossProcessMutex(mutex, TimeSpan.FromMilliseconds(50), () =>
+            {
+                innerRan = true;
+            });
+            Assert.True(innerOk);
+        });
+
+        Assert.True(outerOk);
+        Assert.True(outerRan);
+        Assert.True(innerRan);
+
+        // Confirm the outer scope released the mutex completely so another thread can acquire it.
+        var otherThreadAcquired = false;
+        var checker = new Thread(() =>
+        {
+            otherThreadAcquired = AcerWmiManager.TryWithCrossProcessMutex(
+                mutex,
+                TimeSpan.FromMilliseconds(200),
+                () => { });
+        }) { IsBackground = true };
+        checker.Start();
+        Assert.True(checker.Join(TimeSpan.FromSeconds(2)));
+
+        Assert.True(otherThreadAcquired);
+    }
 }
