@@ -2271,11 +2271,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             : "Applies to the active Windows power plan.";
 
                 // A disabled boost leaves the CPU at base clock, which a game notices; say so, and say
-                // when a scene is the reason the picker disagrees with the hardware.
-                if (snapshot.Error == null)
+                // when a scene is the reason the picker disagrees with the hardware. When the fallback
+                // list was used its sentence stays in front of the warning.
+                if (snapshot.Error == null && snapshot.SchemeGuid != null)
                 {
                     var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == SceneStore.ActiveId);
                     var sceneBoost = scene is { SetCpu: true, CpuBoost: >= 0 } ? scene : null;
+                    string? warning = null;
 
                     if (sceneBoost is not null)
                     {
@@ -2283,16 +2285,21 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             ? sceneBoost.CpuBoostName
                             : snapshot.Options.FirstOrDefault(option => option.Value == sceneBoost.CpuBoost)?.Name
                               ?? sceneBoost.CpuBoost.ToString();
-                        BoostStatusText = sceneBoost.CpuBoost == 0
-                            ? $"Boost is off: the CPU stays at base clock; games may lose FPS. Active scene '{sceneBoost.Name}' sets it."
-                            : sceneBoostName == BoostMode?.Name
-                                ? BoostStatusText
-                                : $"Active scene '{sceneBoost.Name}' overrides boost to {sceneBoostName}.";
+
+                        if (sceneBoost.CpuBoost == 0)
+                            warning = $"Boost is off: the CPU stays at base clock; games may lose FPS. Active scene '{sceneBoost.Name}' sets it.";
+                        else if (sceneBoostName != BoostMode?.Name)
+                            warning = $"Active scene '{sceneBoost.Name}' overrides boost to {sceneBoostName}.";
                     }
                     else if (BoostMode?.Value == 0)
                     {
-                        BoostStatusText = "Boost is off: the CPU stays at base clock; games may lose FPS.";
+                        warning = "Boost is off: the CPU stays at base clock; games may lose FPS.";
                     }
+
+                    if (warning is not null)
+                        BoostStatusText = snapshot.UsedFallback
+                            ? BoostStatusText + " " + warning
+                            : warning;
                 }
 
                 _loadingBoostModes = false;
