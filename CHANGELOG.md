@@ -56,6 +56,13 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **Scene CPU and GPU tuning no longer replace the power mode's own tuning.** A power mode keeps its
+  own CPU limits (Intel PL1/PL2 or AMD PPT/EDC/TDC) and its own GPU offsets, thermal target and clock
+  cap; a scene overlays its values only while it is active, and the mode's values return when the
+  app rule's scene closes, a scene that does not set that tuning applies, the active scene is
+  deleted, or the CPU/GPU card is used. This restores the pre-0.22.1 behaviour where Intel firmware
+  ties PL1/PL2 to the power mode, while a scene can still set lower values; 0.22.1 wrote every
+  scene's values onto whichever mode was active.
 - **A power mode the firmware refused is no longer saved or announced, and the boot mode is
   re-sent after logon.** The WMI mode write now reads the firmware's status byte and retries a
   rejection (three attempts) instead of treating any answer as success. The tray, the dashboard and
