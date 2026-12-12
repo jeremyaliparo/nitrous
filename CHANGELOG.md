@@ -75,9 +75,10 @@ published from the matching section of this file.
   on an ANV16-41 (test.15) the startup apply, a +120 s re-send and four shortcut writes were all
   accepted while the mode key stayed Balanced, and the pending mode applied when the dashboard was
   opened. A tray that started within three minutes of boot now repeats the dashboard's read-only
-  startup probes and re-sends the active mode at +120 s and +300 s, so it lands without the
-  dashboard being opened. The mechanism is not proven; the probes and the two re-sends are the
-  measured workaround.
+  startup probes and re-sends the active mode at +25 s, +120 s and +300 s, so it lands without the
+  dashboard being opened. The mechanism is not proven; the probes and the three re-sends are the
+  measured workaround. A 12 Dec bundle on the same model showed the startup apply and the +120 s/+300 s
+  re-sends all accepted, with the saved Quiet observed only after the +120 s attempt.
 - **Serialize cross-process Acer WMI calls and move the temperature tray icon off the UI thread.**
   `AcerWmiManager` now serializes `AcerGamingFunction`, `BatteryControl`, and `APGeAction` calls
   across the tray and dashboard processes using a session-scoped `Local\NitrousAcerWmi` mutex with

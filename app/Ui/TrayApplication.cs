@@ -893,9 +893,11 @@ public sealed class TrayApplication : ApplicationContext
     {
         try
         {
-            foreach (var delay in new[] { TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(180) })
+            var started = DateTime.UtcNow;
+            var delays = new[] { TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(95), TimeSpan.FromSeconds(180) };
+            for (var attempt = 1; attempt <= delays.Length; attempt++)
             {
-                await Task.Delay(delay).ConfigureAwait(false);
+                await Task.Delay(delays[attempt - 1]).ConfigureAwait(false);
                 if (_shuttingDown) return;
 
                 await WarmUpDashboardReadsAsync().ConfigureAwait(false);
@@ -907,10 +909,11 @@ public sealed class TrayApplication : ApplicationContext
 
                     var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
                     var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
+                    var elapsed = (int)Math.Round((DateTime.UtcNow - started).TotalSeconds);
                     if (await AcerWmiManager.SetPowerModeAsync(profile).ConfigureAwait(false))
-                        Logger.Info($"Power: post-boot re-send of {profile} accepted.");
+                        Logger.Info($"Power: post-boot re-send #{attempt} of {profile} at +{elapsed}s accepted.");
                     else
-                        Logger.Warn($"Power: post-boot re-send of {profile} was refused.");
+                        Logger.Warn($"Power: post-boot re-send #{attempt} of {profile} at +{elapsed}s was refused.");
                 }
                 finally
                 {
