@@ -56,15 +56,17 @@ published from the matching section of this file.
 
 ### Fixed
 
-- **A power mode the firmware refused is no longer saved or announced, and the saved mode is
-  re-sent once after logon.** The WMI mode write now reads the firmware's status byte and retries a
+- **A power mode the firmware refused is no longer saved or announced, and the boot mode is
+  re-sent after logon.** The WMI mode write now reads the firmware's status byte and retries a
   rejection (three attempts) instead of treating any answer as success. The tray, the dashboard and
   scenes save `LastPowerMode` and show the new mode only when the write was accepted; the shortcut
-  says `POWER MODE · <MODE> NOT APPLIED` otherwise. A tray that started within three minutes of boot
-  re-sends the active mode once, 120 s later, because the EC can ignore the write while it is still
-  settling (reported on an ANV16-41 on 0.22.1: the 8 s startup apply and four hotkey presses reported
-  success while the firmware stayed Balanced, and the same write worked after the dashboard was
-  opened).
+  says `POWER MODE · <MODE> NOT APPLIED` otherwise. The status byte is not proof on every firmware:
+  on an ANV16-41 (test.15) the startup apply, a +120 s re-send and four shortcut writes were all
+  accepted while the mode key stayed Balanced, and the pending mode applied when the dashboard was
+  opened. A tray that started within three minutes of boot now repeats the dashboard's read-only
+  startup probes and re-sends the active mode at +120 s and +300 s, so it lands without the
+  dashboard being opened. The mechanism is not proven; the probes and the two re-sends are the
+  measured workaround.
 - **Serialize cross-process Acer WMI calls and move the temperature tray icon off the UI thread.**
   `AcerWmiManager` now serializes `AcerGamingFunction`, `BatteryControl`, and `APGeAction` calls
   across the tray and dashboard processes using a session-scoped `Local\NitrousAcerWmi` mutex with
