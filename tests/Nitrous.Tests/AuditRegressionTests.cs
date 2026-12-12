@@ -565,4 +565,16 @@ public sealed class AuditRegressionTests
 
         Assert.True(otherThreadAcquired);
     }
+
+    [Fact]
+    public void SceneTuningText_Formatters_ShowInheritedBase()
+    {
+        Assert.Equal("35 W / 45 W", SceneTuningText.FormatIntelBase(new(35, 45), new(45, 65)));
+        Assert.Equal("45 W / 65 W", SceneTuningText.FormatIntelBase(new(0, 0), new(45, 65)));
+        Assert.Equal("the mode's own request", SceneTuningText.FormatIntelBase(new(0, 0), null));
+        Assert.Equal("35 W PPT · 60 A TDC", SceneTuningText.FormatAmdBase(new(35, 0, 60), null));
+        Assert.Equal("54 W PPT · 90 A EDC · 125 A TDC", SceneTuningText.FormatAmdBase(default, new(54, 45, 35, 90, 125)));
+        Assert.Equal("stock, driver default", SceneTuningText.FormatGpuBase(0, 0, 0, 0));
+        Assert.Equal("+100 / +50 MHz, 85 °C, 1500 MHz cap", SceneTuningText.FormatGpuBase(100, 50, 85, 1500));
+    }
 }

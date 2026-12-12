@@ -2845,12 +2845,23 @@
 								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
 								<Grid>
 									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+										<TextBlock Text="Advanced tuning (CPU / GPU)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+									</StackPanel>
+									<CheckBox x:Name="CompactSceneAdvancedToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
+										          VerticalAlignment="Center" Checked="CompactSceneAdvanced_Changed" Unchecked="CompactSceneAdvanced_Changed"/>
+								</Grid>
+								<TextBlock x:Name="CompactSceneAdvancedNote" Text="Leave off to use the selected power mode&apos;s CPU and GPU tuning."
+									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
+								<StackPanel x:Name="CompactSceneAdvancedFields" Visibility="Collapsed">
+								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
+								<Grid>
+									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="CPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-										<TextBlock Text="off leaves it unchanged" Foreground="{DynamicResource TextDimBrush}" FontSize="9" VerticalAlignment="Center" Margin="6,0,0,0"/>
 									</StackPanel>
 									<CheckBox x:Name="CompactSceneCpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
 										          VerticalAlignment="Center" Checked="CompactSceneCpu_Changed" Unchecked="CompactSceneCpu_Changed"/>
 								</Grid>
+								<TextBlock x:Name="CompactSceneCpuInherit" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
 								<StackPanel x:Name="CompactSceneCpuFields" Visibility="Collapsed" Margin="0,6,0,8">
 									<TextBlock Text="Processor boost" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
 									<ComboBox x:Name="CompactSceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>
@@ -2884,11 +2895,11 @@
 								<Grid>
 									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="GPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-										<TextBlock Text="off leaves it unchanged" Foreground="{DynamicResource TextDimBrush}" FontSize="9" VerticalAlignment="Center" Margin="6,0,0,0"/>
 									</StackPanel>
 									<CheckBox x:Name="CompactSceneGpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
 										          VerticalAlignment="Center" Checked="CompactSceneGpu_Changed" Unchecked="CompactSceneGpu_Changed"/>
 								</Grid>
+								<TextBlock x:Name="CompactSceneGpuInherit" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
 								<TextBlock x:Name="CompactSceneGpuNote" Text="Turn on GPU clock management on the GPU page first."
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"/>
 								<StackPanel x:Name="CompactSceneGpuFields" Visibility="Collapsed" Margin="0,6,0,8">
@@ -2916,8 +2927,9 @@
 									</Grid>
 									<Slider x:Name="CompactSceneGpuClockSlider" Style="{StaticResource ModernSliderStyle}" Minimum="400" Maximum="2500" TickFrequency="25"
 										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuClock_Changed"/>
-									<TextBlock Text="These settings are saved onto the power mode this scene sets."
+									<TextBlock Text="This scene overrides the selected power mode while active; the mode&apos;s values return when it closes."
 										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
+								</StackPanel>
 								</StackPanel>
 
 								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,12,0,10"/>

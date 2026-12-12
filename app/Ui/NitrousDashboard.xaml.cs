@@ -1723,6 +1723,7 @@ public sealed partial class NitrousDashboard : Window
             if (_compactSceneFieldsLoading) return;
             UpdateCompactSceneCpuLimits();
             UpdateCompactSceneFanLock();
+            UpdateCompactSceneTuningNotes();
         };
 
         CompactSceneFanBox.Items.Clear();
@@ -1927,6 +1928,7 @@ public sealed partial class NitrousDashboard : Window
         CompactSceneCpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         UpdateCompactSceneCpuLimits();
         UpdateCompactSceneSliderLabels();
+        UpdateCompactSceneTuningNotes();
     }
 
     private void CompactSceneGpu_Changed(object sender, RoutedEventArgs e)
@@ -1935,7 +1937,20 @@ public sealed partial class NitrousDashboard : Window
         CompactSceneGpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
         if (on) UpdateCompactSceneGpuBounds();
+        UpdateCompactSceneTuningNotes();
     }
+
+    private void UpdateCompactSceneTuningNotes()
+    {
+        var profile = CompactSceneTagOf<PowerProfile>(CompactSceneProfileBox);
+        CompactSceneCpuInherit.Text = SceneTuningText.CpuNote(profile, CompactSceneCpuToggle.IsChecked == true);
+        CompactSceneGpuInherit.Text = SceneTuningText.GpuNote(profile, CompactSceneGpuToggle.IsChecked == true);
+    }
+
+    private void CompactSceneAdvanced_Changed(object sender, RoutedEventArgs e) =>
+        CompactSceneAdvancedFields.Visibility = CompactSceneAdvancedToggle.IsChecked == true
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private void LoadCompactBoostModesAsync()
     {
@@ -2372,7 +2387,12 @@ public sealed partial class NitrousDashboard : Window
 
         CompactSceneCpuFields.Visibility = scene.SetCpu ? Visibility.Visible : Visibility.Collapsed;
         CompactSceneGpuFields.Visibility = scene.SetGpu ? Visibility.Visible : Visibility.Collapsed;
+        CompactSceneAdvancedToggle.IsChecked = scene.SetCpu || scene.SetGpu;
+        CompactSceneAdvancedFields.Visibility = CompactSceneAdvancedToggle.IsChecked == true
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         UpdateCompactSceneSliderLabels();
+        UpdateCompactSceneTuningNotes();
 
         CompactSceneEditor.BringIntoView();
         CompactSceneNameBox.Focus();
@@ -2650,7 +2670,7 @@ public sealed partial class NitrousDashboard : Window
             Style = (Style)FindResource("CompactComboBoxStyle"),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "The scene this app applies while it runs."
+            ToolTip = "Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none."
         };
         foreach (var (id, label) in sceneChoices)
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
@@ -2699,7 +2719,7 @@ public sealed partial class NitrousDashboard : Window
     {
         var choices = new List<(string Id, string Label)> { ("", "Choose a scene") };
         foreach (var scene in SceneStore.Load())
-            choices.Add((scene.Id, scene.Name));
+            choices.Add((scene.Id, $"{scene.Name} · {scene.Profile}"));
         return choices;
     }
 
