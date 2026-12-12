@@ -2014,7 +2014,7 @@ public sealed class TrayApplication : ApplicationContext
     }
     /// <summary>Whether a scene asks for CPU limits this machine can write.</summary>
     private static bool SceneSetsCpuLimits(Scene scene) =>
-        PawnIo.HasSupportedCpu && (scene.CpuPl1 > 0 || scene.CpuPl2 > 0 || scene.CpuTdc > 0);
+        scene.SetCpu && PawnIo.HasSupportedCpu && (scene.CpuPl1 > 0 || scene.CpuPl2 > 0 || scene.CpuTdc > 0);
 
     /// <summary>Whether a scene asks for GPU tuning and Nitrous manages GPU clocks.</summary>
     private static bool SceneSetsGpu(Scene scene) =>
