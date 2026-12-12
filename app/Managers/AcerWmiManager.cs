@@ -307,6 +307,19 @@ public static class AcerWmiManager
                 return false;
             }
 
+            // Read-only probe for the applied-mode signal. APGeAction function 7 is the operating mode on
+            // this firmware; sub-function 2's byte 1 is the candidate state. Log it, do not gate on it.
+            if (capabilities.Wmi.ActionClassPresent &&
+                capabilities.Wmi.ActionFunction == AcerActionFunction.OperatingMode)
+            {
+                if (TryReadActionFunction(0x0007, out var functionRaw))
+                    Logger.Info($"WMI: APGeAction function 7 after {profile} reads 0x{functionRaw:X}.");
+
+                if (TryReadActionFunction(0x0207, out var stateRaw))
+                    Logger.Info($"WMI: APGeAction mode state after {profile} reads 0x{stateRaw:X} " +
+                                $"(byte1={(stateRaw >> 8) & 0xFF}, byte0={stateRaw & 0xFF}).");
+            }
+
             // Only once the mode is confirmed. This tells nvtopps that a client asked for
             // WhisperMode when the mode is Quiet or Eco, which is what the NVIDIA App reads before
             // it offers its WhisperMode controls. It does not move the power cap: the EC owns that.
