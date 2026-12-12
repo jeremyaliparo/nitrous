@@ -273,7 +273,7 @@ public static class AcerWmiManager
     public static bool FansLockedForMode(PowerProfile profile) =>
         profile is PowerProfile.Quiet or PowerProfile.Eco;
 
-    public static Task SetPowerModeAsync(PowerProfile profile)
+    public static Task<bool> SetPowerModeAsync(PowerProfile profile)
     {
         return Task.Run(() =>
         {
@@ -300,11 +300,11 @@ public static class AcerWmiManager
                     Logger.Warn(
                         $"Power mode {profile} was not applied: this model keeps the mode on APGeAction " +
                         "function 7, which Nitrous does not write yet.");
-                    return;
+                    return false;
                 }
 
                 Logger.Warn($"WMI: failed to set power mode {profile}.");
-                return;
+                return false;
             }
 
             // Only once the mode is confirmed. This tells nvtopps that a client asked for
@@ -340,6 +340,8 @@ public static class AcerWmiManager
                 var flashed = profile;
                 _ = Task.Run(() => FlashForMode(flashed));
             }
+
+            return true;
         });
     }
 
@@ -1083,21 +1085,52 @@ public static class AcerWmiManager
     /// The WMI fallback for models without the EC HID interface. Some firmware moves the mode
     /// relative to the one in force and only Balanced resets the Intel DTT profile index, so on
     /// those models the target has to go out from Balanced (see <see cref="AcerModelProfile"/>).
+    /// A write is only trusted when the firmware's status byte accepts it: an ANV16-41 logs the
+    /// call as fine while the mode does not move until something else re-writes it, so a refused
+    /// write is retried rather than reported as applied.
     /// </summary>
     private static bool SetPowerModeViaWmiLocked(PowerProfile profile, AcerModelProfile model)
     {
-        if (model.RequiresBalancedModeReset && profile != PowerProfile.Balanced &&
-            !InvokeGamingLocked(
-                AcerWmiProtocol.SetGamingMiscSetting,
-                AcerWmiProtocol.PowerModePayload(PowerProfile.Balanced).ToString()))
+        ulong? refused = null;
+
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            return false;
+            if (attempt > 0) Thread.Sleep(attempt == 1 ? 400 : 800);
+
+            if (model.RequiresBalancedModeReset && profile != PowerProfile.Balanced)
+            {
+                var resetStatus = InvokeGamingRawLocked(
+                    AcerWmiProtocol.SetGamingMiscSetting,
+                    AcerWmiProtocol.PowerModePayload(PowerProfile.Balanced).ToString());
+                if (!ModeWriteAccepted(resetStatus))
+                {
+                    refused = resetStatus;
+                    continue;
+                }
+            }
+
+            var status = InvokeGamingRawLocked(
+                AcerWmiProtocol.SetGamingMiscSetting,
+                AcerWmiProtocol.PowerModePayload(profile).ToString());
+            if (!ModeWriteAccepted(status))
+            {
+                refused = status;
+                continue;
+            }
+
+            if (status is { } rawStatus && (rawStatus & 0xFF) == 8)
+                Logger.Info($"WMI: firmware stored power mode {profile} (status 0x{rawStatus:X}).");
+
+            return true;
         }
 
-        return InvokeGamingLocked(
-            AcerWmiProtocol.SetGamingMiscSetting,
-            AcerWmiProtocol.PowerModePayload(profile).ToString());
+        Logger.Warn($"WMI: the firmware refused power mode {profile} after 3 attempts (status 0x{refused:X}).");
+        return false;
     }
+
+    // The low byte is the firmware's verdict (0/8 = accepted, no answer = older firmware that
+    // reports none); null keeps today's behaviour.
+    internal static bool ModeWriteAccepted(ulong? status) => status is not { } raw || (raw & 0xFF) is 0 or 8;
 
     public static Task<bool> SetFansAsync(FanProfile profile)
     {

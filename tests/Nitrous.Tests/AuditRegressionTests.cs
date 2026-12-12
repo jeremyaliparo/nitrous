@@ -72,6 +72,18 @@ public sealed class AuditRegressionTests
         Assert.Equal(1UL | (75UL << 8), AcerWmiProtocol.FanSpeedPayload(AcerWmiProtocol.CpuFanDevice, 75));
     }
 
+    [Fact]
+    public void AcerWmiManager_ModeWriteAccepted_UsesFirmwareStatus()
+    {
+        Assert.True(AcerWmiManager.ModeWriteAccepted(null));
+        Assert.True(AcerWmiManager.ModeWriteAccepted(0));
+        Assert.True(AcerWmiManager.ModeWriteAccepted(8));
+        Assert.True(AcerWmiManager.ModeWriteAccepted(0x100));
+        Assert.False(AcerWmiManager.ModeWriteAccepted(0xE1));
+        Assert.False(AcerWmiManager.ModeWriteAccepted(0xFF));
+        Assert.True(AcerWmiManager.ModeWriteAccepted(0x0108));
+    }
+
     [Theory]
     [InlineData(-10, 1)]
     [InlineData(0, 1)]
