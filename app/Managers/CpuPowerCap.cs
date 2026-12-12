@@ -65,11 +65,12 @@ internal static class CpuPowerCap
     public static Limits SavedFor(PowerProfile profile) =>
         Parse(SettingsManager.Get(KeyFor(profile), "")) ?? new Limits(0, 0);
 
-    /// <summary>The profile whose cap keys are in force. Explicit cap actions (scene apply, card
-    /// APPLY/RESET) set it; a power mode change never reads or writes it.</summary>
+    /// <summary>The profile whose cap keys are in force. A scene overlays its own values on the mode
+    /// while it is active; otherwise the mode itself owns them, so a mode change follows the mode.</summary>
     public static PowerProfile TuningProfile() =>
-        (PowerProfile)SettingsManager.Get("CpuTuningProfile",
-            SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance));
+        SceneTuningOverlay.CpuActive
+            ? SceneTuningOverlay.CpuProfile
+            : (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
     public static void SaveFor(PowerProfile profile, int pl1, int pl2)
     {

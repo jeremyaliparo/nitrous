@@ -354,6 +354,8 @@ internal sealed class CpuPowerLimitsSection
     /// </summary>
     public async Task ResetAsync()
     {
+        SceneTuningOverlay.EndCpu();
+
         if (_updating) return;
 
         if (PawnIo.HasAmdCpu)
@@ -396,7 +398,6 @@ internal sealed class CpuPowerLimitsSection
             if (resetResult.Ok)
             {
                 CpuPowerCap.SaveAmdFor(_profile, 0, 0, 0);
-                SettingsManager.Save("CpuTuningProfile", (int)_profile);
             }
 
             FinishWrite(resetResult);
@@ -428,6 +429,8 @@ internal sealed class CpuPowerLimitsSection
 
     private async Task ApplyCurrentAsync()
     {
+        SceneTuningOverlay.EndCpu();
+
         if (_updating) return;
 
         if (PawnIo.HasAmdCpu)
@@ -448,7 +451,6 @@ internal sealed class CpuPowerLimitsSection
                     ppt == ceilings.FastWatts ? 0 : ppt,
                     edc is null || edc.Value == ceilings.EdcAmps ? 0 : edc.Value,
                     tdc is null || tdc.Value == ceilings.TdcAmps ? 0 : tdc.Value);
-                SettingsManager.Save("CpuTuningProfile", (int)_profile);
             }
 
             FinishWrite(result);
@@ -469,7 +471,6 @@ internal sealed class CpuPowerLimitsSection
             CpuPowerCap.SaveFor(_profile,
                 sustained == intelCeilings.Pl1 ? 0 : sustained,
                 burst == intelCeilings.Pl2 ? 0 : burst);
-            SettingsManager.Save("CpuTuningProfile", (int)_profile);
         }
 
         FinishWrite(intelResult);

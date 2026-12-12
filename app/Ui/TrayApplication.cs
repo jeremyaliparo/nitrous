@@ -993,8 +993,10 @@ public sealed class TrayApplication : ApplicationContext
             // bundle follows here. A rule's transient values are never overwritten by it.
             if (autoScene is not null)
             {
-                if (autoScene.SetCpu) await ApplySceneCpuAsync(autoScene, isOnline);
-                if (autoScene.SetGpu) await ApplySceneGpuAsync(autoScene);
+                if (autoScene.SetCpu) await ApplySceneCpuAsync(autoScene, isOnline, SceneTuningOverlay.OwnerAuto, autoScene.Id);
+                if (!SceneSetsCpuLimits(autoScene)) await RestoreSceneCpuAsync("scene without CPU limits");
+                if (autoScene.SetGpu) await ApplySceneGpuAsync(autoScene, SceneTuningOverlay.OwnerAuto, autoScene.Id);
+                if (!SceneSetsGpu(autoScene)) await RestoreSceneGpuAsync("scene without GPU tuning");
                 if (autoScene.SetCoolBoost) ApplySceneCoolBoost(autoScene);
                 if (autoScene.SetAudio && !string.IsNullOrWhiteSpace(autoScene.Audio))
                     await ApplyAppRuleAudioAsync(autoScene.Audio, "auto-switch");
@@ -1446,8 +1448,10 @@ public sealed class TrayApplication : ApplicationContext
         // --- scene tuning --------------------------------------------------------------------]
         if (scene is not null && (newSession || winnerChanged))
         {
-            if (scene.SetCpu) await ApplySceneCpuAsync(scene, isOnline);
-            if (scene.SetGpu) await ApplySceneGpuAsync(scene);
+            if (scene.SetCpu) await ApplySceneCpuAsync(scene, isOnline, SceneTuningOverlay.OwnerApp, scene.Id);
+            if (!SceneSetsCpuLimits(scene)) await RestoreSceneCpuAsync("scene without CPU limits");
+            if (scene.SetGpu) await ApplySceneGpuAsync(scene, SceneTuningOverlay.OwnerApp, scene.Id);
+            if (!SceneSetsGpu(scene)) await RestoreSceneGpuAsync("scene without GPU tuning");
             if (scene.SetCoolBoost) ApplySceneCoolBoost(scene);
 
             _appAppliedBoost = scene.SetCpu && scene.CpuBoost >= 0 ? scene.CpuBoost : -1;
@@ -1578,6 +1582,11 @@ public sealed class TrayApplication : ApplicationContext
         _appRestoreBoost = -1;
         _appAppliedBoost = -1;
         SettingsManager.Delete(AppProfileStore.BoostRestoreKey);
+
+        if (SceneTuningOverlay.CpuOwner == SceneTuningOverlay.OwnerApp)
+            await RestoreSceneCpuAsync("app rule closed");
+        if (SceneTuningOverlay.GpuOwner == SceneTuningOverlay.OwnerApp)
+            await RestoreSceneGpuAsync("app rule closed");
     }
 
     private async Task ApplyAppRuleFanAsync(FanProfile fan)
@@ -1692,6 +1701,8 @@ public sealed class TrayApplication : ApplicationContext
 
     private void StartAppProfileEngine()
     {
+        SceneTuningOverlay.RestoreOnStartup();
+
         ReloadAppWatchNames();
 
         _ = EvaluateAppProfilesAsync("startup", userChange: true);
@@ -1766,6 +1777,17 @@ public sealed class TrayApplication : ApplicationContext
                         {
                             Logger.Warn("Scenes: tracking a manual change failed.", ex);
                         }
+
+                        // A scene deleted while it was active never gets an end; its overlay would
+                        // otherwise keep the mode's own tuning replaced. End* clears the owner, so
+                        // this fires once and not on every tick.
+                        if (SceneStore.ActiveId.Length == 0)
+                        {
+                            if (SceneTuningOverlay.CpuOwner is SceneTuningOverlay.OwnerScene or SceneTuningOverlay.OwnerAuto)
+                                await RestoreSceneCpuAsync("active scene deleted");
+                            if (SceneTuningOverlay.GpuOwner is SceneTuningOverlay.OwnerScene or SceneTuningOverlay.OwnerAuto)
+                                await RestoreSceneGpuAsync("active scene deleted");
+                        }
                     }
 
                     // The request changes on every click; the active id only when the choice does,
@@ -1826,10 +1848,14 @@ public sealed class TrayApplication : ApplicationContext
                 await ApplyAppRuleFanAsync(fan);
 
             if (scene.SetCpu)
-                await ApplySceneCpuAsync(scene, isOnline);
+                await ApplySceneCpuAsync(scene, isOnline, SceneTuningOverlay.OwnerScene, scene.Id);
+            if (!SceneSetsCpuLimits(scene))
+                await RestoreSceneCpuAsync("scene without CPU limits");
 
             if (scene.SetGpu)
-                await ApplySceneGpuAsync(scene);
+                await ApplySceneGpuAsync(scene, SceneTuningOverlay.OwnerScene, scene.Id);
+            if (!SceneSetsGpu(scene))
+                await RestoreSceneGpuAsync("scene without GPU tuning");
 
             if (scene.SetCoolBoost)
                 ApplySceneCoolBoost(scene);
@@ -1858,6 +1884,9 @@ public sealed class TrayApplication : ApplicationContext
         // whenever a tray started while that scene was marked active).
         if (_sceneApplying || _baseApplying || !_startupApplyDone || _shuttingDown) return;
         if (_appRuleOwned || _appFanOwned || _appAudioOwned) return;
+        // An app rule's transient overlay is not a scene edit either; its close restores it.
+        if (SceneTuningOverlay.CpuOwner == SceneTuningOverlay.OwnerApp ||
+            SceneTuningOverlay.GpuOwner == SceneTuningOverlay.OwnerApp) return;
         if (_appProfileApplying || _appFanApplying || _appAudioApplying) return;
 
         // A click or a save has already written what the next apply should use, and the hardware
@@ -1983,13 +2012,20 @@ public sealed class TrayApplication : ApplicationContext
         SceneStore.Save(scenes);
         Logger.Info($"Scenes: '{scene.Name}' now records the changed setting.");
     }
+    /// <summary>Whether a scene asks for CPU limits this machine can write.</summary>
+    private static bool SceneSetsCpuLimits(Scene scene) =>
+        PawnIo.HasSupportedCpu && (scene.CpuPl1 > 0 || scene.CpuPl2 > 0 || scene.CpuTdc > 0);
+
+    /// <summary>Whether a scene asks for GPU tuning and Nitrous manages GPU clocks.</summary>
+    private static bool SceneSetsGpu(Scene scene) =>
+        scene.SetGpu && NvidiaGpuManager.IsClockManagementEnabled();
+
     /// <summary>
     /// A scene's CPU part: the processor boost mode on every board, plus package power limits on
-    /// Intel (MSR 0x610) or AMD SMU (PPT/EDC/TDC) where PawnIO is present. The limits are saved onto
-    /// the active mode and that mode becomes the CPU tuning profile, so the re-assert paths keep the
-    /// values and a later mode change leaves them alone.
+    /// Intel (MSR 0x610) or AMD SMU (PPT/EDC/TDC) where PawnIO is present. The limits are overlaid on
+    /// top of the active mode's own values, which are snapshotted so they return when the scene ends.
     /// </summary>
-    private async Task ApplySceneCpuAsync(Scene scene, bool isOnline)
+    private async Task ApplySceneCpuAsync(Scene scene, bool isOnline, string owner, string sceneId)
     {
         if (scene.CpuBoost >= 0)
         {
@@ -2005,8 +2041,8 @@ public sealed class TrayApplication : ApplicationContext
         {
             if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0 && scene.CpuTdc <= 0) return;
 
+            SceneTuningOverlay.BeginCpu(profile, owner, sceneId);
             CpuPowerCap.SaveAmdFor(profile, scene.CpuPl1, scene.CpuPl2, scene.CpuTdc);
-            SettingsManager.Save("CpuTuningProfile", (int)profile);
 
             var amdResult = CpuPowerCap.ApplyAmd(
                 profile,
@@ -2019,19 +2055,47 @@ public sealed class TrayApplication : ApplicationContext
 
         if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
 
+        SceneTuningOverlay.BeginCpu(profile, owner, sceneId);
         CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
-        SettingsManager.Save("CpuTuningProfile", (int)profile);
 
         var result = CpuPowerCap.Apply(profile, scene.CpuPl1, scene.CpuPl2);
         if (!result.Ok) Logger.Warn($"Scene: CPU power limits not applied: {result.Message}");
     }
 
     /// <summary>
-    /// A scene's GPU part. Everything is saved onto the profile the scene leaves active and that
-    /// profile becomes the GPU tuning profile, so the watchdog keeps the values and a later mode
-    /// change leaves them alone.
+    /// Puts the active mode's own CPU limits back after a scene that no longer sets them. The mode's
+    /// saved cap decides whether the register follows the mode or goes back to no cap.
     /// </summary>
-    private async Task ApplySceneGpuAsync(Scene scene)
+    private async Task RestoreSceneCpuAsync(string reason)
+    {
+        if (!SceneTuningOverlay.CpuActive) return;
+
+        SceneTuningOverlay.EndCpu();
+        var current = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+
+        if (PawnIo.HasAmdCpu)
+        {
+            if (CpuPowerCap.SavedAmdFor(current) == default)
+                await Task.Run(() => CpuPowerCap.ResetAmd(current));
+            else
+                await Task.Run(() => CpuPowerCap.Reassert(current, current, modeChanged: true));
+        }
+        else if (PawnIo.HasSupportedCpu)
+        {
+            if (CpuPowerCap.SavedFor(current) == new CpuPowerCap.Limits(0, 0))
+                await Task.Run(() => CpuPowerCap.Reset(current));
+            else
+                await Task.Run(() => CpuPowerCap.Reassert(current, current, modeChanged: true));
+        }
+
+        Logger.Info($"Scene tuning: {reason}; {current} own CPU limits restored.");
+    }
+
+    /// <summary>
+    /// A scene's GPU part. Everything is overlaid on the profile the scene leaves active, whose own
+    /// values are snapshotted so the watchdog and a mode change keep the right numbers afterwards.
+    /// </summary>
+    private async Task ApplySceneGpuAsync(Scene scene, string owner, string sceneId)
     {
         if (!NvidiaGpuManager.IsClockManagementEnabled())
         {
@@ -2045,8 +2109,8 @@ public sealed class TrayApplication : ApplicationContext
         // so the watchdog and the card agree with the value that is actually written.
         var core = NvidiaGpuManager.ClampOffsets(scene.GpuCore, scene.GpuMemory, out var memory);
 
+        SceneTuningOverlay.BeginGpu(profile, owner, sceneId);
         _gpuManager.SaveCustomProfileOc(profile, core, memory);
-        SettingsManager.Save("GpuTuningProfile", (int)profile);
         GpuThermalTarget.SaveFor(profile, scene.GpuThermal);
         GpuClockLimit.SaveFor(profile, scene.GpuClock);
 
@@ -2063,6 +2127,27 @@ public sealed class TrayApplication : ApplicationContext
 
         var clock = GpuClockLimit.Apply(scene.GpuClock > 0 ? scene.GpuClock : null, core);
         if (!clock.Ok) Logger.Warn($"Scene: GPU clock cap not applied: {clock.Message}");
+    }
+
+    /// <summary>Puts the active mode's own GPU tuning back after a scene that no longer sets it.</summary>
+    private async Task RestoreSceneGpuAsync(string reason)
+    {
+        if (!SceneTuningOverlay.GpuActive) return;
+
+        SceneTuningOverlay.EndGpu();
+        var current = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+
+        if (GpuPowerState.IsAsleep)
+        {
+            Logger.Info($"Scene tuning: {reason}; {current} own GPU tuning restored, the dGPU is asleep.");
+            return;
+        }
+
+        await _gpuManager.ApplyPowerProfileOcAsync(current, allowStockReset: true, source: "scene-restore");
+        GpuThermalTarget.Reassert(current);
+        GpuClockLimit.Reassert(current);
+
+        Logger.Info($"Scene tuning: {reason}; {current} own GPU tuning restored.");
     }
 
     /// <summary>CoolBoost where APGeAction function 7 is it; nothing on a model without the function.</summary>

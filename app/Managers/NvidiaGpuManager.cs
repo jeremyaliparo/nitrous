@@ -124,11 +124,12 @@ public sealed class NvidiaGpuManager : IDisposable
         return Math.Clamp(core, MinCoreOffset, MaxCoreOffset);
     }
 
-    /// <summary>The profile whose GPU tuning keys are in force. Explicit GPU actions (scene apply,
-    /// GPU tab APPLY/RESET, enable) set it; a power mode change never reads or writes it.</summary>
+    /// <summary>The profile whose GPU tuning keys are in force. A scene overlays its own values on the
+    /// mode while it is active; otherwise the mode itself owns them.</summary>
     public static PowerProfile TuningProfile() =>
-        (PowerProfile)SettingsManager.Get("GpuTuningProfile",
-            SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance));
+        SceneTuningOverlay.GpuActive
+            ? SceneTuningOverlay.GpuProfile
+            : (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
     /// <summary>
     /// True when Windows reports the dGPU in D3, or when the last GPU access failed because it

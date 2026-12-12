@@ -938,13 +938,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     {
         if (_isApplyingClocks) return;
 
+        SceneTuningOverlay.EndGpu();
         _isApplyingClocks = true;
         try
         {
             var currentProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
             _gpuManager.SaveCustomProfileOc(currentProfile, GpuCoreOffset, GpuMemoryOffset);
-            SettingsManager.Save("GpuTuningProfile", (int)currentProfile);
 
             if (GpuPowerState.IsAsleep)
             {
