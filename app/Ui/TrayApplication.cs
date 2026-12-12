@@ -282,6 +282,7 @@ public sealed class TrayApplication : ApplicationContext
                 SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online));
             await ApplyPowerSettingsAsync(isStartup: true, force: true);
             _startupApplyDone = true;
+            if (justBooted) _ = ReassertSavedModeAfterBootAsync();
             if (_shuttingDown) return;
 
             if (!GpuPowerState.IsAsleep)
@@ -862,6 +863,40 @@ public sealed class TrayApplication : ApplicationContext
             return _appManualFanOverride ? _appAppliedFan : (FanProfile)fan;
 
         return GetBaseFan(isOnline);
+    }
+
+    // The EC can ignore the mode write for a while after logon: faxcon's ANV16-41 on 0.22.1 saw
+    // the 8 s startup apply and four hotkey presses report success while the firmware stayed
+    // Balanced, and the same write worked once the dashboard was seen. One silent idempotent
+    // re-send, no OSD and no polling.
+    private async Task ReassertSavedModeAfterBootAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(120)).ConfigureAwait(false);
+            if (_shuttingDown) return;
+
+            await _powerGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (_shuttingDown) return;
+
+                var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+                var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
+                if (await AcerWmiManager.SetPowerModeAsync(profile).ConfigureAwait(false))
+                    Logger.Info($"Power: post-boot re-assert of {profile} succeeded.");
+                else
+                    Logger.Warn($"Power: post-boot re-assert of {profile} was refused; the firmware may still hold its boot default.");
+            }
+            finally
+            {
+                _powerGate.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Power: the post-boot re-assert failed.", ex);
+        }
     }
 
     private async Task ApplyPowerSettingsAsync(bool isStartup, bool force)
@@ -2372,21 +2407,29 @@ public sealed class TrayApplication : ApplicationContext
                         : PowerProfile.Quiet)
                     : PowerProfile.Balanced;
 
-            SettingsManager.Save("LastPowerMode", (int)nextProfile);
-            SettingsManager.Save(acDcKey, (int)nextProfile);
-
-            // Show the toast before the hardware awaits: NVAPI/WMI writes can take a few
-            // hundred milliseconds on a sleeping dGPU, and the overlay should not wait for them.
-            ShowProfileOsd(nextProfile);
-
             try
             {
-                await AcerWmiManager.SetPowerModeAsync(nextProfile).ConfigureAwait(false);
+                var applied = await AcerWmiManager.SetPowerModeAsync(nextProfile).ConfigureAwait(false);
 
-                if (SettingsManager.Get("ManageCpuPower", 0) == 1)
-                    await CpuPowerManager.ApplyProfileLimitsAsync(nextProfile, isOnline).ConfigureAwait(false);
+                if (!applied)
+                {
+                    // The EC can report success while holding another mode, or refuse outright.
+                    // Nothing is saved, so the settings keep describing what the machine runs.
+                    Logger.Warn($"Power: {nextProfile} was refused; the firmware kept its mode.");
+                    ShowStatusOsd(Color.FromArgb(255, 69, 58), "POWER MODE",
+                        $"{nextProfile.ToString().ToUpperInvariant()} NOT APPLIED");
+                }
+                else
+                {
+                    SettingsManager.Save("LastPowerMode", (int)nextProfile);
+                    SettingsManager.Save(acDcKey, (int)nextProfile);
+                    ShowProfileOsd(nextProfile);
 
-                ResetFanRamp();
+                    if (SettingsManager.Get("ManageCpuPower", 0) == 1)
+                        await CpuPowerManager.ApplyProfileLimitsAsync(nextProfile, isOnline).ConfigureAwait(false);
+
+                    ResetFanRamp();
+                }
             }
             catch (Exception ex)
             {
