@@ -2814,11 +2814,11 @@
 								</Grid>
 
 								<TextBlock Text="Name" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
-								<TextBox x:Name="CompactSceneNameBox" Margin="0,3,0,8" MaxLength="28" FontSize="11" Padding="4,4"
+								<TextBox x:Name="CompactSceneNameBox" Margin="0,3,0,8" MaxLength="28" FontSize="11" Padding="1,4"
 									         Style="{StaticResource CompactTextBoxStyle}"/>
 								<TextBlock Text="Description" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<TextBox x:Name="CompactSceneDescriptionBox" Margin="0,3,0,8" MaxLength="200" Height="54" AcceptsReturn="True"
-								         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="10" Padding="4,4"
+								         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="10" Padding="1,4"
 								         Style="{StaticResource CompactTextBoxStyle}"
 								         ToolTip="Optional. Shown under the scene's summary on its card."/>
 
