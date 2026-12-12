@@ -1802,12 +1802,20 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                 // The source rules come first: an unlisted mode becomes Balanced on this source.
                 mode = AcerWmiManager.ClampModeForSource(mode, isOnline);
+                var previous = ActivePowerProfile;
                 ActivePowerProfile = mode;
+
+                // The firmware keeps its own mode when it refuses the write, so the saved one and
+                // the header both have to go back to what was actually in force.
+                if (!await AcerWmiManager.SetPowerModeAsync(mode))
+                {
+                    Logger.Warn($"Power: {mode} was refused; the firmware kept its mode.");
+                    ActivePowerProfile = previous;
+                    return;
+                }
 
                 SettingsManager.Save("LastPowerMode", (int)mode);
                 SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
-
-                await AcerWmiManager.SetPowerModeAsync(mode);
 
                 // Quiet and Eco keep the fans on Auto, as Acer's software does.
                 if (AcerWmiManager.FansLockedForMode(mode))

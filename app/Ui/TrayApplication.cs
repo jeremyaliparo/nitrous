@@ -928,10 +928,6 @@ public sealed class TrayApplication : ApplicationContext
                 ? SceneStore.AutoSwitchScene(isOnline)
                 : null;
 
-            SettingsManager.Save("LastPowerMode", (int)profile);
-            // A rule must not overwrite the AC/DC base; that is what it restores to on exit.
-            if (!_appRuleOwned)
-                SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)profile);
             SettingsManager.Save("LastFanMode", fan.ToString());
 
             Logger.Info($"Power: applying {profile} / fan {fan} on {(isOnline ? "AC" : "DC")} " +
@@ -939,7 +935,18 @@ public sealed class TrayApplication : ApplicationContext
 
             // Always apply the selected power mode at startup, not only when AutoSwitch is on.
             // This was the main reason a saved mode/fan combo did not survive a reboot.
-            await AcerWmiManager.SetPowerModeAsync(profile);
+            // A refused write leaves the firmware on its own mode, so the saved one stays too.
+            if (await AcerWmiManager.SetPowerModeAsync(profile))
+            {
+                SettingsManager.Save("LastPowerMode", (int)profile);
+                // A rule must not overwrite the AC/DC base; that is what it restores to on exit.
+                if (!_appRuleOwned)
+                    SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)profile);
+            }
+            else
+            {
+                Logger.Warn($"Power: {profile} was refused; the saved mode is unchanged.");
+            }
 
             if (fan == FanProfile.Medium)
             {
@@ -1610,7 +1617,13 @@ public sealed class TrayApplication : ApplicationContext
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
             profile = AcerWmiManager.ClampModeForSource(profile, isOnline);
-            await AcerWmiManager.SetPowerModeAsync(profile);            SettingsManager.Save("LastPowerMode", (int)profile);
+            if (!await AcerWmiManager.SetPowerModeAsync(profile))
+            {
+                Logger.Warn($"Power: {profile} was refused for an app rule or scene; the saved mode is unchanged.");
+                return;
+            }
+
+            SettingsManager.Save("LastPowerMode", (int)profile);
 
             // A rule's mode change does not move the CPU cap or the GPU tuning: both follow their
             // tuning profile, which only an explicit cap or GPU action writes.
