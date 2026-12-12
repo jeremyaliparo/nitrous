@@ -64,11 +64,11 @@ internal static class SceneTuningText
 
     public static string CpuNote(PowerProfile profile, bool overrides) =>
         overrides
-            ? $"Overrides {profile} while this scene is active; returns to {CpuFollows(profile)} when it closes."
-            : $"Follows {profile}: {CpuFollows(profile)}.";
+            ? $"Overrides this scene's power mode ({profile}) while active; the active power mode's own values return when the scene closes."
+            : $"Follows this scene's power mode ({profile}): {CpuFollows(profile)}.";
 
     public static string GpuNote(PowerProfile profile, bool overrides) =>
         overrides
-            ? $"Overrides {profile} while this scene is active; returns to {GpuFollows(profile)} when it closes."
-            : $"Follows {profile}: {GpuFollows(profile)}.";
+            ? $"Overrides this scene's power mode ({profile}) while active; the active power mode's own values return when the scene closes."
+            : $"Follows this scene's power mode ({profile}): {GpuFollows(profile)}.";
 }

@@ -2824,7 +2824,8 @@
 
 
 								<TextBlock Text="Power mode" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
-								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"
+								          ToolTip="The scene switches to this mode when applied. The CPU and GPU notes below refer to this mode, not the mode you are on now."/>
 
 								<TextBlock Text="Fans" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneFanBox" Margin="0,3,0,4" Style="{StaticResource CompactComboBoxStyle}"/>

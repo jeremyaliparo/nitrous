@@ -113,7 +113,8 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Power mode" VerticalAlignment="Center" FontSize="10"
                                        Foreground="{DynamicResource TextMutedBrush}"/>
-                            <ComboBox x:Name="SceneProfileBox" Grid.Column="1" Style="{StaticResource DarkComboBox}"/>
+                            <ComboBox x:Name="SceneProfileBox" Grid.Column="1" Style="{StaticResource DarkComboBox}"
+                                      ToolTip="The scene switches to this mode when applied. The CPU and GPU notes below refer to this mode, not the mode you are on now."/>
                         </Grid>
 
                         <Grid Margin="0,8,0,0">

@@ -53,7 +53,7 @@ published from the matching section of this file.
   with a cohesive hardware-silhouette set tuned for 14 px legibility and equal visual weight: an
   upright veined leaf for Eco, a diagonal feather for Quiet, a centered equilibrium gauge for
   Balanced, a sharper high-voltage bolt for Performance, and a sculpted flame for Turbo.
-- **Scene tuning now shows what it inherits.** The scene editor names the selected power mode and
+- **Scene tuning now shows what it inherits.** The scene editor names the scene's power mode and
   shows that mode's own CPU and GPU values when the scene is not overriding them; the CPU and GPU
   override switches are always visible, and app rules show the scene and mode they apply. The tuning
   cards name the mode they edit and say a scene's override returns when it closes.
