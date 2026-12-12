@@ -865,32 +865,57 @@ public sealed class TrayApplication : ApplicationContext
         return GetBaseFan(isOnline);
     }
 
-    // The EC can ignore the mode write for a while after logon: faxcon's ANV16-41 on 0.22.1 saw
-    // the 8 s startup apply and four hotkey presses report success while the firmware stayed
-    // Balanced, and the same write worked once the dashboard was seen. One silent idempotent
-    // re-send, no OSD and no polling.
+    // The dashboard opening is the one action seen to un-stick a mode the EC ignored after logon:
+    // faxcon's ANV16-41 (12 Dec, test.15) kept the mode key on Balanced through the startup apply, a
+    // +120 s re-send and four shortcut writes, and applied the pending mode when the dashboard was
+    // opened. The mechanism is not proven, so repeat the read-only startup probes the tray does not
+    // make itself before each post-boot re-send. Nothing here writes.
+    private static async Task WarmUpDashboardReadsAsync()
+    {
+        try
+        {
+            AcerCapabilitiesProvider.Refresh();
+            _ = AcerWmiManager.GetLcdOverdrive();
+            _ = AcerWmiManager.GetUsbCharging();
+            _ = AcerWmiManager.GetSystemTelemetry();
+            _ = await AcerWmiManager.ReadGpuMuxAsync().ConfigureAwait(false);
+            _ = SystemInfoManager.GetBatteryHealth();
+            if (!GpuPowerState.IsAsleep) _ = GpuThermalTarget.Read();
+            Logger.Info("Power: dashboard read warm-up done before the post-boot mode re-send.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Power: the dashboard read warm-up failed; re-sending the mode anyway.", ex);
+        }
+    }
+
     private async Task ReassertSavedModeAfterBootAsync()
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(120)).ConfigureAwait(false);
-            if (_shuttingDown) return;
-
-            await _powerGate.WaitAsync().ConfigureAwait(false);
-            try
+            foreach (var delay in new[] { TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(180) })
             {
+                await Task.Delay(delay).ConfigureAwait(false);
                 if (_shuttingDown) return;
 
-                var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-                var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
-                if (await AcerWmiManager.SetPowerModeAsync(profile).ConfigureAwait(false))
-                    Logger.Info($"Power: post-boot re-assert of {profile} succeeded.");
-                else
-                    Logger.Warn($"Power: post-boot re-assert of {profile} was refused; the firmware may still hold its boot default.");
-            }
-            finally
-            {
-                _powerGate.Release();
+                await WarmUpDashboardReadsAsync().ConfigureAwait(false);
+
+                await _powerGate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (_shuttingDown) return;
+
+                    var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+                    var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
+                    if (await AcerWmiManager.SetPowerModeAsync(profile).ConfigureAwait(false))
+                        Logger.Info($"Power: post-boot re-send of {profile} accepted.");
+                    else
+                        Logger.Warn($"Power: post-boot re-send of {profile} was refused.");
+                }
+                finally
+                {
+                    _powerGate.Release();
+                }
             }
         }
         catch (Exception ex)

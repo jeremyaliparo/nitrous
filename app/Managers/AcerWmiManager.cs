@@ -1118,8 +1118,11 @@ public static class AcerWmiManager
                 continue;
             }
 
-            if (status is { } rawStatus && (rawStatus & 0xFF) == 8)
-                Logger.Info($"WMI: firmware stored power mode {profile} (status 0x{rawStatus:X}).");
+            if (status is { } rawStatus)
+            {
+                var readBack = InvokeGamingRawLocked(AcerWmiProtocol.GetGamingMiscSetting, AcerWmiProtocol.PowerModeOpcode.ToString());
+                Logger.Info($"WMI: power mode {profile} accepted (status 0x{rawStatus:X}); 0x0B reads " + (readBack is { } raw ? $"0x{raw:X}" : "no answer") + ".");
+            }
 
             return true;
         }
