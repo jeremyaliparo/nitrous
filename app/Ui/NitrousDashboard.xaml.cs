@@ -1020,7 +1020,7 @@ public sealed partial class NitrousDashboard : Window
             Width = 22,
             Height = 22,
             Background = colour is null
-                ? null
+                ? (Brush)FindResource("SurfaceRaisedBrush")
                 : new SolidColorBrush(ThemeManager.DisplayAccent(choice))
         };
 
@@ -2174,6 +2174,7 @@ public sealed partial class NitrousDashboard : Window
             {
                 Width = 3,
                 Height = 11,
+                CornerRadius = new CornerRadius(1.5),
                 Margin = new Thickness(0, 0, 7, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -2196,10 +2197,12 @@ public sealed partial class NitrousDashboard : Window
                 {
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Padding = new Thickness(5, 1, 5, 1),
+                    Padding = new Thickness(6, 2, 6, 2),
+                    BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(3)
                 };
                 badge.SetResourceReference(Border.BackgroundProperty, "AccentWashBrush");
+                badge.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
 
                 var badgeText = new TextBlock
                 {
@@ -2253,17 +2256,25 @@ public sealed partial class NitrousDashboard : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = "Set every part of this scene now."
             };
+            if (scene.Id != active)
+                apply.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextSecondaryBrush");
             apply.Click += (_, _) =>
             {
                 SceneStore.SetActive(scene.Id);
                 RefreshCompactScenes();
             };
 
+            var separator = new Border
+            {
+                Height = 1,
+                Margin = new Thickness(0, 8, 0, 8)
+            };
+            separator.SetResourceReference(Border.BackgroundProperty, "BorderSubtleBrush");
+
             var actions = new StackPanel
             {
                 Orientation = System.Windows.Controls.Orientation.Horizontal,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                Margin = new Thickness(0, 8, 0, 0)
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right
             };
             actions.Children.Add(edit);
             actions.Children.Add(apply);
@@ -2272,12 +2283,13 @@ public sealed partial class NitrousDashboard : Window
             body.Children.Add(titleRow);
             body.Children.Add(summary);
             body.Children.Add(description);
+            body.Children.Add(separator);
             body.Children.Add(actions);
 
             var card = new Border
             {
                 Style = (Style)FindResource("SetupCardStyle"),
-                Padding = new Thickness(10, 8, 10, 8),
+                Padding = new Thickness(12, 10, 12, 10),
                 Child = body
             };
 

@@ -32,6 +32,15 @@ published from the matching section of this file.
 
 ### Changed
 
+- **Polished the compact dashboard design and fixed layout/control defects.** Wired `SlimScrollBarStyle`
+  into `CompactComboBoxStyle` dropdowns, added hover and focus states to toggles, hotkey boxes, GPU
+  offset inputs, chart legend/timeframe pills, and scene editor fields, and framed the title bar
+  actions (`Keep Awake`, `Pin`, `Close`), all five hero cards, and the bottom navigation bar with
+  consistent subtle borders. On DASH, switched the GPU temperature series to `SeriesGpuBrush`,
+  softened chart gridlines, removed the stray left divider beside `Quiet` on AC power, and added a
+  conditional divider in `Display`; on SETUP, LIGHT, and SCENES, added row/section dividers,
+  converted fixed-margin toggle rows to 2-column grids, filled the `"Auto"` accent swatch, and
+  refined scene cards with rounded accent bars, bordered `ACTIVE` badges, and separated action rows.
 - **Polished the desktop dashboard design and fixed layout/rendering defects.** Fixed `ChamferedBorder`
   clipping off its own 1 px border ring across cards, buttons, mode tiles and rail items; made
   `SegmentedMeter` draw uniform parallelograms; made `KeyboardPreviewControl` follow theme keycap
