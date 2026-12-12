@@ -133,7 +133,7 @@
                         <TextBlock Margin="120,4,0,0" FontSize="9" TextWrapping="Wrap"
                                    x:Name="SceneFanLockNote" Visibility="Collapsed"
                                    Foreground="{DynamicResource TextDimBrush}"
-                                   Text="Quiet and Eco keep the fans on Auto."/>
+                                   Text="Eco keeps the fans on Auto."/>
                         <Grid x:Name="SceneCoolBoostRow" Margin="0,8,0,0" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>

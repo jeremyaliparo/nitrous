@@ -1546,7 +1546,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Quiet and Eco keep the fans on Auto, so the manual fan controls stand down.</summary>
+    /// <summary>Eco keeps the fans on Auto, so the manual fan controls stand down.</summary>
     public bool FansLocked => AcerWmiManager.FansLockedForMode(ActivePowerProfile);
     public bool FansUnlocked => !FansLocked;
 
@@ -1817,7 +1817,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 SettingsManager.Save("LastPowerMode", (int)mode);
                 SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
 
-                // Quiet and Eco keep the fans on Auto, as Acer's software does.
+                // Eco keeps the fans on Auto, as Acer's software does.
                 if (AcerWmiManager.FansLockedForMode(mode))
                     await ApplyFanModeAsync(FanProfile.Auto);
 

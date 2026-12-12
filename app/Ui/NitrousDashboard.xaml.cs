@@ -1896,7 +1896,7 @@ public sealed partial class NitrousDashboard : Window
     }
 
     /// <summary>
-    /// Quiet and Eco keep the fans on Auto, so a scene in one of those modes cannot set them. The
+    /// Eco keeps the fans on Auto, so a scene in that mode cannot set them. The
     /// box shows what the tray will apply and stops taking input.
     /// </summary>
     private void UpdateCompactSceneFanLock()

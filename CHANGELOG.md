@@ -57,6 +57,7 @@ published from the matching section of this file.
   shows that mode's own CPU and GPU values when the scene is not overriding them; the CPU and GPU
   override switches are always visible, and app rules show the scene and mode they apply. The tuning
   cards name the mode they edit and say a scene's override returns when it closes.
+- **Quiet mode no longer forces the fans to Auto.** The Auto/Max/Custom fan controls and a scene's fan choice work in Quiet again; only Eco keeps Acer's default Auto behavior.
 
 ### Fixed
 

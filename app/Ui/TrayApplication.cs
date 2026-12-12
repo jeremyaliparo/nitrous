@@ -1599,7 +1599,7 @@ public sealed class TrayApplication : ApplicationContext
         {
             if (_shuttingDown) return;
 
-            // Quiet and Eco keep the fans on Auto, whatever a scene or rule asked for.
+            // Eco keeps the fans on Auto, whatever a scene or rule asked for.
             var active = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
             if (AcerWmiManager.FansLockedForMode(active)) fan = FanProfile.Auto;
 
@@ -1844,7 +1844,7 @@ public sealed class TrayApplication : ApplicationContext
             if (scene.SetProfile)
                 await ApplyAppRuleProfileAsync(mode);
 
-            // Quiet and Eco keep the fans on Auto even when the scene does not set a fan mode.
+            // Eco keeps the fans on Auto even when the scene does not set a fan mode.
             if (AcerWmiManager.FansLockedForMode(mode))
                 await ApplyAppRuleFanAsync(FanProfile.Auto);
             else if (scene.SetFan && FanFor(scene.Fan) is { } fan)

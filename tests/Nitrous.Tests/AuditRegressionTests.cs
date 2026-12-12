@@ -577,4 +577,13 @@ public sealed class AuditRegressionTests
         Assert.Equal("stock, driver default", SceneTuningText.FormatGpuBase(0, 0, 0, 0));
         Assert.Equal("+100 / +50 MHz, 85 °C, 1500 MHz cap", SceneTuningText.FormatGpuBase(100, 50, 85, 1500));
     }
+
+    [Fact]
+    public void FansLockedForMode_OnlyEcoLocksFans()
+    {
+        Assert.False(AcerWmiManager.FansLockedForMode(PowerProfile.Quiet));
+        Assert.True(AcerWmiManager.FansLockedForMode(PowerProfile.Eco));
+        Assert.False(AcerWmiManager.FansLockedForMode(PowerProfile.Balanced));
+        Assert.False(AcerWmiManager.FansLockedForMode(PowerProfile.Performance));
+    }
 }

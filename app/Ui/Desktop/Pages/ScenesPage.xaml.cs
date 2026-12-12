@@ -109,7 +109,7 @@ public sealed partial class ScenesPage : UserControl
     private static PowerProfile[] ProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
 
     /// <summary>
-    /// Quiet and Eco keep the fans on Auto, so a scene in one of those modes cannot set them. The
+    /// Eco keeps the fans on Auto, so a scene in that mode cannot set them. The
     /// box shows the value the tray will apply and stops taking input, rather than accepting Max and
     /// silently discarding it when the scene runs.
     /// </summary>

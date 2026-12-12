@@ -269,9 +269,9 @@ public static class AcerWmiManager
         return allowed.Contains(PowerProfile.Balanced) ? PowerProfile.Balanced : PowerProfile.Quiet;
     }
 
-    /// <summary>Quiet and Eco keep the fans on Auto, as Acer's software does.</summary>
+    /// <summary>Eco keeps the fans on Auto, as Acer's software does.</summary>
     public static bool FansLockedForMode(PowerProfile profile) =>
-        profile is PowerProfile.Quiet or PowerProfile.Eco;
+        profile == PowerProfile.Eco;
 
     public static Task<bool> SetPowerModeAsync(PowerProfile profile)
     {
