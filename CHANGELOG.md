@@ -58,6 +58,7 @@ published from the matching section of this file.
   override switches are always visible, and app rules show the scene and mode they apply. The tuning
   cards name the mode they edit and say a scene's override returns when it closes.
 - **Quiet mode no longer forces the fans to Auto.** The Auto/Max/Custom fan controls and a scene's fan choice work in Quiet again; only Eco keeps Acer's default Auto behavior.
+- **A disabled processor boost is now called out.** The SETUP boost card says when the CPU is running at base clock and when the active scene overrides the boost, and the tray logs a warning when a scene applies Disabled.
 
 ### Fixed
 

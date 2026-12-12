@@ -2032,6 +2032,9 @@ public sealed class TrayApplication : ApplicationContext
     {
         if (scene.CpuBoost >= 0)
         {
+            if (scene.CpuBoost == 0)
+                Logger.Warn($"Scene: '{scene.Name}' disables processor boost; the CPU stays at base clock.");
+
             var boost = await CpuPowerManager.ApplyBoostModeAsync(isOnline, scene.CpuBoost);
             if (!boost.Success) Logger.Warn($"Scene: processor boost not applied: {boost.Message}");
         }

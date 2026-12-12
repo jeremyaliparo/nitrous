@@ -2270,6 +2270,31 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             ? "Windows did not expose the supported list; using the standard modes."
                             : "Applies to the active Windows power plan.";
 
+                // A disabled boost leaves the CPU at base clock, which a game notices; say so, and say
+                // when a scene is the reason the picker disagrees with the hardware.
+                if (snapshot.Error == null)
+                {
+                    var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == SceneStore.ActiveId);
+                    var sceneBoost = scene is { SetCpu: true, CpuBoost: >= 0 } ? scene : null;
+
+                    if (sceneBoost is not null)
+                    {
+                        var sceneBoostName = !string.IsNullOrEmpty(sceneBoost.CpuBoostName)
+                            ? sceneBoost.CpuBoostName
+                            : snapshot.Options.FirstOrDefault(option => option.Value == sceneBoost.CpuBoost)?.Name
+                              ?? sceneBoost.CpuBoost.ToString();
+                        BoostStatusText = sceneBoost.CpuBoost == 0
+                            ? $"Boost is off: the CPU stays at base clock; games may lose FPS. Active scene '{sceneBoost.Name}' sets it."
+                            : sceneBoostName == BoostMode?.Name
+                                ? BoostStatusText
+                                : $"Active scene '{sceneBoost.Name}' overrides boost to {sceneBoostName}.";
+                    }
+                    else if (BoostMode?.Value == 0)
+                    {
+                        BoostStatusText = "Boost is off: the CPU stays at base clock; games may lose FPS.";
+                    }
+                }
+
                 _loadingBoostModes = false;
             });
         }
