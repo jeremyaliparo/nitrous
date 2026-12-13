@@ -3518,7 +3518,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                                 var chargerLimited = ChargerLimitsGpu(
                                     System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                                     System.Windows.Forms.PowerLineStatus.Online,
-                                    AcerCapabilitiesProvider.Current.EcHid?.Adapter,
+                                    AcerCapabilitiesProvider.CachedAdapterStatus,
                                     gpuData.EnforcedPowerLimitW,
                                     gpuData.MaxPowerLimitW);
                                 GpuPowerFooterText = gpuData.EnforcedPowerLimitW > 0

@@ -169,6 +169,13 @@ internal static class AcerCapabilitiesProvider
 {
     private static readonly object Gate = new();
     private static AcerCapabilities? _cached;
+    private static volatile int _adapterStatus = -1;
+
+    /// <summary>
+    /// The EC's adapter status from the last probe, or null before one has run. Read without the
+    /// lock and without probing, so a 2 s telemetry tick cannot block on a probe.
+    /// </summary>
+    public static int? CachedAdapterStatus => _adapterStatus < 0 ? null : _adapterStatus;
 
     public static AcerCapabilities Current
     {
@@ -204,6 +211,8 @@ internal static class AcerCapabilitiesProvider
 
         var capabilities = new AcerCapabilities(
             manufacturer, model, bios, smbios, wmi, ecHid, AcerModelProfile.For(model));
+
+        _adapterStatus = capabilities.EcHid?.Adapter ?? -1;
 
         Logger.Info($"Capabilities: {capabilities.Describe()}");
 
