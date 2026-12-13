@@ -63,6 +63,9 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **The GPU tuning card now collapses while the dGPU is asleep in D3.** It keeps its title, the
+  Manage GPU tuning toggle and the status line, and hides the offsets, negative-offsets toggle,
+  thermal target, clock cap and the Reset/Apply row, instead of drawing disabled sliders.
 - **Scene CPU and GPU tuning no longer replace the power mode's own tuning.** A power mode keeps its
   own CPU limits (Intel PL1/PL2 or AMD PPT/EDC/TDC) and its own GPU offsets, thermal target and clock
   cap; a scene overlays its values only while it is active, and the mode's values return when the

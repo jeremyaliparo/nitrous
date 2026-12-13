@@ -733,6 +733,7 @@
 										<TextBlock Text="{Binding GpuClockStatusText}" Margin="0,8,0,8" FontSize="9" TextWrapping="Wrap"
 										           Foreground="{DynamicResource TextDimBrush}"/>
 
+										<StackPanel Visibility="{Binding GpuAwake, Converter={StaticResource BoolToVis}}">
 										<Grid>
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="*"/>
@@ -878,6 +879,7 @@
 										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap"
 										           Foreground="{DynamicResource TextDimBrush}"
 										           Text="The active power mode's GPU tuning. A scene with GPU tuning overrides it while active; these values return when the scene closes. One Apply writes all four: both offsets, the thermal target and the clock cap."/>
+										</StackPanel>
 									</StackPanel>
 								</controls:ChamferedBorder>
 

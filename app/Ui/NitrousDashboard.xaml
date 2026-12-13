@@ -2685,6 +2685,7 @@
 										</Grid>
 										<TextBlock Text="{Binding GpuClockStatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
 										<!-- Four values, one Apply: stock is 0 / 0, the driver's own temperature and no cap. -->
+										<StackPanel Visibility="{Binding GpuAwake, Converter={StaticResource BoolToVis}}">
 										<Grid Margin="0,0,0,2">
 											<TextBlock Text="Core Clock Offset" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -2754,6 +2755,7 @@
 												<Button Content="{Binding ApplyBtnText}" Command="{Binding ApplyGpuClocksCommand}" Background="{Binding ApplyBtnColor}" Foreground="{DynamicResource OnAccentBrush}" Style="{StaticResource AccentBtn}" FontSize="10" FontWeight="Bold" Height="30" MinWidth="88" Padding="18,0" Margin="8,0,0,0" IsEnabled="{Binding GpuOffsetsEditable}" ToolTip="Write these four values to the active profile: both offsets, the temperature limit and the clock cap."/>
 											</StackPanel>
 										</Grid>
+										</StackPanel>
 									</StackPanel>
 								</Border>
 								<!-- GPU MODE (MUX): a BIOS setting, only offered where NVIDIA DDS is not the control -->

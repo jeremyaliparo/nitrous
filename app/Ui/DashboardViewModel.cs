@@ -2722,7 +2722,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             SettingsManager.Get($"GpuMemory_{profile}", 0));
 
         GpuClockStatusText =
-            "The GPU is asleep. Showing the saved GPU tuning; writes resume when it wakes.";
+            "The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.";
     }
     private bool ConfirmEnableGpuClockManagement()
     {
