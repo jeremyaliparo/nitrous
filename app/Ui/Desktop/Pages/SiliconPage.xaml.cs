@@ -62,6 +62,7 @@ public sealed partial class SiliconPage : UserControl
             CpuPowerCapTdcCeilingText,
             CpuPowerLimitsText,
             CpuPowerCapStatus,
+            CpuPowerCapStatusBox,
             CpuPowerLimitsCaption,
             CpuPowerCapApplyButton,
             CpuPowerCapResetButton), showWhenUnsupported: true);

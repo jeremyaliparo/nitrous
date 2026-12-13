@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
@@ -9,6 +10,7 @@ using Nitrous.Managers;
 using Button = System.Windows.Controls.Button;
 using Slider = System.Windows.Controls.Slider;
 using TextBlock = System.Windows.Controls.TextBlock;
+using Brushes = System.Windows.Media.Brushes;
 
 namespace Nitrous.Ui;
 
@@ -40,6 +42,7 @@ internal sealed class CpuPowerLimitsSection
         TextBlock TdcCeiling,
         TextBlock Summary,
         TextBlock Status,
+        Border StatusBox,
         TextBlock Caption,
         Button Apply,
         Button Reset,
@@ -701,9 +704,22 @@ internal sealed class CpuPowerLimitsSection
             _ui.Status.Text = status;
             _ui.Status.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            _ui.Status.SetResourceReference(
-                TextBlock.ForegroundProperty,
-                sourceLimited ? "WarnBrush" : "TextMutedBrush");
+            if (sourceLimited)
+            {
+                _ui.Status.SetResourceReference(TextBlock.ForegroundProperty, "WarnBrush");
+                _ui.StatusBox.SetResourceReference(Border.BorderBrushProperty, "WarnBrush");
+                _ui.StatusBox.SetResourceReference(Border.BackgroundProperty, "WarnSoftBrush");
+                _ui.StatusBox.Padding = new Thickness(6, 4, 6, 4);
+                _ui.Status.FontWeight = FontWeights.SemiBold;
+            }
+            else
+            {
+                _ui.Status.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+                _ui.StatusBox.BorderBrush = Brushes.Transparent;
+                _ui.StatusBox.Background = Brushes.Transparent;
+                _ui.StatusBox.Padding = default;
+                _ui.Status.FontWeight = FontWeights.Normal;
+            }
         }
         finally
         {

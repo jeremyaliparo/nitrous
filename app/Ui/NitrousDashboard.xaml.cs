@@ -82,6 +82,7 @@ public sealed partial class NitrousDashboard : Window
             CpuPowerCapTdcCeilingText,
             CpuPowerLimitsText,
             CpuPowerCapStatus,
+            CpuPowerCapStatusBox,
             CpuPowerLimitsCaption,
             CpuPowerCapApplyButton,
             CpuPowerCapResetButton,
