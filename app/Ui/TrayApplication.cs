@@ -1015,7 +1015,7 @@ public sealed class TrayApplication : ApplicationContext
                 // change. Only the active id is written (not the request), or the scene watcher would
                 // apply the whole bundle a second time.
                 SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
-                ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", autoScene.Name);
+                ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", autoScene.SetProfile ? $"{autoScene.Name} \u00b7 {profile}" : autoScene.Name);
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
@@ -1873,7 +1873,7 @@ public sealed class TrayApplication : ApplicationContext
             if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
                 await ApplyAppRuleAudioAsync(scene.Audio, "scene");
 
-            ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.Name);
+            ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.SetProfile ? $"{scene.Name} \u00b7 {mode}" : scene.Name);
         }
         finally
         {
