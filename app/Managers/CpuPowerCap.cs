@@ -412,7 +412,7 @@ internal static class CpuPowerCap
 
         lock (Gate)
         {
-            RememberAmdOriginal(live);
+            RememberAmdOriginal(profile, live);
 
             var key = (profile, IsOnline());
             if (!LearnedAmd.TryGetValue(key, out var known))
@@ -662,9 +662,17 @@ internal static class CpuPowerCap
             Math.Max(0, tdc));
     }
 
-    private static void RememberAmdOriginal(AmdSmuPowerLimit.TableLimits stock)
+    private static void RememberAmdOriginal(PowerProfile profile, AmdSmuPowerLimit.TableLimits stock)
     {
         if (!string.IsNullOrWhiteSpace(SettingsManager.Get(AmdOriginalKey, "")))
+            return;
+
+        // The first read can happen while our own cap is live. Recording that as "stock" would
+        // write the cap back on restore and seed it as the ceiling.
+        var saved = SavedAmdFor(profile);
+        if (saved.PptWatts == stock.FastWatts &&
+            saved.EdcAmps == (stock.EdcAmps ?? 0) &&
+            saved.TdcAmps == (stock.TdcAmps ?? 0))
             return;
 
         SettingsManager.Save(AmdOriginalKey,

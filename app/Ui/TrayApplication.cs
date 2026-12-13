@@ -1052,14 +1052,13 @@ public sealed class TrayApplication : ApplicationContext
             // adapter change, because the firmware puts its own value back on resume. Only the
             // values come from the tuning profile; the ceilings stay the active mode's own.
             // The GPU repair follows the tuning profile the same way: a mode change leaves tuning alone.
+            // While CPU tuning is off nothing is written here: the restore already ran when the toggle went off.
             _ = Task.Run(async () =>
             {
                 await Task.Delay(1500);
                 if (_shuttingDown) return;
                 if (SettingsManager.Get("ManageCpuPower", 0) == 1)
                     CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
-                else
-                    CpuPowerCap.RestoreFor(profile);
                 if (GpuPowerState.IsAsleep) return;
                 GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
                 if (GpuPowerState.IsAsleep) return;
