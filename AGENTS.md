@@ -80,6 +80,20 @@ capture (run it elevated), the release-note dry run, the boot-logo probe and the
 reflection harness. The folder is git-ignored on purpose — it is local tooling, not part of the
 product — so it stays on this machine and never appears in the repository or the release.
 
+## Search
+
+Two indexes, different jobs - do not use either for the other's work.
+
+- **Source, symbols, call chains:** `codebase-memory-mcp` (`search_graph`, `trace_path`,
+  `get_code_snippet`). Use grep instead when the question is a literal - log lines, registry
+  values, XAML indentation, message text.
+- **Notes, plans, changelogs, PDFs:** `xerj_search` with an explicit `index:`
+  (`investigations-docs` for the investigations repo, `nitrous-docs` for this repo's `docs/`).
+  Free text without `index:` fails as `no-index-under-prefix`, and `xerj_def` takes `symbol`,
+  not `name`.
+- xerj indexes documents only. It deliberately does not index the Nitrous source, so a missing
+  hit there means nothing about whether a symbol exists.
+
 ## Test builds
 
 Anything handed to testers is never a plain version number. Suffix it:
