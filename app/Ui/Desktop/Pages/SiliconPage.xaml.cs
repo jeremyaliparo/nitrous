@@ -76,6 +76,14 @@ public sealed partial class SiliconPage : UserControl
     internal void SetScrollbars(ScrollBarVisibility mode) => Scroller.VerticalScrollBarVisibility = mode;
 
     internal void RefreshCpuLimits(PowerProfile mode) => _cpuLimits.Refresh(mode);
+
+    /// <summary>The limits card is greyed or shown by the master toggle; re-read it when it moves.</summary>
+    private void ManageCpuPower_Changed(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null || _cpuLimits is null) return;
+        _cpuLimits.Refresh(Vm.ActivePowerProfile, force: true);
+    }
+
     /// <summary>
     /// Reads the BIOS MUX state and, only on a machine whose mask can list Automatic, asks whether
     /// Advanced Optimus is driving the display. Neither read writes anything; the apply path below

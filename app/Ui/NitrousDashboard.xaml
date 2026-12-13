@@ -2420,7 +2420,7 @@
 												</StackPanel>
 												<TextBlock Text="Windows power limits and processor boost for the active profile." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap"/>
 											</StackPanel>
-											<CheckBox Grid.Column="1" x:Name="TogManageCpu" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="{Binding ManageCpuPower, UpdateSourceTrigger=PropertyChanged}" ToolTip="When off, Nitrous restores the CPU power values Windows had and keeps them."/>
+											<CheckBox Grid.Column="1" x:Name="TogManageCpu" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="{Binding ManageCpuPower, UpdateSourceTrigger=PropertyChanged}" Checked="ManageCpuPower_Toggled" Unchecked="ManageCpuPower_Toggled" ToolTip="When off, Nitrous restores the CPU power values Windows had and keeps them."/>
 										</Grid>
 										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
 										<TextBlock Text="PROCESSOR BOOST" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" FontWeight="Bold" Margin="0,0,0,6"/>

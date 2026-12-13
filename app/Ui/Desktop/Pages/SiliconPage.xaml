@@ -274,7 +274,7 @@
 												                           Foreground="{DynamicResource TextMutedBrush}"
 												                           VerticalAlignment="Center" Margin="0,0,8,0"/>
 												<CheckBox Style="{StaticResource ToggleSwitch}"
-												          IsChecked="{Binding ManageCpuPower, Mode=TwoWay}"/>
+												          IsChecked="{Binding ManageCpuPower, Mode=TwoWay}" Checked="ManageCpuPower_Changed" Unchecked="ManageCpuPower_Changed"/>
 											</StackPanel>
 										</Grid>
 

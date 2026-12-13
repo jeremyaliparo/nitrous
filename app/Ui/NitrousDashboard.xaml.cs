@@ -1425,6 +1425,13 @@ public sealed partial class NitrousDashboard : Window
             TogCardFans.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void ManageCpuPower_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_cpuLimits is null) return;
+        var mode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        _cpuLimits.Refresh(mode, force: true);
+    }
+
     private void CompactNav_Toggled(object sender, RoutedEventArgs e)
     {
         if (_dashboardOptionsLoading) return;

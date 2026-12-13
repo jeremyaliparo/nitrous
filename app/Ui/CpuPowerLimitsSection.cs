@@ -58,6 +58,22 @@ internal sealed class CpuPowerLimitsSection
     private string? _message;
     private PowerProfile _profile;
     private (PowerProfile Mode, bool OnBattery)? _key;
+    private int _amdRecoveryAttempts;
+
+    /// <summary>A greyed AMD card retries a few times on its own, so a slow SMU wake recovers.</summary>
+    private void ScheduleAmdRecovery()
+    {
+        if (_amdRecoveryAttempts >= 3 || _dispatcher.HasShutdownStarted) return;
+        _amdRecoveryAttempts++;
+
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(2000);
+            if (_dispatcher.HasShutdownStarted) return;
+            try { await _dispatcher.InvokeAsync(() => Refresh(_profile, force: true)); }
+            catch (InvalidOperationException) { }
+        });
+    }
 
     /// <param name="showWhenUnsupported">
     /// True keeps the card visible on a machine that cannot use it, with an explanation. The compact
@@ -204,7 +220,8 @@ internal sealed class CpuPowerLimitsSection
 
             // A mode change does not rewrite the register, so a cap set in a higher mode can sit
             // above what the new mode asks for. Correct that before reading, never upward.
-            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
+            if (!force && SettingsManager.Get("ManageCpuPower", 0) == 1)
+                CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
 
             var firmware = CpuPowerLimits.ReadFirmware();
             var register = CpuPowerLimits.ReadRegister();
@@ -275,11 +292,21 @@ internal sealed class CpuPowerLimitsSection
             // Give the EC / SMU a moment to apply the mode's own limits before sampling.
             await Task.Delay(force ? 100 : 1500);
 
-            if (!force) CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
+            if (!force && SettingsManager.Get("ManageCpuPower", 0) == 1)
+                CpuPowerCap.Reassert(mode, CpuPowerCap.TuningProfile());
 
-            var snapshot = CpuPowerCap.ReadAmdSnapshot(mode);
+            // A freshly woken SMU can refuse the first read; retry before declaring it unreadable.
+            CpuPowerCap.AmdSnapshot? snapshot = null;
+            for (var attempt = 0; attempt < 3 && snapshot is null; attempt++)
+            {
+                if (attempt > 0) await Task.Delay(300);
+                snapshot = CpuPowerCap.ReadAmdSnapshot(mode);
+            }
+
             if (snapshot is not { } snap)
             {
+                _key = null;
+                ScheduleAmdRecovery();
                 await DispatchAsync(() =>
                 {
                     if (_preview) return;
@@ -289,6 +316,8 @@ internal sealed class CpuPowerLimitsSection
                 });
                 return;
             }
+
+            _amdRecoveryAttempts = 0;
 
             var source = onBattery ? "on battery" : "on AC";
             Logger.Info(
