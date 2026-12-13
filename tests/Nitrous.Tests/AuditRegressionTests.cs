@@ -92,8 +92,8 @@ public sealed class AuditRegressionTests
     [InlineData(true, null, 10.0, 115.0, false)]
     [InlineData(true, 4, 10.0, 0.0, false)]     // no constraint reported
     [InlineData(true, 6, 10.0, 115.0, true)]    // only bit0 matters (5 has bit0 set, so it is not weak)
-    public void DashboardViewModel_ChargerLimitsGpu(bool online, int? adapter, double enforced, double max, bool expected) =>
-        Assert.Equal(expected, DashboardViewModel.ChargerLimitsGpu(online, adapter, enforced, max));
+    public void DashboardViewModel_ChargerLimitsDevice(bool online, int? adapter, double enforced, double max, bool expected) =>
+        Assert.Equal(expected, DashboardViewModel.ChargerLimitsDevice(online, adapter, enforced, max));
 
     [Theory]
     [InlineData(-10, 1)]

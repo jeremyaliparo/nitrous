@@ -1349,11 +1349,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// True when the EC calls the current adapter weak (status 3 bit0 clear) and the GPU's enforced
-    /// limit sits far below what the card allows - what a 100 W USB-C PD brick looks like. Both
+    /// True when the EC calls the current adapter weak (status 3 bit0 clear) and the enforced device
+    /// limit sits far below what the card allows - what a 100 W USB-C PD brick looks like. Covers the
+    /// GPU power limit and the CPU PPT/EDC/TDC, which the EC holds at 35 W on such a source. Both
     /// halves are required so a healthy machine never shows the hint.
     /// </summary>
-    internal static bool ChargerLimitsGpu(bool isOnline, int? adapterStatus, double enforcedW, double maxW) =>
+    internal static bool ChargerLimitsDevice(bool isOnline, int? adapterStatus, double enforcedW, double maxW) =>
         isOnline &&
         adapterStatus is { } adapter && (adapter & 1) == 0 &&
         maxW > 0 && enforcedW > 0 && enforcedW <= maxW * 0.6;
@@ -3524,7 +3525,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                                 GpuPowerValueText = $"{gpuData.PowerDrawW:0.0} W";
                                 GpuPowerLimitText = gpuData.EnforcedPowerLimitW > 0 ? $"/ {gpuData.EnforcedPowerLimitW:0} W" : "";
-                                var chargerLimited = ChargerLimitsGpu(
+                                var chargerLimited = ChargerLimitsDevice(
                                     System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                                     System.Windows.Forms.PowerLineStatus.Online,
                                     AcerCapabilitiesProvider.CachedAdapterStatus,

@@ -118,7 +118,7 @@ published from the matching section of this file.
   the Silicon/GPU page, thermal/clock limit re-asserts, diagnostics export, and dashboard
   telemetry/UI reads. `GpuPowerState` now treats D1/D2/D3 and post-confirmation `Unknown` reads as
   asleep and resolves the `PCI\VEN_10DE` display node that exposes `DEVPKEY_Device_PowerData`.
-- **The GPU card says when a weak charger is capping it.** When the EC reports a low-power adapter and the GPU's enforced limit sits far below its maximum, the power footer reads "charger limited" instead of just the number, so a 10 W reading on a 100 W USB-C brick is explained rather than looking like a bug, and draws that line in the app's yellow warning box so it cannot be missed.
+- **The GPU and CPU cards say when a weak charger is capping them.** When the EC reports a low-power adapter and the GPU's enforced limit sits far below its maximum, the power footer reads "charger limited" instead of just the number, so a 10 W reading on a 100 W USB-C brick is explained rather than looking like a bug, and draws that line in the app's yellow warning box so it cannot be missed, and the CPU limits card now says when the charger, not the mode, is holding the PPT, in the same warning colour.
 
 ## 0.22.1 - 2026-12-11
 

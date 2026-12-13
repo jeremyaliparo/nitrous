@@ -342,7 +342,7 @@ internal sealed class CpuPowerLimitsSection
                 _ui.Card.Visibility = Visibility.Visible;
                 _ui.Caption.Visibility = Visibility.Visible;
 
-                PopulateAmd(snap, mode);
+                PopulateAmd(snap, mode, onBattery);
             });
         });
     }
@@ -613,7 +613,7 @@ internal sealed class CpuPowerLimitsSection
         }
     }
 
-    private void PopulateAmd(CpuPowerCap.AmdSnapshot snap, PowerProfile profile)
+    private void PopulateAmd(CpuPowerCap.AmdSnapshot snap, PowerProfile profile, bool onBattery)
     {
         _profile = profile;
         _updating = true;
@@ -686,6 +686,24 @@ internal sealed class CpuPowerLimitsSection
 
             _ui.Status.Text = _message ?? (atCeiling ? "Following this mode's own limits." : holding);
             _ui.Status.Visibility = _ui.Status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // The EC can hold the platform far below this mode's ceiling on a weak source (a 100 W
+            // USB-C PD brick reads adapter status 4 and 35 W PPT against a 125 W ceiling). Say so,
+            // because "Holding 35 W" otherwise looks like Nitrous chose the number.
+            var sourceLimited = DashboardViewModel.ChargerLimitsDevice(
+                !onBattery,
+                AcerCapabilitiesProvider.CachedAdapterStatus,
+                live.PptWatts,
+                ceiling.FastWatts);
+
+            if (sourceLimited)
+                _ui.Status.Text = _ui.Status.Text.Length > 0
+                    ? _ui.Status.Text + " The charger is limiting it."
+                    : "The charger is limiting it.";
+
+            _ui.Status.SetResourceReference(
+                TextBlock.ForegroundProperty,
+                sourceLimited ? "WarnBrush" : "TextMutedBrush");
         }
         finally
         {
