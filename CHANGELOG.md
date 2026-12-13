@@ -83,7 +83,8 @@ published from the matching section of this file.
   measured workaround. A 12 Dec bundle on the same model showed the startup apply and the +120 s/+300 s
   re-sends all accepted, with the saved Quiet observed only after the +120 s attempt. A manual tray
   start now runs the same warm-up and a prompt re-send, so exiting and reopening Nitrous re-applies the
-  saved mode without a reboot.
+  saved mode without a reboot. The EC HID write now verifies its readback and retries once; a scene
+  whose mode did not move shows NOT APPLIED instead of a false success.
 - **Serialize cross-process Acer WMI calls and move the temperature tray icon off the UI thread.**
   `AcerWmiManager` now serializes `AcerGamingFunction`, `BatteryControl`, and `APGeAction` calls
   across the tray and dashboard processes using a session-scoped `Local\NitrousAcerWmi` mutex with

@@ -307,6 +307,18 @@ public static class AcerWmiManager
                 return false;
             }
 
+            // A WMI fallback can report success while the EC keeps the previous mode. The EC is the
+            // authority, so a readback that disagrees fails the write truthfully.
+            if (capabilities.EcHid is { Modes.Count: > 0 })
+            {
+                var actual = GetEcPowerMode();
+                if (actual is { } seen && seen != profile)
+                {
+                    Logger.Warn($"Power mode {profile} was accepted but the EC reads back {seen}.");
+                    return false;
+                }
+            }
+
             // Only once the mode is confirmed. This tells nvtopps that a client asked for
             // WhisperMode when the mode is Quiet or Eco, which is what the NVIDIA App reads before
             // it offers its WhisperMode controls. It does not move the power cap: the EC owns that.
@@ -1055,23 +1067,34 @@ public static class AcerWmiManager
                 return false;
             }
 
-            if (!hid.WriteMode(profile))
-            {
-                Logger.Warn($"EC HID: the controller refused power mode {profile}.");
-                AcerCapabilitiesProvider.Invalidate();
-                return false;
-            }
-
             // Deliberately no WMI mirror write here. AcerQAAgent, which NitroSense drives, sends only
             // the HID Mode report (captured 31 Oct): Mode Set, then Mode Get. The extra
             // SetGamingMiscSetting(0x0B) write makes the controller acknowledge a second time with
             // its own colour, which is why Nitrous flashed one colour for every profile while
             // NitroSense showed the firmware's per-mode colour. The WMI register is informational
             // and reads back stale, exactly as Acer's own software leaves it.
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                if (!hid.WriteMode(profile))
+                {
+                    Logger.Warn($"EC HID: the controller refused power mode {profile}.");
+                    AcerCapabilitiesProvider.Invalidate();
+                    return false;
+                }
 
-            var readBack = hid.ReadMode();
-            Logger.Info($"EC HID: power mode set to {profile} (read back {readBack?.ToString() ?? "unknown"}).");
-            return true;
+                var readBack = hid.ReadMode();
+                if (readBack == profile)
+                {
+                    Logger.Info($"EC HID: power mode set to {profile} (read back {readBack}).");
+                    return true;
+                }
+
+                Logger.Warn($"EC HID: power mode {profile} read back {readBack?.ToString() ?? "unknown"}; retrying.");
+                if (attempt == 0) Thread.Sleep(200);
+            }
+
+            AcerCapabilitiesProvider.Invalidate();
+            return false;
         }
         catch (Exception ex)
         {

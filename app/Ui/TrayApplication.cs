@@ -971,7 +971,8 @@ public sealed class TrayApplication : ApplicationContext
             // Always apply the selected power mode at startup, not only when AutoSwitch is on.
             // This was the main reason a saved mode/fan combo did not survive a reboot.
             // A refused write leaves the firmware on its own mode, so the saved one stays too.
-            if (await AcerWmiManager.SetPowerModeAsync(profile))
+            var modeApplied = await AcerWmiManager.SetPowerModeAsync(profile);
+            if (modeApplied)
             {
                 SettingsManager.Save("LastPowerMode", (int)profile);
                 // A rule must not overwrite the AC/DC base; that is what it restores to on exit.
@@ -1015,7 +1016,12 @@ public sealed class TrayApplication : ApplicationContext
                 // change. Only the active id is written (not the request), or the scene watcher would
                 // apply the whole bundle a second time.
                 SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
-                ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", autoScene.SetProfile ? $"{autoScene.Name} \u00b7 {profile}" : autoScene.Name);
+                ShowStatusOsd(
+                    modeApplied ? Color.FromArgb(167, 139, 250) : Color.FromArgb(224, 30, 55),
+                    "SCENE",
+                    autoScene.SetProfile
+                        ? $"{autoScene.Name} \u00b7 {profile}" + (modeApplied ? "" : " \u00b7 NOT APPLIED")
+                        : autoScene.Name);
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
@@ -1652,19 +1658,19 @@ public sealed class TrayApplication : ApplicationContext
 
 
     /// <summary>Applies just the parts a profile owns; fans, charge and display are not per-app.</summary>
-    private async Task ApplyAppRuleProfileAsync(PowerProfile profile)
+    private async Task<bool> ApplyAppRuleProfileAsync(PowerProfile profile)
     {
         await _powerGate.WaitAsync();
         try
         {
-            if (_shuttingDown) return;
+            if (_shuttingDown) return false;
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
             profile = AcerWmiManager.ClampModeForSource(profile, isOnline);
             if (!await AcerWmiManager.SetPowerModeAsync(profile))
             {
                 Logger.Warn($"Power: {profile} was refused for an app rule or scene; the saved mode is unchanged.");
-                return;
+                return false;
             }
 
             SettingsManager.Save("LastPowerMode", (int)profile);
@@ -1676,6 +1682,7 @@ public sealed class TrayApplication : ApplicationContext
                 await CpuPowerManager.ApplyProfileLimitsAsync(profile, isOnline);
 
             ResetFanRamp();
+            return true;
         }
         finally
         {
@@ -1848,8 +1855,7 @@ public sealed class TrayApplication : ApplicationContext
                 ? AcerWmiManager.ClampModeForSource(AppProfileStore.ClampForThisMachine(scene.Profile), isOnline)
                 : AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
 
-            if (scene.SetProfile)
-                await ApplyAppRuleProfileAsync(mode);
+            var profileApplied = !scene.SetProfile || await ApplyAppRuleProfileAsync(mode);
 
             // Eco keeps the fans on Auto even when the scene does not set a fan mode.
             if (AcerWmiManager.FansLockedForMode(mode))
@@ -1873,7 +1879,12 @@ public sealed class TrayApplication : ApplicationContext
             if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
                 await ApplyAppRuleAudioAsync(scene.Audio, "scene");
 
-            ShowStatusOsd(Color.FromArgb(167, 139, 250), "SCENE", scene.SetProfile ? $"{scene.Name} \u00b7 {mode}" : scene.Name);
+            ShowStatusOsd(
+                profileApplied ? Color.FromArgb(167, 139, 250) : Color.FromArgb(224, 30, 55),
+                "SCENE",
+                scene.SetProfile
+                    ? $"{scene.Name} \u00b7 {mode}" + (profileApplied ? "" : " \u00b7 NOT APPLIED")
+                    : scene.Name);
         }
         finally
         {
