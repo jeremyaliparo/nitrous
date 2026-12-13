@@ -1340,6 +1340,16 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// True when the EC calls the current adapter weak (status 3 bit0 clear) and the GPU's enforced
+    /// limit sits far below what the card allows - what a 100 W USB-C PD brick looks like. Both
+    /// halves are required so a healthy machine never shows the hint.
+    /// </summary>
+    internal static bool ChargerLimitsGpu(bool isOnline, int? adapterStatus, double enforcedW, double maxW) =>
+        isOnline &&
+        adapterStatus is { } adapter && (adapter & 1) == 0 &&
+        maxW > 0 && enforcedW > 0 && enforcedW <= maxW * 0.6;
+
     private void SetGpuOffsets(int core, int memory)
     {
         // Never show a value the sliders and the driver validation cannot represent.
@@ -3505,10 +3515,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                                 GpuPowerValueText = $"{gpuData.PowerDrawW:0.0} W";
                                 GpuPowerLimitText = gpuData.EnforcedPowerLimitW > 0 ? $"/ {gpuData.EnforcedPowerLimitW:0} W" : "";
+                                var chargerLimited = ChargerLimitsGpu(
+                                    System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                                    System.Windows.Forms.PowerLineStatus.Online,
+                                    AcerCapabilitiesProvider.Current.EcHid?.Adapter,
+                                    gpuData.EnforcedPowerLimitW,
+                                    gpuData.MaxPowerLimitW);
                                 GpuPowerFooterText = gpuData.EnforcedPowerLimitW > 0
-                                    ? gpuData.MaxPowerLimitW > 0
-                                        ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
-                                        : $"{gpuData.EnforcedPowerLimitW:0} W enforced"
+                                    ? chargerLimited
+                                        ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · charger limited"
+                                        : gpuData.MaxPowerLimitW > 0
+                                            ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
+                                            : $"{gpuData.EnforcedPowerLimitW:0} W enforced"
                                     : "";
                             }
                             else

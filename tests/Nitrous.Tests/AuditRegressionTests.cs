@@ -85,6 +85,17 @@ public sealed class AuditRegressionTests
     }
 
     [Theory]
+    [InlineData(true, 4, 10.0, 115.0, true)]    // 100 W USB-C PD brick
+    [InlineData(true, 1, 10.0, 115.0, false)]   // barrel adapter, normal status
+    [InlineData(false, 4, 10.0, 115.0, false)]  // on battery
+    [InlineData(true, 4, 80.0, 115.0, false)]   // weak flag but the normal budget
+    [InlineData(true, null, 10.0, 115.0, false)]
+    [InlineData(true, 4, 10.0, 0.0, false)]     // no constraint reported
+    [InlineData(true, 6, 10.0, 115.0, true)]    // only bit0 matters (5 has bit0 set, so it is not weak)
+    public void DashboardViewModel_ChargerLimitsGpu(bool online, int? adapter, double enforced, double max, bool expected) =>
+        Assert.Equal(expected, DashboardViewModel.ChargerLimitsGpu(online, adapter, enforced, max));
+
+    [Theory]
     [InlineData(-10, 1)]
     [InlineData(0, 1)]
     [InlineData(1, 1)]

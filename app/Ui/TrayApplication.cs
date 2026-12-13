@@ -952,6 +952,11 @@ public sealed class TrayApplication : ApplicationContext
 
             _wasOnAcPower = isOnline;
 
+            // The power source may have changed, so the EC's adapter status must be re-read before
+            // the GPU card decides whether to say the charger is limiting it. This only drops the
+            // cached probe; the next reader re-probes, so there is no polling.
+            AcerCapabilitiesProvider.Invalidate();
+
             var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
             var fan = GetActiveFan(isOnline);
             if (AcerWmiManager.FansLockedForMode(profile)) fan = FanProfile.Auto;
