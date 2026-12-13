@@ -80,7 +80,9 @@ published from the matching section of this file.
   startup probes and re-sends the active mode at +25 s, +120 s and +300 s, so it lands without the
   dashboard being opened. The mechanism is not proven; the probes and the three re-sends are the
   measured workaround. A 12 Dec bundle on the same model showed the startup apply and the +120 s/+300 s
-  re-sends all accepted, with the saved Quiet observed only after the +120 s attempt.
+  re-sends all accepted, with the saved Quiet observed only after the +120 s attempt. A manual tray
+  start now runs the same warm-up and a prompt re-send, so exiting and reopening Nitrous re-applies the
+  saved mode without a reboot.
 - **Serialize cross-process Acer WMI calls and move the temperature tray icon off the UI thread.**
   `AcerWmiManager` now serializes `AcerGamingFunction`, `BatteryControl`, and `APGeAction` calls
   across the tray and dashboard processes using a session-scoped `Local\NitrousAcerWmi` mutex with

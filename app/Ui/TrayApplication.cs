@@ -282,7 +282,7 @@ public sealed class TrayApplication : ApplicationContext
                 SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online));
             await ApplyPowerSettingsAsync(isStartup: true, force: true);
             _startupApplyDone = true;
-            if (justBooted) _ = ReassertSavedModeAfterBootAsync();
+            _ = ReassertSavedModeAfterBootAsync(justBooted);
             if (_shuttingDown) return;
 
             if (!GpuPowerState.IsAsleep)
@@ -889,12 +889,19 @@ public sealed class TrayApplication : ApplicationContext
         }
     }
 
-    private async Task ReassertSavedModeAfterBootAsync()
+    /// <summary>
+    /// Re-sends the saved mode after the EC has settled. A boot needs a +25 s first attempt because the
+    /// dead window lasts about that long; a manual tray start runs the same warm-up on a prompt schedule
+    /// instead, so exiting and reopening Nitrous re-applies the saved mode without a reboot.
+    /// </summary>
+    private async Task ReassertSavedModeAfterBootAsync(bool booted)
     {
         try
         {
             var started = DateTime.UtcNow;
-            var delays = new[] { TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(95), TimeSpan.FromSeconds(180) };
+            var delays = booted
+                ? new[] { TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(95), TimeSpan.FromSeconds(180) }
+                : new[] { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(60) };
             for (var attempt = 1; attempt <= delays.Length; attempt++)
             {
                 await Task.Delay(delays[attempt - 1]).ConfigureAwait(false);
