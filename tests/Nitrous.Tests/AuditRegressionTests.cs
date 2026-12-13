@@ -586,4 +586,16 @@ public sealed class AuditRegressionTests
         Assert.False(AcerWmiManager.FansLockedForMode(PowerProfile.Balanced));
         Assert.False(AcerWmiManager.FansLockedForMode(PowerProfile.Performance));
     }
+
+    [Fact]
+    public void CpuPowerCap_SeedCeiling_PrefersKnownThenStoredThenOriginal()
+    {
+        var original = new CpuPowerCap.AmdCeiling(65, 54, 65, 140, 70);
+        var stored = new CpuPowerCap.AmdCeiling(54, 45, 35, 90, 75);
+        Assert.Equal(stored, CpuPowerCap.SeedCeiling(default, stored, original));
+        Assert.Equal(original, CpuPowerCap.SeedCeiling(default, null, original));
+        Assert.Equal(default, CpuPowerCap.SeedCeiling(default, null, null));
+        Assert.Equal(new CpuPowerCap.AmdCeiling(45, 40, 35, 90, 70),
+            CpuPowerCap.SeedCeiling(new CpuPowerCap.AmdCeiling(45, 40, 35, 90, 70), stored, original));
+    }
 }

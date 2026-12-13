@@ -386,6 +386,14 @@ internal static class CpuPowerCap
                 return loaded;
             }
 
+            // No learned max yet: the recorded stock table is still a safe ceiling for the card.
+            var original = ParseAmdCeiling(SettingsManager.Get(AmdOriginalKey, ""));
+            if (original is { FastWatts: > 0 } stock)
+            {
+                LearnedAmd[key] = stock;
+                return stock;
+            }
+
             return null;
         }
     }
@@ -408,7 +416,12 @@ internal static class CpuPowerCap
 
             var key = (profile, IsOnline());
             if (!LearnedAmd.TryGetValue(key, out var known))
-                known = ParseAmdCeiling(SettingsManager.Get(AmdMaxKey(key), "")) ?? default;
+            {
+                known = SeedCeiling(
+                    known,
+                    ParseAmdCeiling(SettingsManager.Get(AmdMaxKey(key), "")),
+                    ParseAmdCeiling(SettingsManager.Get(AmdOriginalKey, "")));
+            }
 
             var updated = new AmdCeiling(
                 Math.Max(known.FastWatts, live.FastWatts),
@@ -511,6 +524,33 @@ internal static class CpuPowerCap
 
     public static Result ResetAmd(PowerProfile profile) => ApplyAmd(profile, null, null, null);
 
+    /// <summary>Writes the recorded stock AMD table back. Used when CPU tuning is turned off.</summary>
+    public static Result RestoreAmdOriginal()
+    {
+        var original = ParseAmdCeiling(SettingsManager.Get(AmdOriginalKey, ""));
+        if (original is not { FastWatts: > 0 } o)
+            return Fail("no stock AMD power table has been recorded.");
+
+        lock (Gate)
+        {
+            if (!AmdSmuPowerLimit.TryWriteLimits(
+                    o.FastWatts, o.SlowWatts, o.StapmWatts,
+                    o.EdcAmps > 0 ? o.EdcAmps : null,
+                    o.TdcAmps > 0 ? o.TdcAmps : null,
+                    out var verified, out var message))
+                return Fail(message);
+
+            Logger.Info($"CPU power cap (AMD SMU): restored the stock table {verified.FastWatts} W PPT" +
+                        (verified.EdcAmps is { } e ? $", {e} A EDC" : "") +
+                        (verified.TdcAmps is { } t ? $", {t} A TDC" : "") + ".");
+            return new Result(true, "Restored the stock AMD power table.");
+        }
+    }
+
+    /// <summary>The "no cap" restore for this machine: the stock table on AMD, the mode's request on Intel.</summary>
+    public static Result RestoreFor(PowerProfile profile) =>
+        IsAmd ? RestoreAmdOriginal() : Reset(profile);
+
     private static void ReassertAmd(PowerProfile activeMode, PowerProfile savedFrom)
     {
         if (!Configured || !AmdSmuPowerLimit.IsChipSupported || !PawnIo.IsInstalled) return;
@@ -587,6 +627,16 @@ internal static class CpuPowerCap
 
         return new AmdLimits(Math.Max(0, ppt), Math.Max(0, edc), Math.Max(0, tdc));
     }
+
+    /// <summary>
+    /// The AMD ceiling to start from: the in-memory value, else the persisted per-profile max, else the
+    /// recorded stock table. Reading firmware while already capped would learn the cap as the ceiling.
+    /// </summary>
+    internal static AmdCeiling SeedCeiling(AmdCeiling known, AmdCeiling? stored, AmdCeiling? original) =>
+        known.FastWatts > 0 ? known
+        : stored is { FastWatts: > 0 } storedCeiling ? storedCeiling
+        : original is { FastWatts: > 0 } originalCeiling ? originalCeiling
+        : default;
 
     internal static AmdCeiling? ParseAmdCeiling(string? stored)
     {
