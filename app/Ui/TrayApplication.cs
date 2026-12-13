@@ -970,6 +970,10 @@ public sealed class TrayApplication : ApplicationContext
 
             // Always apply the selected power mode at startup, not only when AutoSwitch is on.
             // This was the main reason a saved mode/fan combo did not survive a reboot.
+            // A startup apply is the visible confirmation that the saved mode is back; allow the LIGHT page's
+            // mode flash even when LastBlinkedMode survived the reboot with the same value.
+            if (isStartup) SettingsManager.Delete("LastBlinkedMode");
+
             // A refused write leaves the firmware on its own mode, so the saved one stays too.
             var modeApplied = await AcerWmiManager.SetPowerModeAsync(profile);
             if (modeApplied)
