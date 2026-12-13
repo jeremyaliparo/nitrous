@@ -1016,12 +1016,15 @@ public sealed class TrayApplication : ApplicationContext
                 // change. Only the active id is written (not the request), or the scene watcher would
                 // apply the whole bundle a second time.
                 SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
+                var autoText = autoScene.SetProfile
+                    ? $"{autoScene.Name} \u00b7 {profile}"
+                    : autoScene.Name;
+                if (!modeApplied) autoText += " \u00b7 NOT APPLIED";
+
                 ShowStatusOsd(
                     modeApplied ? Color.FromArgb(167, 139, 250) : Color.FromArgb(224, 30, 55),
                     "SCENE",
-                    autoScene.SetProfile
-                        ? $"{autoScene.Name} \u00b7 {profile}" + (modeApplied ? "" : " \u00b7 NOT APPLIED")
-                        : autoScene.Name);
+                    autoText);
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
