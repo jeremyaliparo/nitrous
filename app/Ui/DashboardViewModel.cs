@@ -344,6 +344,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _gpuPowerFooterText, value);
     }
 
+    private bool _gpuChargerLimited;
+    /// <summary>True while the GPU footer is explaining a weak charger; drives the warning box.</summary>
+    public bool GpuChargerLimited
+    {
+        get => _gpuChargerLimited;
+        private set => SetProperty(ref _gpuChargerLimited, value);
+    }
+
     private string _gpuVramShortText = "--";
     public string GpuVramShortText
     {
@@ -2180,6 +2188,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         GpuPowerValueText = "-- W";
         GpuPowerLimitText = "";
         GpuPowerFooterText = "";
+        GpuChargerLimited = false;
         GpuAsleep = false;
     }
 
@@ -3528,6 +3537,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                                             ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
                                             : $"{gpuData.EnforcedPowerLimitW:0} W enforced"
                                     : "";
+                                GpuChargerLimited = gpuData.EnforcedPowerLimitW > 0 && chargerLimited;
                             }
                             else
                             {
@@ -3545,6 +3555,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                                 GpuPowerValueText = "-- W";
                                 GpuPowerLimitText = "";
                                 GpuPowerFooterText = "";
+                                GpuChargerLimited = false;
                             }
                         }, System.Windows.Threading.DispatcherPriority.Background);
                     }

@@ -2633,7 +2633,35 @@
 													<ProgressBar Style="{StaticResource MeterStyle}" Value="{Binding GpuTempPercent}" Maximum="100"/>
 												</StackPanel>
 											</Grid>
-											<TextBlock Text="{Binding GpuPowerFooterText}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,6,0,0"/>
+											<Border BorderThickness="1" CornerRadius="4" Margin="0,6,0,0" HorizontalAlignment="Left">
+												<Border.Style>
+													<Style TargetType="Border">
+														<Setter Property="BorderBrush" Value="Transparent"/>
+														<Setter Property="Background" Value="Transparent"/>
+														<Setter Property="Padding" Value="0"/>
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding GpuChargerLimited}" Value="True">
+																<Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}"/>
+																<Setter Property="Background" Value="{DynamicResource WarnSoftBrush}"/>
+																<Setter Property="Padding" Value="6,4"/>
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</Border.Style>
+												<TextBlock Text="{Binding GpuPowerFooterText}" FontSize="9">
+													<TextBlock.Style>
+														<Style TargetType="TextBlock">
+															<Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+															<Style.Triggers>
+																<DataTrigger Binding="{Binding GpuChargerLimited}" Value="True">
+																	<Setter Property="Foreground" Value="{DynamicResource WarnBrush}"/>
+																	<Setter Property="FontWeight" Value="SemiBold"/>
+																</DataTrigger>
+															</Style.Triggers>
+														</Style>
+													</TextBlock.Style>
+												</TextBlock>
+											</Border>
 											<TextBlock Text="{Binding GpuLimitSummaryText}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,2,0,0"/>
 										</StackPanel>
 

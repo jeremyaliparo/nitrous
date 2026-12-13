@@ -663,8 +663,35 @@
 										</Grid>
 
 										<Grid Margin="0,8,0,0">
-											<TextBlock VerticalAlignment="Center" Text="{Binding GpuPowerFooterText}" FontSize="9"
-											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Left"/>
+											<Border BorderThickness="1" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center">
+												<Border.Style>
+													<Style TargetType="Border">
+														<Setter Property="BorderBrush" Value="Transparent"/>
+														<Setter Property="Background" Value="Transparent"/>
+														<Setter Property="Padding" Value="0"/>
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding GpuChargerLimited}" Value="True">
+																<Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}"/>
+																<Setter Property="Background" Value="{DynamicResource WarnSoftBrush}"/>
+																<Setter Property="Padding" Value="6,4"/>
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</Border.Style>
+												<TextBlock Text="{Binding GpuPowerFooterText}" FontSize="9">
+													<TextBlock.Style>
+														<Style TargetType="TextBlock">
+															<Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+															<Style.Triggers>
+																<DataTrigger Binding="{Binding GpuChargerLimited}" Value="True">
+																	<Setter Property="Foreground" Value="{DynamicResource WarnBrush}"/>
+																	<Setter Property="FontWeight" Value="SemiBold"/>
+																</DataTrigger>
+															</Style.Triggers>
+														</Style>
+													</TextBlock.Style>
+												</TextBlock>
+											</Border>
 											<TextBlock VerticalAlignment="Center" Text="{Binding GpuLimitSummaryText}" FontSize="9"
 											           Foreground="{DynamicResource TextDimBrush}" HorizontalAlignment="Right"/>
 										</Grid>
