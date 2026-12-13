@@ -1607,6 +1607,16 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                     Logger.Warn("CPU power: toggle restore failed.", ex);
                 }
 
+                try
+                {
+                    SceneTuningOverlay.EndCpu();
+                    CpuPowerCap.RestoreFor(ActivePowerProfile);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("CPU power: restoring the CPU cap failed.", ex);
+                }
+
                 return;
             }
 
@@ -1620,6 +1630,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 {
                     Logger.Warn("CPU power: toggle failed.", ex);
                 }
+            });
+
+            // Turning the domain back on re-applies the cap saved for the tuning profile; the profile
+            // apply above may have restored the mode's own request first.
+            _ = Task.Run(() =>
+            {
+                try { CpuPowerCap.Reassert(ActivePowerProfile, CpuPowerCap.TuningProfile(), modeChanged: true); }
+                catch (Exception ex) { Logger.Warn("CPU power: re-applying the saved CPU cap failed.", ex); }
             });
         }
     }

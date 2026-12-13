@@ -1056,7 +1056,10 @@ public sealed class TrayApplication : ApplicationContext
             {
                 await Task.Delay(1500);
                 if (_shuttingDown) return;
-                CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
+                if (SettingsManager.Get("ManageCpuPower", 0) == 1)
+                    CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
+                else
+                    CpuPowerCap.RestoreFor(profile);
                 if (GpuPowerState.IsAsleep) return;
                 GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
                 if (GpuPowerState.IsAsleep) return;
@@ -2055,6 +2058,12 @@ public sealed class TrayApplication : ApplicationContext
     /// </summary>
     private async Task ApplySceneCpuAsync(Scene scene, bool isOnline, string owner, string sceneId)
     {
+        if (SettingsManager.Get("ManageCpuPower", 0) != 1)
+        {
+            SceneTuningOverlay.EndCpu();
+            return;
+        }
+
         if (scene.CpuBoost >= 0)
         {
             if (scene.CpuBoost == 0)
@@ -2099,6 +2108,12 @@ public sealed class TrayApplication : ApplicationContext
     /// </summary>
     private async Task RestoreSceneCpuAsync(string reason)
     {
+        if (SettingsManager.Get("ManageCpuPower", 0) != 1)
+        {
+            SceneTuningOverlay.EndCpu();
+            return;
+        }
+
         if (!SceneTuningOverlay.CpuActive) return;
 
         SceneTuningOverlay.EndCpu();
