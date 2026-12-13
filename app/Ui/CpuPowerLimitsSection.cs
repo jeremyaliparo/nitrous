@@ -684,8 +684,7 @@ internal sealed class CpuPowerLimitsSection
                           (ceiling.EdcAmps > 0 ? $" / {live.EdcAmps} A EDC" : "") +
                           (ceiling.TdcAmps > 0 ? $" / {live.TdcAmps} A TDC" : "") + ".";
 
-            _ui.Status.Text = _message ?? (atCeiling ? "Following this mode's own limits." : holding);
-            _ui.Status.Visibility = _ui.Status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var status = _message ?? (atCeiling ? "Following this mode's own limits." : holding);
 
             // The EC can hold the platform far below this mode's ceiling on a weak source (a 100 W
             // USB-C PD brick reads adapter status 4 and 35 W PPT against a 125 W ceiling). Say so,
@@ -697,9 +696,10 @@ internal sealed class CpuPowerLimitsSection
                 ceiling.FastWatts);
 
             if (sourceLimited)
-                _ui.Status.Text = _ui.Status.Text.Length > 0
-                    ? _ui.Status.Text + " The charger is limiting it."
-                    : "The charger is limiting it.";
+                status = status.Length > 0 ? status + " The charger is limiting it." : "The charger is limiting it.";
+
+            _ui.Status.Text = status;
+            _ui.Status.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             _ui.Status.SetResourceReference(
                 TextBlock.ForegroundProperty,
