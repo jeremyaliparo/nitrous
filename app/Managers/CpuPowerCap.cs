@@ -266,6 +266,45 @@ internal static class CpuPowerCap
         }
     }
 
+    internal static bool ShouldRestoreAcCeiling(
+        bool isOnline,
+        bool tuningEnabled,
+        bool hasSavedCap,
+        bool weakAdapter,
+        int livePptWatts,
+        int? ceilingPptWatts) =>
+        isOnline && !weakAdapter && !(tuningEnabled && hasSavedCap) &&
+        ceilingPptWatts is > 0 && livePptWatts < ceilingPptWatts.Value;
+
+    /// <summary>
+    /// On AC return, restores the active mode's recorded AC SMU table when no cap is in force and the
+    /// live PPT is still the battery value (the firmware does not restore it on replug).
+    /// </summary>
+    public static Result? RestoreAcCeilingIfStale(PowerProfile activeMode, bool tuningEnabled)
+    {
+        if (!IsAmd || !AmdSmuPowerLimit.IsChipSupported || !PawnIo.IsInstalled) return null;
+
+        var online = IsOnline();
+        if (!online) return null;
+
+        var weakAdapter = AcerCapabilitiesProvider.CachedAdapterStatus is { } adapter && (adapter & 1) == 0;
+
+        // TuningProfile locks SceneTuningOverlay; read it before taking Gate to avoid nesting the locks.
+        var hasSavedCap = tuningEnabled && SavedAmdFor(TuningProfile()) != default;
+
+        lock (Gate)
+        {
+            if (ReadAmdSnapshot(activeMode) is not { } snap) return null;
+            if (!ShouldRestoreAcCeiling(online, tuningEnabled, hasSavedCap, weakAdapter,
+                    snap.Live.PptWatts, snap.Ceiling.FastWatts))
+                return null;
+
+            Logger.Info($"CPU power cap (AMD SMU): {activeMode} on AC is {snap.Live.PptWatts} W, below the " +
+                        $"mode's {snap.Ceiling.FastWatts} W AC limit; restoring the mode's own table.");
+            return ResetAmd(activeMode);
+        }
+    }
+
     /// <summary>
     /// Re-applies the saved cap at start-up, after a resume or on a periodic refresh. The ceilings come from
     /// the active mode (the firmware's own request) and the values from the tuning profile, so a mode change

@@ -136,6 +136,24 @@ public sealed class AuditRegressionTests
     }
 
     [Theory]
+    [InlineData(true, false, true, false, 20, 65, true)]   // tuning off ignores saved flag
+    [InlineData(true, true, false, false, 20, 65, true)]   // tuning on, no saved cap
+    [InlineData(true, true, true, false, 20, 65, false)]   // tuning on, saved cap owns the write
+    [InlineData(true, false, false, false, 65, 65, false)] // live at ceiling
+    [InlineData(true, false, false, false, 70, 65, false)] // live above ceiling
+    [InlineData(false, false, false, false, 20, 65, false)] // on battery
+    [InlineData(true, false, false, true, 20, 65, false)]  // weak adapter
+    [InlineData(true, false, false, false, 20, null, false)] // no ceiling known
+    [InlineData(true, false, false, false, 20, 0, false)]  // zero ceiling
+    public void CpuPowerCap_ShouldRestoreAcCeiling_Table(
+        bool isOnline, bool tuningEnabled, bool hasSavedCap, bool weakAdapter,
+        int livePptWatts, int? ceilingPptWatts, bool expected)
+    {
+        Assert.Equal(expected, CpuPowerCap.ShouldRestoreAcCeiling(
+            isOnline, tuningEnabled, hasSavedCap, weakAdapter, livePptWatts, ceilingPptWatts));
+    }
+
+    [Theory]
     [InlineData("AMD64 Family 26 Model 96 Stepping 0", 26, 96)]
     [InlineData("Intel64 Family 6 Model 186 Stepping 2", 6, 186)]
     [InlineData("unknown", 0, 0)]

@@ -954,7 +954,7 @@ public sealed class TrayApplication : ApplicationContext
 
             // The power source may have changed, so re-probe the capabilities off the UI path: the
             // GPU card's charger hint reads a cached adapter status and must never probe a tick.
-            _ = Task.Run(AcerCapabilitiesProvider.Refresh);
+            var adapterRefresh = Task.Run(AcerCapabilitiesProvider.Refresh);
 
             var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
             var fan = GetActiveFan(isOnline);
@@ -1063,6 +1063,12 @@ public sealed class TrayApplication : ApplicationContext
                 if (_shuttingDown) return;
                 if (SettingsManager.Get("ManageCpuPower", 0) == 1)
                     CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
+                if (isOnline)
+                {
+                    try { await adapterRefresh.ConfigureAwait(false); } catch { }
+                    if (_shuttingDown) return;
+                    CpuPowerCap.RestoreAcCeilingIfStale(profile, SettingsManager.Get("ManageCpuPower", 0) == 1);
+                }
                 if (GpuPowerState.IsAsleep) return;
                 GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
                 if (GpuPowerState.IsAsleep) return;

@@ -73,6 +73,7 @@ published from the matching section of this file.
   deleted, or the CPU/GPU card is used. This restores the pre-0.22.1 behaviour where Intel firmware
   ties PL1/PL2 to the power mode, while a scene can still set lower values; 0.22.1 wrote every
   scene's values onto whichever mode was active.
+- **AMD modes restore their AC SMU limit on AC return.** When no cap is in force and the adapter is not weak, plugging AC back in restores the active mode's recorded AC table if the live PPT is still at the battery value, so an ANV15-41 no longer stays at 20 W after replug.
 - **AMD CPU limits now respect the CPU tuning master and keep their range.** Turning CPU tuning off restores the stock AMD SMU table and stops the saved cap from being re-applied; a profile's slider maximum is seeded from the recorded stock table so a set cap cannot become the new ceiling; a transient PawnIO/SMU read retries a few times and the card recovers instead of staying greyed.
 - **A power mode the firmware refused is no longer saved or announced, and the boot mode is
   re-sent after logon.** The WMI mode write now reads the firmware's status byte and retries a
