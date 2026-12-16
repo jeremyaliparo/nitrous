@@ -156,12 +156,30 @@ public static class SceneStore
     /// The three scenes a fresh install starts with. Their ids are fixed so a later build can point
     /// a power-source default at one without having to match on a name the user may have edited.
     /// </summary>
+    private static readonly Dictionary<string, string> CanonicalDefaultNames = new(StringComparer.Ordinal)
+    {
+        ["quiet-occasion"] = "Quiet occasion",
+        ["daily-occasion"] = "Daily occasion",
+        ["gaming-occasion"] = "Gaming occasion"
+    };
+
     public static List<Scene> Defaults() =>
     [
-        new() { Id = "quiet-occasion", Name = Loc.T("Quiet occasion"), Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
-        new() { Id = "daily-occasion", Name = Loc.T("Daily occasion"), Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
-        new() { Id = "gaming-occasion", Name = Loc.T("Gaming occasion"), Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
+        new() { Id = "quiet-occasion", Name = CanonicalDefaultNames["quiet-occasion"], Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
+        new() { Id = "daily-occasion", Name = CanonicalDefaultNames["daily-occasion"], Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
+        new() { Id = "gaming-occasion", Name = CanonicalDefaultNames["gaming-occasion"], Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
     ];
+
+    /// <summary>
+    /// Maps a default scene's localized seeded name back to its canonical English name. A custom name
+    /// (including "Daily" or "Battery") is left untouched.
+    /// </summary>
+    internal static string RepairDefaultSceneName(string id, string name)
+    {
+        if (!CanonicalDefaultNames.TryGetValue(id, out var canonical)) return name;
+        if (string.Equals(name, canonical, StringComparison.Ordinal)) return name;
+        return Loc.IsTranslationOf(canonical, name) ? canonical : name;
+    }
 
     public static List<Scene> Load()
     {
@@ -173,8 +191,26 @@ public static class SceneStore
 
         try
         {
-            var scenes = JsonSerializer.Deserialize<List<Scene>>(json, JsonOptions);
-            return Sanitize(scenes ?? new List<Scene>());
+            var scenes = Sanitize(JsonSerializer.Deserialize<List<Scene>>(json, JsonOptions) ?? new List<Scene>());
+
+            var repaired = false;
+            foreach (var scene in scenes)
+            {
+                var canonical = RepairDefaultSceneName(scene.Id, scene.Name);
+                if (!string.Equals(canonical, scene.Name, StringComparison.Ordinal))
+                {
+                    scene.Name = canonical;
+                    repaired = true;
+                }
+            }
+
+            if (repaired)
+            {
+                SettingsManager.Save(ScenesKey, JsonSerializer.Serialize(scenes, JsonOptions));
+                Logger.Info("Scenes: repaired localized default scene names to canonical English.");
+            }
+
+            return scenes;
         }
         catch (JsonException ex)
         {

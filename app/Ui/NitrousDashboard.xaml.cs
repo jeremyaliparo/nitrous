@@ -2343,10 +2343,10 @@ public sealed partial class NitrousDashboard : Window
 
     private void CompactNewScene_Click(object sender, RoutedEventArgs e)
     {
-        var name = Loc.T("Scene");
+        var name = "Scene";
         for (var i = 1; i < 50; i++)
         {
-            var candidate = Loc.F("Scene {0}", i);
+            var candidate = $"Scene {i}";
             if (_compactScenes.All(scene => !string.Equals(scene.Name, candidate, StringComparison.OrdinalIgnoreCase)))
             {
                 name = candidate;

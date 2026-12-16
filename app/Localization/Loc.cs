@@ -109,6 +109,23 @@ internal static class Loc
             : english;
     }
 
+    internal static bool IsTranslationOf(string english, string candidate)
+    {
+        if (string.Equals(english, candidate, StringComparison.Ordinal)) return true;
+
+        for (var i = 0; i < Catalog.Length; i++)
+        {
+            var code = Catalog[i].Language.Code;
+            if (code == "en") continue;
+
+            if (Load(code).TryGetValue(english, out var translated) &&
+                string.Equals(translated, candidate, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
+
     public static string F(string english, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, T(english), args);
 
