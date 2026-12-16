@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.24.0 - 2026-12-16
+
+### Added
+
+- **UI languages: Russian, Ukrainian, Turkish, Portuguese, Spanish, German, French and Indonesian, with English as the default.** Pick a language in **Setup -> Theme** on either dashboard; the choice is saved globally and applies after the next launch. The dashboards, tray menu, OSD, hardware overlay, cards and dialogs are translated from embedded string tables inside the single-file executable, with untranslated text falling back to English; logs and diagnostics stay English and existing settings/scene names are preserved.
+
 ## 0.23.0 - 2026-12-16
 
 ### Added
