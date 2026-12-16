@@ -3304,6 +3304,9 @@ public sealed partial class NitrousDashboard : Window
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out Win32Rect rect);
 
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr hWnd);
+
     // --- Sticky keys ---------------------------------------------------------------------
     // A Windows accessibility setting, not firmware: Acer's toggle flips SKF_STICKYKEYSON in the
     // same per-user preference. The two calls below are the documented way to read and change it.
@@ -3876,6 +3879,11 @@ public sealed partial class NitrousDashboard : Window
     private void Window_Deactivated(object sender, EventArgs e)
     {
         if (Topmost || _isDialogOpen) return;
+
+        // A modal prompt (MessageBox, file dialog) disables its owner window while it is open.
+        // Minimizing on that deactivation leaves the card hidden behind the prompt when it closes.
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero && !IsWindowEnabled(handle)) return;
 
         WindowState = WindowState.Minimized;
     }
