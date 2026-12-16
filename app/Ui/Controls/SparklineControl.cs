@@ -82,6 +82,10 @@ public sealed class SparklineControl : FrameworkElement
         set => SetValue(StrokeThicknessProperty, value);
     }
 
+    private Brush? _cachedStroke;
+    private double _cachedThickness;
+    private Pen? _cachedPen;
+
     protected override Size MeasureOverride(Size availableSize) => new(0, 0);
 
     protected override void OnRender(DrawingContext dc)
@@ -140,7 +144,24 @@ public sealed class SparklineControl : FrameworkElement
         }
 
         if (Stroke is { } stroke)
-            dc.DrawGeometry(null, new Pen(stroke, Math.Max(0.5, StrokeThickness)), line);
+        {
+            var thickness = Math.Max(0.5, StrokeThickness);
+            if (!ReferenceEquals(_cachedStroke, stroke) || Math.Abs(_cachedThickness - thickness) > 0.001)
+            {
+                var pen = new Pen(stroke, thickness)
+                {
+                    LineJoin = PenLineJoin.Round,
+                    StartLineCap = PenLineCap.Round,
+                    EndLineCap = PenLineCap.Round
+                };
+                if (pen.CanFreeze) pen.Freeze();
+                _cachedPen = pen;
+                _cachedStroke = stroke;
+                _cachedThickness = thickness;
+            }
+
+            dc.DrawGeometry(null, _cachedPen, line);
+        }
     }
 
     private static double Clamp(double value, double bottom, double span) =>

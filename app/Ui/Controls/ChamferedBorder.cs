@@ -102,6 +102,7 @@ public sealed class ChamferedBorder : Decorator
     }
 
     private Geometry? _ring;
+    private Geometry? _outer;
     private Geometry? _interior;
     private Size _builtFor;
     private double _builtCut;
@@ -153,8 +154,8 @@ public sealed class ChamferedBorder : Decorator
 
         EnsureGeometry(arrangeSize);
 
-        // Keep the child's own drawing out of the cut corners.
-        Clip = _interior;
+        // Keep the child's own drawing inside the outer chamfer while preserving the 1 px border ring.
+        Clip = _outer;
 
         return arrangeSize;
     }
@@ -179,6 +180,7 @@ public sealed class ChamferedBorder : Decorator
         if (size.Width <= 0 || size.Height <= 0)
         {
             _ring = null;
+            _outer = null;
             _interior = null;
             return;
         }
@@ -198,6 +200,7 @@ public sealed class ChamferedBorder : Decorator
         var outer = Chamfer(size, 0, cut);
         var inner = Chamfer(size, thickness, innerCut);
 
+        _outer = outer;
         _interior = inner;
 
         if (thickness <= 0)

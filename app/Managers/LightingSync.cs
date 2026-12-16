@@ -165,17 +165,23 @@ internal static class LightingSync
         RestoreSavedPreset();
     }
 
+    private static long _localPauseUntilTicks;
+
     /// <summary>
     /// Skips frames while the firmware plays an acknowledgement, so sync doesn't erase it. The
     /// deadline lives in settings because the dashboard and tray are separate processes.
     /// </summary>
-    public static void Pause(int milliseconds) =>
-        SettingsManager.Save(
-            "KbSyncPauseUntil",
-            DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks);
+    public static void Pause(int milliseconds)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks;
+        Volatile.Write(ref _localPauseUntilTicks, until);
+        SettingsManager.Save("KbSyncPauseUntil", until);
+    }
 
     private static bool Paused() =>
-        DateTime.UtcNow.Ticks < SettingsManager.Get("KbSyncPauseUntil", 0L);
+        DateTime.UtcNow.Ticks < Math.Max(
+            Volatile.Read(ref _localPauseUntilTicks),
+            SettingsManager.Get("KbSyncPauseUntil", 0L));
 
     /// <summary>Whether the lid follows the sync, or the keyboard alone.</summary>
     private static bool WritesLogo() =>
@@ -288,12 +294,39 @@ internal static class LightingSync
         var samples = new float[SpectrumAnalyzer.Size];
         SpectrumSource? spectrum = null;
         var sourceWarned = false;
+        long settingsReadAt = 0;
+        var cachedPaused = false;
+        var cachedWanted = false;
+        var cachedRate = ScreenRateMs;
+        var cachedSaturation = 1f;
+        var cachedCap = 100;
+        var cachedSensitivity = 4;
+        var cachedFloor = 0;
+        var cachedDebug = false;
+        var cachedWritesLogo = true;
 
         try
         {
             while (_running)
             {
-                if (Paused())
+                var nowTicks = Environment.TickCount64;
+                if (settingsReadAt == 0 || nowTicks - settingsReadAt >= 250)
+                {
+                    settingsReadAt = nowTicks;
+                    cachedPaused = Paused();
+                    cachedWanted = SettingsManager.Get("KbScreenPulse", 0) == 1;
+                    cachedRate = Math.Clamp(SettingsManager.Get("KbSyncRate",
+                        SettingsManager.Get("KbScreenSyncRate", ScreenRateMs)), 80, 500);
+                    cachedSaturation = Math.Clamp(
+                        SettingsManager.Get("KbSyncSaturation", 100), 0, 200) / 100f;
+                    cachedCap = BaseBrightness();
+                    cachedSensitivity = Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
+                    cachedFloor = Math.Clamp(SettingsManager.Get("KbSyncFloor", 0), 0, 10);
+                    cachedDebug = SettingsManager.Get("KbSyncDebug", 0) == 1;
+                    cachedWritesLogo = WritesLogo();
+                }
+
+                if (cachedPaused || DateTime.UtcNow.Ticks < Volatile.Read(ref _localPauseUntilTicks))
                 {
                     Thread.Sleep(50);
                     continue;
@@ -308,7 +341,7 @@ internal static class LightingSync
                     continue;
                 }
 
-                var wanted = SettingsManager.Get("KbScreenPulse", 0) == 1;
+                var wanted = cachedWanted;
                 if (wanted && spectrum == null && !sourceWarned)
                 {
                     spectrum = SpectrumSource.TryCreate();
@@ -332,13 +365,9 @@ internal static class LightingSync
                 }
 
                 var pulseOn = wanted && spectrum != null;
-                var rate = pulseOn
-                    ? PulseRateMs
-                    : Math.Clamp(SettingsManager.Get("KbSyncRate",
-                        SettingsManager.Get("KbScreenSyncRate", ScreenRateMs)), 80, 500);
-                var saturation = Math.Clamp(
-                    SettingsManager.Get("KbSyncSaturation", 100), 0, 200) / 100f;
-                var cap = BaseBrightness();
+                var rate = pulseOn ? PulseRateMs : cachedRate;
+                var saturation = cachedSaturation;
+                var cap = cachedCap;
 
                 // At 50 Hz the pulse is smooth; the screen only needs a new frame every third one.
                 if (frame % (pulseOn ? 3 : 1) == 0 && capture.TryCapture(out var pixels))
@@ -356,19 +385,19 @@ internal static class LightingSync
                     if (spectrum.Read(samples))
                         envelope.Analyze(samples, out bass, out mid, out full);
 
-                    var sensitivity = Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
-                    var floor = Math.Clamp(SettingsManager.Get("KbSyncFloor", 0), 0, 10);
+                    var sensitivity = cachedSensitivity;
+                    var floor = cachedFloor;
                     var gain = 0.5f + sensitivity * 0.1f;
                     var level = envelope.Beat(bass, mid, full, gain, PulseRateMs / 1000f);
                     brightness = (int)Math.Round((floor + level * (100 - floor)) * cap / 100.0);
 
-                    if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                    if (cachedDebug && frame % 25 == 0)
                         Logger.Info($"Screen sync (pulse): bass={bass:0.000} full={full:0.000} " +
                                     $"level={level:0.00} brightness={brightness}");
                 }
 
                 WriteFrame(zones, Math.Clamp(brightness, 0, 100), logo,
-                    frame % LogoEveryFrames == 0 && WritesLogo());
+                    frame % LogoEveryFrames == 0 && cachedWritesLogo);
 
                 frame++;
                 Thread.Sleep(rate);
@@ -397,12 +426,31 @@ internal static class LightingSync
         var lastReopenTarget = "";
         var envelope = new SoundEnvelope();
         var samples = new float[SpectrumAnalyzer.Size];
+        long settingsReadAt = 0;
+        var cachedPaused = false;
+        var cachedSoundMode = SoundModeSpectrum;
+        var cachedCeiling = 100;
+        var cachedSensitivity = 4;
+        var cachedDebug = false;
 
         try
         {
             while (_running)
             {
-                if (Paused())
+                var nowTicks = Environment.TickCount64;
+                if (settingsReadAt == 0 || nowTicks - settingsReadAt >= 250)
+                {
+                    settingsReadAt = nowTicks;
+                    cachedPaused = Paused();
+                    cachedSoundMode = _brightnessOnly
+                        ? SettingsManager.Get("KbBrightSyncMode", SoundModeVibe)
+                        : SettingsManager.Get("KbSoundMode", SoundModeSpectrum);
+                    cachedCeiling = _brightnessOnly ? 100 : BaseBrightness();
+                    cachedSensitivity = Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
+                    cachedDebug = SettingsManager.Get("KbSyncDebug", 0) == 1;
+                }
+
+                if (cachedPaused || DateTime.UtcNow.Ticks < Volatile.Read(ref _localPauseUntilTicks))
                 {
                     Thread.Sleep(50);
                     continue;
@@ -417,9 +465,7 @@ internal static class LightingSync
                     continue;
                 }
 
-                var soundMode = _brightnessOnly
-                    ? SettingsManager.Get("KbBrightSyncMode", SoundModeVibe)
-                    : SettingsManager.Get("KbSoundMode", SoundModeSpectrum);
+                var soundMode = cachedSoundMode;
 
                 var desired = soundMode switch
                 {
@@ -510,13 +556,13 @@ internal static class LightingSync
 
                 // The saved level is what the backlight returns to when sync stops; the pulse itself
                 // uses the full five steps, because a 25% ceiling would be barely visible.
-                var ceiling = _brightnessOnly ? 100 : BaseBrightness();
-                var sensitivity = Math.Clamp(SettingsManager.Get("KbSoundSensitivity", 4), 1, 10);
+                var ceiling = cachedCeiling;
+                var sensitivity = cachedSensitivity;
                 var gain = 0.5f + sensitivity * 0.1f;
                 var rate = _brightnessOnly ? BrightnessSoundRateMs : SoundRateMs;
                 var dt = rate / 1000f;
 
-                if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                if (cachedDebug && frame % 25 == 0)
                 {
                     Logger.Info($"Sound sync ({mode}) base=" +
                                 $"{string.Join(",", zones.Select(z => z.ToHex()))} cap={ceiling}");
@@ -555,7 +601,7 @@ internal static class LightingSync
                         var level = envelope.Overall(bass, full, gain, dt);
                         brightness = (int)Math.Round(level * ceiling);
 
-                        if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                        if (cachedDebug && frame % 25 == 0)
                             Logger.Info($"Sound sync (Overall): bass={bass:0.000} full={full:0.000} " +
                                         $"level={level:0.00} brightness={brightness}");
                     }
@@ -570,7 +616,7 @@ internal static class LightingSync
                         var level = Math.Clamp(pulse * gain + presence, 0f, 1f);
                         brightness = (int)Math.Round(level * ceiling);
 
-                        if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                        if (cachedDebug && frame % 25 == 0)
                             Logger.Info($"Sound sync (Peak fallback): peak={peak:0.00} " +
                                         $"pulse={pulse:0.00} brightness={brightness}");
                     }
@@ -589,7 +635,7 @@ internal static class LightingSync
                     var brightness = (int)Math.Round(level * ceiling);
                     for (var i = 0; i < levels.Length; i++) levels[i] = brightness;
 
-                    if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                    if (cachedDebug && frame % 25 == 0)
                         Logger.Info($"Sound sync (Beat): bass={bass:0.000} mid={mid:0.000} " +
                                     $"level={level:0.00} brightness={brightness}");
                 }
@@ -604,7 +650,7 @@ internal static class LightingSync
                     var brightness = (int)Math.Round(step / 4.0 * ceiling);
                     for (var i = 0; i < levels.Length; i++) levels[i] = brightness;
 
-                    if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                    if (cachedDebug && frame % 25 == 0)
                         Logger.Info($"Sound sync (Vibe): step={step} bass={bass:0.000} " +
                                     $"high={high:0.000} full={full:0.000} brightness={brightness}");
                 }
@@ -618,7 +664,7 @@ internal static class LightingSync
                         Array.Copy(levels, LastBands, Math.Min(levels.Length, LastBands.Length));
                     }
 
-                    if (SettingsManager.Get("KbSyncDebug", 0) == 1 && frame % 25 == 0)
+                    if (cachedDebug && frame % 25 == 0)
                         Logger.Info($"Sound sync (Spectrum): {string.Join(",", levels)}");
                 }
 
@@ -1053,7 +1099,10 @@ internal static class LightingSync
                         device.GetId(out var id);
                         var key = id ?? $"output #{index}";
                         if (found.Any(entry => string.Equals(entry.Id, key, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            ReleaseCom(device);
                             continue;
+                        }
                         found.Add((device, key));
                     }
                 }
@@ -1267,7 +1316,7 @@ internal static class LightingSync
     /// 2048-point FFT on the loopback samples, grouped into bass, low-mid, high-mid and treble.
     /// Each band is dB-mapped, smoothed with a fast release, and written to its own zone.
     /// </summary>
-    private sealed class SpectrumAnalyzer
+    internal sealed class SpectrumAnalyzer
     {
         public const int Size = 2048;
 
@@ -1317,8 +1366,8 @@ internal static class LightingSync
                 var count = 0;
                 for (var bin = low; bin <= high; bin++)
                 {
-                    var magnitude = Math.Sqrt(_real[bin] * _real[bin] + _imaginary[bin] * _imaginary[bin]);
-                    sum += magnitude * magnitude;
+                    var magnitudeSq = (_real[bin] * _real[bin]) + (_imaginary[bin] * _imaginary[bin]);
+                    sum += magnitudeSq;
                     count++;
                 }
 

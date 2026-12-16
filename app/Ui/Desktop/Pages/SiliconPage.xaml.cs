@@ -31,7 +31,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace Nitrous.Ui.Desktop.Pages;
 
 /// <summary>The SILICON page: processor and graphics, split into one scrolling column each.</summary>
-public partial class SiliconPage : UserControl
+public sealed partial class SiliconPage : UserControl
 {
     private readonly CpuPowerLimitsSection _cpuLimits;
 
@@ -44,16 +44,25 @@ public partial class SiliconPage : UserControl
 
         _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
             CpuPowerLimitsCard,
+            CpuPowerCapTitle,
             CpuPowerCapSlider,
-            CpuPowerCapBurstSlider,
             CpuPowerCapValueText,
-            CpuPowerCapBurstValueText,
             CpuPowerCapFloorText,
-            CpuPowerCapBurstFloorText,
             CpuPowerCapCeilingText,
+            CpuPowerCapBurstRow,
+            CpuPowerCapBurstTitle,
+            CpuPowerCapBurstSlider,
+            CpuPowerCapBurstValueText,
+            CpuPowerCapBurstFloorText,
             CpuPowerCapBurstCeilingText,
+            CpuPowerCapTdcRow,
+            CpuPowerCapTdcSlider,
+            CpuPowerCapTdcValueText,
+            CpuPowerCapTdcFloorText,
+            CpuPowerCapTdcCeilingText,
             CpuPowerLimitsText,
             CpuPowerCapStatus,
+            CpuPowerCapStatusBox,
             CpuPowerLimitsCaption,
             CpuPowerCapApplyButton,
             CpuPowerCapResetButton), showWhenUnsupported: true);
@@ -68,6 +77,14 @@ public partial class SiliconPage : UserControl
     internal void SetScrollbars(ScrollBarVisibility mode) => Scroller.VerticalScrollBarVisibility = mode;
 
     internal void RefreshCpuLimits(PowerProfile mode) => _cpuLimits.Refresh(mode);
+
+    /// <summary>The limits card is greyed or shown by the master toggle; re-read it when it moves.</summary>
+    private void ManageCpuPower_Changed(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null || _cpuLimits is null) return;
+        _cpuLimits.Refresh(Vm.ActivePowerProfile, force: true);
+    }
+
     /// <summary>
     /// Reads the BIOS MUX state and, only on a machine whose mask can list Automatic, asks whether
     /// Advanced Optimus is driving the display. Neither read writes anything; the apply path below
@@ -367,12 +384,18 @@ public partial class SiliconPage : UserControl
     internal void OnShown()
     {
         // The service key outlives an uninstall, so "installed" proves nothing; the badge reports
-        // what the driver actually answers, and on a non-Intel package it does not apply at all.
-        PawnIoBadge.Visibility = PawnIo.HasIntelCpu ? Visibility.Visible : Visibility.Collapsed;
+        // what the driver actually answers, and on an unsupported package it does not apply at all.
+        PawnIoBadge.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
 
         var pawnIo = PawnIo.Answers;
         PawnIoTag.Text = pawnIo ? "PAWNIO READY" : "PAWNIO OFF";
         PawnIoTag.Foreground = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
+
+        if (PawnIo.HasAmdCpu)
+        {
+            DisciplineLimitRule.Text =
+                "PPT, EDC and TDC are strictly lower-only caps - Nitrous never raises a limit above what the firmware reports.";
+        }
 
         if (Vm is { } vm)
         {
@@ -393,6 +416,9 @@ public partial class SiliconPage : UserControl
     private void CpuPowerCapBurstSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         _cpuLimits.OnBurstChanged();
 
+    private void CpuPowerCapTdcSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        _cpuLimits.OnTdcChanged();
+
     private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e) =>
         await _cpuLimits.ApplyAsync();
 
@@ -410,6 +436,18 @@ public partial class SiliconPage : UserControl
 
         // The saved values follow the tuning pointer, not the active power mode.
         var mode = NvidiaGpuManager.TuningProfile();
+
+        if (GpuPowerState.IsAsleep)
+        {
+            ApplyGpuLimits(
+                vm,
+                null,
+                GpuThermalTarget.SavedFor(mode),
+                null,
+                null,
+                GpuClockLimit.SavedFor(mode));
+            return;
+        }
 
         _ = Task.Run(() =>
         {

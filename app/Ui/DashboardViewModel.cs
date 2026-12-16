@@ -20,14 +20,14 @@ using MessageBox = System.Windows.MessageBox;
 
 namespace Nitrous.Ui;
 
-public class DashboardViewModel : ObservableObject, IDisposable
+public sealed class DashboardViewModel : ObservableObject, IDisposable
 {
     private readonly ActionDebouncer _fanDebouncer = new();
     private readonly NvidiaGpuManager _gpuManager = new();
     private CancellationTokenSource? _pollingCts;
     private volatile bool _telemetryEnabled = true;
     private volatile bool _gpuTelemetryActive;
-    private bool _cpuTelemetryActive;
+    private volatile bool _cpuTelemetryActive;
     private bool _gpuTempFromDriverLogged;
     private bool _telemetryErrorLogged;
 
@@ -342,6 +342,14 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         get => _gpuPowerFooterText;
         set => SetProperty(ref _gpuPowerFooterText, value);
+    }
+
+    private bool _gpuChargerLimited;
+    /// <summary>True while the GPU footer is explaining a weak charger; drives the warning box.</summary>
+    public bool GpuChargerLimited
+    {
+        get => _gpuChargerLimited;
+        private set => SetProperty(ref _gpuChargerLimited, value);
     }
 
     private string _gpuVramShortText = "--";
@@ -857,6 +865,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
     private bool _disposed;
 
     private bool _loadingBoostModes;
+    private const string BoostOffWarning = "Boost is off: the CPU stays at base clock; games may lose FPS.";
     private bool _boostRestoreInProgress;
     private IReadOnlyList<CpuPowerManager.BoostModeOption> _boostModes =
         Array.Empty<CpuPowerManager.BoostModeOption>();
@@ -938,13 +947,42 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         if (_isApplyingClocks) return;
 
+        SceneTuningOverlay.EndGpu();
         _isApplyingClocks = true;
         try
         {
             var currentProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
             _gpuManager.SaveCustomProfileOc(currentProfile, GpuCoreOffset, GpuMemoryOffset);
-            SettingsManager.Save("GpuTuningProfile", (int)currentProfile);
+
+            if (GpuPowerState.IsAsleep)
+            {
+                if (GpuThermalEditable)
+                {
+                    var target = GpuThermalLimit >= GpuThermalMaximum ? 0 : GpuThermalLimit;
+                    GpuThermalTarget.SaveFor(currentProfile, target);
+                }
+
+                if (GpuClockEditable)
+                {
+                    var cap = GpuClockCap >= GpuClockMaximum ? 0 : GpuClockCap;
+                    GpuClockLimit.SaveFor(currentProfile, cap);
+                }
+
+                ApplyBtnText = "ERROR";
+                ApplyBtnColor = ThemeManager.DangerHex;
+                GpuClockStatusText =
+                    $"{currentProfile}: the GPU is asleep, so tuning was saved and will apply when it wakes.";
+                Logger.Info($"GPU tuning: {GpuClockStatusText}");
+
+                GpuTuningApplied?.Invoke();
+
+                await Task.Delay(2000);
+                ApplyBtnText = "APPLY";
+                ApplyBtnColor = ThemeManager.AccentDeepHex;
+                return;
+            }
+
             var offsetsApplied = _gpuManager.TrySetClocks(
                 GpuCoreOffset, GpuMemoryOffset, out var error, source);
 
@@ -1310,6 +1348,17 @@ public class DashboardViewModel : ObservableObject, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// True when the EC calls the current adapter weak (status 3 bit0 clear) and the enforced device
+    /// limit sits far below what the card allows - what a 100 W USB-C PD brick looks like. Covers the
+    /// GPU power limit and the CPU PPT/EDC/TDC, which the EC holds at 35 W on such a source. Both
+    /// halves are required so a healthy machine never shows the hint.
+    /// </summary>
+    internal static bool ChargerLimitsDevice(bool isOnline, int? adapterStatus, double enforcedW, double maxW) =>
+        isOnline &&
+        adapterStatus is { } adapter && (adapter & 1) == 0 &&
+        maxW > 0 && enforcedW > 0 && enforcedW <= maxW * 0.6;
+
     private void SetGpuOffsets(int core, int memory)
     {
         // Never show a value the sliders and the driver validation cannot represent.
@@ -1517,7 +1566,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Quiet and Eco keep the fans on Auto, so the manual fan controls stand down.</summary>
+    /// <summary>Eco keeps the fans on Auto, so the manual fan controls stand down.</summary>
     public bool FansLocked => AcerWmiManager.FansLockedForMode(ActivePowerProfile);
     public bool FansUnlocked => !FansLocked;
 
@@ -1577,6 +1626,16 @@ public class DashboardViewModel : ObservableObject, IDisposable
                     Logger.Warn("CPU power: toggle restore failed.", ex);
                 }
 
+                try
+                {
+                    SceneTuningOverlay.EndCpu();
+                    CpuPowerCap.RestoreFor(ActivePowerProfile);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("CPU power: restoring the CPU cap failed.", ex);
+                }
+
                 return;
             }
 
@@ -1590,6 +1649,14 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 {
                     Logger.Warn("CPU power: toggle failed.", ex);
                 }
+            });
+
+            // Turning the domain back on re-applies the cap saved for the tuning profile; the profile
+            // apply above may have restored the mode's own request first.
+            _ = Task.Run(() =>
+            {
+                try { CpuPowerCap.Reassert(ActivePowerProfile, CpuPowerCap.TuningProfile(), modeChanged: true); }
+                catch (Exception ex) { Logger.Warn("CPU power: re-applying the saved CPU cap failed.", ex); }
             });
         }
     }
@@ -1635,6 +1702,13 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         get => _boostStatusText;
         private set => SetProperty(ref _boostStatusText, value);
+    }
+
+    private bool _boostWarning;
+    public bool BoostWarning
+    {
+        get => _boostWarning;
+        private set => SetProperty(ref _boostWarning, value);
     }
 
     public string AcerServicesStatusText
@@ -1714,14 +1788,19 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
         ActivePowerProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
+        _gpuAsleep = GpuPowerState.IsAsleep;
+
         Task.Run(() =>
         {
             var isTurbo = AcerWmiManager.IsTurboModeSupported();
             var isEco = AcerWmiManager.IsEcoModeSupported();
             var nvidia = NvidiaTools.Find();
             var isTaskEnabled = StartupManager.CheckStartupTask();
-            var hasClocks = _gpuManager.TryGetClocks(out var core, out var memory, out var clockError);
-            if (!hasClocks && !string.IsNullOrEmpty(clockError))
+            var gpuAsleep = GpuPowerState.IsAsleep;
+            int core = 0, memory = 0;
+            string? clockError = null;
+            var hasClocks = !gpuAsleep && _gpuManager.TryGetClocks(out core, out memory, out clockError);
+            if (!hasClocks && !gpuAsleep && !string.IsNullOrEmpty(clockError))
                 Logger.Info($"GPU OC: initial clock read failed: {clockError}");
 
             System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
@@ -1745,6 +1824,11 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 {
                     SetGpuOffsets(core, memory);
                 }
+                else if (gpuAsleep || _gpuManager.IsGpuSleeping)
+                {
+                    GpuAsleep = true;
+                    if (ManageGpuClocks) ShowSavedGpuOffsetsWhileAsleep();
+                }
             });
         });
 
@@ -1763,14 +1847,22 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
                 // The source rules come first: an unlisted mode becomes Balanced on this source.
                 mode = AcerWmiManager.ClampModeForSource(mode, isOnline);
+                var previous = ActivePowerProfile;
                 ActivePowerProfile = mode;
+
+                // The firmware keeps its own mode when it refuses the write, so the saved one and
+                // the header both have to go back to what was actually in force.
+                if (!await AcerWmiManager.SetPowerModeAsync(mode))
+                {
+                    Logger.Warn($"Power: {mode} was refused; the firmware kept its mode.");
+                    ActivePowerProfile = previous;
+                    return;
+                }
 
                 SettingsManager.Save("LastPowerMode", (int)mode);
                 SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
 
-                await AcerWmiManager.SetPowerModeAsync(mode);
-
-                // Quiet and Eco keep the fans on Auto, as Acer's software does.
+                // Eco keeps the fans on Auto, as Acer's software does.
                 if (AcerWmiManager.FansLockedForMode(mode))
                     await ApplyFanModeAsync(FanProfile.Auto);
 
@@ -1784,13 +1876,16 @@ public class DashboardViewModel : ObservableObject, IDisposable
                 if (ManageCpuPower)
                     await CpuPowerManager.ApplyProfileLimitsAsync(mode, isOnline);
 
-                if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
+                if (!GpuPowerState.IsAsleep)
                 {
-                    SetGpuOffsets(c, m);
-                }
-                else
-                {
-                    Logger.Info($"GPU OC: could not read clocks after switching to {mode}: {error}");
+                    if (_gpuManager.TryGetClocks(out var c, out var m, out var error))
+                    {
+                        SetGpuOffsets(c, m);
+                    }
+                    else
+                    {
+                        Logger.Info($"GPU OC: could not read clocks after switching to {mode}: {error}");
+                    }
                 }
             }
             catch (Exception ex)
@@ -2094,6 +2189,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
         GpuPowerValueText = "-- W";
         GpuPowerLimitText = "";
         GpuPowerFooterText = "";
+        GpuChargerLimited = false;
         GpuAsleep = false;
     }
 
@@ -2219,6 +2315,41 @@ public class DashboardViewModel : ObservableObject, IDisposable
                         : snapshot.UsedFallback
                             ? "Windows did not expose the supported list; using the standard modes."
                             : "Applies to the active Windows power plan.";
+                BoostWarning = false;
+
+                // A disabled boost leaves the CPU at base clock, which a game notices; say so, and say
+                // when a scene is the reason the picker disagrees with the hardware. When the fallback
+                // list was used its sentence stays in front of the warning.
+                if (snapshot.Error == null && snapshot.SchemeGuid != null)
+                {
+                    var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == SceneStore.ActiveId);
+                    var sceneBoost = scene is { SetCpu: true, CpuBoost: >= 0 } ? scene : null;
+                    string? warning = null;
+
+                    if (sceneBoost is not null)
+                    {
+                        var sceneBoostName = !string.IsNullOrEmpty(sceneBoost.CpuBoostName)
+                            ? sceneBoost.CpuBoostName
+                            : snapshot.Options.FirstOrDefault(option => option.Value == sceneBoost.CpuBoost)?.Name
+                              ?? sceneBoost.CpuBoost.ToString();
+
+                        if (sceneBoost.CpuBoost == 0)
+                            warning = $"{BoostOffWarning} Active scene '{sceneBoost.Name}' sets it.";
+                        else if (sceneBoostName != BoostMode?.Name)
+                            warning = $"Active scene '{sceneBoost.Name}' overrides boost to {sceneBoostName}.";
+                    }
+                    else if (BoostMode?.Value == 0)
+                    {
+                        warning = BoostOffWarning;
+                    }
+
+                    if (warning is not null)
+                        BoostStatusText = snapshot.UsedFallback
+                            ? BoostStatusText + " " + warning
+                            : warning;
+
+                    BoostWarning = warning is not null;
+                }
 
                 _loadingBoostModes = false;
             });
@@ -2230,6 +2361,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             {
                 IsBoostSupported = false;
                 BoostStatusText = "Could not read the Windows boost modes.";
+                BoostWarning = false;
             });
         }
     }
@@ -2244,14 +2376,27 @@ public class DashboardViewModel : ObservableObject, IDisposable
             if (!ac.Success || !dc.Success)
                 await LoadBoostModesAsync();
 
-            await RunOnUiAsync(() => BoostStatusText = ac.Success && dc.Success
-                ? $"Boost set to {BoostMode?.Name ?? value.ToString()} on AC and battery."
-                : ac.Success ? dc.Message : ac.Message);
+            await RunOnUiAsync(() =>
+            {
+                var status = ac.Success && dc.Success
+                    ? $"Boost set to {BoostMode?.Name ?? value.ToString()} on AC and battery."
+                    : ac.Success ? dc.Message : ac.Message;
+
+                if (ac.Success && dc.Success && value == 0)
+                    status += " " + BoostOffWarning;
+
+                BoostStatusText = status;
+                BoostWarning = ac.Success && dc.Success && value == 0;
+            });
         }
         catch (Exception ex)
         {
             Logger.Warn("CPU boost: apply command failed.", ex);
-            await RunOnUiAsync(() => BoostStatusText = ex.Message);
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = ex.Message;
+                BoostWarning = false;
+            });
         }
     }
 
@@ -2262,15 +2407,27 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
         try
         {
-            await RunOnUiAsync(() => BoostStatusText = "Restoring the original boost values...");
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = "Restoring the original boost values...";
+                BoostWarning = false;
+            });
             var result = await CpuPowerManager.RestoreBoostOriginalAsync();
             await LoadBoostModesAsync();
-            await RunOnUiAsync(() => BoostStatusText = result.Message);
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = result.Message;
+                BoostWarning = false;
+            });
         }
         catch (Exception ex)
         {
             Logger.Warn("CPU boost: restore command failed.", ex);
-            await RunOnUiAsync(() => BoostStatusText = ex.Message);
+            await RunOnUiAsync(() =>
+            {
+                BoostStatusText = ex.Message;
+                BoostWarning = false;
+            });
         }
         finally
         {
@@ -2474,6 +2631,17 @@ public class DashboardViewModel : ObservableObject, IDisposable
         try
         {
             var profile = NvidiaGpuManager.TuningProfile();
+            if (GpuPowerState.IsAsleep)
+            {
+                await RunOnUiAsync(() =>
+                {
+                    ShowSavedGpuOffsetsWhileAsleep();
+                    GpuClockStatusText =
+                        "GPU clock management is on. The GPU is asleep; saved tuning will apply when it wakes.";
+                });
+                return;
+            }
+
             await _gpuManager.ApplyPowerProfileOcAsync(profile, allowStockReset: true, source: "enable");
 
             var (ok, core, memory, error) = await Task.Run(() =>
@@ -2517,6 +2685,12 @@ public class DashboardViewModel : ObservableObject, IDisposable
     {
         if (!_gpuTelemetryActive) return;
 
+        if (GpuPowerState.IsAsleep)
+        {
+            _ = RunOnUiAsync(ShowSavedGpuOffsetsWhileAsleep);
+            return;
+        }
+
         _ = Task.Run(() =>
         {
             var read = _gpuManager.TryGetClocks(out var core, out var memory, out var error);
@@ -2548,7 +2722,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
             SettingsManager.Get($"GpuMemory_{profile}", 0));
 
         GpuClockStatusText =
-            "The GPU is asleep. Showing the saved GPU tuning; writes resume when it wakes.";
+            "The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.";
     }
     private bool ConfirmEnableGpuClockManagement()
     {
@@ -2938,69 +3112,18 @@ public class DashboardViewModel : ObservableObject, IDisposable
             : $"-{(int)half}:{(int)((half % 1) * 60):00}";
     }
 
-    private static double ClockY(int mhz, double yMax, double height) =>
-        Math.Clamp((yMax - mhz) / yMax, 0, 1) * height;
-
     /// <summary>
     /// The clock line, or the same line closed to the baseline for the area fill. A gap longer than
     /// <see cref="ChartGap"/> starts a new figure, so time without a sample is a hole.
     /// </summary>
     private static Geometry BuildClockGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area, double width, double height)
-    {
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
-        {
-            var open = false;
-            DateTime previous = default;
-            double lastX = 0;
+        TimeSpan span, double yMax, bool area, double width, double height) =>
+        BuildSeriesGeometry(
+            samples, begin, span, area, width, height,
+            sample => sample.CpuClock > 0 ? ClockY(sample.CpuClock, yMax, height) : null);
 
-            foreach (var sample in samples)
-            {
-                if (sample.CpuClock <= 0) continue;
-
-                var x = ChartX(sample.At, begin, span, width);
-                var y = ClockY(sample.CpuClock, yMax, height);
-
-                if (open && sample.At - previous > ChartGap)
-                {
-                    if (area) context.LineTo(new System.Windows.Point(lastX, height), true, false);
-                    open = false;
-                }
-
-                var point = new System.Windows.Point(x, y);
-
-                if (!open)
-                {
-                    if (area)
-                    {
-                        context.BeginFigure(
-                            new System.Windows.Point(x, height), isFilled: true, isClosed: true);
-                        context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                    }
-                    else
-                    {
-                        context.BeginFigure(point, isFilled: false, isClosed: false);
-                    }
-
-                    open = true;
-                }
-                else
-                {
-                    context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                }
-
-                if (area) lastX = x;
-                previous = sample.At;
-            }
-
-            if (area && open)
-                context.LineTo(new System.Windows.Point(lastX, height), true, false);
-        }
-
-        geometry.Freeze();
-        return geometry;
-    }
+    private static double ClockY(int mhz, double yMax, double height) =>
+        Math.Clamp((yMax - mhz) / yMax, 0, 1) * height;
 
     private static double PowerY(double watts, double yMax, double height = ChartHeight) =>
         Math.Clamp((yMax - watts) / yMax, 0, 1) * height;
@@ -3010,7 +3133,19 @@ public class DashboardViewModel : ObservableObject, IDisposable
     /// <see cref="ChartGap"/> starts a new figure, so hidden time is a hole.
     /// </summary>
     private static Geometry BuildPowerGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area, double width, double height)
+        TimeSpan span, double yMax, bool area, double width, double height) =>
+        BuildSeriesGeometry(
+            samples, begin, span, area, width, height,
+            sample => sample.GpuPower > 0 ? PowerY(sample.GpuPower, yMax, height) : null);
+
+    private static Geometry BuildSeriesGeometry(
+        List<HistorySample> samples,
+        DateTime begin,
+        TimeSpan span,
+        bool area,
+        double width,
+        double height,
+        Func<HistorySample, double?> ySelector)
     {
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
@@ -3021,10 +3156,9 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
             foreach (var sample in samples)
             {
-                if (sample.GpuPower <= 0) continue;
+                if (ySelector(sample) is not { } y) continue;
 
                 var x = ChartX(sample.At, begin, span, width);
-                var y = PowerY(sample.GpuPower, yMax, height);
 
                 if (open && sample.At - previous > ChartGap)
                 {
@@ -3236,9 +3370,10 @@ public class DashboardViewModel : ObservableObject, IDisposable
                     {
                         var wmiTask = Task.Run(() => AcerWmiManager.GetSystemTelemetry(), token);
                         var batteryTask = Task.Run(() => SystemInfoManager.GetBatteryPowerTelemetry(), token);
+                        var gpuAsleep = GpuPowerState.IsAsleep;
 
                         Task<NvidiaGpuManager.GpuTelemetry>? smiTask = null;
-                        if (DeepGpuTelemetry && _gpuTelemetryActive)
+                        if (!gpuAsleep && DeepGpuTelemetry && _gpuTelemetryActive)
                         {
                             smiTask = _gpuManager.GetNvmlTelemetryAsync(token);
                             await Task.WhenAll(wmiTask, batteryTask, smiTask);
@@ -3251,7 +3386,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                         var telemetry = await wmiTask;
                         var battery = await batteryTask;
                         var smi = smiTask != null ? await smiTask : null;
-                        var gpuAsleep = _gpuManager.IsGpuSleeping;
+                        gpuAsleep = gpuAsleep || _gpuManager.IsGpuSleeping;
                         var cpuUsage = ReadCpuUsage();
                         var cpuClock = 0;
                         if (DeepCpuTelemetry && _cpuTelemetryActive && CpuClock.TryRead(out var cpuMhz))
@@ -3264,7 +3399,8 @@ public class DashboardViewModel : ObservableObject, IDisposable
                         // earlier order meant an enabled Deep GPU Telemetry suppressed the fallback
                         // it was meant to feed, leaving the dashboard on "-- C".
                         var driverGpuTemp = smi is { HasData: true, CoreTemp: > 0 } ? smi.CoreTemp : 0;
-                        if (telemetry.GpuTemp == 0 && driverGpuTemp == 0 && _gpuManager.IsGpuAwake)
+                        if (smiTask == null && DeepGpuTelemetry && !gpuAsleep &&
+                            telemetry.GpuTemp == 0 && GpuPowerState.IsAwake)
                         {
                             var fallback = await _gpuManager.GetNvmlTelemetryAsync(token);
                             if (fallback is { HasData: true, CoreTemp: > 0 })
@@ -3389,11 +3525,20 @@ public class DashboardViewModel : ObservableObject, IDisposable
 
                                 GpuPowerValueText = $"{gpuData.PowerDrawW:0.0} W";
                                 GpuPowerLimitText = gpuData.EnforcedPowerLimitW > 0 ? $"/ {gpuData.EnforcedPowerLimitW:0} W" : "";
+                                var chargerLimited = ChargerLimitsDevice(
+                                    System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                                    System.Windows.Forms.PowerLineStatus.Online,
+                                    AcerCapabilitiesProvider.CachedAdapterStatus,
+                                    gpuData.EnforcedPowerLimitW,
+                                    gpuData.MaxPowerLimitW);
                                 GpuPowerFooterText = gpuData.EnforcedPowerLimitW > 0
-                                    ? gpuData.MaxPowerLimitW > 0
-                                        ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
-                                        : $"{gpuData.EnforcedPowerLimitW:0} W enforced"
+                                    ? chargerLimited
+                                        ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · charger limited"
+                                        : gpuData.MaxPowerLimitW > 0
+                                            ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
+                                            : $"{gpuData.EnforcedPowerLimitW:0} W enforced"
                                     : "";
+                                GpuChargerLimited = gpuData.EnforcedPowerLimitW > 0 && chargerLimited;
                             }
                             else
                             {
@@ -3411,6 +3556,7 @@ public class DashboardViewModel : ObservableObject, IDisposable
                                 GpuPowerValueText = "-- W";
                                 GpuPowerLimitText = "";
                                 GpuPowerFooterText = "";
+                                GpuChargerLimited = false;
                             }
                         }, System.Windows.Threading.DispatcherPriority.Background);
                     }

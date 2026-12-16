@@ -56,7 +56,7 @@ public static class StartupManager
         var text = output.Replace("\0", "");
         var match = Regex.Match(text, "<Command>(.*?)</Command>",
             RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value).Trim() : null;
+        return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value).Trim().Trim('"') : null;
     }
 
     public static Dictionary<string, object?> GetDiagnosticsSnapshot()

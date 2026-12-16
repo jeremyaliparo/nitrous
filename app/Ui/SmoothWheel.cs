@@ -71,7 +71,11 @@ internal static class SmoothWheel
 
     private static void OnFrame(object? sender, EventArgs e)
     {
-        var sv = _target!;
+        if (_target is not { IsLoaded: true } sv)
+        {
+            Stop();
+            return;
+        }
         if (e is not RenderingEventArgs args) return;
         var now = args.RenderingTime;
 

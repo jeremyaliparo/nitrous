@@ -11,36 +11,29 @@ namespace Nitrous.Diagnostics;
 /// Removes local identifying data from the diagnostics bundle. The exporter is opt-in, but
 /// users commonly attach the ZIP to a public issue, so the bundle must be safe by default.
 /// </summary>
-public static class DiagnosticsRedactor
+public static partial class DiagnosticsRedactor
 {
     private static readonly Regex DomainUserPattern = new(
         @"\b[^\s\\]+\\" + Regex.Escape(Environment.UserName) + @"\b(?!\\)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    private static readonly Regex UserPathPattern = new(
-        @"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s""']+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s""']+", RegexOptions.IgnoreCase)]
+    private static partial Regex UserPathRegex();
 
-    private static readonly Regex SidPattern = new(
-        @"\bS-1-5-21-\d+(?:-\d+){3,}\b",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"\bS-1-5-21-\d+(?:-\d+){3,}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SidRegex();
 
-    private static readonly Regex Ipv4Pattern = new(
-        @"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")]
+    private static partial Regex Ipv4Regex();
 
-    private static readonly Regex MacAddressPattern = new(
-        @"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")]
+    private static partial Regex MacAddressRegex();
 
-    private static readonly Regex Ipv6Pattern = new(
-        @"\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b|" +
-        @"\b(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4})?\b",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b|\b(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4})?\b")]
+    private static partial Regex Ipv6Regex();
 
-    private static readonly Regex EmailPattern = new(
-        @"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex EmailRegex();
 
     public static string Redact(string? text)
     {
@@ -54,7 +47,7 @@ public static class DiagnosticsRedactor
 
         // Remove whole user paths before the domain\user rule, otherwise "C:\Users\name"
         // would be partially rewritten as "C:\<domain>\<user>".
-        result = UserPathPattern.Replace(result, "%USERPROFILE%");
+        result = UserPathRegex().Replace(result, "%USERPROFILE%");
 
         if (!string.IsNullOrWhiteSpace(Environment.UserName))
         {
@@ -79,11 +72,11 @@ public static class DiagnosticsRedactor
                 RegexOptions.IgnoreCase);
         }
 
-        result = SidPattern.Replace(result, "<sid>");
-        result = Ipv4Pattern.Replace(result, "<ip>");
-        result = Ipv6Pattern.Replace(result, "<ipv6>");
-        result = MacAddressPattern.Replace(result, "<mac>");
-        result = EmailPattern.Replace(result, "<email>");
+        result = SidRegex().Replace(result, "<sid>");
+        result = Ipv4Regex().Replace(result, "<ip>");
+        result = Ipv6Regex().Replace(result, "<ipv6>");
+        result = MacAddressRegex().Replace(result, "<mac>");
+        result = EmailRegex().Replace(result, "<email>");
 
         return result;
     }

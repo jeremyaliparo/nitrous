@@ -118,16 +118,27 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="CheckBox">
-						<Border x:Name="BgBorder" Width="44" Height="24" CornerRadius="{DynamicResource HeroCornerRadius}" Background="{DynamicResource ToggleTrackBrush}">
+						<Border x:Name="BgBorder" Width="44" Height="24" CornerRadius="{DynamicResource HeroCornerRadius}" Background="{DynamicResource ToggleTrackBrush}" BorderBrush="Transparent" BorderThickness="1">
 							<Ellipse x:Name="Thumb" Width="18" Height="18" Fill="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Left" Margin="3,0,0,0"/>
 						</Border>
 						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="BgBorder" Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+							</Trigger>
 							<Trigger Property="IsChecked" Value="True">
 								<Setter TargetName="BgBorder" Property="Background" Value="{DynamicResource AccentBrush}"/>
+								<Setter TargetName="BgBorder" Property="BorderBrush" Value="Transparent"/>
 								<Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
 								<Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
 								<Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource WindowBgBrush}"/>
 							</Trigger>
+							<MultiTrigger>
+								<MultiTrigger.Conditions>
+									<Condition Property="IsChecked" Value="True"/>
+									<Condition Property="IsMouseOver" Value="True"/>
+								</MultiTrigger.Conditions>
+								<Setter TargetName="BgBorder" Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+							</MultiTrigger>
 							<!-- A disabled toggle used to look exactly like an enabled one, so a control the
 							     model does not support invited a click that could never do anything. -->
 							<Trigger Property="IsEnabled" Value="False">
@@ -276,6 +287,9 @@
 			<Setter Property="VerticalContentAlignment" Value="Center"/>
 			<Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
 			<Style.Triggers>
+				<Trigger Property="IsMouseOver" Value="True">
+					<Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+				</Trigger>
 				<Trigger Property="IsKeyboardFocused" Value="True">
 					<Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
 				</Trigger>
@@ -345,18 +359,34 @@
             <Setter Property="Height" Value="28"/>
         </Style>
 
-        <!-- Temperature chart: legend and span are text-only controls so the card stays quiet -->
+        <Style x:Key="DangerGhostBtn" TargetType="Button" BasedOn="{StaticResource GhostBtn}">
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Temperature chart: legend and span are subtle interactive controls -->
         <Style x:Key="ChartLegendStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Padding" Value="3,1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent">
+                        <Border x:Name="LegendBorder" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="LegendBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -367,21 +397,26 @@
             <Setter Property="FontSize" Value="9"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="7,0,0,0"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border Background="Transparent">
+                        <Border x:Name="SpanBorder" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="4,1">
                             <ContentPresenter/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SpanBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="SpanBorder" Property="Background" Value="{DynamicResource AccentWashBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsChecked" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <!-- Thin meter: a 3 px track with an accent fill, used by the GPU telemetry card -->
@@ -455,6 +490,67 @@
             </Setter>
         </Style>
 
+        <!-- Thin, quiet scrollbar used by long settings pages and dropdowns. -->
+        <Style x:Key="SlimScrollBarStyle" TargetType="{x:Type ScrollBar}">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="MinWidth" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Grid Width="{TemplateBinding Width}" Background="Transparent">
+                            <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Margin="0,3">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}"
+                                                  CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                                  Focusable="False" IsTabStop="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb MinHeight="24" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="{x:Type Thumb}">
+                                                <Border x:Name="ThumbBorder" Background="{DynamicResource DividerBrush}" CornerRadius="{DynamicResource MicroCornerRadius}" Margin="2,0"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter TargetName="ThumbBorder" Property="Opacity" Value="0.35"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}"
+                                                  CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                                  Focusable="False" IsTabStop="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="CompactComboBoxStyle" TargetType="ComboBox">
             <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
             <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}"/>
@@ -511,6 +607,9 @@
                                         Width="{TemplateBinding ActualWidth}"
                                         LayoutTransform="{DynamicResource UiScaleTransform}">
                                     <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ScrollViewer.Resources>
+                                            <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource SlimScrollBarStyle}"/>
+                                        </ScrollViewer.Resources>
                                         <ItemsPresenter Margin="2"/>
                                     </ScrollViewer>
                                 </Border>
@@ -525,6 +624,35 @@
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CompactTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="BoxBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{DynamicResource ChipCornerRadius}"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BoxBorder" Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="BoxBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -558,7 +686,7 @@
             <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentDeepBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="TextAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -578,6 +706,7 @@
                             <!-- Hover effect -->
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource SurfaceActiveBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
                             </Trigger>
                             <!-- Clicked / Active effect -->
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -585,67 +714,6 @@
                                 <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Thin, quiet scrollbar used by long settings pages. -->
-        <Style x:Key="SlimScrollBarStyle" TargetType="{x:Type ScrollBar}">
-            <Setter Property="Width" Value="8"/>
-            <Setter Property="MinWidth" Value="8"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ScrollBar}">
-                        <Grid Width="{TemplateBinding Width}" Background="Transparent">
-                            <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Margin="0,3">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}"
-                                                  CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                                                  Focusable="False" IsTabStop="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                <Border Background="Transparent"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb MinHeight="24" Cursor="Hand">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="{x:Type Thumb}">
-                                                <Border x:Name="ThumbBorder" Background="{DynamicResource DividerBrush}" CornerRadius="{DynamicResource MicroCornerRadius}" Margin="2,0"/>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsDragging" Value="True">
-                                                        <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsEnabled" Value="False">
-                                                        <Setter TargetName="ThumbBorder" Property="Opacity" Value="0.35"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}"
-                                                  CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                                                  Focusable="False" IsTabStop="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                <Border Background="Transparent"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                            </Track>
-                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -709,11 +777,15 @@
 			</Grid.RowDefinitions>
 			<!-- Title Bar -->
 			<Grid Grid.Row="0" MouseLeftButtonDown="TitleBar_MouseDown" Background="Transparent">
-				<TextBlock x:Name="SystemModelText" Text="NITROUS ON SYSTEM" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" Margin="20,0,0,0" VerticalAlignment="Center"/>
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="Auto"/>
+				</Grid.ColumnDefinitions>
+				<TextBlock Grid.Column="0" x:Name="SystemModelText" Text="NITROUS ON SYSTEM" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" Margin="20,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 				<!-- Right Side: Power Pill, Pin to Top & Close -->
-				<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,0">
+				<StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
 					<!-- 1. Dynamic Power State Pill -->
-                    <Border x:Name="DashPowerPillBorder" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Margin="0,0,12,0"
+                    <Border x:Name="DashPowerPillBorder" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Margin="0,0,8,0"
                             ToolTip="Measured battery charge/discharge rate. Windows does not expose the adapter's rated wattage.">
                         <Grid>
                             <!-- Auto-tinting subtle background -->
@@ -732,25 +804,27 @@
 					<!-- 2. Keep awake -->
 					<ToggleButton x:Name="BtnKeepAwake"
                                 Cursor="Hand"
-                                Margin="0,0,12,0"
+                                Margin="0,0,3,0"
                                 ToolTip="Keep the laptop and its screen awake"
                                 Checked="KeepAwake_Toggled" Unchecked="KeepAwake_Toggled">
 						<ToggleButton.Template>
 							<ControlTemplate TargetType="ToggleButton">
-								<Grid Background="Transparent">
+								<Border x:Name="Pill" Width="26" Height="24" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}">
 									<Path x:Name="CoffeeIcon"
                                         Fill="{DynamicResource TextMutedBrush}"
                                         Stretch="Uniform"
                                         Width="13"
                                         Height="13"
                                         Data="M2,21H20V19H2M20,8H18V5H20M20,3H4V13A4,4 0 0,0 8,17H16A4,4 0 0,0 20,13V11H22V8H20M18,13A2,2 0 0,1 16,15H8A2,2 0 0,1 6,13V5H18V13Z"
-                                        VerticalAlignment="Center"/>
-								</Grid>
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+								</Border>
 								<ControlTemplate.Triggers>
 									<Trigger Property="IsMouseOver" Value="True">
+										<Setter TargetName="Pill" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
 										<Setter TargetName="CoffeeIcon" Property="Fill" Value="{DynamicResource TextStrongBrush}"/>
 									</Trigger>
 									<Trigger Property="IsChecked" Value="True">
+										<Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentWashBrush}"/>
 										<Setter TargetName="CoffeeIcon" Property="Fill" Value="{DynamicResource AccentBrush}"/>
 									</Trigger>
 								</ControlTemplate.Triggers>
@@ -760,27 +834,29 @@
 					<!-- 3. Pin to Top Toggle -->
 					<ToggleButton x:Name="BtnPinTop"
                                 Cursor="Hand"
-                                Margin="0,0,12,0"
+                                Margin="0,0,3,0"
                                 ToolTip="Pin to Top"
                                 IsChecked="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
 						<ToggleButton.Template>
 							<ControlTemplate TargetType="ToggleButton">
-								<Grid Background="Transparent">
+								<Border x:Name="Pill" Width="26" Height="24" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}">
 									<Path x:Name="PinIcon"
                                         Fill="{DynamicResource TextMutedBrush}"
                                         Stretch="Uniform"
                                         Width="13"
                                         Height="13"
                                         Data="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z"
-                                        VerticalAlignment="Center"/>
-								</Grid>
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+								</Border>
 								<ControlTemplate.Triggers>
 									<!-- Hover state: Brightens up like the close button -->
 									<Trigger Property="IsMouseOver" Value="True">
+										<Setter TargetName="Pill" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
 										<Setter TargetName="PinIcon" Property="Fill" Value="{DynamicResource TextStrongBrush}"/>
 									</Trigger>
 									<!-- Checked state: Lights up with your purple accent color -->
 									<Trigger Property="IsChecked" Value="True">
+										<Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentWashBrush}"/>
 										<Setter TargetName="PinIcon" Property="Fill" Value="{DynamicResource AccentBrush}"/>
 									</Trigger>
 								</ControlTemplate.Triggers>
@@ -788,15 +864,23 @@
 						</ToggleButton.Template>
 					</ToggleButton>
 					<!-- 4. Close Button -->
-					<Button Content="✕" Foreground="{DynamicResource TextMutedBrush}" Background="Transparent" BorderThickness="0" FontSize="14" FontWeight="Bold" Click="CloseBtn_Click" Cursor="Hand">
+					<Button Content="✕" Foreground="{DynamicResource TextMutedBrush}" Background="Transparent" BorderThickness="0" FontSize="13" FontWeight="Bold" Click="CloseBtn_Click" Cursor="Hand" ToolTip="Hide to tray">
 						<Button.Template>
 							<ControlTemplate TargetType="Button">
-								<TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"/>
+								<Border x:Name="ClosePill" Width="26" Height="24" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}">
+									<TextBlock x:Name="CloseGlyph" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+								</Border>
+								<ControlTemplate.Triggers>
+									<Trigger Property="IsMouseOver" Value="True">
+										<Setter TargetName="ClosePill" Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+										<Setter TargetName="CloseGlyph" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+									</Trigger>
+								</ControlTemplate.Triggers>
 							</ControlTemplate>
 						</Button.Template>
 					</Button>
 				</StackPanel>
-				<Border VerticalAlignment="Bottom" Height="1" Background="{DynamicResource BorderSubtleBrush}"/>
+				<Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource BorderSubtleBrush}"/>
 			</Grid>
 			<!-- PAGES -->
 			<Grid Grid.Row="1">
@@ -808,9 +892,9 @@
 						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource SlimScrollBarStyle}"/>
 					</ScrollViewer.Resources>
 					<StackPanel Margin="0,0,4,16">
-					<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
+					<Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
 						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
+							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,12,0">
 								<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 							</Border>
 							<StackPanel VerticalAlignment="Center">
@@ -891,11 +975,11 @@
 									<Button Style="{StaticResource ChartLegendStyle}" Command="{Binding ToggleGpuChartCommand}"
 									        Opacity="{Binding GpuLegendOpacity}" Margin="8,0,0,0" ToolTip="Show or hide the GPU line.">
 										<StackPanel Orientation="Horizontal">
-											<Ellipse Width="6" Height="6" Fill="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-											<TextBlock Text="{Binding GpuTempText, StringFormat=GPU {0}}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center"/>
+											<Ellipse Width="6" Height="6" Fill="{DynamicResource SeriesGpuBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+											<TextBlock Text="{Binding GpuTempText, StringFormat=GPU {0}}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center"/>
 										</StackPanel>
 									</Button>
-									<StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+									<StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
 										<RadioButton Content="2m" GroupName="ChartSpan" Style="{StaticResource ChartSpanStyle}"
 										             IsChecked="{Binding ChartSpan2, Mode=TwoWay}" ToolTip="Show the last 2 minutes."/>
 										<RadioButton Content="5m" GroupName="ChartSpan" Style="{StaticResource ChartSpanStyle}"
@@ -918,16 +1002,16 @@
 								</Grid>
 								<Grid Grid.Column="1" x:Name="TemperaturePlot" Width="288" Height="50" HorizontalAlignment="Left"
 								      Background="Transparent" MouseMove="TemperaturePlot_MouseMove" MouseLeave="TemperaturePlot_MouseLeave">
-									<Line X1="0" X2="288" Y1="0.5" Y2="0.5" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-									<Line X1="0" X2="288" Y1="25" Y2="25" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-									<Line X1="0" X2="288" Y1="49.5" Y2="49.5" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-									<Path Data="{Binding GpuHistoryGeometry}" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
+									<Line X1="0" X2="288" Y1="0.5" Y2="0.5" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" Opacity="0.6" IsHitTestVisible="False"/>
+									<Line X1="0" X2="288" Y1="25" Y2="25" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" StrokeDashArray="2 3" Opacity="0.6" IsHitTestVisible="False"/>
+									<Line X1="0" X2="288" Y1="49.5" Y2="49.5" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" Opacity="0.6" IsHitTestVisible="False"/>
+									<Path Data="{Binding GpuHistoryGeometry}" Stroke="{DynamicResource SeriesGpuBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
 									<Path Data="{Binding CpuHistoryGeometry}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
 									<Canvas IsHitTestVisible="False">
 										<Line x:Name="TemperatureHoverLine" Y1="0" Y2="50" Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1" StrokeDashArray="2 2" Visibility="Collapsed"/>
 										<Ellipse x:Name="TemperatureHoverCpuDot" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
-										<Ellipse x:Name="TemperatureHoverGpuDot" Width="6" Height="6" Fill="{DynamicResource TextMutedBrush}" Visibility="Collapsed"/>
-									<Border x:Name="TemperatureHoverChip" Visibility="Collapsed" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="4,1" Opacity="0.95">
+										<Ellipse x:Name="TemperatureHoverGpuDot" Width="6" Height="6" Fill="{DynamicResource SeriesGpuBrush}" Visibility="Collapsed"/>
+									<Border x:Name="TemperatureHoverChip" Visibility="Collapsed" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="6,2" Opacity="0.95">
 										<TextBlock x:Name="TemperatureHoverText" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
 									</Border>
 									</Canvas>
@@ -972,11 +1056,22 @@
 					</Grid>
 					<Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3" Margin="0,0,0,16">
 						<UniformGrid Rows="1" Height="34">
-							<RadioButton x:Name="BtnPowerEco" TabIndex="0" GroupName="Power" Uid="Eco" Tag="M17.75,4.09L15.22,6.62C15.72,7.12 16.05,7.79 16.12,8.52C16.35,10.98 14.72,12.61 11.72,12.61C11.72,12.61 9.47,12.4 8.47,11.4C7.47,10.4 7.68,8.15 7.68,8.15C7.68,5.15 9.68,3.52 12.14,3.75C12.87,3.82 13.54,4.15 14.04,4.65L16.57,2.12C16.96,1.73 17.58,1.73 17.97,2.12C18.36,2.51 18.36,3.13 17.97,3.52L17.75,4.09M8.5,13.5C8.5,13.5 6.9,13.9 5.6,15.2C4.3,16.5 4,18.5 4,18.5C4,18.5 6,18.2 7.3,16.9C8.6,15.6 9,14 9,14C8.83,13.84 8.66,13.66 8.5,13.5Z" Content="Eco" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Eco" Visibility="{Binding IsEcoModeAllowed, Converter={StaticResource BoolToVis}}"/>
-							<RadioButton x:Name="BtnPowerQuiet" TabIndex="1" GroupName="Power" Uid="Quiet" Tag="M12,2A10,10 0 1,0 22,12A8,8 0 0,1 12,2Z" Content="Quiet" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Quiet"/>
-							<RadioButton x:Name="BtnPowerBal" TabIndex="1" GroupName="Power" Uid="Balanced" Tag="M12,3V5H4V7H6.5L3,15H10L6.5,7H11V19H5V21H19V19H13V7H17.5L14,15H21L17.5,7H20V5H13V3H12Z" Content="Bal" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Balanced"/>
-							<RadioButton x:Name="BtnPowerPerf" TabIndex="1" GroupName="Power" Uid="Performance" Tag="M11,15H6L13,2V9H18L11,22V15Z" Content="Perf" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Performance" Visibility="{Binding IsPerformanceModeAllowed, Converter={StaticResource BoolToVis}}"/>
-							<RadioButton x:Name="BtnPowerTurbo" TabIndex="1" GroupName="Power" Uid="Turbo" Tag="M7,6L12,11L17,6L19,8L12,15L5,8L7,6M7,12L12,17L17,12L19,14L12,21L5,14L7,12Z" Content="Turbo" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Turbo" Visibility="{Binding IsTurboModeAllowed, Converter={StaticResource BoolToVis}}"/>
+							<RadioButton x:Name="BtnPowerEco" TabIndex="0" GroupName="Power" Uid="Eco" Tag="M12,2 C16.8,5.2 19.5,8.6 19.5,12.2 C19.5,15.9 16.7,18.4 13.1,18.7 L13.1,21.1 A1.1,1.1 0 0,1 10.9,21.1 L10.9,18.7 C7.3,18.4 4.5,15.9 4.5,12.2 C4.5,8.6 7.2,5.2 12,2 Z M12,6.8 C12.55,6.8 12.9,7.2 12.95,7.8 L13.2,15.5 C13.2,16.2 12.65,16.7 12,16.7 C11.35,16.7 10.8,16.2 10.8,15.5 L11.05,7.8 C11.1,7.2 11.45,6.8 12,6.8 Z" Content="Eco" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Eco" Visibility="{Binding IsEcoModeAllowed, Converter={StaticResource BoolToVis}}"/>
+							<RadioButton x:Name="BtnPowerQuiet" GroupName="Power" Uid="Quiet" Tag="M20.5,3.5 C17.2,3.4 13.8,4.6 11.4,7.0 L13.0,8.5 L9.8,8.8 C9.0,9.6 8.3,10.5 7.8,11.4 L10.2,12.2 L6.9,13.4 C6.7,14.1 6.7,14.8 6.8,15.4 L3.5,18.7 A1.13,1.13 0 0,0 5.1,20.3 L8.4,17.0 C13.8,17.2 18.8,12.5 20.5,3.5 Z" Content="Quiet" Command="{Binding SetPowerCommand}" CommandParameter="Quiet">
+								<RadioButton.Style>
+									<Style TargetType="RadioButton" BasedOn="{StaticResource ActionButtonStyle}">
+										<Setter Property="TabIndex" Value="1"/>
+										<Style.Triggers>
+											<DataTrigger Binding="{Binding IsEcoModeAllowed}" Value="False">
+												<Setter Property="TabIndex" Value="0"/>
+											</DataTrigger>
+										</Style.Triggers>
+									</Style>
+								</RadioButton.Style>
+							</RadioButton>
+							<RadioButton x:Name="BtnPowerBal" TabIndex="1" GroupName="Power" Uid="Balanced" Tag="M3.81,19.24 A10,10 0 1,1 20.19,19.24 A1.2,1.2 0 0,1 18.23,17.86 A7.6,7.6 0 1,0 5.77,17.86 A1.2,1.2 0 0,1 3.81,19.24 Z M12,7.8 L14.16,13.71 A2.3,2.3 0 1,1 9.84,13.71 Z" Content="Bal" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Balanced"/>
+							<RadioButton x:Name="BtnPowerPerf" TabIndex="1" GroupName="Power" Uid="Performance" Tag="M14.4,2 L4,13.2 H11 L9.6,22 L20,10.8 H13 Z" Content="Perf" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Performance" Visibility="{Binding IsPerformanceModeAllowed, Converter={StaticResource BoolToVis}}"/>
+							<RadioButton x:Name="BtnPowerTurbo" TabIndex="1" GroupName="Power" Uid="Turbo" Tag="M12.6,2.0 C15.2,5.6 19.5,9.0 19.5,14.4 C19.5,18.8 16.2,22.0 12.0,22.0 C7.8,22.0 4.5,18.8 4.5,14.6 C4.5,11.6 5.9,9.2 7.5,7.4 C7.4,9.2 8.1,10.5 9.2,11.0 C9.0,7.8 10.4,4.5 12.6,2.0 Z M12.3,12.4 C13.9,14.0 15.1,15.2 15.1,16.6 C15.1,18.2 13.7,19.4 12.0,19.4 C10.3,19.4 8.9,18.2 8.9,16.6 C8.9,15.2 10.2,14.0 12.3,12.4 Z" Content="Turbo" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetPowerCommand}" CommandParameter="Turbo" Visibility="{Binding IsTurboModeAllowed, Converter={StaticResource BoolToVis}}"/>
 						</UniformGrid>
 					</Border>
 					</StackPanel>
@@ -1005,7 +1100,8 @@
 							</Grid>
 
 							<!-- Panel overdrive: the whole row is collapsed where the panel has none -->
-							<Grid x:Name="LcdOverdriveRow" Margin="0,10,0,0">
+							<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10" Visibility="{Binding Visibility, ElementName=LcdOverdriveRow}"/>
+							<Grid x:Name="LcdOverdriveRow">
 								<TextBlock x:Name="LcdOverdriveLabel" Text="LCD Overdrive" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
 								<CheckBox x:Name="TogLcdOverdrive" ToolTipService.ShowOnDisabled="True" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="LcdOverdrive_Toggled" Unchecked="LcdOverdrive_Toggled"/>
 							</Grid>
@@ -1044,7 +1140,7 @@
 							<RadioButton x:Name="BtnFanCustom" TabIndex="1" GroupName="Fans" Uid="Medium" Tag="M3,7V9H13V7H3M15,11H17V9H21V7H17V5H15V11ZM3,15V17H9V15H3M13,19V17H21V15H13V13H11V19H13Z" Content="Custom" Style="{StaticResource ActionButtonStyle}" Command="{Binding SetFanCommand}" CommandParameter="Medium" IsEnabled="{Binding FansUnlocked}"/>
 						</UniformGrid>
 					</Border>
-					<TextBlock Text="Quiet and Eco keep the fans on Auto." Foreground="{DynamicResource TextDimBrush}" FontSize="9"
+					<TextBlock Text="Eco keeps the fans on Auto." Foreground="{DynamicResource TextDimBrush}" FontSize="9"
 					           Margin="0,-8,0,12" Visibility="{Binding FansLocked, Converter={StaticResource BoolToVis}}"/>
 					<!-- CoolBoost, where APGeAction function 7 is it (AN517-51 and the AN515-45/57). -->
 					<Border x:Name="CoolBoostCard" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="12,8" Margin="0,0,0,12" Visibility="Collapsed">
@@ -1140,14 +1236,14 @@
 						<RowDefinition Height="Auto"/>
 						<RowDefinition Height="*"/>
 					</Grid.RowDefinitions>
-					<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,10" Padding="12">
+					<Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,10" Padding="12">
 						<Grid VerticalAlignment="Center">
 							<Grid.ColumnDefinitions>
 								<ColumnDefinition Width="*"/>
 								<ColumnDefinition Width="Auto"/>
 							</Grid.ColumnDefinitions>
 						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
+							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,12,0">
 								<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 							</Border>
 							<StackPanel VerticalAlignment="Center">
@@ -1211,8 +1307,9 @@
 			                                    <TextBlock Text="Battery Health" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
 			                                </StackPanel>
 			                                <TextBlock Text="{Binding BatteryHealthDetail}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+			                                <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
 			                            </StackPanel>
-			                            <Grid Margin="0,12,0,0">
+			                            <Grid>
 			                                <Grid.ColumnDefinitions>
 			                                    <ColumnDefinition Width="*"/>
 			                                    <ColumnDefinition Width="Auto"/>
@@ -1225,7 +1322,8 @@
 			                            </Grid>
 										<TextBlock Text="{Binding ChargeLimitStatus}" Style="{StaticResource CardStatusStyle}"
 										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
-										<Grid Margin="0,12,0,0">
+										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
+										<Grid>
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
@@ -1280,7 +1378,7 @@
 									</StackPanel>
 								</Border>
 
-								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10" Margin="0,12,0,0">
+								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
 									<StackPanel>
 										<Grid>
 											<Grid.ColumnDefinitions>
@@ -1437,7 +1535,7 @@
 								</Border>
 
 								<!-- Diagnostics -->
-								<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource CardCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,4,0,0" Padding="15,12">
+								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
 									<StackPanel>
 										<StackPanel Orientation="Horizontal" Margin="0,0,0,4">
 											<Path Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M13,9V3.5L18.5,9H13M8,13H16V15H8V13M8,17H16V19H8V17Z" Fill="{DynamicResource TextPrimaryBrush}" Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -1515,7 +1613,7 @@
 											</StackPanel>
 											<TextBox Grid.Column="1" x:Name="TxtHkFan" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_CycleFan"/>
 										</Grid>
-										<Grid Margin="0,8,0,0">
+					<Grid Margin="0,8,0,0">
 						<Grid.ColumnDefinitions>
 							<ColumnDefinition Width="*"/>
 							<ColumnDefinition Width="Auto"/>
@@ -1549,6 +1647,17 @@
 												<TextBlock Text="Mutes every input device; the same key brings them back." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
 											</StackPanel>
 											<TextBox Grid.Column="1" x:Name="TxtHkMute" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_MuteMic"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+												<TextBlock Text="Hardware overlay" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+												<TextBlock Text="Shows or hides the live hardware monitor HUD." FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+											</StackPanel>
+											<TextBox Grid.Column="1" x:Name="TxtHkOverlay" Style="{StaticResource HotkeyTextBoxStyle}" Width="120" HorizontalAlignment="Right" IsReadOnly="True" TextAlignment="Center" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="Hotkey_ToggleOverlay"/>
 										</Grid>
 										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,0" />
 										<TextBlock Margin="0,10,0,0" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Text="LIGHT PAGE" />
@@ -1591,14 +1700,18 @@
 								<!-- Sticky keys: a Windows accessibility setting, not firmware -->
 								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
 									<Grid>
-										<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto"/>
+										</Grid.ColumnDefinitions>
+										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
 											<StackPanel Orientation="Horizontal" Margin="0,0,0,2">
 												<Path Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Data="M15,1V3H9V1H7V4C7,4.55 7.45,5 8,5H10V21H14V5H16C16.55,5 17,4.55 17,4V1H15Z" Fill="{DynamicResource TextPrimaryBrush}" Stretch="Uniform" />
 												<TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Text="Sticky Keys" />
 											</StackPanel>
-											<TextBlock Text="Press one key at a time for keyboard shortcuts." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" Margin="0,0,58,0" TextWrapping="Wrap"/>
+											<TextBlock Text="Press one key at a time for keyboard shortcuts." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap"/>
 										</StackPanel>
-										<CheckBox x:Name="TogStickyKeys" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="StickyKeys_Toggled" Unchecked="StickyKeys_Toggled"/>
+										<CheckBox Grid.Column="1" x:Name="TogStickyKeys" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="StickyKeys_Toggled" Unchecked="StickyKeys_Toggled"/>
 									</Grid>
 								</Border>
 								<!-- Brightness on models with no lighting controller; hidden where LIGHT already has it -->
@@ -1862,6 +1975,117 @@
 									</StackPanel>
 								</Border>
 
+								<TextBlock Text="HARDWARE OVERLAY" Style="{StaticResource SetupSectionLabelStyle}" Margin="0,14,0,6"/>
+								<Border x:Name="HardwareOverlayCard" Style="{StaticResource SetupCardStyle}" Padding="12,10">
+									<StackPanel>
+										<Grid>
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+												<TextBlock Text="Hardware monitor" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="11"/>
+												<TextBlock Text="Click-through HUD drawn by the tray. Zero cost when off." Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextWrapping="Wrap"/>
+											</StackPanel>
+											<CheckBox Grid.Column="1" x:Name="TogMonitorOverlay" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center" Checked="MonitorOverlay_Toggled" Unchecked="MonitorOverlay_Toggled"/>
+										</Grid>
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Design" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorDesignBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorDesign_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Layout" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorLayoutBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorLayout_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Position" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorPositionBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorPosition_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Size" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorSizeBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorSize_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.RowDefinitions>
+												<RowDefinition Height="Auto"/>
+												<RowDefinition Height="Auto"/>
+											</Grid.RowDefinitions>
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Background opacity" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<TextBlock Grid.Column="1" x:Name="MonitorOpacityText" Text="85%" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+											<Slider Grid.Row="1" Grid.ColumnSpan="2" x:Name="MonitorOpacitySlider" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="MonitorOpacity_Changed" Margin="0,4,0,0"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Colour theme" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorThemeBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorTheme_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Font" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorFontBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorFont_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Refresh rate" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="MonitorRefreshBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="MonitorRefresh_Changed"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="Thermal colour alerts" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<CheckBox Grid.Column="1" x:Name="TogMonitorThermalColor" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center" Checked="MonitorThermalColor_Toggled" Unchecked="MonitorThermalColor_Toggled"/>
+										</Grid>
+										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
+										<TextBlock Text="RESOURCES TO MONITOR" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" FontWeight="Bold" Margin="0,0,0,6"/>
+										<UniformGrid x:Name="MonitorMetricsGrid" Columns="2">
+											<CheckBox Content="CPU Temp" Tag="cpu_temp" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="CPU Load" Tag="cpu_load" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="CPU Clock" Tag="cpu_clock" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="CPU Fan" Tag="cpu_fan" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU Temp" Tag="gpu_temp" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU Load" Tag="gpu_load" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU Clock" Tag="gpu_clock" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU Power" Tag="gpu_power" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU VRAM" Tag="gpu_vram" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="GPU Fan" Tag="gpu_fan" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="RAM" Tag="ram" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="Battery" Tag="battery" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="Power Mode" Tag="power_mode" Foreground="{DynamicResource TextBodyBrush}" Style="{StaticResource SquareCheckBoxStyle}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+										</UniformGrid>
+									</StackPanel>
+								</Border>
+
 								<TextBlock Text="OVERLAY AND TRAY" Style="{StaticResource SetupSectionLabelStyle}" Margin="0,14,0,6"/>
 								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
 									<StackPanel>
@@ -2086,9 +2310,9 @@
 					</Grid.RowDefinitions>
 
 					<!-- Compact Hero Banner -->
-					<Border Grid.Row="0" Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
+					<Border Grid.Row="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
 						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
+							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,12,0">
 								<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 							</Border>
 							<StackPanel VerticalAlignment="Center">
@@ -2163,7 +2387,7 @@
 												<Ellipse x:Name="CpuClockHoverDot" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 												<Border x:Name="CpuClockHoverChip" Visibility="Collapsed"
 												        Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-												        BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="4,1" Opacity="0.95">
+												        BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="6,2" Opacity="0.95">
 													<TextBlock x:Name="CpuClockHoverText" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="9" FontWeight="SemiBold" TextWrapping="NoWrap"/>
 												</Border>
 											</Canvas>
@@ -2196,7 +2420,7 @@
 												</StackPanel>
 												<TextBlock Text="Windows power limits and processor boost for the active profile." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap"/>
 											</StackPanel>
-											<CheckBox Grid.Column="1" x:Name="TogManageCpu" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="{Binding ManageCpuPower, UpdateSourceTrigger=PropertyChanged}" ToolTip="When off, Nitrous restores the CPU power values Windows had and keeps them."/>
+											<CheckBox Grid.Column="1" x:Name="TogManageCpu" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="{Binding ManageCpuPower, UpdateSourceTrigger=PropertyChanged}" Checked="ManageCpuPower_Toggled" Unchecked="ManageCpuPower_Toggled" ToolTip="When off, Nitrous restores the CPU power values Windows had and keeps them."/>
 										</Grid>
 										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
 										<TextBlock Text="PROCESSOR BOOST" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" FontWeight="Bold" Margin="0,0,0,6"/>
@@ -2218,8 +2442,32 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Grid.Column="0" Text="{Binding BoostStatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"
-											           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+										<Border Grid.Column="0" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,8,0">
+											<Border.Style>
+												<Style TargetType="Border">
+													<Setter Property="BorderBrush" Value="Transparent"/>
+													<Setter Property="Background" Value="Transparent"/>
+													<Style.Triggers>
+														<DataTrigger Binding="{Binding BoostWarning}" Value="True">
+															<Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}"/>
+															<Setter Property="Background" Value="{DynamicResource WarnSoftBrush}"/>
+														</DataTrigger>
+													</Style.Triggers>
+												</Style>
+											</Border.Style>
+											<TextBlock Text="{Binding BoostStatusText}" FontSize="9" TextWrapping="Wrap" VerticalAlignment="Center">
+												<TextBlock.Style>
+													<Style TargetType="TextBlock">
+														<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding BoostWarning}" Value="True">
+																<Setter Property="Foreground" Value="{DynamicResource WarnBrush}"/>
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</TextBlock.Style>
+											</TextBlock>
+										</Border>
 											<Button Grid.Column="1" Content="RESTORE" Command="{Binding RestoreBoostCommand}"
 											        Style="{StaticResource SetupActionButtonStyle}"
 											        ToolTip="Restore the boost values Windows had before Nitrous changed them."
@@ -2229,10 +2477,10 @@
 										<StackPanel x:Name="CpuPowerLimitsCard" IsEnabled="{Binding ManageCpuPower}">
 											<TextBlock Text="POWER LIMITS" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" FontWeight="Bold" Margin="0,0,0,6"/>
 											<TextBlock x:Name="CpuPowerLimitsText" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
-											<TextBlock x:Name="CpuPowerLimitsCaption" Text="The mode&apos;s request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610). The cap below only lowers the register, never above what this mode asks for; APPLY writes both." Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
+											<TextBlock x:Name="CpuPowerLimitsCaption" Text="These are the active power mode&apos;s own limits. A scene with CPU tuning uses its own values while active; these return when the scene closes. The mode&apos;s request (MCHBAR 0x59A0) and the register the CPU holds (MSR 0x610); a cap only lowers the register, never above what the mode asks for; Apply writes both." Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
 											<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,0"/>
 											<Grid Margin="0,10,0,2">
-												<TextBlock Text="Sustained Limit (PL1)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+												<TextBlock x:Name="CpuPowerCapTitle" Text="Sustained Limit (PL1)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 												<TextBlock x:Name="CpuPowerCapValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
 											</Grid>
 											<Slider x:Name="CpuPowerCapSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapSlider_Changed"/>
@@ -2241,24 +2489,41 @@
 												<TextBlock x:Name="CpuPowerCapCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
 											</Grid>
 											<TextBlock x:Name="CpuPowerCapHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Held across mode changes."/>
-											<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
-											<Grid Margin="0,0,0,2">
-												<TextBlock Text="Burst Limit (PL2)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-												<TextBlock x:Name="CpuPowerCapBurstValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-											</Grid>
-											<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="115" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapBurstSlider_Changed"/>
-											<Grid Margin="0,2,0,2">
-												<TextBlock x:Name="CpuPowerCapBurstFloorText" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
-												<TextBlock x:Name="CpuPowerCapBurstCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
-											</Grid>
-											<TextBlock x:Name="CpuPowerCapBurstHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Short bursts of extra power."/>
+											<StackPanel x:Name="CpuPowerCapBurstRow">
+												<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
+												<Grid Margin="0,0,0,2">
+													<TextBlock x:Name="CpuPowerCapBurstTitle" Text="Burst Limit (PL2)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+													<TextBlock x:Name="CpuPowerCapBurstValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapBurstSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="115" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapBurstSlider_Changed"/>
+												<Grid Margin="0,2,0,2">
+													<TextBlock x:Name="CpuPowerCapBurstFloorText" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
+													<TextBlock x:Name="CpuPowerCapBurstCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
+												</Grid>
+												<TextBlock x:Name="CpuPowerCapBurstHint" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Short bursts of extra power."/>
+											</StackPanel>
+											<StackPanel x:Name="CpuPowerCapTdcRow" Visibility="Collapsed">
+												<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
+												<Grid Margin="0,0,0,2">
+													<TextBlock Text="Sustained Current (TDC)" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+													<TextBlock x:Name="CpuPowerCapTdcValueText" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+												</Grid>
+												<Slider x:Name="CpuPowerCapTdcSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="CpuPowerCapTdcSlider_Changed"/>
+												<Grid Margin="0,2,0,2">
+													<TextBlock x:Name="CpuPowerCapTdcFloorText" Foreground="{DynamicResource TextDimBrush}" FontSize="9"/>
+													<TextBlock x:Name="CpuPowerCapTdcCeilingText" Foreground="{DynamicResource TextDimBrush}" FontSize="9" HorizontalAlignment="Right"/>
+												</Grid>
+												<TextBlock Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" Text="Sustained VRM current limit."/>
+											</StackPanel>
 											<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
 											<Grid>
 												<Grid.ColumnDefinitions>
 													<ColumnDefinition Width="*"/>
 													<ColumnDefinition Width="Auto"/>
 												</Grid.ColumnDefinitions>
-												<TextBlock x:Name="CpuPowerCapStatus" Grid.Column="0" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"/>
+												<Border x:Name="CpuPowerCapStatusBox" Grid.Column="0" BorderThickness="1" CornerRadius="4" Margin="0,0,8,0" VerticalAlignment="Center">
+													<TextBlock x:Name="CpuPowerCapStatus" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" TextWrapping="Wrap" Visibility="Collapsed"/>
+												</Border>
 												<StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
 													<Button x:Name="CpuPowerCapResetButton" Content="RESET" Click="CpuPowerCapReset_Click" Style="{StaticResource SetupActionButtonStyle}" ToolTip="Return both limits to this mode's own values."/>
 													<Button x:Name="CpuPowerCapApplyButton" Content="APPLY" Click="CpuPowerCapApply_Click" Background="{DynamicResource AccentDeepBrush}" Foreground="{DynamicResource OnAccentBrush}" Style="{StaticResource AccentBtn}" FontSize="9" FontWeight="Bold" Height="28" MinWidth="72" Padding="12,0" Margin="8,0,0,0" ToolTip="Write both limits and remember them as the saved CPU tuning."/>
@@ -2370,7 +2635,35 @@
 													<ProgressBar Style="{StaticResource MeterStyle}" Value="{Binding GpuTempPercent}" Maximum="100"/>
 												</StackPanel>
 											</Grid>
-											<TextBlock Text="{Binding GpuPowerFooterText}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,6,0,0"/>
+											<Border BorderThickness="1" CornerRadius="4" Margin="0,6,0,0" HorizontalAlignment="Left">
+												<Border.Style>
+													<Style TargetType="Border">
+														<Setter Property="BorderBrush" Value="Transparent"/>
+														<Setter Property="Background" Value="Transparent"/>
+														<Setter Property="Padding" Value="0"/>
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding GpuChargerLimited}" Value="True">
+																<Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}"/>
+																<Setter Property="Background" Value="{DynamicResource WarnSoftBrush}"/>
+																<Setter Property="Padding" Value="6,4"/>
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</Border.Style>
+												<TextBlock Text="{Binding GpuPowerFooterText}" FontSize="9">
+													<TextBlock.Style>
+														<Style TargetType="TextBlock">
+															<Setter Property="Foreground" Value="{DynamicResource TextDimBrush}"/>
+															<Style.Triggers>
+																<DataTrigger Binding="{Binding GpuChargerLimited}" Value="True">
+																	<Setter Property="Foreground" Value="{DynamicResource WarnBrush}"/>
+																	<Setter Property="FontWeight" Value="SemiBold"/>
+																</DataTrigger>
+															</Style.Triggers>
+														</Style>
+													</TextBlock.Style>
+												</TextBlock>
+											</Border>
 											<TextBlock Text="{Binding GpuLimitSummaryText}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,2,0,0"/>
 										</StackPanel>
 
@@ -2392,6 +2685,7 @@
 										</Grid>
 										<TextBlock Text="{Binding GpuClockStatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
 										<!-- Four values, one Apply: stock is 0 / 0, the driver's own temperature and no cap. -->
+										<StackPanel Visibility="{Binding GpuAwake, Converter={StaticResource BoolToVis}}">
 										<Grid Margin="0,0,0,2">
 											<TextBlock Text="Core Clock Offset" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -2453,6 +2747,7 @@
 										<TextBlock x:Name="GpuClockLimitHint" Text="{Binding GpuClockHintText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" TextWrapping="Wrap" Margin="0,0,0,10"/>
 										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
 										<!-- Compact action row: ghost RESET beside the accent APPLY -->
+										<TextBlock Text="The active power mode&apos;s GPU tuning. A scene with GPU tuning overrides it while active; these values return when the scene closes." Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,6"/>
 										<Grid>
 											<TextBlock Text="Saved GPU tuning" Foreground="{DynamicResource TextDimBrush}" FontSize="9.5" VerticalAlignment="Center"/>
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -2460,6 +2755,7 @@
 												<Button Content="{Binding ApplyBtnText}" Command="{Binding ApplyGpuClocksCommand}" Background="{Binding ApplyBtnColor}" Foreground="{DynamicResource OnAccentBrush}" Style="{StaticResource AccentBtn}" FontSize="10" FontWeight="Bold" Height="30" MinWidth="88" Padding="18,0" Margin="8,0,0,0" IsEnabled="{Binding GpuOffsetsEditable}" ToolTip="Write these four values to the active profile: both offsets, the temperature limit and the clock cap."/>
 											</StackPanel>
 										</Grid>
+										</StackPanel>
 									</StackPanel>
 								</Border>
 								<!-- GPU MODE (MUX): a BIOS setting, only offered where NVIDIA DDS is not the control -->
@@ -2541,9 +2837,9 @@
 						<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource SlimScrollBarStyle}"/>
 					</ScrollViewer.Resources>
 					<StackPanel Margin="0,0,4,16">
-						<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
+						<Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
 							<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-								<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
+								<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,12,0">
 									<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 								</Border>
 								<StackPanel VerticalAlignment="Center">
@@ -2574,26 +2870,25 @@
 								</Grid>
 
 								<TextBlock Text="Name" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
-								<TextBox x:Name="CompactSceneNameBox" Margin="0,3,0,8" MaxLength="28" FontSize="11" Padding="7,4"
-									         Background="{DynamicResource SurfaceRaisedBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-									         BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CaretBrush="{DynamicResource AccentBrush}"/>
+								<TextBox x:Name="CompactSceneNameBox" Margin="0,3,0,8" MaxLength="28" FontSize="11" Padding="1,4"
+									         Style="{StaticResource CompactTextBoxStyle}"/>
 								<TextBlock Text="Description" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<TextBox x:Name="CompactSceneDescriptionBox" Margin="0,3,0,8" MaxLength="200" Height="54" AcceptsReturn="True"
-								         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="10" Padding="7,4"
-								         Background="{DynamicResource SurfaceRaisedBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-								         BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CaretBrush="{DynamicResource AccentBrush}"
+								         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="10" Padding="1,4"
+								         Style="{StaticResource CompactTextBoxStyle}"
 								         ToolTip="Optional. Shown under the scene's summary on its card."/>
 
 
 								<TextBlock Text="Power mode" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
-								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"/>
+								<ComboBox x:Name="CompactSceneProfileBox" Margin="0,3,0,8" Style="{StaticResource CompactComboBoxStyle}"
+								          ToolTip="The scene switches to this mode when applied. The CPU and GPU notes below refer to this mode, not the mode you are on now."/>
 
 								<TextBlock Text="Fans" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneFanBox" Margin="0,3,0,4" Style="{StaticResource CompactComboBoxStyle}"/>
 								<TextBlock Text="Custom follows the fan curve saved for the power mode this scene sets."
 									           x:Name="CompactSceneFanNote"
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
-								<TextBlock Text="Quiet and Eco keep the fans on Auto."
+								<TextBlock Text="Eco keeps the fans on Auto."
 									           x:Name="CompactSceneFanLockNote" Visibility="Collapsed"
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
@@ -2605,41 +2900,53 @@
 								<TextBlock Text="Sound preset" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 								<ComboBox x:Name="CompactSceneAudioBox" Margin="0,3,0,10" Style="{StaticResource CompactComboBoxStyle}"/>
 
-								<Grid Margin="0,8,0,0">
+								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
+								<Grid>
 									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="CPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-										<TextBlock Text="off leaves it unchanged" Foreground="{DynamicResource TextDimBrush}" FontSize="9" VerticalAlignment="Center" Margin="6,0,0,0"/>
 									</StackPanel>
 									<CheckBox x:Name="CompactSceneCpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
 										          VerticalAlignment="Center" Checked="CompactSceneCpu_Changed" Unchecked="CompactSceneCpu_Changed"/>
 								</Grid>
+								<TextBlock x:Name="CompactSceneCpuInherit" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
 								<StackPanel x:Name="CompactSceneCpuFields" Visibility="Collapsed" Margin="0,6,0,8">
 									<TextBlock Text="Processor boost" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
 									<ComboBox x:Name="CompactSceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>
 									<StackPanel x:Name="CompactSceneCpuLimitsFields" Visibility="Collapsed" Margin="0,8,0,0">
 										<Grid>
-											<TextBlock Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+											<TextBlock x:Name="CompactScenePl1Label" Text="Sustained (PL1)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
 											<TextBlock x:Name="CompactScenePl1Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
 										</Grid>
 										<Slider x:Name="CompactScenePl1Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
 											        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl1_Changed"/>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
-											<TextBlock x:Name="CompactScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
-										</Grid>
-										<Slider x:Name="CompactScenePl2Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
-											        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl2_Changed"/>
+										<StackPanel x:Name="CompactScenePl2Row">
+											<Grid Margin="0,6,0,0">
+												<TextBlock x:Name="CompactScenePl2Label" Text="Burst (PL2)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+												<TextBlock x:Name="CompactScenePl2Text" Text="0 W" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+											</Grid>
+											<Slider x:Name="CompactScenePl2Slider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="45" TickFrequency="1"
+												        IsSnapToTickEnabled="True" ValueChanged="CompactScenePl2_Changed"/>
+										</StackPanel>
+										<StackPanel x:Name="CompactSceneTdcRow" Visibility="Collapsed">
+											<Grid Margin="0,6,0,0">
+												<TextBlock Text="Sustained current (TDC)" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" VerticalAlignment="Center"/>
+												<TextBlock x:Name="CompactSceneTdcText" Text="0 A" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right"/>
+											</Grid>
+											<Slider x:Name="CompactSceneTdcSlider" Style="{StaticResource ModernSliderStyle}" Minimum="10" Maximum="100" TickFrequency="1"
+												        IsSnapToTickEnabled="True" ValueChanged="CompactSceneTdc_Changed"/>
+										</StackPanel>
 									</StackPanel>
 								</StackPanel>
 
-								<Grid Margin="0,12,0,0">
+								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,8"/>
+								<Grid>
 									<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 										<TextBlock Text="GPU tuning" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
-										<TextBlock Text="off leaves it unchanged" Foreground="{DynamicResource TextDimBrush}" FontSize="9" VerticalAlignment="Center" Margin="6,0,0,0"/>
 									</StackPanel>
 									<CheckBox x:Name="CompactSceneGpuToggle" Style="{StaticResource ModernToggleStyle}" HorizontalAlignment="Right"
 										          VerticalAlignment="Center" Checked="CompactSceneGpu_Changed" Unchecked="CompactSceneGpu_Changed"/>
 								</Grid>
+								<TextBlock x:Name="CompactSceneGpuInherit" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
 								<TextBlock x:Name="CompactSceneGpuNote" Text="Turn on GPU clock management on the GPU page first."
 									           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"/>
 								<StackPanel x:Name="CompactSceneGpuFields" Visibility="Collapsed" Margin="0,6,0,8">
@@ -2667,12 +2974,13 @@
 									</Grid>
 									<Slider x:Name="CompactSceneGpuClockSlider" Style="{StaticResource ModernSliderStyle}" Minimum="400" Maximum="2500" TickFrequency="25"
 										        IsSnapToTickEnabled="True" ValueChanged="CompactSceneGpuClock_Changed"/>
-									<TextBlock Text="These settings are saved onto the power mode this scene sets."
+									<TextBlock Text="This scene overrides the selected power mode while active; the mode&apos;s values return when it closes."
 										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
 								</StackPanel>
 
-								<Grid Margin="0,12,0,0">
-									<Button x:Name="CompactSceneDeleteButton" Content="DELETE" Style="{StaticResource GhostBtn}" Padding="10,0" Height="28" HorizontalAlignment="Left" Click="CompactDeleteScene_Click"/>
+								<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,12,0,10"/>
+								<Grid>
+									<Button x:Name="CompactSceneDeleteButton" Content="DELETE" Style="{StaticResource DangerGhostBtn}" Padding="10,0" Height="28" HorizontalAlignment="Left" Click="CompactDeleteScene_Click"/>
 									<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 										<Button Content="CANCEL" Style="{StaticResource GhostBtn}" Padding="12,0" Height="28" Margin="0,0,6,0" Click="CompactCancelScene_Click"/>
 										<Button Content="SAVE" Style="{StaticResource AccentBtn}" Background="{DynamicResource AccentDeepBrush}" Foreground="{DynamicResource OnAccentBrush}" FontSize="9" FontWeight="Bold" Padding="14,0" Height="28" Click="CompactSaveScene_Click"/>
@@ -2692,9 +3000,9 @@
                 		<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource SlimScrollBarStyle}"/>
                 	</ScrollViewer.Resources>
                 	<StackPanel Margin="0,0,4,16">
-					<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
+					<Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource HeroCornerRadius}" Margin="0,0,0,12" Padding="12">
 						<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" Margin="0,0,12,0">
+							<Border Width="44" Height="44" CornerRadius="{DynamicResource CardCornerRadius}" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,12,0">
 								<Image Source="{StaticResource CachedAppLogo}" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" Stretch="Uniform"/>
 							</Border>
 							<StackPanel VerticalAlignment="Center">
@@ -2871,11 +3179,15 @@
 							</Grid>
 							<TextBlock Text="Follow the screen or the system audio. Screen sync uses the screen's colours and can pulse with the system audio; Sound sync runs the active preset's effect and drives its brightness, while the lid stays static. Brightness is the cap. Runs while Nitrous is in the tray." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap"/>
 							<Grid Margin="0,12,0,0">
-								<StackPanel VerticalAlignment="Center" Margin="0,0,58,0">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*"/>
+									<ColumnDefinition Width="Auto"/>
+								</Grid.ColumnDefinitions>
+								<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
 									<TextBlock Text="Screen sync" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="11"/>
 									<TextBlock Text="Follows the screen's colours." Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
 								</StackPanel>
-								<CheckBox x:Name="TogScreenSync" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="ScreenSync_Toggled" Unchecked="ScreenSync_Toggled"/>
+								<CheckBox Grid.Column="1" x:Name="TogScreenSync" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="ScreenSync_Toggled" Unchecked="ScreenSync_Toggled"/>
 							</Grid>
 							<StackPanel x:Name="ScreenSaturationRow" Margin="0,8,0,0" Visibility="Collapsed">
 								<Grid Margin="0,0,0,2">
@@ -2885,11 +3197,15 @@
 								<Slider x:Name="ScreenSaturation" Minimum="0" Maximum="200" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" Style="{StaticResource ModernSliderStyle}" ValueChanged="ScreenSaturation_Changed"/>
 							</StackPanel>
 							<Grid x:Name="ScreenPulseRow" Margin="0,10,0,0" Visibility="Collapsed">
-								<StackPanel VerticalAlignment="Center" Margin="0,0,58,0">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*"/>
+									<ColumnDefinition Width="Auto"/>
+								</Grid.ColumnDefinitions>
+								<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
 									<TextBlock Text="Pulse with sound" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="11"/>
 									<TextBlock Text="Brightness follows the system audio; the screen supplies the colour." Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
 								</StackPanel>
-								<CheckBox x:Name="TogScreenPulse" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="ScreenPulse_Toggled" Unchecked="ScreenPulse_Toggled"/>
+								<CheckBox Grid.Column="1" x:Name="TogScreenPulse" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="ScreenPulse_Toggled" Unchecked="ScreenPulse_Toggled"/>
 							</Grid>
 							<StackPanel x:Name="ScreenFloorRow" Margin="0,8,0,0" Visibility="Collapsed">
 								<Grid Margin="0,0,0,2">
@@ -2901,11 +3217,15 @@
 							</StackPanel>
 							<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,0"/>
 							<Grid Margin="0,8,0,0">
-								<StackPanel VerticalAlignment="Center" Margin="0,0,58,0">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*"/>
+									<ColumnDefinition Width="Auto"/>
+								</Grid.ColumnDefinitions>
+								<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
 									<TextBlock Text="Sound sync" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="11"/>
 									<TextBlock Text="Pulses with the system audio." Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
 								</StackPanel>
-								<CheckBox x:Name="TogSoundSync" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="SoundSync_Toggled" Unchecked="SoundSync_Toggled"/>
+								<CheckBox Grid.Column="1" x:Name="TogSoundSync" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="SoundSync_Toggled" Unchecked="SoundSync_Toggled"/>
 							</Grid>
 							<Grid x:Name="SoundModeRow" Margin="0,10,0,0" Visibility="Collapsed">
 								<TextBlock Text="Sound mode" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" VerticalAlignment="Center"/>
@@ -2927,18 +3247,22 @@
 					<!-- Power mode change flash: the OEM acknowledgement blink, reproduced standalone -->
 					<Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource CardCornerRadius}" Margin="0,0,0,10" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="15">
 						<Grid>
-							<StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*"/>
+								<ColumnDefinition Width="Auto"/>
+							</Grid.ColumnDefinitions>
+							<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
 								<TextBlock Text="Power mode change flash" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12"/>
-								<TextBlock Text="Flashes the keyboard in the power mode's colour when the power mode changes." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" Margin="0,2,58,0" TextWrapping="Wrap"/>
+								<TextBlock Text="Flashes the keyboard in the power mode's colour when the power mode changes." Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" Margin="0,2,0,0" TextWrapping="Wrap"/>
 							</StackPanel>
-							<CheckBox x:Name="TogBlinkOnMode" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="BlinkOnMode_Toggled" Unchecked="BlinkOnMode_Toggled"/>
+							<CheckBox Grid.Column="1" x:Name="TogBlinkOnMode" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="BlinkOnMode_Toggled" Unchecked="BlinkOnMode_Toggled"/>
 						</Grid>
 					</Border>
                 	</StackPanel>
                 </ScrollViewer>
 			</Grid>
 			<!-- Bottom Navigation -->
-			<Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource NavBarCornerRadius}">
+			<Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" CornerRadius="{DynamicResource NavBarCornerRadius}">
 				<Grid>
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="*"/>

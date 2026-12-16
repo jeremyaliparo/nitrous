@@ -31,7 +31,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace Nitrous.Ui.Desktop.Pages;
 
 /// <summary>The LIGHT page: the same lighting state and writes the compact card uses.</summary>
-public partial class LightPage : UserControl
+public sealed partial class LightPage : UserControl
 {
     private readonly LightingSection _light = new();
     private bool _lightLoading = true;
@@ -254,7 +254,7 @@ public partial class LightPage : UserControl
         {
             // Global is one effect over one colour for both devices, so the preview shows exactly
             // that rather than the Area zones.
-            var colour = new SolidColorBrush(LogoColour(_globalColour)).Color;
+            var colour = LogoColour(_globalColour);
             KeyboardPreview.ZoneColors = new[] { colour, colour, colour, colour };
             KeyboardPreview.EffectName = GlobalEffectBox.SelectedItem as string ?? "Static";
             KeyboardPreview.Brightness = Math.Clamp(GlobalBrightnessSlider.Value / 100, 0, 1);
@@ -511,7 +511,7 @@ public partial class LightPage : UserControl
         if (PickColour(Color.FromRgb(_logoColour.R, _logoColour.G, _logoColour.B)) is not { } chosen) return;
 
         _logoColour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
-        LogoColourButton.Foreground = new SolidColorBrush(chosen);
+        PaintColourButtons();
         ApplyLogo();
     }
 
@@ -601,6 +601,7 @@ public partial class LightPage : UserControl
         }
 
         SetSyncSource(LightingSync.SourceScreen, screen);
+        RefreshLightingPreview();
     }
 
     private void SoundSync_Toggled(object sender, RoutedEventArgs e)

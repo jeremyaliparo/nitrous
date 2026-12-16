@@ -169,6 +169,13 @@ internal static class AcerCapabilitiesProvider
 {
     private static readonly object Gate = new();
     private static AcerCapabilities? _cached;
+    private static volatile int _adapterStatus = -1;
+
+    /// <summary>
+    /// The EC's adapter status from the last probe, or null before one has run. Read without the
+    /// lock and without probing, so a 2 s telemetry tick cannot block on a probe.
+    /// </summary>
+    public static int? CachedAdapterStatus => _adapterStatus < 0 ? null : _adapterStatus;
 
     public static AcerCapabilities Current
     {
@@ -205,6 +212,8 @@ internal static class AcerCapabilitiesProvider
         var capabilities = new AcerCapabilities(
             manufacturer, model, bios, smbios, wmi, ecHid, AcerModelProfile.For(model));
 
+        _adapterStatus = capabilities.EcHid?.Adapter ?? -1;
+
         Logger.Info($"Capabilities: {capabilities.Describe()}");
 
         if (capabilities.PowerModeChannel == PowerModeChannel.ActionFunction7)
@@ -225,7 +234,8 @@ internal static class AcerCapabilitiesProvider
         {
             using var searcher = new ManagementObjectSearcher(
                 "SELECT Manufacturer, Model FROM Win32_ComputerSystem");
-            foreach (ManagementObject row in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject row in results)
             {
                 using (row)
                 {
@@ -244,7 +254,8 @@ internal static class AcerCapabilitiesProvider
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT SMBIOSBIOSVersion FROM Win32_BIOS");
-            foreach (ManagementObject row in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject row in results)
             {
                 using (row)
                 {
@@ -326,7 +337,8 @@ internal static class AcerCapabilitiesProvider
                 AcerWmiProtocol.WmiNamespace,
                 $"SELECT * FROM {AcerWmiProtocol.GamingClass}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -360,7 +372,8 @@ internal static class AcerCapabilitiesProvider
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, "SELECT * FROM APGeAction");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {

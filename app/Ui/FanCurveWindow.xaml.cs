@@ -23,7 +23,7 @@ using Panel = System.Windows.Controls.Panel;
 
 namespace Nitrous.Ui;
 
-public partial class FanCurveWindow : Window
+public sealed partial class FanCurveWindow : Window
 {
     private readonly DashboardViewModel _viewModel;
     private List<Point> _cpuPoints = new();
@@ -217,11 +217,23 @@ public partial class FanCurveWindow : Window
         else
             _gpuPoints = _gpuPoints.OrderBy(p => p.X).ToList();
 
-        foreach (var handle in _pointHandles) GraphCanvas.Children.Remove(handle);
-        _pointHandles.Clear();
-
         var points = ActivePoints;
-        if (points.Count == 0) return;
+        if (points.Count == 0)
+        {
+            foreach (var handle in _pointHandles) GraphCanvas.Children.Remove(handle);
+            _pointHandles.Clear();
+            return;
+        }
+
+        var panelBrush = (Brush)FindResource("PanelDeepBrush");
+        var accentBrush = (Brush)FindResource("AccentDeepBrush");
+        var reuseHandles = _pointHandles.Count == points.Count * 2;
+
+        if (!reuseHandles)
+        {
+            foreach (var handle in _pointHandles) GraphCanvas.Children.Remove(handle);
+            _pointHandles.Clear();
+        }
 
         var pointCollection = new PointCollection();
 
@@ -242,40 +254,52 @@ public partial class FanCurveWindow : Window
 
             pointCollection.Add(canvasPt);
 
-            // Create the outer stroke ring
-            var outerRing = new Ellipse
+            Ellipse outerRing;
+            Ellipse innerDot;
+            if (reuseHandles)
             {
-                Width = 18,
-                Height = 18,
-                Fill = (Brush)FindResource("PanelDeepBrush"),
-                Stroke = (Brush)FindResource("AccentDeepBrush"),
-                StrokeThickness = 2.5,
-                Cursor = Cursors.Hand,
-                Tag = i
-            };
+                outerRing = (Ellipse)_pointHandles[i * 2];
+                innerDot = (Ellipse)_pointHandles[i * 2 + 1];
+                outerRing.Fill = panelBrush;
+                outerRing.Stroke = accentBrush;
+                outerRing.Tag = i;
+                innerDot.Fill = accentBrush;
+            }
+            else
+            {
+                outerRing = new Ellipse
+                {
+                    Width = 18,
+                    Height = 18,
+                    Fill = panelBrush,
+                    Stroke = accentBrush,
+                    StrokeThickness = 2.5,
+                    Cursor = Cursors.Hand,
+                    Tag = i
+                };
 
-            // Create the inner solid dot
-            var innerDot = new Ellipse
-            {
-                Width = 6,
-                Height = 6,
-                Fill = (Brush)FindResource("AccentDeepBrush"),
-                IsHitTestVisible = false // Let the outer ring handle clicks
-            };
+                innerDot = new Ellipse
+                {
+                    Width = 6,
+                    Height = 6,
+                    Fill = accentBrush,
+                    IsHitTestVisible = false // Let the outer ring handle clicks
+                };
+
+                outerRing.MouseLeftButtonDown += Handle_MouseDown;
+
+                _pointHandles.Add(outerRing);
+                _pointHandles.Add(innerDot);
+
+                GraphCanvas.Children.Add(outerRing);
+                GraphCanvas.Children.Add(innerDot);
+            }
 
             Canvas.SetLeft(outerRing, px - 9);
             Canvas.SetTop(outerRing, py - 9);
 
             Canvas.SetLeft(innerDot, px - 3);
             Canvas.SetTop(innerDot, py - 3);
-
-            outerRing.MouseLeftButtonDown += Handle_MouseDown;
-
-            _pointHandles.Add(outerRing);
-            _pointHandles.Add(innerDot);
-
-            GraphCanvas.Children.Add(outerRing);
-            GraphCanvas.Children.Add(innerDot);
         }
 
         // 3. Extend flat line to the right edge if last point < 100C

@@ -13,32 +13,9 @@ public static class AppearanceChangeSignal
 {
     private const string EventName = @"Local\Nitrous.AppearanceChanged";
 
-    public static EventWaitHandle CreateReceiver()
-    {
-        try
-        {
-            return new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("Appearance: could not create the cross-process change event.", ex);
-            return new EventWaitHandle(false, EventResetMode.AutoReset);
-        }
-    }
+    public static EventWaitHandle CreateReceiver() =>
+        CrossProcessSignal.CreateReceiver(EventName, "Appearance");
 
-    public static void Notify()
-    {
-        try
-        {
-            if (!EventWaitHandle.TryOpenExisting(EventName, out var handle))
-                return;
-
-            using (handle)
-                handle.Set();
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("Appearance: could not signal the tray about the change.", ex);
-        }
-    }
+    public static void Notify() =>
+        CrossProcessSignal.Notify(EventName, "Appearance", "could not signal the tray about the change.");
 }

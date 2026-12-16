@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Nitrous.Diagnostics;
+using Nitrous.Helpers;
 
 namespace Nitrous.Managers;
 
@@ -19,10 +20,12 @@ namespace Nitrous.Managers;
 internal static class NvidiaDds
 {
     private const uint InfoTypeDdsStatus = 0x17;
+    private const string CachedSettingKey = "NvidiaDdsSupported";
 
     private static readonly object Gate = new();
     private static bool _probed;
     private static bool? _supported;
+    private static bool _asleepLogged;
 
     /// <summary>
     /// true = DDS confirmed; false = nvcpl answered but has no DDS; null = it could not be asked
@@ -33,6 +36,19 @@ internal static class NvidiaDds
         lock (Gate)
         {
             if (_probed) return _supported;
+
+            if (GpuPowerState.IsAsleep)
+            {
+                var cached = SettingsManager.Get(CachedSettingKey, -1);
+                if (!_asleepLogged)
+                {
+                    _asleepLogged = true;
+                    Logger.Info($"NVIDIA DDS: skipped nvcpl probe while the dGPU is asleep (cached={cached}).");
+                }
+
+                return cached switch { 1 => true, 0 => false, _ => null };
+            }
+
             _probed = true;
 
             try
@@ -44,6 +60,9 @@ internal static class NvidiaDds
                 Logger.Warn("NVIDIA DDS: the probe failed.", ex);
                 _supported = null;
             }
+
+            if (_supported is bool confirmed)
+                SettingsManager.Save(CachedSettingKey, confirmed ? 1 : 0);
 
             Logger.Info($"NVIDIA DDS: {(_supported switch { true => "supported", false => "not supported", _ => "not detected" })}.");
             return _supported;

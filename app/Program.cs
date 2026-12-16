@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
@@ -32,7 +33,8 @@ static class Program
         var isUi = args.Any(arg => string.Equals(arg, "--ui", StringComparison.OrdinalIgnoreCase));
         var desktopUi = args.Any(arg => string.Equals(arg, "--desktop", StringComparison.OrdinalIgnoreCase));
         var isDtsHelper = args.Any(arg => string.Equals(arg, DtsHost.Argument, StringComparison.OrdinalIgnoreCase));
-        Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : "tray");
+        var isNvmlHelper = args.Any(arg => string.Equals(arg, NvmlHost.Argument, StringComparison.OrdinalIgnoreCase));
+        Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : isNvmlHelper ? "nvml" : "tray");
 
         // TrueHarmony runs in a short-lived child: every DTS controller instantiation commits ~22 MB
         // that the controller never returns, and the tray switches presets for app rules all day.
@@ -42,12 +44,45 @@ static class Program
             return;
         }
 
+        // One-shot NVML clock-limit operations also run in a child so nvmlInit_v2's ~20 MB native
+        // commit never stays resident in the tray process.
+        if (isNvmlHelper)
+        {
+            Environment.ExitCode = NvmlHost.Run(args);
+            return;
+        }
+
         // Offscreen capture runs before the elevation gate on purpose: rendering the visual tree
         // reads no hardware, so a screenshot should not need an administrator prompt.
         if (TryParseCapture(args) is { } capture)
         {
             Environment.ExitCode = Nitrous.Ui.UiCapture.Run(
                 capture.Page, capture.Output, capture.Scale, capture.SettleMs);
+            return;
+        }
+
+        if (args.Any(arg => string.Equals(arg, "--probe-smu", StringComparison.OrdinalIgnoreCase)))
+        {
+            var stdout = GetStdHandle(StdOutputHandle);
+            var hasStdout = stdout != IntPtr.Zero && stdout != new IntPtr(-1);
+            var attached = !hasStdout && AttachConsole(AttachParentProcess);
+            if (attached)
+                Console.SetOut(new System.IO.StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            try
+            {
+                if (attached) Console.WriteLine();
+                foreach (var line in AmdSmuPowerLimit.Probe())
+                {
+                    Console.WriteLine(line);
+                    Logger.Info($"SMU probe: {line}");
+                }
+            }
+            finally
+            {
+                if (attached) FreeConsole();
+            }
+
+            Environment.ExitCode = 0;
             return;
         }
 
@@ -301,6 +336,19 @@ static class Program
         dashboardMutex = null;
         return false;
     }
+
+    private const int AttachParentProcess = -1;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool FreeConsole();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GetStdHandle(int nStdHandle);
+
+    private const int StdOutputHandle = -11;
 
     private static bool IsAdministrator()
     {

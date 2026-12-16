@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Nitrous.Diagnostics;
+using Nitrous.Helpers;
 using Nitrous.Managers;
 
 using Color = System.Windows.Media.Color;
@@ -187,6 +188,8 @@ internal static class ThemeManager
     public static Color DisplayAccent(string choice) =>
         ThemePalette.ClampLuminance(Resolve(choice), _display.AccentMin, _display.AccentMax);
 
+    private static bool _eventsHooked;
+
     /// <summary>Loads the saved choices and installs the palette. Safe to call twice.</summary>
     public static void Initialise(Application app)
     {
@@ -208,6 +211,9 @@ internal static class ThemeManager
         if (drift is not null)
             Logger.Warn($"Theme: the blueprint tokens drifted - {drift}.");
 
+        if (_eventsHooked) return;
+        _eventsHooked = true;
+
         // The user can change the Windows accent while Nitrous is open.
         SystemParameters.StaticPropertyChanged += (_, e) =>
         {
@@ -215,7 +221,10 @@ internal static class ThemeManager
                 app.Dispatcher.BeginInvoke(() =>
                 {
                     if (Active.Choice == Auto)
+                    {
                         Install(app);
+                        Changed?.Invoke();
+                    }
                 });
         };
 
@@ -253,6 +262,7 @@ internal static class ThemeManager
         Install(app);
         SaveActive(ChoiceKey, Active.Choice);
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches the window background preset and keeps everything else.</summary>
@@ -265,6 +275,7 @@ internal static class ThemeManager
         Install(app);
         SaveActive(SurfaceKey, surface.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches the card ("sections") preset and keeps everything else.</summary>
@@ -277,6 +288,7 @@ internal static class ThemeManager
         Install(app);
         SaveActive(CardKey, card.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches the UI font family and keeps everything else.</summary>
@@ -289,6 +301,7 @@ internal static class ThemeManager
         Install(app);
         SettingsProfile.Save(FontKey, _font);
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>Switches light, dark or system and installs the matching saved choices.</summary>
@@ -302,6 +315,7 @@ internal static class ThemeManager
         Install(app);
         SettingsProfile.Save(ModeKey, mode.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     /// <summary>
@@ -325,6 +339,7 @@ internal static class ThemeManager
         SaveActive(SurfaceKey, surface.ToString());
         SaveActive(CardKey, card.ToString());
         Changed?.Invoke();
+        AppearanceChangeSignal.Notify();
     }
 
     private static ModeState LoadState(bool light)
@@ -542,7 +557,8 @@ internal static class ThemeManager
         "WellBrush", "LineBrush", "Line2Brush", "TrackBrush", "KeycapBrush", "KeycapEdgeBrush",
         "CardGradBrush", "AccentSoftBrush", "SeriesGpuBrush", "CyanBrush", "ChamferCutSize",
         "UiFontFamily", "NumFontFamily", "TitleGradBrush", "BrandGradBrush", "TitleUnderlineBrush",
-        "DangerSoftBrush"
+        "DangerSoftBrush", "WarnSoftBrush", "QuietModeBrush", "SeriesGpuSoftBrush", "CyanSoftBrush",
+        "GridHatchBrush", "GridLineOverlayBrush"
     ];
 
     private static void Validate(ResourceDictionary palette)

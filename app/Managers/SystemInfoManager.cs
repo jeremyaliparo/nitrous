@@ -17,6 +17,7 @@ public static class SystemInfoManager
 
     private static readonly object BatteryPowerGate = new();
     private static bool _batteryPowerFailureLogged;
+    private static string? _cachedBatteryPath;
 
     public sealed record BatteryPowerTelemetry(
         bool PowerOnline,
@@ -118,7 +119,8 @@ public static class SystemInfoManager
             using (var searcher = new ManagementObjectSearcher(
                        @"root\wmi", "SELECT DesignedCapacity, CycleCount FROM BatteryStaticData"))
             {
-                foreach (ManagementBaseObject item in searcher.Get())
+                using var results = searcher.Get();
+                foreach (ManagementBaseObject item in results)
                 {
                     using (item)
                     {
@@ -134,7 +136,8 @@ public static class SystemInfoManager
             using (var searcher = new ManagementObjectSearcher(
                        @"root\wmi", "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity"))
             {
-                foreach (ManagementBaseObject item in searcher.Get())
+                using var results = searcher.Get();
+                foreach (ManagementBaseObject item in results)
                 {
                     using (item)
                     {
@@ -174,13 +177,16 @@ public static class SystemInfoManager
             using var process = Process.Start(start);
             if (process is null) return null;
 
-            _ = process.StandardOutput.ReadToEnd();
-            _ = process.StandardError.ReadToEnd();
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(5000))
             {
                 try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
                 return null;
             }
+
+            _ = stdout.GetAwaiter().GetResult();
+            _ = stderr.GetAwaiter().GetResult();
 
             if (!File.Exists(path)) return null;
 
@@ -229,52 +235,147 @@ public static class SystemInfoManager
     }
 
     /// <summary>
-    /// Reads the battery's measured charge/discharge rate. Windows does not expose the adapter's
-    /// rated wattage through this class, so callers must label these values accordingly.
-    /// BatteryStatus is a keyless WMI singleton, so it cannot be refreshed with
-    /// <see cref="ManagementObject.Get"/>; query it again on every poll instead.
+    /// Reads the battery's measured charge/discharge rate. Uses the battery class driver IOCTL
+    /// directly when available to avoid creating a WMI <c>ManagementObjectSearcher</c> every two
+    /// seconds, falling back to <c>root\wmi</c> <c>BatteryStatus</c> otherwise.
     /// </summary>
     public static BatteryPowerTelemetry GetBatteryPowerTelemetry()
     {
         lock (BatteryPowerGate)
         {
-            try
+            if (ReadBatteryPowerClassDriver() is { } ioctl)
             {
-                using var searcher = new ManagementObjectSearcher(
-                    @"root\wmi",
-                    "SELECT PowerOnline, Charging, Discharging, ChargeRate, DischargeRate, Voltage " +
-                    "FROM BatteryStatus");
-                using var collection = searcher.Get();
-
-                foreach (ManagementBaseObject item in collection)
-                {
-                    using (item)
-                    {
-                        if (item is not ManagementObject instance) continue;
-
-                        _batteryPowerFailureLogged = false;
-                        return new BatteryPowerTelemetry(
-                            ReadBool(instance, "PowerOnline"),
-                            ReadBool(instance, "Charging"),
-                            ReadBool(instance, "Discharging"),
-                            ReadInt(instance, "ChargeRate"),
-                            ReadInt(instance, "DischargeRate"),
-                            ReadInt(instance, "Voltage"));
-                    }
-                }
-
-                return new BatteryPowerTelemetry(false, false, false, 0, 0, 0);
+                _batteryPowerFailureLogged = false;
+                return ioctl;
             }
-            catch (Exception ex)
+
+            return ReadBatteryPowerWmi();
+        }
+    }
+
+    internal static BatteryPowerTelemetry? ReadBatteryPowerClassDriver()
+    {
+        try
+        {
+            if (_cachedBatteryPath is { } cached && TryQueryBatteryStatus(cached, out var cachedTelemetry))
+                return cachedTelemetry;
+
+            _cachedBatteryPath = null;
+            foreach (var path in EnumerateBatteryDevicePaths())
             {
-                if (!_batteryPowerFailureLogged)
+                if (TryQueryBatteryStatus(path, out var telemetry))
                 {
-                    Logger.Warn("System info: battery power telemetry failed; will retry.", ex);
-                    _batteryPowerFailureLogged = true;
+                    _cachedBatteryPath = path;
+                    return telemetry;
                 }
-
-                return new BatteryPowerTelemetry(false, false, false, 0, 0, 0);
             }
+        }
+        catch
+        {
+            _cachedBatteryPath = null;
+        }
+
+        return null;
+    }
+
+    private static bool TryQueryBatteryStatus(string path, out BatteryPowerTelemetry telemetry)
+    {
+        telemetry = default!;
+        var handle = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0x80, IntPtr.Zero);
+        if (handle == InvalidHandleValue) return false;
+
+        try
+        {
+            uint wait = 0, tag = 0;
+            if (!DeviceIoControl(handle, IoctlBatteryQueryTag, ref wait, sizeof(uint),
+                    ref tag, sizeof(uint), out _, IntPtr.Zero) || tag == 0)
+            {
+                return false;
+            }
+
+            var waitStatus = new BatteryWaitStatus { BatteryTag = tag };
+            var status = new BatteryStatus();
+            if (!DeviceIoControl(handle, IoctlBatteryQueryStatus, ref waitStatus,
+                    (uint)Marshal.SizeOf<BatteryWaitStatus>(), ref status,
+                    (uint)Marshal.SizeOf<BatteryStatus>(), out _, IntPtr.Zero))
+            {
+                return false;
+            }
+
+            var powerOnline = (status.PowerState & BatteryPowerOnline) != 0;
+            var discharging = (status.PowerState & BatteryDischarging) != 0;
+            var charging = (status.PowerState & BatteryCharging) != 0;
+            var chargeRate = status.Rate > 0 && status.Rate != int.MinValue ? status.Rate : 0;
+            var dischargeRate = status.Rate < 0 && status.Rate != int.MinValue ? -status.Rate : 0;
+            var voltage = status.Voltage != uint.MaxValue ? (int)status.Voltage : 0;
+
+            telemetry = new BatteryPowerTelemetry(
+                powerOnline, charging, discharging, chargeRate, dischargeRate, voltage);
+            return true;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    private static string[] EnumerateBatteryDevicePaths()
+    {
+        var batteryClass = BatteryInterfaceGuid;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (CM_Get_Device_Interface_List_Size(out var length, ref batteryClass, null, 0) != 0 || length == 0)
+                return Array.Empty<string>();
+
+            var paths = new char[length];
+            var result = CM_Get_Device_Interface_List(ref batteryClass, null, paths, length, 0);
+            if (result == 0x1A) continue;
+            if (result != 0) return Array.Empty<string>();
+
+            return new string(paths).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        return Array.Empty<string>();
+    }
+
+    internal static BatteryPowerTelemetry ReadBatteryPowerWmi()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                @"root\wmi",
+                "SELECT PowerOnline, Charging, Discharging, ChargeRate, DischargeRate, Voltage " +
+                "FROM BatteryStatus");
+            using var collection = searcher.Get();
+
+            foreach (ManagementBaseObject item in collection)
+            {
+                using (item)
+                {
+                    if (item is not ManagementObject instance) continue;
+
+                    _batteryPowerFailureLogged = false;
+                    return new BatteryPowerTelemetry(
+                        ReadBool(instance, "PowerOnline"),
+                        ReadBool(instance, "Charging"),
+                        ReadBool(instance, "Discharging"),
+                        ReadInt(instance, "ChargeRate"),
+                        ReadInt(instance, "DischargeRate"),
+                        ReadInt(instance, "Voltage"));
+                }
+            }
+
+            return new BatteryPowerTelemetry(false, false, false, 0, 0, 0);
+        }
+        catch (Exception ex)
+        {
+            if (!_batteryPowerFailureLogged)
+            {
+                Logger.Warn("System info: battery power telemetry failed; will retry.", ex);
+                _batteryPowerFailureLogged = true;
+            }
+
+            return new BatteryPowerTelemetry(false, false, false, 0, 0, 0);
         }
     }
 
@@ -471,7 +572,11 @@ public static class SystemInfoManager
 
     private const uint IoctlBatteryQueryTag = 0x294040;
     private const uint IoctlBatteryQueryInformation = 0x294044;
+    private const uint IoctlBatteryQueryStatus = 0x29404C;
     private const uint BatteryCapacityRelative = 0x40000000;
+    private const uint BatteryPowerOnline = 0x1;
+    private const uint BatteryDischarging = 0x2;
+    private const uint BatteryCharging = 0x4;
 
     private static readonly Guid BatteryInterfaceGuid = new("72631E54-78A4-11D0-BCF7-00AA00B7B32A");
     private static readonly IntPtr InvalidHandleValue = new(-1);
@@ -491,6 +596,25 @@ public static class SystemInfoManager
         [FieldOffset(12)] public uint DesignedCapacity;
         [FieldOffset(16)] public uint FullChargedCapacity;
         [FieldOffset(32)] public uint CycleCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BatteryWaitStatus
+    {
+        public uint BatteryTag;
+        public uint Timeout;
+        public uint PowerState;
+        public uint LowCapacity;
+        public uint HighCapacity;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BatteryStatus
+    {
+        public uint PowerState;
+        public uint Capacity;
+        public uint Voltage;
+        public int Rate;
     }
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
@@ -518,4 +642,9 @@ public static class SystemInfoManager
     private static extern bool DeviceIoControl(
         IntPtr device, uint ioControlCode, ref BatteryQueryInformation input, uint inputSize,
         ref BatteryInformation output, uint outputSize, out uint returned, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(
+        IntPtr device, uint ioControlCode, ref BatteryWaitStatus input, uint inputSize,
+        ref BatteryStatus output, uint outputSize, out uint returned, IntPtr overlapped);
 }

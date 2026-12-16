@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using Nitrous.Diagnostics;
+using Nitrous.Helpers;
 
 namespace Nitrous.Managers;
 
@@ -36,6 +37,7 @@ internal static class WhisperMode
     private static bool _resolved;
     private static bool _unavailable;
     private static bool? _lastRequested;
+    private static bool? _lastSkipped;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate IntPtr QueryInterfaceFn(uint id);
@@ -59,6 +61,16 @@ internal static class WhisperMode
             var stored = SettingsManager.Get("WhisperActive", -1);
             if (_lastRequested == enable && stored == (enable ? 1 : 0)) return;
 
+            if (GpuPowerState.IsAsleep)
+            {
+                if (_lastSkipped != enable)
+                {
+                    _lastSkipped = enable;
+                    Logger.Info($"Whisper mode: skipped {(enable ? "enable" : "release")} while the dGPU is asleep.");
+                }
+                return;
+            }
+
             if (_unavailable) return;
             if (!Resolve()) return;
 
@@ -79,6 +91,7 @@ internal static class WhisperMode
                 }
 
                 _lastRequested = enable;
+                _lastSkipped = null;
                 SettingsManager.Save("WhisperActive", enable ? 1 : 0);
                 Logger.Info($"Whisper mode: {(enable ? "requested" : "released")} via NVAPI.");
             }

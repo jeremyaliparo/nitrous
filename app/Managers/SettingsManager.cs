@@ -27,19 +27,27 @@ public static class SettingsManager
 
     public static void Save(string key, object value) => TrySave(key, value);
 
-    public static T Get<T>(string key, T defaultValue)
+    public static T Get<T>(string key, T defaultValue) =>
+        TryGet<T>(key, out var value) ? value : defaultValue;
+
+    public static bool TryGet<T>(string key, out T value)
     {
         try
         {
             using RegistryKey? regKey = Registry.CurrentUser.OpenSubKey(RegPath);
             object? val = regKey?.GetValue(key);
-            if (val != null) return (T)Convert.ChangeType(val, typeof(T))!;
+            if (val != null)
+            {
+                value = (T)Convert.ChangeType(val, typeof(T))!;
+                return true;
+            }
         }
         catch (UnauthorizedAccessException) { }
         catch (SecurityException) { }
         catch (Exception ex) { Logger.Warn($"Settings: failed to read '{key}'.", ex); }
 
-        return defaultValue;
+        value = default!;
+        return false;
     }
 
     public static string[] GetValueNames()

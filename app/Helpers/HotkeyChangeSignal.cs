@@ -13,32 +13,9 @@ public static class HotkeyChangeSignal
 {
     private const string EventName = @"Local\Nitrous.HotkeyChanged";
 
-    public static EventWaitHandle CreateReceiver()
-    {
-        try
-        {
-            return new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("Hotkey: could not create the cross-process change event.", ex);
-            return new EventWaitHandle(false, EventResetMode.AutoReset);
-        }
-    }
+    public static EventWaitHandle CreateReceiver() =>
+        CrossProcessSignal.CreateReceiver(EventName, "Hotkey");
 
-    public static void Notify()
-    {
-        try
-        {
-            if (!EventWaitHandle.TryOpenExisting(EventName, out var handle))
-                return;
-
-            using (handle)
-                handle.Set();
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("Hotkey: could not signal the tray about the change.", ex);
-        }
-    }
+    public static void Notify() =>
+        CrossProcessSignal.Notify(EventName, "Hotkey", "could not signal the tray about the change.");
 }

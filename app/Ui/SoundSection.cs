@@ -32,6 +32,7 @@ internal sealed class SoundSection
     private readonly TextBlock _hint;
     private readonly Action<bool> _shown;
     private bool _loading;
+    private bool _visible;
     private DtsTrueHarmony.State? _state;
 
     /// <param name="shown">Told whether the card has presets to show, so the host can hide its section.</param>
@@ -40,7 +41,11 @@ internal sealed class SoundSection
         _preset = preset;
         _current = current;
         _hint = hint;
-        _shown = shown;
+        _shown = visible =>
+        {
+            _visible = visible;
+            shown(visible);
+        };
     }
 
     public void Initialize()
@@ -109,9 +114,15 @@ internal sealed class SoundSection
         }
     }
 
-    /// <summary>The preset follows the audio jack, so re-read on activation and after a change.</summary>
+    /// <summary>
+    /// The preset follows the audio jack, so re-read on activation and after a change - but only while
+    /// the card is shown. Each read starts a helper process, and a machine without DTS would otherwise
+    /// launch one on every activation; the compact window guards its refresh the same way.
+    /// </summary>
     public void Refresh()
     {
+        if (!_visible) return;
+
         _ = Task.Run(() =>
         {
             var state = DtsTrueHarmony.Read();
@@ -157,6 +168,11 @@ internal sealed class SoundSection
                 // Put the dropdown back on what DTS is actually running.
                 if (_state is not null) Apply(_state, message);
             }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("TrueHarmony: preset change failed.", ex);
+            if (_state is not null) Apply(_state, "Preset change failed.");
         }
         finally
         {

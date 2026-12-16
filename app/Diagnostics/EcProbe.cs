@@ -205,7 +205,8 @@ public static class EcProbe
     private static string? QueryFirst(string wmiClass, string property)
     {
         using var searcher = new ManagementObjectSearcher($"SELECT {property} FROM {wmiClass}");
-        foreach (ManagementObject row in searcher.Get())
+        using var results = searcher.Get();
+        foreach (ManagementObject row in results)
         {
             using (row)
             {
@@ -280,7 +281,8 @@ public static class EcProbe
         {
             using var searcher = new ManagementObjectSearcher(
                 AcerWmiProtocol.WmiNamespace, $"SELECT * FROM {className}");
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -1145,7 +1147,8 @@ public static class EcProbe
                 AcerWmiProtocol.WmiNamespace,
                 $"SELECT * FROM {className}");
 
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {

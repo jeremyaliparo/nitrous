@@ -3,6 +3,133 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.23.0 - 2026-12-16
+
+### Added
+
+- **Hardware Resource Monitor Overlay.** Added a click-through, zero-WPF monitoring HUD rendered by
+  the tray process through a single persistent `UpdateLayeredWindow` DIB surface that skips redraws
+  when readings are unchanged, only polls sensors the user selected, never wakes a sleeping dGPU in
+  D3, and incurs zero overhead when turned off. Customizable from **Setup -> Theme** in both the
+  Desktop and Compact dashboards (plus a tray menu toggle and optional global hotkey): choose from
+  13 resources (`CPU Temp`, `CPU Load`, `CPU Clock`, `CPU Fan`, `GPU Temp`, `GPU Load`, `GPU Clock`,
+  `GPU Power`, `GPU VRAM`, `GPU Fan`, `RAM`, `Battery`, `Power Mode`), five designs (`Nitro`,
+  `Card`, `Pill`, `Minimal`, `Meters`), `Horizontal` or `Vertical` layouts, six screen positions,
+  `80%`–`150%` sizing, `0%`–`100%` background opacity, `Match theme` / `Dark` / `Light` colour
+  mode, `0.5s`–`5s` refresh rates, thermal colour alerts, and font selection (`Match theme` or any
+  theme font).
+
+- **AMD CPU power limits.** On supported Ryzen chips, the Silicon page (Desktop and Compact),
+  Scenes and the tray now lower PPT and, where the firmware's power table exposes them, EDC and
+  TDC, through PawnIO's `RyzenSMU` module (shipped unmodified) and UXTU's SMU mailbox map. Limits
+  are strictly lower-only: they are clamped to the firmware's own ceiling per power mode and AC/DC,
+  re-applied on mode, power-source and resume events with no polling, and Reset restores the
+  firmware values. EDC/TDC offsets come from RyzenAdj's documented table layouts; newer firmware
+  revisions of a known layout are probed against the live table and kept only if the fields check
+  out, otherwise the row stays hidden. Verified on the Nitro
+  AN16S-61 (Ryzen AI 7 350, PM table `0x00650007`: TDC 90 A, no EDC). `Nitrous.exe --probe-smu`
+  prints a read-only report for diagnostics.
+
+### Changed
+
+- **Polished the compact dashboard design and fixed layout/control defects.** Wired `SlimScrollBarStyle`
+  into `CompactComboBoxStyle` dropdowns, added hover and focus states to toggles, hotkey boxes, GPU
+  offset inputs, chart legend/timeframe pills, and scene editor fields, and framed the title bar
+  actions (`Keep Awake`, `Pin`, `Close`), all five hero cards, and the bottom navigation bar with
+  consistent subtle borders. On DASH, switched the GPU temperature series to `SeriesGpuBrush`,
+  softened chart gridlines, removed the stray left divider beside `Quiet` on AC power, and added a
+  conditional divider in `Display`; on SETUP, LIGHT, and SCENES, added row/section dividers,
+  converted fixed-margin toggle rows to 2-column grids, filled the `"Auto"` accent swatch, and
+  refined scene cards with rounded accent bars, bordered `ACTIVE` badges, and separated action rows.
+- **Polished the desktop dashboard design and fixed layout/rendering defects.** Fixed `ChamferedBorder`
+  clipping off its own 1 px border ring across cards, buttons, mode tiles and rail items; made
+  `SegmentedMeter` draw uniform parallelograms; made `KeyboardPreviewControl` follow theme keycap
+  tokens with a recessed stage and backlight wash; added Light-mode card hover shading and
+  theme-aware Quiet/grid/callout tokens without changing blueprint hexes; fixed `RailButtonStyle`
+  hover order, `LIMITS & AUTOMATION` label/value collisions, the stale `Boost` readout binding on
+  SILICON, and the `MODE FLASH` toggle overlap on LIGHT; and added a pinned dynamic category header
+  and `820 px` content column on SETUP alongside refined SCENES cards and editor structure.
+- **Reimagined the compact dashboard's power mode icons.** Replaced the five power-mode pill glyphs
+  with a cohesive hardware-silhouette set tuned for 14 px legibility and equal visual weight: an
+  upright veined leaf for Eco, a diagonal feather for Quiet, a centered equilibrium gauge for
+  Balanced, a sharper high-voltage bolt for Performance, and a sculpted flame for Turbo.
+- **Scene tuning now shows what it inherits.** The scene editor names the scene's power mode and
+  shows that mode's own CPU and GPU values when the scene is not overriding them; the CPU and GPU
+  override switches are always visible, and app rules show the scene and mode they apply. The tuning
+  cards name the mode they edit and say a scene's override returns when it closes. The scene OSD now
+  names the mode the scene applies.
+- **Quiet mode no longer forces the fans to Auto.** The Auto/Max/Custom fan controls and a scene's fan choice work in Quiet again; only Eco keeps Acer's default Auto behavior.
+- **A disabled processor boost is now called out.** The SILICON page's Processor card shows in an amber warning when the CPU is running at base clock and when the active scene overrides the boost, and the tray logs a warning when a scene applies Disabled.
+
+### Fixed
+
+- **The GPU tuning card now collapses while the dGPU is asleep in D3.** It keeps its title, the
+  Manage GPU tuning toggle and the status line, and hides the offsets, negative-offsets toggle,
+  thermal target, clock cap and the Reset/Apply row, instead of drawing disabled sliders.
+- **Scene CPU and GPU tuning no longer replace the power mode's own tuning.** A power mode keeps its
+  own CPU limits (Intel PL1/PL2 or AMD PPT/EDC/TDC) and its own GPU offsets, thermal target and clock
+  cap; a scene overlays its values only while it is active, and the mode's values return when the
+  app rule's scene closes, a scene that does not set that tuning applies, the active scene is
+  deleted, or the CPU/GPU card is used. This restores the pre-0.22.1 behaviour where Intel firmware
+  ties PL1/PL2 to the power mode, while a scene can still set lower values; 0.22.1 wrote every
+  scene's values onto whichever mode was active.
+- **AMD modes restore their AC SMU limit on AC return.** When no cap is in force and the adapter is not weak, plugging AC back in restores the active mode's recorded AC table if the live PPT is still at the battery value, so an ANV15-41 no longer stays at 20 W after replug.
+- **AMD CPU limits now respect the CPU tuning master and keep their range.** Turning CPU tuning off restores the stock AMD SMU table and stops the saved cap from being re-applied; a profile's slider maximum is seeded from the recorded stock table so a set cap cannot become the new ceiling; a transient PawnIO/SMU read retries a few times and the card recovers instead of staying greyed.
+- **A power mode the firmware refused is no longer saved or announced, and the boot mode is
+  re-sent after logon.** The WMI mode write now reads the firmware's status byte and retries a
+  rejection (three attempts) instead of treating any answer as success. The tray, the dashboard and
+  scenes save `LastPowerMode` and show the new mode only when the write was accepted; the shortcut
+  says `POWER MODE · <MODE> NOT APPLIED` otherwise. The status byte is not proof on every firmware:
+  on an ANV16-41 (test.15) the startup apply, a +120 s re-send and four shortcut writes were all
+  accepted while the mode key stayed Balanced, and the pending mode applied when the dashboard was
+  opened. A tray that started within three minutes of boot now repeats the dashboard's read-only
+  startup probes and re-sends the active mode at +25 s, +120 s and +300 s, so it lands without the
+  dashboard being opened. The mechanism is not proven; the probes and the three re-sends are the
+  measured workaround. A 12 Dec bundle on the same model showed the startup apply and the +120 s/+300 s
+  re-sends all accepted, with the saved Quiet observed only after the +120 s attempt. A manual tray
+  start now runs the same warm-up and a prompt re-send, so exiting and reopening Nitrous re-applies the
+  saved mode without a reboot. The EC HID write now verifies its readback and retries once; a scene
+  whose mode did not move shows NOT APPLIED instead of a false success. The startup apply now clears
+  the persisted flash marker, so the LIGHT page's MODE FLASH plays for the restored mode after a
+  reboot instead of being skipped because the same mode was flashed before the reboot.
+- **Serialize cross-process Acer WMI calls and move the temperature tray icon off the UI thread.**
+  `AcerWmiManager` now serializes `AcerGamingFunction`, `BatteryControl`, and `APGeAction` calls
+  across the tray and dashboard processes using a session-scoped `Local\NitrousAcerWmi` mutex with
+  fail-closed timeout handling and a cached `APGeAction` instance. When the `"temperature"` tray
+  icon style is selected, `TrayApplication` now reads only CPU temperature (`0x0101`, 1 ACPI call
+  instead of 5–6) off the WinForms UI thread and reuses fresh CPU temperatures from the fan-curve
+  and hardware-overlay loops.
+- **Stability, resource hygiene, and zero-behavior-change optimizations across the tray and dashboards.**
+  Fixed the 64-bit `PropVariant` marshaling size (24 bytes) in `MicrophoneManager`, eliminated
+  per-tick GDI `Font`/`FontFamily` leaks and redundant registry reads in the Hardware Monitor Overlay,
+  serialized `OverlayTelemetrySampler` against concurrent sample/reset calls, guarded `SystemEvents`
+  and TrueHarmony async handlers, added missing locks in `CpuPowerCap.Ceilings` and `PawnIo.Answers`,
+  fixed the `powercfg.exe` pipe deadlock risk in `SystemInfoManager`, restricted auto-updater URLs to
+  trusted HTTPS GitHub hosts, moved UI-thread driver/EFI/powercfg reads off the WPF UI thread,
+  disposed 17 WMI collections and a COM endpoint reference in `LightingSync`, added 250 ms settings
+  snapshotting in `LightingSync` loops, improved `ProcessEventWatcher` WQL escaping and recovery,
+  cached WPF geometries/brushes in `KeyboardPreviewControl`/`RadialArcGauge`/`OsdForm`, added a
+  direct battery class driver IOCTL path for battery telemetry with WMI fallback, preserved negative
+  GPU offsets in `SceneStore`, converted static regexes to `[GeneratedRegex]`, sealed leaf classes,
+  and added an automated `tests/Nitrous.Tests` regression suite.
+- **Keep NVML's ~20 MB native commit out of the resident tray process.** `GpuClockLimit` now checks
+  NVAPI first when clearing or re-applying an unchanged GPU clock limit, and isolates one-shot NVML
+  clock-limit reads and writes into a short-lived `--nvml-helper` child process (`NvmlHost`) so
+  Auto-Switch scene applies and clock-cap changes never leave NVML resident in the tray.
+- **Never touch or wake a sleeping dGPU in D3.** Closed the remaining paths that probed or
+  initialized NVIDIA APIs while the dGPU was powered down, including the 30-second tray watchdog,
+  `WhisperMode` NVAPI requests on power-mode changes, `NvidiaDds` (`nvcpl.dll`) probes when opening
+  the Silicon/GPU page, thermal/clock limit re-asserts, diagnostics export, and dashboard
+  telemetry/UI reads. `GpuPowerState` now treats D1/D2/D3 and post-confirmation `Unknown` reads as
+  asleep and resolves the `PCI\VEN_10DE` display node that exposes `DEVPKEY_Device_PowerData`.
+- **The GPU and CPU cards say when a weak charger is capping them.** When the EC reports a low-power adapter and the GPU's enforced limit sits far below its maximum, the power footer reads "charger limited" instead of just the number, so a 10 W reading on a 100 W USB-C brick is explained rather than looking like a bug, and draws that line in the app's yellow warning box so it cannot be missed, and the CPU limits card now says when the charger, not the mode, is holding the PPT, drawing that note in the same amber warning box as the Graphics tab.
+- **The desktop dashboard no longer starts a DTS helper every time it gains focus on a machine without
+  TrueHarmony.** Its activation refresh ran even when the sound card was hidden, so each Alt-Tab or
+  click back into the window launched another elevated `--probe-dts` child; on an ANV15-52 with no
+  DTS controller the log showed 69 helpers in about 30 hours - 8 from dashboard launches, 61 from
+  activations of the desktop window - and four of them hit the 20 s timeout. The refresh now runs
+  only while the card is shown, as the compact dashboard already did.
+
 ## 0.22.1 - 2026-12-11
 
 A patch release for the 0.22.0 scenes.

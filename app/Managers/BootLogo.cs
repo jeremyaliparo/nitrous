@@ -67,8 +67,16 @@ internal static class BootLogo
         string name;
         try
         {
+            var fileInfo = new FileInfo(source);
+            if (!fileInfo.Exists || fileInfo.Length > 50L * 1024 * 1024)
+            {
+                error = "That picture file is too large.";
+                return false;
+            }
+
             var (panelWidth, panelHeight) = PanelSize();
-            using var image = Image.FromStream(new MemoryStream(File.ReadAllBytes(source)));
+            using var rawStream = new MemoryStream(File.ReadAllBytes(source));
+            using var image = Image.FromStream(rawStream);
             using var scaled = Scale(image, panelWidth * 2 / 5, panelHeight * 2 / 5);
             data = Encode(scaled, out name);
         }
@@ -222,7 +230,8 @@ internal static class BootLogo
             using var searcher = new ManagementObjectSearcher(
                 new ManagementScope(@"\\.\root\wmi"),
                 new ObjectQuery("SELECT * FROM AcerGamingFunction"));
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -251,7 +260,8 @@ internal static class BootLogo
             using var searcher = new ManagementObjectSearcher(
                 new ManagementScope(@"\\.\root\wmi"),
                 new ObjectQuery("SELECT * FROM AcerGamingFunction"));
-            foreach (ManagementObject instance in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject instance in results)
             {
                 using (instance)
                 {
@@ -279,7 +289,8 @@ internal static class BootLogo
             using var searcher = new ManagementObjectSearcher(
                 new ManagementScope(@"\\.\root\Microsoft\Windows\Storage"),
                 new ObjectQuery("SELECT GptType, IsSystem, AccessPaths FROM MSFT_Partition"));
-            foreach (ManagementObject partition in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject partition in results)
             {
                 using (partition)
                 {
@@ -311,7 +322,8 @@ internal static class BootLogo
                        new ObjectQuery("SELECT InstanceName, MonitorSourceModes, PreferredMonitorSourceModeIndex " +
                                        "FROM WmiMonitorListedSupportedSourceModes")))
             {
-                foreach (ManagementObject monitor in modes.Get())
+                using var results = modes.Get();
+                foreach (ManagementObject monitor in results)
                 {
                     using (monitor)
                     {

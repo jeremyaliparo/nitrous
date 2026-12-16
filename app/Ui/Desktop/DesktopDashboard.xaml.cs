@@ -41,7 +41,7 @@ namespace Nitrous.Ui.Desktop;
 /// compact dashboard is closed and vice versa. The Display and TrueHarmony cards share their logic
 /// with the compact window through <see cref="DisplaySection"/> and <see cref="SoundSection"/>.
 /// </summary>
-public partial class DesktopDashboard : Window
+public sealed partial class DesktopDashboard : Window
 {
     private readonly DisplaySection _display;
     private readonly SoundSection _sound;
@@ -173,6 +173,8 @@ public partial class DesktopDashboard : Window
                 key.Contains("sound") ? "sound" :
                 key.Contains("keys") ? "keys" :
                 key.Contains("system") ? "system" : "power");
+            if (key.Contains("overlay"))
+                setup.ScrollToOverlayForCapture();
         }
     }
 
@@ -235,7 +237,7 @@ public partial class DesktopDashboard : Window
             Dispatcher.InvokeAsync(() => SystemModelText.Text = title);
         });
 
-        if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
+        if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 } && !GpuPowerState.IsAsleep)
             RefreshGpuThermal();
 
     }
@@ -571,7 +573,7 @@ public partial class DesktopDashboard : Window
 
             // Reading the thermal target can wake a sleeping dGPU, so it is only asked for when the
             // card can show a real number.
-            if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 })
+            if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 } && !GpuPowerState.IsAsleep)
                 RefreshGpuThermal();
         }));
     }
@@ -799,22 +801,39 @@ public partial class DesktopDashboard : Window
     {
         if (DashCpuPowerText is null) return;
 
-        try
+        if (DashCpuPowerLabel is not null)
+            DashCpuPowerLabel.Text = PawnIo.HasAmdCpu ? "CPU limits" : "CPU PL1 / PL2";
+
+        _ = Task.Run(() =>
         {
-            var limits = CpuPowerCap.Applied();
-            DashCpuPowerText.Text = limits is { } applied
-                ? $"{applied.Pl1} / {applied.Pl2} W"
-                : "Not managed";
-        }
-        catch (Exception ex)
-        {
-            DashCpuPowerText.Text = "--";
-            Logger.Warn("Desktop DASH: could not read the applied CPU power limits.", ex);
-        }
+            string text;
+            try
+            {
+                text = CpuPowerCap.ReadSummaryText();
+            }
+            catch (Exception ex)
+            {
+                text = "--";
+                Logger.Warn("Desktop DASH: could not read the applied CPU power limits.", ex);
+            }
+
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (DashCpuPowerText is not null) DashCpuPowerText.Text = text;
+                });
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
     }
 
     private void RefreshGpuThermal()
     {
+        if (GpuPowerState.IsAsleep) return;
+
         _ = Task.Run(() =>
         {
             var current = GpuThermalTarget.Read()?.Current ?? 0;

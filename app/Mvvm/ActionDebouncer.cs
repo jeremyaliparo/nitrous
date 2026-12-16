@@ -4,12 +4,12 @@ using Nitrous.Diagnostics;
 
 namespace Nitrous.Mvvm;
 
-public class ActionDebouncer : IDisposable
+public sealed class ActionDebouncer : IDisposable
 {
     private readonly object _gate = new();
     private System.Threading.Timer? _timer;
     private Action? _pendingAction;
-    private int _generation;
+    private long _dueAtTick;
     private bool _disposed;
 
     public void Debounce(int milliseconds, Action action)
@@ -18,23 +18,40 @@ public class ActionDebouncer : IDisposable
         {
             if (_disposed) return;
 
-            _timer?.Dispose();
+            var delay = Math.Max(0, milliseconds);
             _pendingAction = action;
-            var generation = ++_generation;
+            _dueAtTick = Environment.TickCount64 + delay;
 
-            _timer = new System.Threading.Timer(_ =>
+            if (_timer is null)
             {
-                Action? pending;
-                lock (_gate)
-                {
-                    if (_disposed || generation != _generation) return;
-                    pending = _pendingAction;
-                    _pendingAction = null;
-                }
-
-                InvokeSafely(pending);
-            }, null, milliseconds, Timeout.Infinite);
+                _timer = new System.Threading.Timer(OnTimerElapsed, null, delay, Timeout.Infinite);
+            }
+            else
+            {
+                _timer.Change(delay, Timeout.Infinite);
+            }
         }
+    }
+
+    private void OnTimerElapsed(object? _)
+    {
+        Action? pending;
+        lock (_gate)
+        {
+            if (_disposed || _pendingAction is null) return;
+
+            var remaining = _dueAtTick - Environment.TickCount64;
+            if (remaining > 0)
+            {
+                _timer?.Change(remaining, Timeout.Infinite);
+                return;
+            }
+
+            pending = _pendingAction;
+            _pendingAction = null;
+        }
+
+        InvokeSafely(pending);
     }
 
     /// <summary>
@@ -48,9 +65,7 @@ public class ActionDebouncer : IDisposable
         {
             if (_disposed) return;
 
-            _generation++;
-            _timer?.Dispose();
-            _timer = null;
+            _timer?.Change(Timeout.Infinite, Timeout.Infinite);
             pending = _pendingAction;
             _pendingAction = null;
         }

@@ -37,10 +37,6 @@
                                           Margin="{TemplateBinding Padding}"/>
                     </controls:ChamferedBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                        </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Bg3Brush}"/>
                         </Trigger>
@@ -51,12 +47,24 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Bg3Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource ChamferButton}">
         <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource ChamferButton}">
@@ -67,6 +75,12 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource ChamferButton}">
@@ -172,6 +186,9 @@
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
                         </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="St" Property="BorderBrush" Value="{DynamicResource TextDimBrush}"/>
+                        </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="St" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                         </Trigger>
@@ -214,6 +231,7 @@
                             <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -288,6 +306,71 @@
         </Setter>
     </Style>
 
+    <!-- =========================================================== scrollbar -->
+
+    <Style x:Key="DarkScrollThumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Bar" Background="{DynamicResource Line2Brush}" BorderBrush="Transparent" BorderThickness="2"/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bar" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DarkScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource DarkScrollThumb}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter Property="Width" Value="Auto"/>
+                            <Setter Property="Height" Value="8"/>
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DarkScroll" TargetType="ScrollViewer">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ScrollContentPresenter Grid.Column="0"/>
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1"
+                                   Style="{StaticResource DarkScrollBar}"
+                                   Orientation="Vertical"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ============================================================ combobox -->
 
     <Style x:Key="DarkComboBoxItem" TargetType="ComboBoxItem">
@@ -338,6 +421,11 @@
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Bg3Brush}"/>
+                                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource TextDimBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Bg3Brush}"/>
+                                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -350,9 +438,13 @@
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                AllowsTransparency="True" Focusable="False" PopupAnimation="None">
                             <Border Background="{DynamicResource Bg2Brush}" BorderBrush="{DynamicResource Line2Brush}"
-                                    BorderThickness="1" MinWidth="{TemplateBinding ActualWidth}"
+                                    BorderThickness="1" Margin="0,2,0,0" Padding="0,2"
+                                    MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer>
+                                    <ScrollViewer.Resources>
+                                        <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
+                                    </ScrollViewer.Resources>
                                     <ItemsPresenter/>
                                 </ScrollViewer>
                             </Border>
@@ -419,7 +511,7 @@
         status dot); Content is the name and Tag the firmware code, e.g. 0x01.
     -->
     <Style x:Key="ModeTile" TargetType="RadioButton">
-        <Setter Property="Padding" Value="10,8,8,8"/>
+        <Setter Property="Padding" Value="8,7,5,7"/>
         <Setter Property="FontSize" Value="10"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
@@ -432,15 +524,15 @@
                                               BorderBrush="{DynamicResource LineBrush}"
                                               BorderThickness="1">
                         <Grid>
-                            <Border x:Name="Bar" Width="2" HorizontalAlignment="Left" Opacity="0.45"
+                            <Border x:Name="Bar" Width="2" HorizontalAlignment="Left" Margin="0,5,0,0" Opacity="0.45"
                                     Background="{TemplateBinding Foreground}"/>
                             <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
                                         VerticalAlignment="Center">
-                                <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                <Ellipse Width="6" Height="6" VerticalAlignment="Center"
                                          Fill="{TemplateBinding Foreground}"/>
-                                <StackPanel Margin="7,0,0,0" VerticalAlignment="Center">
+                                <StackPanel Margin="6,0,0,0" VerticalAlignment="Center">
                                     <ContentPresenter TextElement.Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{TemplateBinding Tag}" Margin="0,2,0,0" FontSize="8"
+                                    <TextBlock x:Name="TagCode" Text="{TemplateBinding Tag}" Margin="0,2,0,0" FontSize="8"
                                                FontFamily="{DynamicResource NumFontFamily}"
                                                Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
@@ -455,7 +547,9 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                            <Setter TargetName="Bar" Property="Width" Value="3"/>
                             <Setter TargetName="Bar" Property="Opacity" Value="1"/>
+                            <Setter TargetName="TagCode" Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -523,66 +617,6 @@
                             <Setter Property="Opacity" Value="0.4"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- =========================================================== scrollbar -->
-
-    <Style x:Key="DarkScrollThumb" TargetType="Thumb">
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Thumb">
-                    <Border Background="{DynamicResource Line2Brush}" BorderBrush="Transparent" BorderThickness="2"/>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style x:Key="DarkScrollBar" TargetType="ScrollBar">
-        <Setter Property="Width" Value="8"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ScrollBar">
-                    <Grid Background="{TemplateBinding Background}">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb Style="{StaticResource DarkScrollThumb}"/>
-                            </Track.Thumb>
-                        </Track>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="Orientation" Value="Horizontal">
-                            <Setter Property="Width" Value="Auto"/>
-                            <Setter Property="Height" Value="8"/>
-                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style x:Key="DarkScroll" TargetType="ScrollViewer">
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ScrollViewer">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ScrollContentPresenter Grid.Column="0"/>
-                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1"
-                                   Style="{StaticResource DarkScrollBar}"
-                                   Orientation="Vertical"
-                                   Value="{TemplateBinding VerticalOffset}"
-                                   Maximum="{TemplateBinding ScrollableHeight}"
-                                   ViewportSize="{TemplateBinding ViewportHeight}"
-                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
-                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

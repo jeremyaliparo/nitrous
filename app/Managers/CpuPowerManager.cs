@@ -21,7 +21,7 @@ namespace Nitrous.Managers;
 /// This version backs up the original values, serializes changes across the tray/UI processes,
 /// orders the writes so min can never exceed max, and verifies the result.
 /// </summary>
-public static class CpuPowerManager
+public static partial class CpuPowerManager
 {
     private const string ProcessorSubgroup = "SUB_PROCESSOR";
     private const string MinSetting = "PROCTHROTTLEMIN";
@@ -36,15 +36,18 @@ public static class CpuPowerManager
     private const uint ErrorMoreData = 234;
 
     private static readonly object RequestGate = new();
-    private static readonly Regex SchemeRegex = new(
-        @"(?<guid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
-        RegexOptions.Compiled);
-    private static readonly Regex BackupRegex = new(
-        @"^" + BackupPrefix + @"_(?<guid>[0-9a-fA-F-]{36})_(?<side>AC|DC)_(?<kind>Min|Max)$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex BoostBackupRegex = new(
-        @"^" + BoostBackupPrefix + @"_(?<guid>[0-9a-fA-F-]{36})_(?<side>AC|DC)$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"(?<guid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})")]
+    private static partial Regex SchemeGuidRegex();
+
+    [GeneratedRegex(@"^" + BackupPrefix + @"_(?<guid>[0-9a-fA-F-]{36})_(?<side>AC|DC)_(?<kind>Min|Max)$", RegexOptions.IgnoreCase)]
+    private static partial Regex BackupKeyRegex();
+
+    [GeneratedRegex(@"^" + BoostBackupPrefix + @"_(?<guid>[0-9a-fA-F-]{36})_(?<side>AC|DC)$", RegexOptions.IgnoreCase)]
+    private static partial Regex BoostBackupKeyRegex();
+
+    private static readonly Regex SchemeRegex = SchemeGuidRegex();
+    private static readonly Regex BackupRegex = BackupKeyRegex();
+    private static readonly Regex BoostBackupRegex = BoostBackupKeyRegex();
 
     // Locale-independent processor power-setting identifiers.
     private static readonly Guid ProcessorSubgroupGuid = new("54533251-82be-4824-96c1-47b60b740d00");
@@ -337,6 +340,7 @@ public static class CpuPowerManager
             if (result == ErrorMoreData)
             {
                 Marshal.FreeHGlobal(buffer);
+                buffer = IntPtr.Zero;
                 buffer = Marshal.AllocHGlobal((int)Math.Max(size, 4));
                 result = PowerReadPossibleValue(
                     IntPtr.Zero, ref subgroupGuid, ref settingGuid,
@@ -369,6 +373,7 @@ public static class CpuPowerManager
             if (result == ErrorMoreData)
             {
                 Marshal.FreeHGlobal(buffer);
+                buffer = IntPtr.Zero;
                 buffer = Marshal.AllocHGlobal((int)Math.Max(size, 4));
                 result = PowerReadPossibleFriendlyName(
                     IntPtr.Zero, ref subgroupGuid, ref settingGuid,
