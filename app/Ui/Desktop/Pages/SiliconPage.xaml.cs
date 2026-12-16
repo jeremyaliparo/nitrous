@@ -117,7 +117,7 @@ public sealed partial class SiliconPage : UserControl
             {
                 _ = Dispatcher.InvokeAsync(() =>
                 {
-                    if (Vm is { } vm) vm.LoadGpuMux(state, dds == true);
+                    if (Vm is { } vm) vm.LoadGpuMux(state, dds);
                 });
             }
             catch (InvalidOperationException)

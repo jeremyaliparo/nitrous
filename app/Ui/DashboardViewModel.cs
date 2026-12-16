@@ -807,14 +807,15 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     public bool GpuMuxCanApply => GpuMuxAvailable && !_gpuMuxBusy;
 
-    public void LoadGpuMux(GpuMuxState? state, bool ddsSupported)
+    public void LoadGpuMux(GpuMuxState? state, bool? ddsSupported)
     {
         _gpuMuxLoading = true;
         try
         {
             var capable = state is { Supported: true };
-            GpuMuxAvailable = capable && !ddsSupported;
-            GpuDdsNoticeVisible = capable && ddsSupported;
+            var advancedOptimus = GpuMux.AdvancedOptimusControls(state, ddsSupported);
+            GpuMuxAvailable = capable && !advancedOptimus;
+            GpuDdsNoticeVisible = advancedOptimus;
             GpuMuxAutomaticAvailable = capable && state!.Value.Automatic;
             GpuMuxRestartPending = false;
             GpuMuxBusy = false;

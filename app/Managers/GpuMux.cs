@@ -54,6 +54,16 @@ internal static class GpuMux
         _ => string.Empty,
     };
 
+    /// <summary>
+    /// Whether the machine is controlled by Advanced Optimus (DDS) and the BIOS MUX card must be hidden.
+    /// DDS true always hides the BIOS MUX. DDS unknown (probe skipped while the dGPU is asleep, or
+    /// nvcpl unavailable) hides the BIOS card too when the firmware mask lists Automatic, because that
+    /// mask indicates Advanced Optimus and the dGPU may not wake to confirm. DDS confirmed false keeps
+    /// the BIOS card.
+    /// </summary>
+    public static bool AdvancedOptimusControls(GpuMuxState? state, bool? ddsSupported) =>
+        state is { Supported: true } s && (ddsSupported == true || (ddsSupported is null && s.Automatic));
+
     public static async Task<GpuMuxState?> ReadAsync()
     {
         var raw = await AcerWmiManager.ReadGpuMuxAsync().ConfigureAwait(false);

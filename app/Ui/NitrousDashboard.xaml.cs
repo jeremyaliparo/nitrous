@@ -4179,7 +4179,7 @@ public sealed partial class NitrousDashboard : Window
             await Dispatcher.InvokeAsync(() =>
             {
                 _gpuMuxReading = false;
-                if (DataContext is DashboardViewModel vm) vm.LoadGpuMux(state, dds == true);
+                if (DataContext is DashboardViewModel vm) vm.LoadGpuMux(state, dds);
             });
         });
     }
