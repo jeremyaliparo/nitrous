@@ -3,7 +3,7 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
-## 0.23.0 - 2026-12-11
+## 0.23.0 - 2026-12-16
 
 ### Added
 
