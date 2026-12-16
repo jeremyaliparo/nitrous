@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Nitrous.Diagnostics;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 using ComboBox = System.Windows.Controls.ComboBox;
@@ -98,7 +99,7 @@ internal sealed class SoundSection
     {
         _preset.IsEnabled = false;
         _preset.ItemsSource = null;
-        _current.Text = "Reading the audio controller\u2026";
+        _current.Text = Loc.T("Reading the audio controller\u2026");
         _current.ToolTip = null;
         _hint.Visibility = Visibility.Collapsed;
     }
@@ -172,7 +173,7 @@ internal sealed class SoundSection
         catch (Exception ex)
         {
             Logger.Warn("TrueHarmony: preset change failed.", ex);
-            if (_state is not null) Apply(_state, "Preset change failed.");
+            if (_state is not null) Apply(_state, Loc.T("Preset change failed."));
         }
         finally
         {
@@ -185,13 +186,13 @@ internal sealed class SoundSection
         _state = state;
 
         var choices = state.Bases
-            .Select(key => new SoundChoice(DtsTrueHarmony.LabelFor(key), key))
+            .Select(key => new SoundChoice(Loc.T(DtsTrueHarmony.LabelFor(key)), key))
             .ToList();
 
         // DTS can report a mode the endpoint no longer lists (an older preset); show it rather than
         // leaving the dropdown blank.
         if (!choices.Any(c => string.Equals(c.Key, state.CurrentBase, StringComparison.OrdinalIgnoreCase)))
-            choices.Insert(0, new SoundChoice(DtsTrueHarmony.LabelFor(state.CurrentBase), state.CurrentBase));
+            choices.Insert(0, new SoundChoice(Loc.T(DtsTrueHarmony.LabelFor(state.CurrentBase)), state.CurrentBase));
 
         _loading = true;
         _preset.IsEnabled = true;
@@ -201,13 +202,13 @@ internal sealed class SoundSection
             string.Equals(c.Key, state.CurrentBase, StringComparison.OrdinalIgnoreCase));
         _loading = false;
 
-        _current.Text = message ?? DtsTrueHarmony.OutputLabel(state.OutputSuffix);
+        _current.Text = message ?? Loc.T(DtsTrueHarmony.OutputLabel(state.OutputSuffix));
         _current.ToolTip = $"{state.FriendlyName} \u00b7 {state.OutputSuffix}";
 
         var offEndpoint = !state.IsDefaultEndpoint && !string.IsNullOrWhiteSpace(state.DefaultEndpoint);
         _hint.Text = offEndpoint
-            ? $"TrueHarmony only affects the {DtsTrueHarmony.OutputLabel(state.OutputSuffix)}. " +
-              $"Windows is playing on {state.DefaultEndpoint}."
+            ? Loc.F("TrueHarmony only affects the {0}. Windows is playing on {1}.",
+                Loc.T(DtsTrueHarmony.OutputLabel(state.OutputSuffix)), state.DefaultEndpoint)
             : string.Empty;
         _hint.Visibility = offEndpoint ? Visibility.Visible : Visibility.Collapsed;
 

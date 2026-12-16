@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Nitrous.Enums;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 using ComboBox = System.Windows.Controls.ComboBox;
@@ -65,8 +66,8 @@ internal sealed class DisplaySection
         for (var index = 0; index < displays.Count; index++)
         {
             var display = displays[index];
-            var name = string.IsNullOrWhiteSpace(display.Monitor) ? $"Display {index + 1}" : display.Monitor;
-            var label = display.IsPrimary ? $"{name} \u00b7 Primary" : name;
+            var name = string.IsNullOrWhiteSpace(display.Monitor) ? Loc.F("Display {0}", index + 1) : display.Monitor;
+            var label = display.IsPrimary ? Loc.F("{0} \u00b7 Primary", name) : name;
             choices.Add(new DisplayChoice(label, display));
         }
 
@@ -161,7 +162,7 @@ internal sealed class DisplaySection
     /// <summary>Auto and the rates one monitor declares at its current resolution.</summary>
     private void PopulateRates(DisplayChoice? display)
     {
-        var choices = new List<RefreshChoice> { new("Auto", null) };
+        var choices = new List<RefreshChoice> { new(Loc.T("Auto"), null) };
         foreach (var hz in display?.Target.Rates ?? Array.Empty<int>())
             choices.Add(new RefreshChoice($"{hz} Hz", hz));
 

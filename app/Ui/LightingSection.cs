@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 namespace Nitrous.Ui;
@@ -68,7 +69,7 @@ internal sealed class LightingSection
         {
             Zoned = false;
             LogoAvailable = false;
-            Status = "This model has no keyboard lighting controller.";
+            Status = Loc.T("This model has no keyboard lighting controller.");
             return;
         }
 
@@ -131,14 +132,14 @@ internal sealed class LightingSection
         try
         {
             var applied = KeyboardLighting.SetZoneColors(_zones, brightness);
-            Status = applied ? string.Empty : "The keyboard refused the change.";
+            Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
             SettingsManager.Save("KbEquipmentSource", "Area");
             return applied;
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the zone colours could not be written.", ex);
-            Status = "Lighting change failed.";
+            Status = Loc.T("Lighting change failed.");
             return false;
         }
     }
@@ -150,7 +151,7 @@ internal sealed class LightingSection
         try
         {
             var applied = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, _zones[0]);
-            Status = applied ? string.Empty : "The keyboard refused the change.";
+            Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
             SettingsManager.Save("KbEffect", effect.ToString());
             SettingsManager.Save("KbEquipmentSource", "Area");
             return applied;
@@ -158,7 +159,7 @@ internal sealed class LightingSection
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the effect could not be written.", ex);
-            Status = "Lighting change failed.";
+            Status = Loc.T("Lighting change failed.");
             return false;
         }
     }
@@ -190,7 +191,7 @@ internal sealed class LightingSection
                     leftwards: false, colour, AcerKeyboard.LidDevice);
             }
 
-            Status = keyboardApplied && logoApplied ? string.Empty : "A device refused the change.";
+            Status = keyboardApplied && logoApplied ? string.Empty : Loc.T("A device refused the change.");
             SettingsManager.Save("KbGlobal_Effect", effect.ToString());
             SettingsManager.Save("KbGlobal_Color", colour.ToHex());
             SettingsManager.Save("KbGlobal_Brightness", brightness);
@@ -201,7 +202,7 @@ internal sealed class LightingSection
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the global preset could not be written.", ex);
-            Status = "Lighting change failed.";
+            Status = Loc.T("Lighting change failed.");
             return false;
         }
     }
@@ -227,7 +228,7 @@ internal sealed class LightingSection
                 effect, brightness, Math.Clamp(speed, 1, LogoMaxSpeed),
                 leftwards: false, colour, AcerKeyboard.LidDevice);
 
-            Status = applied ? string.Empty : "The cover logo refused the change.";
+            Status = applied ? string.Empty : Loc.T("The cover logo refused the change.");
             SettingsManager.Save("KbLogo_Effect", effect.ToString());
             SettingsManager.Save("KbLogo_Color", colour.ToHex());
             SettingsManager.Save("KbLogo_Brightness", brightness);
@@ -238,7 +239,7 @@ internal sealed class LightingSection
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the cover-logo change failed.", ex);
-            Status = "Cover-logo change failed.";
+            Status = Loc.T("Cover-logo change failed.");
             return false;
         }
     }

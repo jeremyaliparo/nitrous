@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 using Button = System.Windows.Controls.Button;
@@ -103,11 +104,11 @@ internal sealed class CpuPowerLimitsSection
             if (_showWhenUnsupported)
             {
                 var headline = PawnIo.HasAmdCpu
-                    ? "This AMD CPU has no known SMU power-limit messages."
-                    : "CPU power limits require an Intel or supported AMD CPU.";
+                    ? Loc.T("This AMD CPU has no known SMU power-limit messages.")
+                    : Loc.T("CPU power limits require an Intel or supported AMD CPU.");
                 var detail = PawnIo.HasAmdCpu
                     ? AmdSmuPowerLimit.UnsupportedReason()
-                    : "This processor does not expose Intel MSR 0x610 or a mapped AMD SMU mailbox.";
+                    : Loc.T("This processor does not expose Intel MSR 0x610 or a mapped AMD SMU mailbox.");
                 Unavailable(headline, detail);
             }
             else
@@ -126,8 +127,8 @@ internal sealed class CpuPowerLimitsSection
         if (!PawnIo.IsInstalled)
         {
             Unavailable(
-                "PawnIO is not installed, so these limits cannot be read.",
-                "Install PawnIO to read and write the power limits.");
+                Loc.T("PawnIO is not installed, so these limits cannot be read."),
+                Loc.T("Install PawnIO to read and write the power limits."));
             _prepared = true;
             _updating = false;
             return;
@@ -142,7 +143,7 @@ internal sealed class CpuPowerLimitsSection
     {
         _preview = true;
         ConfigureRouteChrome();
-        Unavailable("PawnIO is not installed, so these limits cannot be read.", string.Empty);
+        Unavailable(Loc.T("PawnIO is not installed, so these limits cannot be read."), string.Empty);
     }
 
     /// <summary>
@@ -156,21 +157,21 @@ internal sealed class CpuPowerLimitsSection
         try
         {
             _ui.Card.Visibility = Visibility.Visible;
-            _ui.SustainedTitle.Text = "Sustained limit (PL1)";
-            _ui.BurstTitle.Text = "Burst limit (PL2)";
+            _ui.SustainedTitle.Text = Loc.T("Sustained limit (PL1)");
+            _ui.BurstTitle.Text = Loc.T("Burst limit (PL2)");
             _ui.BurstRow.Visibility = Visibility.Visible;
             _ui.TdcRow.Visibility = Visibility.Collapsed;
-            _ui.Summary.Text = "Balanced mode \u00b7 asks 45 W / 115 W \u00b7 register 29 W / 115 W";
-            _ui.Caption.Text =
+            _ui.Summary.Text = Loc.T("Balanced mode \u00b7 asks 45 W / 115 W \u00b7 register 29 W / 115 W");
+            _ui.Caption.Text = Loc.T(
                 "These are the active power mode's own limits. A scene with CPU tuning uses its own values " +
                 "while active; these return when the scene closes. The mode's request (MCHBAR 0x59A0) and " +
                 "the register the CPU holds (MSR 0x610); a cap only lowers the register, never above what " +
-                "the mode asks for; Apply writes both.";
+                "the mode asks for; Apply writes both.");
             _ui.Caption.Visibility = Visibility.Visible;
             if (_ui.SustainedHint is not null)
-                _ui.SustainedHint.Text = "This mode's own value; a scene can override it.";
+                _ui.SustainedHint.Text = Loc.T("This mode's own value; a scene can override it.");
             if (_ui.BurstHint is not null)
-                _ui.BurstHint.Text = "Short bursts of extra power.";
+                _ui.BurstHint.Text = Loc.T("Short bursts of extra power.");
 
             _ui.Sustained.Minimum = CpuPowerCap.FloorWatts;
             _ui.Sustained.Maximum = 45;
@@ -183,7 +184,7 @@ internal sealed class CpuPowerLimitsSection
             UpdateIntelLabels(new CpuPowerCap.Limits(45, 115));
             SetEnabled(true);
 
-            _ui.Status.Text = "Holding 29 W sustained / 115 W burst.";
+            _ui.Status.Text = Loc.T("Holding 29 W sustained / 115 W burst.");
             _ui.Status.Visibility = Visibility.Visible;
         }
         finally
@@ -235,8 +236,8 @@ internal sealed class CpuPowerLimitsSection
                 {
                     if (_preview) return;
                     Unavailable(
-                        "PawnIO did not answer, so these limits cannot be read.",
-                        "Check that the PawnIO driver is running; the log has the reason.");
+                        Loc.T("PawnIO did not answer, so these limits cannot be read."),
+                        Loc.T("Check that the PawnIO driver is running; the log has the reason."));
                 });
                 return;
             }
@@ -263,21 +264,21 @@ internal sealed class CpuPowerLimitsSection
             {
                 if (_preview) return;
 
-                var text = $"{mode} mode";
+                var text = Loc.F("{0} mode", Loc.T(mode.ToString()));
 
                 if (agree && register is { } same)
                 {
-                    text += $" \u00b7 {same.Pl1Watts:0} W / {same.Pl2Watts:0} W";
+                    text += Loc.F(" \u00b7 {0:0} W / {1:0} W", same.Pl1Watts, same.Pl2Watts);
                 }
                 else
                 {
                     if (firmware is { } asking)
-                        text += $" \u00b7 asks {asking.Pl1Watts:0} W / {asking.Pl2Watts:0} W";
+                        text += Loc.F(" \u00b7 asks {0:0} W / {1:0} W", asking.Pl1Watts, asking.Pl2Watts);
                     if (register is { } holding)
-                        text += $" \u00b7 register {holding.Pl1Watts:0} W / {holding.Pl2Watts:0} W";
+                        text += Loc.F(" \u00b7 register {0:0} W / {1:0} W", holding.Pl1Watts, holding.Pl2Watts);
                 }
 
-                if (onBattery) text += " \u00b7 on battery";
+                if (onBattery) text += Loc.F(" \u00b7 {0}", Loc.T("on battery"));
 
                 _ui.Summary.Text = text;
                 _ui.Card.Visibility = Visibility.Visible;
@@ -314,8 +315,8 @@ internal sealed class CpuPowerLimitsSection
                 {
                     if (_preview) return;
                     Unavailable(
-                        "PawnIO did not answer, so these limits cannot be read.",
-                        "Check that the PawnIO driver is running; the log has the reason.");
+                        Loc.T("PawnIO did not answer, so these limits cannot be read."),
+                        Loc.T("Check that the PawnIO driver is running; the log has the reason."));
                 });
                 return;
             }
@@ -334,12 +335,12 @@ internal sealed class CpuPowerLimitsSection
             {
                 if (_preview) return;
 
-                var text = $"{mode} mode \u00b7 {snap.Live.PptWatts} W PPT";
-                if (snap.Ceiling.EdcAmps > 0) text += $" \u00b7 {snap.Live.EdcAmps} A EDC";
-                if (snap.Ceiling.TdcAmps > 0) text += $" \u00b7 {snap.Live.TdcAmps} A TDC";
-                if (onBattery) text += " \u00b7 on battery";
+                var text = Loc.F("{0} mode \u00b7 {1} W PPT", Loc.T(mode.ToString()), snap.Live.PptWatts);
+                if (snap.Ceiling.EdcAmps > 0) text += Loc.F(" \u00b7 {0} A EDC", snap.Live.EdcAmps);
+                if (snap.Ceiling.TdcAmps > 0) text += Loc.F(" \u00b7 {0} A TDC", snap.Live.TdcAmps);
+                if (onBattery) text += Loc.F(" \u00b7 {0}", Loc.T("on battery"));
                 if (!string.IsNullOrEmpty(AmdSmuPowerLimit.ChipName))
-                    text += $" \u00b7 {AmdSmuPowerLimit.ChipName}";
+                    text += Loc.F(" \u00b7 {0}", AmdSmuPowerLimit.ChipName);
 
                 _ui.Summary.Text = text;
                 _ui.Card.Visibility = Visibility.Visible;
@@ -526,35 +527,35 @@ internal sealed class CpuPowerLimitsSection
     {
         if (PawnIo.HasAmdCpu)
         {
-            _ui.SustainedTitle.Text = "Package power (PPT)";
-            _ui.BurstTitle.Text = "Peak current (EDC)";
+            _ui.SustainedTitle.Text = Loc.T("Package power (PPT)");
+            _ui.BurstTitle.Text = Loc.T("Peak current (EDC)");
             _ui.BurstRow.Visibility = Visibility.Collapsed;
             _ui.TdcRow.Visibility = Visibility.Collapsed;
-            _ui.Caption.Text =
+            _ui.Caption.Text = Loc.T(
                 "These are the active power mode's own limits. A scene with CPU tuning uses its own values " +
                 "while active; these return when the scene closes. Package power (PPT) and VRM current " +
                 "limits (EDC / TDC) via the AMD SMU (PawnIO); a cap only lowers the limit, never above what " +
-                "this mode reports.";
+                "this mode reports.");
             if (_ui.SustainedHint is not null)
-                _ui.SustainedHint.Text = "This mode's own value; a scene can override it.";
+                _ui.SustainedHint.Text = Loc.T("This mode's own value; a scene can override it.");
             if (_ui.BurstHint is not null)
-                _ui.BurstHint.Text = "Peak VRM current limit.";
+                _ui.BurstHint.Text = Loc.T("Peak VRM current limit.");
         }
         else
         {
-            _ui.SustainedTitle.Text = "Sustained limit (PL1)";
-            _ui.BurstTitle.Text = "Burst limit (PL2)";
+            _ui.SustainedTitle.Text = Loc.T("Sustained limit (PL1)");
+            _ui.BurstTitle.Text = Loc.T("Burst limit (PL2)");
             _ui.BurstRow.Visibility = Visibility.Visible;
             _ui.TdcRow.Visibility = Visibility.Collapsed;
-            _ui.Caption.Text =
+            _ui.Caption.Text = Loc.T(
                 "These are the active power mode's own limits. A scene with CPU tuning uses its own values " +
                 "while active; these return when the scene closes. The mode's request (MCHBAR 0x59A0) and " +
                 "the register the CPU holds (MSR 0x610); a cap only lowers the register, never above what " +
-                "the mode asks for; Apply writes both.";
+                "the mode asks for; Apply writes both.");
             if (_ui.SustainedHint is not null)
-                _ui.SustainedHint.Text = "This mode's own value; a scene can override it.";
+                _ui.SustainedHint.Text = Loc.T("This mode's own value; a scene can override it.");
             if (_ui.BurstHint is not null)
-                _ui.BurstHint.Text = "Short bursts of extra power.";
+                _ui.BurstHint.Text = Loc.T("Short bursts of extra power.");
         }
     }
 
@@ -603,11 +604,11 @@ internal sealed class CpuPowerLimitsSection
             SetEnabled(writable);
 
             _ui.Status.Text = !writable
-                ? "The firmware has locked the power limit until the next reboot."
+                ? Loc.T("The firmware has locked the power limit until the next reboot.")
                 : _message
                   ?? (applied.Pl1 == mode.Pl1 && applied.Pl2 == mode.Pl2
-                      ? "Following this mode's own limits."
-                      : $"Holding {applied.Pl1} W sustained / {applied.Pl2} W burst.");
+                      ? Loc.T("Following this mode's own limits.")
+                      : Loc.F("Holding {0} W sustained / {1} W burst.", applied.Pl1, applied.Pl2));
             _ui.Status.Visibility = _ui.Status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally
@@ -683,11 +684,11 @@ internal sealed class CpuPowerLimitsSection
                             (ceiling.EdcAmps <= 0 || live.EdcAmps == ceiling.EdcAmps) &&
                             (ceiling.TdcAmps <= 0 || live.TdcAmps == ceiling.TdcAmps);
 
-            var holding = $"Holding {live.PptWatts} W PPT" +
-                          (ceiling.EdcAmps > 0 ? $" / {live.EdcAmps} A EDC" : "") +
-                          (ceiling.TdcAmps > 0 ? $" / {live.TdcAmps} A TDC" : "") + ".";
+            var holding = Loc.F("Holding {0} W PPT", live.PptWatts) +
+                          (ceiling.EdcAmps > 0 ? Loc.F(" / {0} A EDC", live.EdcAmps) : "") +
+                          (ceiling.TdcAmps > 0 ? Loc.F(" / {0} A TDC", live.TdcAmps) : "") + ".";
 
-            var status = _message ?? (atCeiling ? "Following this mode's own limits." : holding);
+            var status = _message ?? (atCeiling ? Loc.T("Following this mode's own limits.") : holding);
 
             // The EC can hold the platform far below this mode's ceiling on a weak source (a 100 W
             // USB-C PD brick reads adapter status 4 and 35 W PPT against a 125 W ceiling). Say so,
@@ -699,7 +700,10 @@ internal sealed class CpuPowerLimitsSection
                 ceiling.FastWatts);
 
             if (sourceLimited)
-                status = status.Length > 0 ? status + " The charger is limiting it." : "The charger is limiting it.";
+            {
+                var chargerLimited = Loc.T("The charger is limiting it.");
+                status = status.Length > 0 ? status + " " + chargerLimited : chargerLimited;
+            }
 
             _ui.Status.Text = status;
             _ui.Status.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -740,7 +744,7 @@ internal sealed class CpuPowerLimitsSection
 
         // Only call the top "this mode" when it really is the mode's request.
         var top = (int)Math.Round(_ui.Sustained.Maximum);
-        _ui.SustainedCeiling.Text = mode?.Pl1 == top ? $"{top} W \u00b7 this mode" : $"{top} W";
+        _ui.SustainedCeiling.Text = mode?.Pl1 == top ? Loc.F("{0} W \u00b7 this mode", top) : $"{top} W";
         _ui.BurstCeiling.Text = $"{Math.Round(_ui.Burst.Maximum)} W";
     }
 
@@ -750,7 +754,7 @@ internal sealed class CpuPowerLimitsSection
         _ui.SustainedValue.Text = $"{ppt} W";
         _ui.SustainedFloor.Text = $"{Math.Round(_ui.Sustained.Minimum)} W";
         var pptTop = (int)Math.Round(_ui.Sustained.Maximum);
-        _ui.SustainedCeiling.Text = mode?.FastWatts == pptTop ? $"{pptTop} W \u00b7 this mode" : $"{pptTop} W";
+        _ui.SustainedCeiling.Text = mode?.FastWatts == pptTop ? Loc.F("{0} W \u00b7 this mode", pptTop) : $"{pptTop} W";
 
         if (_ui.BurstRow.Visibility == Visibility.Visible)
         {
@@ -758,7 +762,7 @@ internal sealed class CpuPowerLimitsSection
             _ui.BurstValue.Text = $"{edc} A";
             _ui.BurstFloor.Text = $"{Math.Round(_ui.Burst.Minimum)} A";
             var edcTop = (int)Math.Round(_ui.Burst.Maximum);
-            _ui.BurstCeiling.Text = mode?.EdcAmps == edcTop ? $"{edcTop} A \u00b7 this mode" : $"{edcTop} A";
+            _ui.BurstCeiling.Text = mode?.EdcAmps == edcTop ? Loc.F("{0} A \u00b7 this mode", edcTop) : $"{edcTop} A";
         }
 
         if (_ui.TdcRow.Visibility == Visibility.Visible)
@@ -767,7 +771,7 @@ internal sealed class CpuPowerLimitsSection
             _ui.TdcValue.Text = $"{tdc} A";
             _ui.TdcFloor.Text = $"{Math.Round(_ui.Tdc.Minimum)} A";
             var tdcTop = (int)Math.Round(_ui.Tdc.Maximum);
-            _ui.TdcCeiling.Text = mode?.TdcAmps == tdcTop ? $"{tdcTop} A \u00b7 this mode" : $"{tdcTop} A";
+            _ui.TdcCeiling.Text = mode?.TdcAmps == tdcTop ? Loc.F("{0} A \u00b7 this mode", tdcTop) : $"{tdcTop} A";
         }
     }
 
