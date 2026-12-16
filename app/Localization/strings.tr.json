@@ -1299,5 +1299,11 @@
   "{0}: the colour its toast and tray icon use": "{0}: bildirim ve tepsi simgesinin kullandığı renk",
   "{0}: {1}.": "{0}: {1}.",
   "{0}–{1} · avg {2} {3}": "{0}–{1} · ort {2} {3}",
-  "· {0:0} W": "· {0:0} W"
+  "· {0:0} W": "· {0:0} W",
+  "WINDOWS KEY": "WINDOWS TUŞU",
+  "LOCKED": "KİLİTLİ",
+  "UNLOCKED": "KİLİT AÇIK",
+  "TOUCHPAD": "DOKUNMATİK YÜZEY",
+  "DISABLED": "KAPALI",
+  "ENABLED": "AÇIK"
 }

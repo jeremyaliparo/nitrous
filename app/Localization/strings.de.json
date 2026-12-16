@@ -1299,5 +1299,11 @@
   "{0}: the colour its toast and tray icon use": "{0}: die Farbe für Toast und Tray-Symbol",
   "{0}: {1}.": "{0}: {1}.",
   "{0}–{1} · avg {2} {3}": "{0}–{1} · Ø {2} {3}",
-  "· {0:0} W": "· {0:0} W"
+  "· {0:0} W": "· {0:0} W",
+  "WINDOWS KEY": "WINDOWS-TASTE",
+  "LOCKED": "GESPERRT",
+  "UNLOCKED": "ENTSPERRT",
+  "TOUCHPAD": "TOUCHPAD",
+  "DISABLED": "DEAKTIVIERT",
+  "ENABLED": "AKTIVIERT"
 }

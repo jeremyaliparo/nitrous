@@ -1299,5 +1299,11 @@
   "{0}: the colour its toast and tray icon use": "{0}: warna yang dipakai toast dan ikon traynya",
   "{0}: {1}.": "{0}: {1}.",
   "{0}–{1} · avg {2} {3}": "{0}–{1} · rata-rata {2} {3}",
-  "· {0:0} W": "· {0:0} W"
+  "· {0:0} W": "· {0:0} W",
+  "WINDOWS KEY": "TOMBOL WINDOWS",
+  "LOCKED": "TERKUNCI",
+  "UNLOCKED": "TIDAK TERKUNCI",
+  "TOUCHPAD": "TOUCHPAD",
+  "DISABLED": "NONAKTIF",
+  "ENABLED": "AKTIF"
 }

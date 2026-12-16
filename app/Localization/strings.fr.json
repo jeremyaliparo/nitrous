@@ -1299,5 +1299,11 @@
   "{0}: the colour its toast and tray icon use": "{0} : la couleur utilisée par son toast et son icône de barre d'état",
   "{0}: {1}.": "{0} : {1}.",
   "{0}–{1} · avg {2} {3}": "{0}–{1} · moy {2} {3}",
-  "· {0:0} W": "· {0:0} W"
+  "· {0:0} W": "· {0:0} W",
+  "WINDOWS KEY": "TOUCHE WINDOWS",
+  "LOCKED": "VERROUILLÉE",
+  "UNLOCKED": "DÉVERROUILLÉE",
+  "TOUCHPAD": "PAVÉ TACTILE",
+  "DISABLED": "DÉSACTIVÉ",
+  "ENABLED": "ACTIVÉ"
 }

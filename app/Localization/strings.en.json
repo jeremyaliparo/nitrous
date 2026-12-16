@@ -1299,5 +1299,11 @@
   "{0}: the colour its toast and tray icon use": "{0}: the colour its toast and tray icon use",
   "{0}: {1}.": "{0}: {1}.",
   "{0}–{1} · avg {2} {3}": "{0}–{1} · avg {2} {3}",
-  "· {0:0} W": "· {0:0} W"
+  "· {0:0} W": "· {0:0} W",
+  "WINDOWS KEY": "WINDOWS KEY",
+  "LOCKED": "LOCKED",
+  "UNLOCKED": "UNLOCKED",
+  "TOUCHPAD": "TOUCHPAD",
+  "DISABLED": "DISABLED",
+  "ENABLED": "ENABLED"
 }

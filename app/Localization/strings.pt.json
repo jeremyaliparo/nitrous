@@ -1299,5 +1299,11 @@
   "{0}: the colour its toast and tray icon use": "{0}: a cor que o aviso e o ícone da bandeja usam",
   "{0}: {1}.": "{0}: {1}.",
   "{0}–{1} · avg {2} {3}": "{0}–{1} · méd {2} {3}",
-  "· {0:0} W": "· {0:0} W"
+  "· {0:0} W": "· {0:0} W",
+  "WINDOWS KEY": "TECLA WINDOWS",
+  "LOCKED": "BLOQUEADA",
+  "UNLOCKED": "DESBLOQUEADA",
+  "TOUCHPAD": "TOUCHPAD",
+  "DISABLED": "DESATIVADO",
+  "ENABLED": "ATIVADO"
 }
