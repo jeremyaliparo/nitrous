@@ -8,6 +8,7 @@ using NvAPIWrapper.Native.GPU.Structures;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -84,17 +85,17 @@ internal static class GpuThermalTarget
     public static Result Apply(int? celsius)
     {
         if (GpuPowerState.IsAsleep)
-            return new Result(false, "The GPU is asleep.");
+            return new Result(false, Loc.T("The GPU is asleep."));
 
         if (Read() is not { } limits)
-            return new Result(false, "This GPU does not expose a thermal policy.");
+            return new Result(false, Loc.T("This GPU does not expose a thermal policy."));
 
         var target = celsius is { } chosen
             ? Math.Clamp(chosen, limits.Min, limits.Default)
             : limits.Default;
 
         if (GpuPowerState.IsAsleep)
-            return new Result(false, "The GPU is asleep.");
+            return new Result(false, Loc.T("The GPU is asleep."));
 
         try
         {
@@ -103,21 +104,21 @@ internal static class GpuThermalTarget
         catch (Exception ex)
         {
             Logger.Warn($"GPU thermal: the write failed: {ex.Message}");
-            return new Result(false, "The driver refused the change (administrator rights are required).");
+            return new Result(false, Loc.T("The driver refused the change (administrator rights are required)."));
         }
 
         if (Read() is not { } after || after.Current != target)
         {
             if (!GpuPowerState.IsAsleep)
                 try { Write(limits.Current); } catch { }
-            return new Result(false, "The target did not stick; the previous value is back.");
+            return new Result(false, Loc.T("The target did not stick; the previous value is back."));
         }
 
         Logger.Info($"GPU thermal: target {target} C (range {limits.Min}-{limits.Default} C).");
 
         return new Result(true, target == limits.Default
-            ? $"Following the driver default ({limits.Default} C)."
-            : $"Target set to {target} C.");
+            ? Loc.F("Following the driver default ({0} C).", limits.Default)
+            : Loc.F("Target set to {0} C.", target));
     }
 
     /// <summary>

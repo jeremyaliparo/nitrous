@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Nitrous.Diagnostics;
-
+using Nitrous.Localization;
 namespace Nitrous.Managers;
 
 /// <summary>
@@ -83,13 +83,12 @@ internal static class AmdSmuPowerLimit
     public static string UnsupportedReason()
     {
         if (CpuVendor.Kind != CpuVendorKind.Amd)
-            return "This is not an AMD CPU, so there are no SMU messages to send.";
+            return Loc.T("This is not an AMD CPU, so there are no SMU messages to send.");
 
         if (CpuVendor.Family == 0)
-            return "The CPU's family and model could not be read, so its SMU messages are unknown.";
+            return Loc.T("The CPU's family and model could not be read, so its SMU messages are unknown.");
 
-        return $"Family 0x{CpuVendor.Family:X} model 0x{CpuVendor.Model:X} has no known package-power " +
-               "messages, so the card stays unavailable.";
+        return Loc.F("Family 0x{0:X} model 0x{1:X} has no known package-power messages, so the card stays unavailable.", CpuVendor.Family, CpuVendor.Model);
     }
 
     public static bool TryReadTable(out TableLimits limits, out string reason)
@@ -106,7 +105,7 @@ internal static class AmdSmuPowerLimit
             if (!PawnIo.IsInstalled)
             {
                 limits = default;
-                reason = "PawnIO is not installed.";
+                reason = Loc.T("PawnIO is not installed.");
                 return false;
             }
 
@@ -140,7 +139,7 @@ internal static class AmdSmuPowerLimit
 
             if (!PawnIo.IsInstalled)
             {
-                message = "PawnIO is not installed, so the AMD SMU cannot be reached.";
+                message = Loc.T("PawnIO is not installed, so the AMD SMU cannot be reached.");
                 return false;
             }
 
@@ -169,20 +168,20 @@ internal static class AmdSmuPowerLimit
             Thread.Sleep(150);
             if (!TryReadTableUnlocked(out verified, out var readReason))
             {
-                message = $"The SMU accepted the write, but the power table could not be read back ({readReason}).";
+                message = Loc.F("The SMU accepted the write, but the power table could not be read back ({0}).", readReason);
                 return false;
             }
 
             if (verified.FastWatts != fastWatts)
             {
-                message = $"The SMU kept {verified.FastWatts} W instead of the requested {fastWatts} W " +
-                          $"(slow {verified.SlowWatts} W, STAPM {verified.StapmWatts} W).";
+                message = Loc.F("The SMU kept {0} W instead of the requested {1} W (slow {2} W, STAPM {3} W).", verified.FastWatts, fastWatts, verified.SlowWatts, verified.StapmWatts);
                 return false;
             }
 
-            message = $"Applied {verified.FastWatts} W PPT" +
-                      (edcAmps is > 0 ? $", {verified.EdcAmps ?? edcAmps.Value} A EDC" : "") +
-                      (tdcAmps is > 0 ? $", {verified.TdcAmps ?? tdcAmps.Value} A TDC" : "") + ".";
+            message = Loc.F("Applied {0} W PPT{1}{2}.",
+                verified.FastWatts,
+                edcAmps is > 0 ? Loc.F(", {0} A EDC", verified.EdcAmps ?? edcAmps.Value) : "",
+                tdcAmps is > 0 ? Loc.F(", {0} A TDC", verified.TdcAmps ?? tdcAmps.Value) : "");
             return true;
         }
     }
@@ -201,7 +200,7 @@ internal static class AmdSmuPowerLimit
 
         if (resolved is not { Length: 2 })
         {
-            reason = "The SMU's power table could not be located.";
+            reason = Loc.T("The SMU's power table could not be located.");
             return false;
         }
 
@@ -219,7 +218,7 @@ internal static class AmdSmuPowerLimit
 
         if (floats is null || floats.Length <= PowerLimitFloat + 4)
         {
-            reason = "The SMU's power table could not be read.";
+            reason = Loc.T("The SMU's power table could not be read.");
             return false;
         }
 
@@ -230,7 +229,7 @@ internal static class AmdSmuPowerLimit
         if (fast <= 0) fast = stapm;
         if (fast <= 0)
         {
-            reason = "The SMU's power table did not hold a power limit to read.";
+            reason = Loc.T("The SMU's power table did not hold a power limit to read.");
             return false;
         }
 
@@ -437,7 +436,7 @@ internal static class AmdSmuPowerLimit
             return true;
         }
 
-        reason = $"The SMU refused the {what} limit (message 0x{command.Primary:X}): {error}.";
+        reason = Loc.F("The SMU refused the {0} limit (message 0x{1:X}): {2}.", what, command.Primary, error);
         return false;
     }
 
@@ -485,7 +484,7 @@ internal static class AmdSmuPowerLimit
         }
 
         value = 0;
-        error = "the SMU did not answer";
+        error = Loc.T("the SMU did not answer");
         return false;
     }
 
@@ -496,7 +495,7 @@ internal static class AmdSmuPowerLimit
         var cells = PawnIo.ExecuteRyzenSmu(ReadRegister, 1, register);
         if (cells is not { Length: > 0 })
         {
-            error = $"register 0x{register:X} could not be read";
+            error = Loc.F("register 0x{0:X} could not be read", register);
             return false;
         }
 
@@ -513,7 +512,7 @@ internal static class AmdSmuPowerLimit
             return true;
         }
 
-        error = $"register 0x{register:X} could not be written";
+        error = Loc.F("register 0x{0:X} could not be written", register);
         return false;
     }
 
@@ -543,11 +542,11 @@ internal static class AmdSmuPowerLimit
 
     private static string Describe(uint status) => status switch
     {
-        0xFE => "this chip has no such message",
-        0xFD => "a prerequisite is not met (overclocking is disabled, or a lower limit must be raised first)",
-        0xFC => "the SMU is busy",
-        0xFF => "the SMU reported a failure",
-        _ => $"status 0x{status:X2}"
+        0xFE => Loc.T("this chip has no such message"),
+        0xFD => Loc.T("a prerequisite is not met (overclocking is disabled, or a lower limit must be raised first)"),
+        0xFC => Loc.T("the SMU is busy"),
+        0xFF => Loc.T("the SMU reported a failure"),
+        _ => Loc.F("status 0x{0:X2}", status)
     };
 
     private static void TransferTable()

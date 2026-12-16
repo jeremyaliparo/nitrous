@@ -1,6 +1,6 @@
 using System.Threading.Tasks;
 using Nitrous.Diagnostics;
-
+using Nitrous.Localization;
 namespace Nitrous.Managers;
 
 /// <summary>GPU (MUX) mode. The values are the firmware encoding: 1 hybrid, 2 discrete, 3 automatic.</summary>
@@ -37,20 +37,20 @@ internal static class GpuMux
 {
     public static string Name(GpuMuxMode mode) => mode switch
     {
-        GpuMuxMode.Hybrid => "Hybrid",
-        GpuMuxMode.Discrete => "Discrete",
-        GpuMuxMode.Automatic => "Automatic",
-        _ => "Unknown",
+        GpuMuxMode.Hybrid => Loc.T("Hybrid"),
+        GpuMuxMode.Discrete => Loc.T("Discrete"),
+        GpuMuxMode.Automatic => Loc.T("Automatic"),
+        _ => Loc.T("Unknown"),
     };
 
     public static string Describe(GpuMuxMode mode) => mode switch
     {
         GpuMuxMode.Hybrid =>
-            "The integrated GPU drives the built-in display; the NVIDIA GPU renders on demand. Best battery life.",
+            Loc.T("The integrated GPU drives the built-in display; the NVIDIA GPU renders on demand. Best battery life."),
         GpuMuxMode.Discrete =>
-            "Only the NVIDIA GPU drives the built-in display. Best performance; battery life drops.",
+            Loc.T("Only the NVIDIA GPU drives the built-in display. Best performance; battery life drops."),
         GpuMuxMode.Automatic =>
-            "The firmware chooses the GPU that drives the built-in display.",
+            Loc.T("The firmware chooses the GPU that drives the built-in display."),
         _ => string.Empty,
     };
 
@@ -68,28 +68,28 @@ internal static class GpuMux
     {
         var current = await ReadAsync().ConfigureAwait(false);
         if (current is not { } state)
-            return new(false, "The firmware did not answer the GPU mode registers.", null);
+            return new(false, Loc.T("The firmware did not answer the GPU mode registers."), null);
 
         if (!state.Supported)
-            return new(false, "This firmware does not list a GPU mode switch.", null);
+            return new(false, Loc.T("This firmware does not list a GPU mode switch."), null);
 
         if (mode == GpuMuxMode.Automatic && !state.Automatic)
-            return new(false, "This firmware does not offer automatic selection.", null);
+            return new(false, Loc.T("This firmware does not offer automatic selection."), null);
 
         if (state.Current == mode)
-            return new(true, $"{Name(mode)} is already stored.", null);
+            return new(true, Loc.F("{0} is already stored.", Name(mode)), null);
 
         var (ok, status, stored) = await AcerWmiManager.SetGpuMuxAsync((byte)mode).ConfigureAwait(false);
         if (!ok)
             return new(false, status == 0xFF
-                ? "The GPU mode write did not reach the firmware."
-                : $"The firmware refused the GPU mode (status {status}).", null);
+                ? Loc.T("The GPU mode write did not reach the firmware.")
+                : Loc.F("The firmware refused the GPU mode (status {0}).", status), null);
 
         if (stored != (byte)mode)
-            return new(false, $"The firmware stored mode {stored} instead of {(byte)mode}.", null);
+            return new(false, Loc.F("The firmware stored mode {0} instead of {1}.", stored, (byte)mode), null);
 
         Logger.Info($"GPU MUX: stored {Name(mode)}; it applies at the next restart.");
-        return new(true, $"{Name(mode)} stored. Restart to apply.", mode);
+        return new(true, Loc.F("{0} stored. Restart to apply.", Name(mode)), mode);
     }
 }
 

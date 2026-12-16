@@ -8,6 +8,7 @@ using NvAPIWrapper.Native.GPU;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -144,7 +145,7 @@ internal static class GpuClockLimit
     public static Result Apply(int? mhz, int coreOffset)
     {
         if (GpuPowerState.IsAsleep)
-            return new Result(false, "The GPU is asleep.");
+            return new Result(false, Loc.T("The GPU is asleep."));
 
         try
         {
@@ -155,7 +156,7 @@ internal static class GpuClockLimit
                 if (CurrentCapMhz() == 0)
                 {
                     Logger.Info("GPU clock limit: requested no cap, driver reports no cap.");
-                    return new Result(true, "No cap; the GPU boosts freely.");
+                    return new Result(true, Loc.T("No cap; the GPU boosts freely."));
                 }
             }
             else
@@ -174,15 +175,15 @@ internal static class GpuClockLimit
                             ? $"GPU clock limit: requested {desired} MHz, driver reports {desired} MHz."
                             : "GPU clock limit: requested no cap, driver reports no cap.");
                         return new Result(true, desired > 0
-                            ? $"Capped at {desired} MHz."
-                            : "No cap; the GPU boosts freely.");
+                            ? Loc.F("Capped at {0} MHz.", desired)
+                            : Loc.T("No cap; the GPU boosts freely."));
                     }
                 }
             }
 
             var reply = NvmlHost.ApplyClockLimit(mhz, coreOffset);
             if (reply is null)
-                return new Result(false, "The NVML helper did not answer.");
+                return new Result(false, Loc.T("The NVML helper did not answer."));
 
             if (reply.StockMax > 0)
             {
@@ -194,14 +195,14 @@ internal static class GpuClockLimit
                 if (reply.Status != 0)
                 {
                     Logger.Warn($"GPU clock limit: NVML returned {reply.Status} for {(reply.Target > 0 ? reply.Target.ToString() : "reset")}.");
-                    return new Result(false, $"NVML refused the change ({reply.Status}).");
+                    return new Result(false, Loc.F("NVML refused the change ({0}).", reply.Status));
                 }
 
-                return new Result(false, reply.Error ?? "NVML would not initialise.");
+                return new Result(false, reply.Error ?? Loc.T("NVML would not initialise."));
             }
 
             if (GpuPowerState.IsAsleep)
-                return new Result(false, "The GPU went to sleep before the cap could be verified.");
+                return new Result(false, Loc.T("The GPU went to sleep before the cap could be verified."));
 
             var target = reply.Target;
             var actual = CurrentCapMhz();
@@ -210,19 +211,19 @@ internal static class GpuClockLimit
                         $"driver reports {(actual is { } held ? (held > 0 ? $"{held} MHz" : "no cap") : "nothing")}.");
 
             if (actual is not { } current)
-                return new Result(false, "The cap was sent but the driver would not report it back.");
+                return new Result(false, Loc.T("The cap was sent but the driver would not report it back."));
 
             if (current != target)
-                return new Result(false, $"The driver kept {(current > 0 ? $"{current} MHz" : "no cap")} instead.");
+                return new Result(false, Loc.F("The driver kept {0} instead.", current > 0 ? Loc.F("{0} MHz", current) : Loc.T("no cap")));
 
             return new Result(true, target > 0
-                ? $"Capped at {target} MHz."
-                : "No cap; the GPU boosts freely.");
+                ? Loc.F("Capped at {0} MHz.", target)
+                : Loc.T("No cap; the GPU boosts freely."));
         }
         catch (Exception ex)
         {
             Logger.Warn($"GPU clock limit: the write failed: {ex.Message}");
-            return new Result(false, "The driver refused the change (administrator rights are required).");
+            return new Result(false, Loc.T("The driver refused the change (administrator rights are required)."));
         }
     }
 
@@ -230,17 +231,17 @@ internal static class GpuClockLimit
     internal static NvmlHost.ApplyReply ApplyNvmlInProcess(int? mhz, int coreOffset)
     {
         if (GpuPowerState.IsAsleep)
-            return new NvmlHost.ApplyReply(false, 0, 0, 0, "The GPU is asleep.");
+            return new NvmlHost.ApplyReply(false, 0, 0, 0, Loc.T("The GPU is asleep."));
 
         var initialized = false;
         try
         {
             if (NvmlInit() != 0)
-                return new NvmlHost.ApplyReply(false, 0, 0, 0, "NVML would not initialise.");
+                return new NvmlHost.ApplyReply(false, 0, 0, 0, Loc.T("NVML would not initialise."));
             initialized = true;
 
             if (NvmlDevice(0, out _) is not { } handle)
-                return new NvmlHost.ApplyReply(false, 0, 0, 0, "NVML reports no device.");
+                return new NvmlHost.ApplyReply(false, 0, 0, 0, Loc.T("NVML reports no device."));
 
             var stock = NvmlGetMaxClock(handle, ClockGraphics, out var max) == 0 ? (int)max : 0;
             var ceiling = stock > 0 ? CeilingFor(stock, coreOffset) : 0;

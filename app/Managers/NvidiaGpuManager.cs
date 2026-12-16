@@ -15,6 +15,7 @@ using NvAPIWrapper.Native.Interfaces.GPU;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -70,8 +71,8 @@ public sealed class NvidiaGpuManager : IDisposable
     // rail back up. The Windows PnP power state is a cached value that costs nothing to read
     // and does not wake the device, so every GPU entry point consults it first instead of
     // probing optimistically.
-    private const string GpuSleepingError =
-        "The GPU is asleep. Nitrous skipped this clock operation to avoid waking it.";
+    private static string GpuSleepingError =>
+        Loc.T("The GPU is asleep. Nitrous skipped this clock operation to avoid waking it.");
 
     /// <summary>
     /// GPU clock writes are opt-in. The tray and dashboard are separate processes, so this is
@@ -370,7 +371,7 @@ public sealed class NvidiaGpuManager : IDisposable
         {
             if (_disposed)
             {
-                error = "The GPU manager has been disposed.";
+                error = Loc.T("The GPU manager has been disposed.");
                 return false;
             }
 
@@ -389,14 +390,14 @@ public sealed class NvidiaGpuManager : IDisposable
                 if (_internalGpu == null)
                 {
                     MarkGpuSleepingLocked();
-                    error = "NVAPI is not initialized (GPU asleep or driver unavailable).";
+                    error = Loc.T("NVAPI is not initialized (GPU asleep or driver unavailable).");
                     return false;
                 }
 
                 var states = GPUApi.GetPerformanceStates20(_internalGpu.Handle);
                 if (!states.Clocks.TryGetValue(PerformanceStateId.P0_3DPerformance, out var p0Clocks))
                 {
-                    error = "P0 performance state is unavailable.";
+                    error = Loc.T("P0 performance state is unavailable.");
                     return false;
                 }
 
@@ -407,7 +408,7 @@ public sealed class NvidiaGpuManager : IDisposable
 
                 if (coreEntry == null || memoryEntry == null)
                 {
-                    error = "Editable graphics/memory clock entries are unavailable.";
+                    error = Loc.T("Editable graphics/memory clock entries are unavailable.");
                     return false;
                 }
 
@@ -472,7 +473,7 @@ public sealed class NvidiaGpuManager : IDisposable
             {
                 if (_disposed)
                 {
-                    result["error"] = "The GPU manager has been disposed.";
+                    result["error"] = Loc.T("The GPU manager has been disposed.");
                     return result;
                 }
 
@@ -487,7 +488,7 @@ public sealed class NvidiaGpuManager : IDisposable
                 result["nvapiInitialized"] = _internalGpu != null;
                 if (_internalGpu == null)
                 {
-                    result["error"] = "NVAPI is not initialized (GPU asleep or driver unavailable).";
+                    result["error"] = Loc.T("NVAPI is not initialized (GPU asleep or driver unavailable).");
                     return result;
                 }
 
@@ -497,7 +498,7 @@ public sealed class NvidiaGpuManager : IDisposable
 
                 if (!states.Clocks.TryGetValue(PerformanceStateId.P0_3DPerformance, out var p0Clocks))
                 {
-                    result["error"] = "P0 performance state is unavailable.";
+                    result["error"] = Loc.T("P0 performance state is unavailable.");
                     return result;
                 }
 
@@ -512,7 +513,7 @@ public sealed class NvidiaGpuManager : IDisposable
 
                 if (coreEntry == null || memoryEntry == null)
                 {
-                    result["error"] = "Graphics/memory P0 clock entries are unavailable.";
+                    result["error"] = Loc.T("Graphics/memory P0 clock entries are unavailable.");
                     return result;
                 }
 
@@ -704,7 +705,7 @@ public sealed class NvidiaGpuManager : IDisposable
     {
         if (!IsClockManagementEnabled())
         {
-            error = "GPU clock management is off. Enable 'Nitrous manages GPU clocks' on the GPU page first.";
+            error = Loc.T("GPU clock management is off. Enable 'Nitrous manages GPU clocks' on the GPU page first.");
             return false;
         }
 
@@ -717,13 +718,13 @@ public sealed class NvidiaGpuManager : IDisposable
 
         if (core < MinCoreOffset || core > MaxCoreOffset)
         {
-            error = $"Core offset {core} MHz is outside {MinCoreOffset}..{MaxCoreOffset} MHz.";
+            error = Loc.F("Core offset {0} MHz is outside {1}..{2} MHz.", core, MinCoreOffset, MaxCoreOffset);
             return false;
         }
 
         if (memory < MinMemoryOffset || memory > MaxMemoryOffset)
         {
-            error = $"Memory offset {memory} MHz is outside {MinMemoryOffset}..{MaxMemoryOffset} MHz.";
+            error = Loc.F("Memory offset {0} MHz is outside {1}..{2} MHz.", memory, MinMemoryOffset, MaxMemoryOffset);
             return false;
         }
 
@@ -731,7 +732,7 @@ public sealed class NvidiaGpuManager : IDisposable
         {
             if (_disposed)
             {
-                error = "The GPU manager has been disposed.";
+                error = Loc.T("The GPU manager has been disposed.");
                 return false;
             }
 
@@ -752,14 +753,14 @@ public sealed class NvidiaGpuManager : IDisposable
                     if (_internalGpu == null)
                     {
                         MarkGpuSleepingLocked();
-                        error = "NVAPI is not initialized (GPU asleep or driver unavailable).";
+                        error = Loc.T("NVAPI is not initialized (GPU asleep or driver unavailable).");
                         return false;
                     }
 
                     var states = GPUApi.GetPerformanceStates20(_internalGpu.Handle);
                     if (!states.IsEditable)
                     {
-                        error = "The driver reports that performance states are not editable.";
+                        error = Loc.T("The driver reports that performance states are not editable.");
                         return false;
                     }
 
@@ -774,7 +775,7 @@ public sealed class NvidiaGpuManager : IDisposable
 
                     if (!states.Clocks.TryGetValue(PerformanceStateId.P0_3DPerformance, out var p0Clocks))
                     {
-                        error = "P0 performance state is unavailable.";
+                        error = Loc.T("P0 performance state is unavailable.");
                         return false;
                     }
 
@@ -785,7 +786,7 @@ public sealed class NvidiaGpuManager : IDisposable
 
                     if (coreEntry == null || memoryEntry == null)
                     {
-                        error = "Editable graphics/memory clock entries are unavailable.";
+                        error = Loc.T("Editable graphics/memory clock entries are unavailable.");
                         return false;
                     }
 
@@ -800,15 +801,13 @@ public sealed class NvidiaGpuManager : IDisposable
                     var memoryRange = memoryEntry.FrequencyDeltaInkHz.DeltaRange;
                     if (!IsWithinRange(core * 1000, coreRange.Minimum, coreRange.Maximum))
                     {
-                        error = $"Core offset {core} MHz is outside the driver range " +
-                                $"{coreRange.Minimum / 1000}..{coreRange.Maximum / 1000} MHz.";
+                        error = Loc.F("Core offset {0} MHz is outside the driver range {1}..{2} MHz.", core, coreRange.Minimum / 1000, coreRange.Maximum / 1000);
                         return false;
                     }
 
                     if (!IsWithinRange(memory * 1000, memoryRange.Minimum, memoryRange.Maximum))
                     {
-                        error = $"Memory offset {memory} MHz is outside the driver range " +
-                                $"{memoryRange.Minimum / 1000}..{memoryRange.Maximum / 1000} MHz.";
+                        error = Loc.F("Memory offset {0} MHz is outside the driver range {1}..{2} MHz.", memory, memoryRange.Minimum / 1000, memoryRange.Maximum / 1000);
                         return false;
                     }
 
@@ -836,9 +835,11 @@ public sealed class NvidiaGpuManager : IDisposable
                         return true;
                     }
 
-                    error = $"Driver did not retain the offsets " +
-                            $"(wanted {core}/{memory}, read {appliedCore}/{appliedMemory})" +
-                            (readError == null ? "." : $": {readError}");
+                    error = readError == null
+                        ? Loc.F("Driver did not retain the offsets (wanted {0}/{1}, read {2}/{3}).",
+                            core, memory, appliedCore, appliedMemory)
+                        : Loc.F("Driver did not retain the offsets (wanted {0}/{1}, read {2}/{3}): {4}",
+                            core, memory, appliedCore, appliedMemory, readError);
                     return false;
                 }
                 catch (Exception ex)
@@ -906,30 +907,29 @@ public sealed class NvidiaGpuManager : IDisposable
     {
         if (!TryGetAppliedOffsets(out var core, out var memory))
         {
-            message = "Nitrous has no record of applying a non-zero GPU offset.";
+            message = Loc.T("Nitrous has no record of applying a non-zero GPU offset.");
             return false;
         }
 
         if (!TryGetClocks(out var currentCore, out var currentMemory, out var readError))
         {
-            message = $"Could not read the current GPU offsets: {readError}";
+            message = Loc.F("Could not read the current GPU offsets: {0}", readError);
             return false;
         }
 
         if (currentCore != core || currentMemory != memory)
         {
-            message = $"The GPU is at {currentCore:+#;-#;0}/{currentMemory:+#;-#;0} MHz, not the " +
-                      $"{core:+#;-#;0}/{memory:+#;-#;0} MHz Nitrous applied. Leaving them untouched.";
+            message = Loc.F("The GPU is at {0:+#;-#;0}/{1:+#;-#;0} MHz, not the {2:+#;-#;0}/{3:+#;-#;0} MHz Nitrous applied. Leaving them untouched.", currentCore, currentMemory, core, memory);
             return false;
         }
 
         if (!TrySetClocksCore(0, 0, out var error, "disable-clear"))
         {
-            message = $"Could not clear the GPU offsets: {error}";
+            message = Loc.F("Could not clear the GPU offsets: {0}", error);
             return false;
         }
 
-        message = "Nitrous offsets cleared to 0/0.";
+        message = Loc.T("Nitrous offsets cleared to 0/0.");
         return true;
     }
 
