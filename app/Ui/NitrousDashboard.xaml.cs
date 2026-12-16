@@ -732,7 +732,7 @@ public sealed partial class NitrousDashboard : Window
                 key.Contains("system") ? "System"
                 : key.Contains("keys") || key.Contains("keyboard") || key.Contains("hotkey") ? "Keyboard"
                 : key.Contains("sound") || key.Contains("mic") ? "Sound"
-                : key.Contains("appearance") || key.Contains("theme") ? "Appearance"
+                : key.Contains("appearance") || key.Contains("theme") || key.Contains("language") ? "Appearance"
                 : key.Contains("about") ? "About"
                 : "Power");
         }
