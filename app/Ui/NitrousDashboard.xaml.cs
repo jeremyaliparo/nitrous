@@ -844,6 +844,17 @@ public sealed partial class NitrousDashboard : Window
                 SettingsScroller.ScrollToVerticalOffset(Math.Max(0, top - 8));
             }
         }
+
+        if (requested.Contains("setup-language") || requested.Contains("language"))
+        {
+            UpdateLayout();
+            if (SettingsScroller.Content is FrameworkElement content)
+            {
+                var top = LanguageBox.TransformToAncestor(content)
+                    .Transform(new System.Windows.Point(0, 0)).Y;
+                SettingsScroller.ScrollToVerticalOffset(Math.Max(0, top - 72));
+            }
+        }
     }
 
     private void SetActiveNav(int index)

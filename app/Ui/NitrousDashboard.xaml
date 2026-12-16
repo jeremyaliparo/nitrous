@@ -1275,8 +1275,9 @@
 					<Border Grid.Row="1" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3" Margin="0,0,0,10">
 						<Border.Resources>
 							<Style x:Key="SetupTabStyle" TargetType="RadioButton" BasedOn="{StaticResource ActionButtonStyle}">
-								<!-- Six localized categories in 375 px: one point smaller keeps the labels apart. -->
-								<Setter Property="FontSize" Value="9"/>
+								<!-- Six localized categories in 375 px: 8.5 with tighter padding keeps the labels apart. -->
+								<Setter Property="Padding" Value="2,1"/>
+								<Setter Property="FontSize" Value="8.5"/>
 							</Style>
 						</Border.Resources>
 						<UniformGrid Rows="1" Height="32">
