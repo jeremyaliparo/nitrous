@@ -9,6 +9,11 @@ published from the matching section of this file.
 
 - **UI languages: Russian, Ukrainian, Turkish, Portuguese, Spanish, German, French and Indonesian, with English as the default.** Pick a language in **Setup -> Theme** on either dashboard; the choice is saved globally and applies after the next launch. The dashboards, tray menu, OSD, hardware overlay, cards and dialogs are translated from embedded string tables inside the single-file executable, with untranslated text falling back to English; logs and diagnostics stay English and existing settings/scene names are preserved.
 
+### Fixed
+
+- **UI language no longer changes stored scene names.** Starter scenes and newly created compact scenes now keep stable English names when stored, and a migration restores starter scene names that were previously saved in Russian or another language while leaving custom names untouched.
+- **Screenshot and test runs no longer alter saved settings.** `--screenshot` runs with settings persistence suppressed and the screenshot tooling snapshots/restores the whole Nitrous registry key, so captures cannot change the dashboard mode, window geometry or other saved configuration.
+
 ## 0.23.0 - 2026-12-16
 
 ### Added
