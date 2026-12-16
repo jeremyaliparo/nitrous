@@ -68,10 +68,21 @@ internal static class AcerWmiProtocol
     /// <summary>The second function of the same call: the calibration mode the controller runs itself.</summary>
     public const byte BatteryCalibrationMask = 2;
 
-    // SetGamingProfile: the gaming profile settings (Windows key lock, LCD overdrive).
+    // SetGamingProfile: the gaming profile settings. Byte 3 (bits 24..31) is Windows key
+    // enabled (1) / disabled (0), 0xFF unsupported; byte 6 (bits 48..55) is LCD overdrive.
     public const string SetGamingProfile = "SetGamingProfile";
     public const string GetGamingProfile = "GetGamingProfile";
     public const uint ProfileQuery = 0;
+
+    // Windows key lock, as AcerHardwareService/AcerAgentService send it: 0x2 locks (key disabled),
+    // 0x1000002 enables the key.
+    public static ulong WindowsKeyPayload(bool enabled) => 0x2UL | ((enabled ? 1UL : 0UL) << 24);
+
+    /// <summary>1 = Windows key enabled; anything else = disabled.</summary>
+    public static bool WindowsKeyEnabled(ulong output) => ((output >> 24) & 0xFF) == 1;
+
+    /// <summary>The firmware answers 0 or 1 for byte 3, and 0xFF when it does not support the lock.</summary>
+    public static bool WindowsKeySupported(ulong output) => ((output >> 24) & 0xFF) is 0 or 1;
 
     public static ulong LcdOverdrivePayload(bool on) => 0x10UL | ((on ? 1UL : 0UL) << 48);
 

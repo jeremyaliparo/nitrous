@@ -1028,6 +1028,38 @@ public static class AcerWmiManager
             AcerWmiProtocol.LcdOverdrivePayload(on).ToString()), fallback: false);
     }
 
+    /// <summary>
+    /// Windows key lock: whether the firmware supports it, and whether the key is currently locked.
+    /// Read-only; null when the firmware does not answer. 0xFF in byte 3 means unsupported, and
+    /// Locked is the inverse of the enabled flag.
+    /// </summary>
+    public static (bool Supported, bool Locked)? GetWindowsKeyLock()
+    {
+        return TryWithWmiLock<(bool Supported, bool Locked)?>(() =>
+        {
+            if (ReadGamingMethodLocked(AcerWmiProtocol.GetGamingProfile, AcerWmiProtocol.ProfileQuery)
+                is not { } raw)
+            {
+                return null;
+            }
+
+            var supported = AcerWmiProtocol.WindowsKeySupported(raw);
+            return (supported, supported && !AcerWmiProtocol.WindowsKeyEnabled(raw));
+        }, fallback: null);
+    }
+
+    /// <summary>
+    /// Locks or unlocks the Windows key. The payload comes from Acer's own hardware service
+    /// (0x2 locked / 0x1000002 enabled), so no Acer service is needed; the caller must read back
+    /// with GetWindowsKeyLock to confirm.
+    /// </summary>
+    public static bool SetWindowsKeyLock(bool locked)
+    {
+        return TryWithWmiLock(() => InvokeGamingLocked(
+            AcerWmiProtocol.SetGamingProfile,
+            AcerWmiProtocol.WindowsKeyPayload(!locked).ToString()), fallback: false);
+    }
+
     /// <summary>Invokes a gaming method that answers a value; used by the profile reads.</summary>
     private static ulong? ReadGamingMethodLocked(string methodName, uint input)
     {
