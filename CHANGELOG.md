@@ -14,6 +14,7 @@ published from the matching section of this file.
 
 - **UI language no longer changes stored scene names.** Starter scenes and newly created compact scenes now keep stable English names when stored, and a migration restores starter scene names that were previously saved in Russian or another language while leaving custom names untouched.
 - **Screenshot and test runs no longer alter saved settings.** `--screenshot` runs with settings persistence suppressed and the screenshot tooling snapshots/restores the whole Nitrous registry key, so captures cannot change the dashboard mode, window geometry or other saved configuration.
+- **Windows key lock updates live.** Pressing Fn + Win or changing the firmware setting elsewhere now refreshes the Windows key lock toggle while Setup > Keyboard or Setup > Keys is open, instead of waiting for the dashboard to be reopened.
 
 ## 0.23.0 - 2026-12-16
 
