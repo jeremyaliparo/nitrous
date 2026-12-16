@@ -69,7 +69,7 @@
 							<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
 								<Border Height="18" Padding="6,0" Background="{DynamicResource AccentSoftBrush}"
 								        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
-									<TextBlock Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
+									<TextBlock Text="{Binding ActivePowerProfileText}" Style="{StaticResource TagText}"
 									           Foreground="{DynamicResource AccentBrush}"/>
 								</Border>
 								<Border Height="18" Padding="6,0" Margin="5,0,0,0"
@@ -172,7 +172,7 @@
 												</Grid>
 												<Grid Margin="0,4,0,0">
 													<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0589}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-													<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
+													<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfileText}" HorizontalAlignment="Right" FontSize="10"
 													           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
 													           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 												</Grid>

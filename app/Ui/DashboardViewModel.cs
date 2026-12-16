@@ -328,8 +328,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public string GpuPowerValueText
     {
         get => _gpuPowerValueText;
-        set => SetProperty(ref _gpuPowerValueText, value);
+        set
+        {
+            if (!SetProperty(ref _gpuPowerValueText, value)) return;
+            OnPropertyChanged(nameof(GpuPowerLabelText));
+        }
     }
+    public string GpuPowerLabelText => Loc.F("power {0}", GpuPowerValueText);
 
     private string _gpuPowerLimitText = "";
     public string GpuPowerLimitText
@@ -600,8 +605,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public int GpuThermalTargetNow
     {
         get => _gpuThermalTargetNow;
-        set => SetProperty(ref _gpuThermalTargetNow, value);
+        set
+        {
+            if (!SetProperty(ref _gpuThermalTargetNow, value)) return;
+            OnPropertyChanged(nameof(GpuThermalTargetLabelText));
+        }
     }
+    public string GpuThermalTargetLabelText => Loc.F("TARGET {0} °C", GpuThermalTargetNow);
 
     /// <summary>The driver's current core-clock cap as last read on the GPU page; 0 when none.</summary>
     private int _gpuClockCapNow;
@@ -899,7 +909,17 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     /// <summary>Short "· 12%" suffix; empty until a second sample exists.</summary>
     private string _cpuUsageText = "";
-    public string CpuUsageText { get => _cpuUsageText; set => SetProperty(ref _cpuUsageText, value); }
+    public string CpuUsageText
+    {
+        get => _cpuUsageText;
+        set
+        {
+            if (!SetProperty(ref _cpuUsageText, value)) return;
+            OnPropertyChanged(nameof(CpuUsageLabelText));
+        }
+    }
+    public string CpuUsageLabelText => Loc.F("usage {0}", CpuUsageText);
+
 
     private string _gpuUsageText = "";
     public string GpuUsageText { get => _gpuUsageText; set => SetProperty(ref _gpuUsageText, value); }
@@ -1556,8 +1576,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(FansUnlocked));
             OnPropertyChanged(nameof(IsManualSliderEnabled));
             OnPropertyChanged(nameof(CustomFanOpacity));
+            OnPropertyChanged(nameof(ActivePowerProfileText));
         }
     }
+    public string ActivePowerProfileText => Loc.T(ActivePowerProfile.ToString());
 
     /// <summary>Eco keeps the fans on Auto, so the manual fan controls stand down.</summary>
     public bool FansLocked => AcerWmiManager.FansLockedForMode(ActivePowerProfile);
@@ -2080,10 +2102,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var detail = $"{health.Percent}% \u00b7 " +
                      $"{health.FullChargeCapacityMwh / 1000.0:0.0} Wh of " +
                      $"{health.DesignCapacityMwh / 1000.0:0.0} Wh when new" +
-                     (health.CycleCount is { } cycles ? $" \u00b7 {cycles} cycles" : "");
+                     (health.CycleCount is { } cycles ? Loc.F(" · {0} cycles", cycles) : "");
 
         var brief = $"{health.Percent}%" +
-                    (health.CycleCount is { } count ? $" \u00b7 {count} cycles" : "");
+                    (health.CycleCount is { } count ? Loc.F(" · {0} cycles", count) : "");
 
         await RunOnUiAsync(() =>
         {

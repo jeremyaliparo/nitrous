@@ -197,7 +197,7 @@
 										</Grid>
 										<Grid Margin="0,8,0,0">
 											<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0498}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" HorizontalAlignment="Right" FontSize="10"
+											<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfileText}" HorizontalAlignment="Right" FontSize="10"
 											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
 											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
 										</Grid>

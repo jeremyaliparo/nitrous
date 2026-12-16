@@ -386,7 +386,7 @@
 						        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}"
 						        BorderThickness="1">
 							<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-								<TextBlock x:Name="DashActiveProfilePillText" Text="{Binding ActivePowerProfile}" Style="{StaticResource TagText}"
+								<TextBlock x:Name="DashActiveProfilePillText" Text="{Binding ActivePowerProfileText}" Style="{StaticResource TagText}"
 								           Foreground="{DynamicResource AccentBrush}"/>
 								<TextBlock x:Name="DashActiveSceneName" Style="{StaticResource TagText}"
 								           Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
@@ -461,7 +461,7 @@
 									</StackPanel>
 									<TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="9"
 									           Foreground="{DynamicResource TextDimBrush}"
-									           Text="{Binding CpuUsageText, StringFormat=usage {0}}"/>
+									           Text="{Binding CpuUsageLabelText}"/>
 								</Grid>
 
 								<controls:SparklineControl Height="18" Margin="0,4,0,0"
@@ -505,7 +505,7 @@
 											           VerticalAlignment="Bottom" Foreground="{DynamicResource TextMutedBrush}"/>
 										</StackPanel>
 										<controls:TrackedTextBlock Style="{StaticResource UnitLabel}"
-										                           Text="{Binding GpuThermalTargetNow, StringFormat=TARGET {0} °C}"
+										                           Text="{Binding GpuThermalTargetLabelText}"
 										                           Foreground="{DynamicResource TextMutedBrush}"
 										                           HorizontalAlignment="Center" Margin="0,6,0,0"/>
 									</StackPanel>
@@ -520,7 +520,7 @@
 									</StackPanel>
 									<TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="9"
 									           Foreground="{DynamicResource TextDimBrush}"
-									           Text="{Binding GpuPowerValueText, StringFormat=power {0}}"/>
+									           Text="{Binding GpuPowerLabelText}"/>
 								</Grid>
 
 								<controls:SparklineControl Height="18" Margin="0,4,0,0"
@@ -913,7 +913,7 @@
 									<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
 									        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
 									        BorderThickness="1">
-										<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfile}" Style="{StaticResource NumSmall}"
+										<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfileText}" Style="{StaticResource NumSmall}"
 										           Foreground="{DynamicResource TextMutedBrush}"/>
 									</Border>
 								</Grid>

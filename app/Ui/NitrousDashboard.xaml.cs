@@ -1173,16 +1173,16 @@ public sealed partial class NitrousDashboard : Window
     {
         ThemePresetBox.Items.Clear();
         foreach (var preset in ActivePresets)
-            ThemePresetBox.Items.Add(new ComboBoxItem { Content = preset.Name });
+            ThemePresetBox.Items.Add(new ComboBoxItem { Content = Loc.T(preset.Name) });
         ThemePresetBox.Items.Add(new ComboBoxItem { Content = Loc.T("Custom"), IsEnabled = false });
 
         BackgroundBox.Items.Clear();
         foreach (var (name, _) in ThemeManager.Surfaces)
-            BackgroundBox.Items.Add(new ComboBoxItem { Content = name });
+            BackgroundBox.Items.Add(new ComboBoxItem { Content = Loc.T(name) });
 
         SectionsBox.Items.Clear();
         foreach (var (name, _) in ThemeManager.Cards)
-            SectionsBox.Items.Add(new ComboBoxItem { Content = name });
+            SectionsBox.Items.Add(new ComboBoxItem { Content = Loc.T(name) });
     }
 
     /// <summary>The matching preset, or the trailing "Custom" entry.</summary>
