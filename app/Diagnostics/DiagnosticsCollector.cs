@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nitrous.Managers;
+using Nitrous.Localization;
 
 namespace Nitrous.Diagnostics;
 
@@ -62,7 +63,7 @@ public static class DiagnosticsCollector
         {
             Logger.Info("Diagnostics: export started.");
 
-            progress?.Report("Collecting system information...");
+            progress?.Report(Loc.T("Collecting system information..."));
             var system = await CollectSectionAsync(
                 "system",
                 () => Task.Run(SystemInfoManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -77,7 +78,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "system.json", system);
             }
 
-            progress?.Report("Collecting Nitrous settings...");
+            progress?.Report(Loc.T("Collecting Nitrous settings..."));
             var settings = await CollectSectionAsync(
                 "settings",
                 () => Task.Run(SettingsManager.GetAllValues, cancellationToken),
@@ -104,7 +105,7 @@ public static class DiagnosticsCollector
                 errors.Add($"scenes: {ex.GetType().Name}: {ex.Message}");
             }
 
-            progress?.Report("Probing Acer WMI...");
+            progress?.Report(Loc.T("Probing Acer WMI..."));
             var acer = await CollectSectionAsync(
                 "acer-wmi",
                 () => Task.Run(AcerWmiManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -118,7 +119,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "acer-wmi.json", acer);
             }
 
-            progress?.Report("Reading CPU power limits...");
+            progress?.Report(Loc.T("Reading CPU power limits..."));
             var cpuPower = await CollectSectionAsync(
                 "cpu-power",
                 () => Task.Run(CpuPowerManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -145,7 +146,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "cpu-limits.json", cpuLimits);
             }
 
-            progress?.Report("Inspecting Acer services...");
+            progress?.Report(Loc.T("Inspecting Acer services..."));
             var acerServices = await CollectSectionAsync(
                 "acer-services",
                 () => Task.Run(AcerServiceManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -159,7 +160,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "acer-services.json", acerServices);
             }
 
-            progress?.Report("Reading display mode...");
+            progress?.Report(Loc.T("Reading display mode..."));
             var display = await CollectSectionAsync(
                 "display",
                 () => Task.Run(DisplayManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -173,7 +174,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "display.json", display);
             }
 
-            progress?.Report("Reading audio preset...");
+            progress?.Report(Loc.T("Reading audio preset..."));
             var audio = await CollectSectionAsync(
                 "audio",
                 () => Task.Run(DtsTrueHarmony.GetDiagnosticsSnapshot, cancellationToken),
@@ -187,7 +188,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "audio.json", audio);
             }
 
-            progress?.Report("Reading microphone...");
+            progress?.Report(Loc.T("Reading microphone..."));
             var microphone = await CollectSectionAsync(
                 "microphone",
                 () => Task.Run(MicrophoneManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -201,7 +202,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "microphone.json", microphone);
             }
 
-            progress?.Report("Reading the lighting sync...");
+            progress?.Report(Loc.T("Reading the lighting sync..."));
             var lightingSync = await CollectSectionAsync(
                 "lighting-sync",
                 () => Task.Run(LightingSync.GetDiagnosticsSnapshot, cancellationToken),
@@ -215,7 +216,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "lighting-sync.json", lightingSync);
             }
 
-            progress?.Report("Querying startup task...");
+            progress?.Report(Loc.T("Querying startup task..."));
             var startup = await CollectSectionAsync(
                 "startup",
                 () => Task.Run(StartupManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -229,7 +230,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "startup.json", startup);
             }
 
-            progress?.Report("Reading update state...");
+            progress?.Report(Loc.T("Reading update state..."));
             var update = await CollectSectionAsync(
                 "update",
                 () => Task.Run(UpdateManager.GetDiagnosticsSnapshot, cancellationToken),
@@ -243,7 +244,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "updates.json", update);
             }
 
-            progress?.Report("Reading GPU state...");
+            progress?.Report(Loc.T("Reading GPU state..."));
             Func<Task<Dictionary<string, object?>>> collectGpu = gpuCollector != null
                 ? () => gpuCollector(cancellationToken)
                 : () => CollectGpuWithTemporaryManagerAsync(cancellationToken);
@@ -260,7 +261,7 @@ public static class DiagnosticsCollector
                 WriteJson(temporaryDirectory, "gpu.json", gpu);
             }
 
-            progress?.Report("Collecting recent event-log excerpts...");
+            progress?.Report(Loc.T("Collecting recent event-log excerpts..."));
             var events = await CollectSectionAsync(
                 "events",
                 () => CollectEventLogsAsync(cancellationToken),
@@ -274,7 +275,7 @@ public static class DiagnosticsCollector
                     WriteText(temporaryDirectory, $"events-{pair.Key.ToLowerInvariant()}.txt", pair.Value);
             }
 
-            progress?.Report("Copying log files...");
+            progress?.Report(Loc.T("Copying log files..."));
             var logCount = CopyLogFiles(temporaryDirectory, errors);
             var probeCount = CopyEcProbeFiles(temporaryDirectory, errors);
 
@@ -290,7 +291,7 @@ public static class DiagnosticsCollector
             WriteJson(temporaryDirectory, "manifest.json", manifest);
 
             var zipPath = GetZipPath();
-            progress?.Report("Creating ZIP...");
+            progress?.Report(Loc.T("Creating ZIP..."));
             ZipFile.CreateFromDirectory(temporaryDirectory, zipPath, CompressionLevel.Optimal, false);
 
             Logger.Info($"Diagnostics: export completed ({zipPath}, {new FileInfo(zipPath).Length} bytes, " +

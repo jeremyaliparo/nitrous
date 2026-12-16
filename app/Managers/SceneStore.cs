@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -74,12 +75,12 @@ public sealed class Scene
         {
             var parts = new List<string>();
             if (SetProfile) parts.Add(Profile.ToString());
-            if (SetFan) parts.Add($"{Fan} fans");
-            if (SetCoolBoost) parts.Add(CoolBoostOn ? "CoolBoost on" : "CoolBoost off");
+            if (SetFan) parts.Add(Loc.F("{0} fans", Fan));
+            if (SetCoolBoost) parts.Add(CoolBoostOn ? Loc.T("CoolBoost on") : Loc.T("CoolBoost off"));
             if (SetCpu) parts.Add(CpuSummary());
             if (SetGpu) parts.Add(GpuSummary());
             if (SetAudio && !string.IsNullOrWhiteSpace(Audio)) parts.Add(DtsTrueHarmony.LabelFor(Audio));
-            return parts.Count == 0 ? "Changes nothing yet" : string.Join(" · ", parts);
+            return parts.Count == 0 ? Loc.T("Changes nothing yet") : string.Join(" · ", parts);
         }
     }
 
@@ -157,9 +158,9 @@ public static class SceneStore
     /// </summary>
     public static List<Scene> Defaults() =>
     [
-        new() { Id = "quiet-occasion", Name = "Quiet occasion", Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
-        new() { Id = "daily-occasion", Name = "Daily occasion", Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
-        new() { Id = "gaming-occasion", Name = "Gaming occasion", Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
+        new() { Id = "quiet-occasion", Name = Loc.T("Quiet occasion"), Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
+        new() { Id = "daily-occasion", Name = Loc.T("Daily occasion"), Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
+        new() { Id = "gaming-occasion", Name = Loc.T("Gaming occasion"), Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
     ];
 
     public static List<Scene> Load()

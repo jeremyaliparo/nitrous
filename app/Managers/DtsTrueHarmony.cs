@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using Microsoft.Win32;
 using Nitrous.Diagnostics;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -30,7 +31,7 @@ internal static class DtsTrueHarmony
     /// The preset names as the controller spells them, with the labels DTS:X Ultra and NitroSense
     /// show. The game presets are the DTS:X content modes Strategy, RPG and Shooter, not "Game n".
     /// </summary>
-    public static readonly (string Key, string Label)[] Presets =
+    private static readonly (string Key, string Label)[] PresetList =
     [
         ("APO4-Automatic", "Automatic"),
         ("APO4-Music", "Music"),
@@ -42,6 +43,9 @@ internal static class DtsTrueHarmony
         ("APO4-Custom Audio", "Custom Audio"),
         ("APO4-Off", "Off")
     ];
+
+    public static IEnumerable<(string Key, string Label)> Presets =>
+        PresetList.Select(preset => (preset.Key, Loc.T(preset.Label)));
 
     /// <summary>The endpoint in use: its current preset, the output it is on, and the presets it offers.</summary>
     public sealed record State(
@@ -144,10 +148,10 @@ internal static class DtsTrueHarmony
 
     public static string LabelFor(string baseName)
     {
-        foreach (var (key, label) in Presets)
+        foreach (var (key, label) in PresetList)
         {
             if (string.Equals(key, baseName, StringComparison.OrdinalIgnoreCase))
-                return label;
+                return Loc.T(label);
         }
 
         return baseName.Replace("APO4-", "");
@@ -201,9 +205,9 @@ internal static class DtsTrueHarmony
     /// <summary>The output the active mode is on, in the words the control shows.</summary>
     public static string OutputLabel(string suffix)
     {
-        if (suffix.Contains("Headphone", StringComparison.OrdinalIgnoreCase)) return "headphones";
-        if (suffix.Contains("External", StringComparison.OrdinalIgnoreCase)) return "external output";
-        return "built-in speakers";
+        if (suffix.Contains("Headphone", StringComparison.OrdinalIgnoreCase)) return Loc.T("headphones");
+        if (suffix.Contains("External", StringComparison.OrdinalIgnoreCase)) return Loc.T("external output");
+        return Loc.T("built-in speakers");
     }
 
     private static (State? Applied, string Message) SetOnEndpoint(
@@ -223,7 +227,7 @@ internal static class DtsTrueHarmony
         if (string.Equals(baseName, AutomaticBase, StringComparison.OrdinalIgnoreCase))
         {
             if (!WriteOperatingModeControl(endpoint, AutomaticBase))
-                return (null, "This output does not offer Automatic.");
+                return (null, Loc.T("This output does not offer Automatic."));
 
             // A preset is applied because SetMode reinitialises the APO (the brief gap you hear).
             // Automatic has no mode object, so nothing reloads; cycle the APO switch to force it.
@@ -232,7 +236,7 @@ internal static class DtsTrueHarmony
             var applied = ReadEndpoint(endpoint, defaultName, defaultGuid);
             return applied is { Automatic: true }
                 ? (applied, $"{LabelFor(AutomaticBase)} · {OutputLabel(applied.OutputSuffix)}")
-                : (null, "DTS did not keep Automatic.");
+                : (null, Loc.T("DTS did not keep Automatic."));
         }
 
         IDTSOperatingMode? target = null;
@@ -276,10 +280,10 @@ internal static class DtsTrueHarmony
             }
 
             target ??= fallback;
-            if (target is null) return (null, "That preset is not offered for this output.");
+            if (target is null) return (null, Loc.T("That preset is not offered for this output."));
 
             var hr = endpoint.SetMode(target);
-            if (hr != 0) return (null, $"DTS returned 0x{hr:X8}.");
+            if (hr != 0) return (null, Loc.F("DTS returned 0x{0:X8}.", hr));
 
             // The mode object can already be this preset - the user may be coming from Automatic -
             // and then SetMode is a no-op; the control is what the APO actually processes.
@@ -293,7 +297,7 @@ internal static class DtsTrueHarmony
                 return (fresh, $"{LabelFor(fresh.CurrentBase)} · {OutputLabel(fresh.OutputSuffix)}");
             }
 
-            return (after ?? state, $"{LabelFor(baseName)} · DTS did not confirm the change.");
+            return (after ?? state, Loc.F("{0} · DTS did not confirm the change.", LabelFor(baseName)));
         }
         finally
         {
@@ -311,14 +315,14 @@ internal static class DtsTrueHarmony
         Func<IDTSEndpointInfo, State, (State?, string)> action)
     {
         var controller = FindController();
-        if (controller is null) return (null, "DTS is not installed.");
+        if (controller is null) return (null, Loc.T("DTS is not installed."));
 
         var system = (IDTSAPOSystem)new DTSAPOSystemClass();
         try
         {
-            if (system.InitializeSystem(controller) != 0) return (null, "DTS did not initialise.");
+            if (system.InitializeSystem(controller) != 0) return (null, Loc.T("DTS did not initialise."));
             if (system.EnumerateDTSEndpoints(out var endpoints) != 0 || endpoints is null)
-                return (null, "DTS has no audio endpoints.");
+                return (null, Loc.T("DTS has no audio endpoints."));
 
             IDTSEndpointInfo? best = null;
             State? bestState = null;
@@ -361,7 +365,7 @@ internal static class DtsTrueHarmony
             }
 
             if (best is null || bestState is null)
-                return (null, seen ? "DTS has no usable endpoint." : "DTS has no audio endpoints.");
+                return (null, seen ? Loc.T("DTS has no usable endpoint.") : Loc.T("DTS has no audio endpoints."));
 
             try
             {
@@ -778,7 +782,7 @@ internal static class DtsTrueHarmony
         thread.Start();
 
         if (!thread.Join(TimeSpan.FromSeconds(5)))
-            throw new TimeoutException("The DTS controller did not answer.");
+            throw new TimeoutException(Loc.T("The DTS controller did not answer."));
 
         if (error is not null)
             throw new InvalidOperationException(error.Message, error);
