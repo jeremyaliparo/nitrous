@@ -2502,11 +2502,6 @@ public sealed class TrayApplication : ApplicationContext
         });
     }
 
-    /// <summary>
-    /// The raw-HID Mode key. NitroSense applies the same key on this generation, and the report
-    /// arrives whether or not it is running, so stepping here too would move the mode twice for one
-    /// press. Only act when the OEM app is not there to do it.
-    /// </summary>
     private void OnWindowsKeyLockPressed(bool locked)
     {
         if (_shuttingDown) return;
@@ -2524,6 +2519,11 @@ public sealed class TrayApplication : ApplicationContext
             Loc.T("TOUCHPAD"), Loc.T(enabled ? "ENABLED" : "DISABLED"));
     }
 
+    /// <summary>
+    /// The raw-HID Mode key. NitroSense applies the same key on this generation, and the report
+    /// arrives whether or not it is running, so stepping here too would move the mode twice for one
+    /// press. Only act when the OEM app is not there to do it.
+    /// </summary>
     private void OnHidModeKeyPressed(object? sender, EventArgs e)
     {
         if (IsOemSenseRunning())
