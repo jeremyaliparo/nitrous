@@ -722,7 +722,7 @@ public sealed partial class DesktopDashboard : Window
         BtnFanMax.IsChecked = fan == FanProfile.Max;
         BtnFanCustom.IsChecked = fan == FanProfile.Medium;
         vm.IsCustomFanEnabled = fan == FanProfile.Medium;
-        vm.WhisperModeActive = SettingsManager.Get("WhisperActive", 0) == 1;
+        vm.WhisperModeActive = WhisperMode.IsActiveFor(mode);
     }
 
     /// <summary>Fills the DASH page's read-only rows from values Nitrous already holds.</summary>

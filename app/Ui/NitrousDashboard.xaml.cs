@@ -257,8 +257,7 @@ public sealed partial class NitrousDashboard : Window
         // it every tick rather than only when one of the other values moves. The label only ever
         // claims On in Quiet or Eco: a stale request must not follow a mode that is neither.
         var activeMode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
-        var whisperActive = (activeMode is PowerProfile.Quiet or PowerProfile.Eco) &&
-                            SettingsManager.Get("WhisperActive", 0) == 1;
+        var whisperActive = WhisperMode.IsActiveFor(activeMode);
         if (DataContext is DashboardViewModel whisperVm && whisperVm.WhisperModeActive != whisperActive)
             whisperVm.WhisperModeActive = whisperActive;
 
@@ -3223,7 +3222,7 @@ public sealed partial class NitrousDashboard : Window
             vm.RefreshPowerAvailability(isOnline);
             vm.ActivePowerProfile = activeMode;
             vm.IsCustomFanEnabled = activeFan == FanProfile.Medium;
-            vm.WhisperModeActive = SettingsManager.Get("WhisperActive", 0) == 1;
+            vm.WhisperModeActive = WhisperMode.IsActiveFor(activeMode);
 
             // The tray applies the new profile's offsets on a hotkey or AC/DC change.
             // Reflect the live values so the sliders match what is actually applied.

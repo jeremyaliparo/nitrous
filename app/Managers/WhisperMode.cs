@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using Nitrous.Diagnostics;
+using Nitrous.Enums;
 using Nitrous.Helpers;
 
 namespace Nitrous.Managers;
@@ -47,6 +48,17 @@ internal static class WhisperMode
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetControlFn(byte[] control);
+
+    /// <summary>
+    /// True when the dashboards should show the WHISPER label for this mode. The persisted request
+    /// can stay 1 after leaving Quiet/Eco (the release is skipped while the dGPU is asleep), so the
+    /// label must also require a mode that actually asks for WhisperMode.
+    /// </summary>
+    public static bool IsActiveFor(PowerProfile mode, bool requested) =>
+        requested && (mode is PowerProfile.Quiet or PowerProfile.Eco);
+
+    public static bool IsActiveFor(PowerProfile mode) =>
+        IsActiveFor(mode, SettingsManager.Get("WhisperActive", 0) == 1);
 
     /// <summary>
     /// Asks nvtopps to treat WhisperMode as requested, or to stop. Safe to call on every mode change:

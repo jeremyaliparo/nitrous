@@ -1886,8 +1886,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 // tuning profile, which only an explicit cap or GPU action writes.
 
                 // The request lives in settings; show it now rather than on the next sync tick.
-                WhisperModeActive = (mode is PowerProfile.Quiet or PowerProfile.Eco) &&
-                                    SettingsManager.Get("WhisperActive", 0) == 1;
+                WhisperModeActive = WhisperMode.IsActiveFor(mode);
 
                 if (ManageCpuPower)
                     await CpuPowerManager.ApplyProfileLimitsAsync(mode, isOnline);
