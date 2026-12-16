@@ -16,6 +16,8 @@ published from the matching section of this file.
 - **UI language no longer changes stored scene names.** Starter scenes and newly created compact scenes now keep stable English names when stored, and a migration restores starter scene names that were previously saved in Russian or another language while leaving custom names untouched.
 - **Screenshot and test runs no longer alter saved settings.** `--screenshot` runs with settings persistence suppressed and the screenshot tooling snapshots/restores the whole Nitrous registry key, so captures cannot change the dashboard mode, window geometry or other saved configuration.
 - **Windows key lock updates live.** Pressing Fn + Win or changing the firmware setting elsewhere now refreshes the Windows key lock toggle while Setup > Keyboard or Setup > Keys is open, instead of waiting for the dashboard to be reopened.
+- **Advanced Optimus machines no longer show the BIOS GPU MUX card while the dGPU is asleep.** When NVIDIA DDS cannot be probed because the dGPU is in D3 and no cached result exists, a firmware mask listing Automatic is treated as Advanced Optimus: the BIOS MUX card stays hidden and the NVIDIA app note is shown. The BIOS card still appears when NVIDIA explicitly reports DDS unsupported or the mask lacks Automatic.
+- **The compact dashboard no longer minimizes behind a confirmation prompt.** Modal dialogs, including the one shown when enabling GPU Tuning, disable their owner window; the focus-loss minimize now ignores that disabled state, so the card stays visible under the prompt and after it closes.
 
 ## 0.23.0 - 2026-12-16
 
