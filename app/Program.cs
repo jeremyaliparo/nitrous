@@ -35,6 +35,7 @@ static class Program
         var isDtsHelper = args.Any(arg => string.Equals(arg, DtsHost.Argument, StringComparison.OrdinalIgnoreCase));
         var isNvmlHelper = args.Any(arg => string.Equals(arg, NvmlHost.Argument, StringComparison.OrdinalIgnoreCase));
         Logger.Initialize(isUi ? "dashboard" : isDtsHelper ? "dts" : isNvmlHelper ? "nvml" : "tray");
+        Nitrous.Localization.Loc.Initialize();
 
         // TrueHarmony runs in a short-lived child: every DTS controller instantiation commits ~22 MB
         // that the controller never returns, and the tray switches presets for app rules all day.

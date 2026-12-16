@@ -52,6 +52,9 @@
 		                  LogicalName="Nitrous.assets.pawnio.IntelMCHBAR.bin" />
 		<EmbeddedResource Include="..\assets\pawnio\RyzenSMU.bin" Link="assets\pawnio\RyzenSMU.bin"
 		                  LogicalName="Nitrous.assets.pawnio.RyzenSMU.bin" />
+		<EmbeddedResource Include="Localization\strings.*.json"
+		                  LogicalName="Nitrous.Localization.%(Filename)%(Extension)"
+		                  WithCulture="false" />
 	</ItemGroup>
 </Project>
 
