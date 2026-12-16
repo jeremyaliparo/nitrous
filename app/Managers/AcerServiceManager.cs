@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using Nitrous.Diagnostics;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -145,7 +146,7 @@ public static class AcerServiceManager
         {
             var services = DiscoverServices();
             if (services.Count == 0)
-                return new AcerServiceOperationResult(false, "No Acer-related services were found.", 0);
+                return new AcerServiceOperationResult(false, Loc.T("No Acer-related services were found."), 0);
 
             var needsChange = services
                 .Where(service => !service.IsDisabled || service.NeedsStop)
@@ -153,7 +154,7 @@ public static class AcerServiceManager
 
             if (needsChange.Count == 0)
                 return new AcerServiceOperationResult(
-                    true, "All detected Acer services are already stopped and disabled.", 0);
+                    true, Loc.T("All detected Acer services are already stopped and disabled."), 0);
 
             var backup = ReadBackup();
             if (backup == null)
@@ -181,7 +182,7 @@ public static class AcerServiceManager
             {
                 if (!TryWriteBackup(backup, out var backupError))
                     return new AcerServiceOperationResult(
-                        false, $"Could not save the service backup; nothing was changed. {backupError}", 0);
+                        false, Loc.F("Could not save the service backup; nothing was changed. {0}", backupError), 0);
             }
 
             var errors = new List<string>();
@@ -199,14 +200,14 @@ public static class AcerServiceManager
                     : "";
                 return new AcerServiceOperationResult(
                     false,
-                    $"Disabled {needsChange.Count - remainingEnabled} service(s). " +
-                    $"{remainingEnabled} still enabled and {remainingRunning} still running.{detail}",
+                    Loc.F("Disabled {0} service(s). {1} still enabled and {2} still running.{3}",
+                        needsChange.Count - remainingEnabled, remainingEnabled, remainingRunning, detail),
                     needsChange.Count - remainingEnabled);
             }
 
             Logger.Info($"Acer services: stopped and disabled {needsChange.Count} service(s).");
             return new AcerServiceOperationResult(
-                true, $"Stopped and disabled {needsChange.Count} Acer service(s).", needsChange.Count);
+                true, Loc.F("Stopped and disabled {0} Acer service(s).", needsChange.Count), needsChange.Count);
         }
         catch (Exception ex)
         {
@@ -221,7 +222,7 @@ public static class AcerServiceManager
         {
             var backup = ReadBackup();
             if (backup == null)
-                return new AcerServiceOperationResult(true, "No Acer service backup was found.", 0);
+                return new AcerServiceOperationResult(true, Loc.T("No Acer service backup was found."), 0);
 
             var errors = new List<string>();
             var restored = 0;
@@ -232,7 +233,7 @@ public static class AcerServiceManager
                 var result = RunSc("config", entry.Name, "start=", startMode);
                 if (!result.Success && result.ExitCode != 1060)
                 {
-                    errors.Add($"{entry.Name}: could not set start type ({result.Output}).");
+                    errors.Add(Loc.F("{0}: could not set start type ({1}).", entry.Name, result.Output));
                     continue;
                 }
 
@@ -261,22 +262,22 @@ public static class AcerServiceManager
             }
 
             foreach (var name in toStart)
-                errors.Add($"{name}: could not start the service.");
+                errors.Add(Loc.F("{0}: could not start the service.", name));
 
             if (errors.Count > 0)
             {
                 Logger.Warn($"Acer services: restore incomplete; backup retained. {string.Join(" ", errors.Take(3))}");
                 return new AcerServiceOperationResult(
                     false,
-                    $"Restored {restored}/{backup.Services.Count} service(s), but some changes failed. " +
-                    "The backup was kept.",
+                    Loc.F("Restored {0}/{1} service(s), but some changes failed. The backup was kept.",
+                        restored, backup.Services.Count),
                     restored);
             }
 
             TryDeleteBackup();
             Logger.Info($"Acer services: restored {restored} service(s).");
             return new AcerServiceOperationResult(
-                true, $"Restored {restored} Acer service(s) to their original state.", restored);
+                true, Loc.F("Restored {0} Acer service(s) to their original state.", restored), restored);
         }
         catch (Exception ex)
         {
@@ -312,7 +313,7 @@ public static class AcerServiceManager
         }
 
         foreach (var name in remaining)
-            errors.Add($"{name}: still running.");
+            errors.Add(Loc.F("{0}: still running.", name));
     }
 
     private static void DisableServices(List<AcerServiceInfo> services, List<string> errors)
@@ -321,7 +322,7 @@ public static class AcerServiceManager
         {
             var result = RunSc("config", service.Name, "start=", "disabled");
             if (!result.Success && result.ExitCode != 1060)
-                errors.Add($"{service.Name}: could not disable ({result.Output}).");
+                errors.Add(Loc.F("{0}: could not disable ({1}).", service.Name, result.Output));
         }
     }
 
@@ -452,7 +453,7 @@ public static class AcerServiceManager
             if (!process.WaitForExit(15_000))
             {
                 try { process.Kill(); } catch { }
-                return (false, -1, "sc.exe timed out");
+                return (false, -1, Loc.T("sc.exe timed out"));
             }
 
             var output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
@@ -474,18 +475,18 @@ public static class AcerServiceManager
             var document = JsonSerializer.Deserialize<BackupDocument>(
                 File.ReadAllText(BackupFilePath), JsonOptions);
             if (document == null)
-                throw new InvalidDataException("The Acer service backup is empty.");
+                throw new InvalidDataException(Loc.T("The Acer service backup is empty."));
 
             document.Services ??= new List<BackupEntry>();
             if (document.Services.Count == 0 || document.Services.Any(entry => string.IsNullOrWhiteSpace(entry.Name)))
-                throw new InvalidDataException("The Acer service backup has no valid service entries.");
+                throw new InvalidDataException(Loc.T("The Acer service backup has no valid service entries."));
 
             return document;
         }
         catch (Exception ex)
         {
             Logger.Warn("Acer services: the service backup could not be read.", ex);
-            throw new InvalidDataException("The Acer service backup is unreadable; refusing to change services.", ex);
+            throw new InvalidDataException(Loc.T("The Acer service backup is unreadable; refusing to change services."), ex);
         }
     }
 

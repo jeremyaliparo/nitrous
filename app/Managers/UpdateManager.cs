@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Nitrous.Diagnostics;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -78,7 +79,7 @@ public static class UpdateManager
         if (!await CheckGate.WaitAsync(0))
         {
             if (!silent)
-                MessageBox.Show("An update check is already in progress.", "Update",
+                MessageBox.Show(Loc.T("An update check is already in progress."), Loc.T("Update"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -119,8 +120,8 @@ public static class UpdateManager
             {
                 Logger.Warn($"Updater: could not parse versions (current '{CurrentVersion}', latest '{latestTag}').");
                 if (!silent)
-                    MessageBox.Show($"Could not parse the latest version ('{latestTag}').",
-                        "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(Loc.F("Could not parse the latest version ('{0}').", latestTag),
+                        Loc.T("Update"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -132,8 +133,8 @@ public static class UpdateManager
             if (!newer)
             {
                 if (!silent)
-                    MessageBox.Show($"Nitrous is up to date! ({CurrentVersion})",
-                        "Up to date", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(Loc.F("Nitrous is up to date! ({0})", CurrentVersion),
+                        Loc.T("Up to date"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -173,13 +174,13 @@ public static class UpdateManager
             // A tester is told plainly that they are on a test build, with the release named. A
             // normal install keeps the prompt it has always had.
             var prompt = currentIsPrerelease
-                ? $"You're running a test version of Nitrous ({CurrentVersion}).\n\n" +
-                  $"The release version {latestTag} is available on GitHub. Update now?"
-                : $"New version {latestTag} is available (installed {CurrentVersion}). Update now?";
+                ? Loc.F("You're running a test version of Nitrous ({0}).\n\nThe release version {1} is available on GitHub. Update now?",
+                    CurrentVersion, latestTag)
+                : Loc.F("New version {0} is available (installed {1}). Update now?", latestTag, CurrentVersion);
 
             if (MessageBox.Show(
                     prompt,
-                    currentIsPrerelease ? "Test version" : "Update",
+                    currentIsPrerelease ? Loc.T("Test version") : Loc.T("Update"),
                     MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                 return;
 
@@ -189,8 +190,8 @@ public static class UpdateManager
         {
             Logger.Warn("Updater: update check failed.", ex);
             if (!silent)
-                MessageBox.Show($"Update check failed: {ex.Message}",
-                    "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Loc.F("Update check failed: {0}", ex.Message),
+                    Loc.T("Update"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -249,7 +250,7 @@ public static class UpdateManager
         string downloadUrl, string expectedHash, string releaseUrl, Action exitCallback)
     {
         if (!IsTrustedUrl(downloadUrl))
-            throw new InvalidOperationException("The download URL is not a trusted GitHub HTTPS URL.");
+            throw new InvalidOperationException(Loc.T("The download URL is not a trusted GitHub HTTPS URL."));
 
         string? tempDirectory = null;
         try
@@ -322,15 +323,17 @@ public static class UpdateManager
             {
                 Logger.Error("Updater: could not replace the running executable.", ex);
                 MessageBox.Show(
-                    $"Automatic update failed: {ex.Message}\n\nPlease download the latest release manually:\n{releaseUrl}",
-                    "Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Loc.F("Automatic update failed: {0}\n\nPlease download the latest release manually:\n{1}",
+                        ex.Message, releaseUrl),
+                    Loc.T("Update"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         catch (Exception ex)
         {
             Logger.Error("Updater: update failed.", ex);
-            MessageBox.Show($"Update failed: {ex.Message}\n\nYou can download the latest release from:\n{releaseUrl}",
-                "Update", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Loc.F("Update failed: {0}\n\nYou can download the latest release from:\n{1}",
+                    ex.Message, releaseUrl),
+                Loc.T("Update"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -345,13 +348,13 @@ public static class UpdateManager
     {
         var info = new FileInfo(path);
         if (!info.Exists || info.Length < 1024)
-            throw new InvalidDataException("The downloaded update is empty or too small.");
+            throw new InvalidDataException(Loc.T("The downloaded update is empty or too small."));
 
         using (var stream = File.OpenRead(path))
         {
             var header = new byte[2];
             if (stream.Read(header, 0, 2) != 2 || header[0] != (byte)'M' || header[1] != (byte)'Z')
-                throw new InvalidDataException("The downloaded file is not a Windows executable.");
+                throw new InvalidDataException(Loc.T("The downloaded file is not a Windows executable."));
         }
 
         string actualHash;
@@ -359,8 +362,8 @@ public static class UpdateManager
             actualHash = Convert.ToHexString(SHA256.HashData(stream));
 
         if (!string.Equals(actualHash, expectedHash.Trim(), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(
-                $"Checksum mismatch (expected {expectedHash}, got {actualHash}). The update was discarded.");
+            throw new InvalidDataException(Loc.F(
+                "Checksum mismatch (expected {0}, got {1}). The update was discarded.", expectedHash, actualHash));
     }
 
     private static void ShowManualUpdate(bool silent, string tag, string releaseUrl, string reason)
@@ -370,8 +373,8 @@ public static class UpdateManager
         if (silent) return;
 
         var result = MessageBox.Show(
-            $"{reason}\n\nOpen the {tag} release page to update manually?",
-            "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            Loc.F("{0}\n\nOpen the {1} release page to update manually?", Loc.T(reason), tag),
+            Loc.T("Update"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
         if (result == DialogResult.Yes)
         {

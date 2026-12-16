@@ -7,6 +7,7 @@ using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
 using Nitrous.Diagnostics;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -70,7 +71,7 @@ internal static class BootLogo
             var fileInfo = new FileInfo(source);
             if (!fileInfo.Exists || fileInfo.Length > 50L * 1024 * 1024)
             {
-                error = "That picture file is too large.";
+                error = Loc.T("That picture file is too large.");
                 return false;
             }
 
@@ -83,27 +84,27 @@ internal static class BootLogo
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OutOfMemoryException
                                        or ArgumentException or ExternalException)
         {
-            error = "That file could not be read as a picture.";
+            error = Loc.T("That file could not be read as a picture.");
             Logger.Warn("Boot logo: the picture could not be prepared.", ex);
             return false;
         }
 
         if (data.Length > MaxBytes)
         {
-            error = "The picture is too large for the firmware even after scaling.";
+            error = Loc.T("The picture is too large for the firmware even after scaling.");
             return false;
         }
 
         if (FindPartition() is not { } root)
         {
-            error = "No EFI system partition was found, so the firmware has nowhere to read it from.";
+            error = Loc.T("No EFI system partition was found, so the firmware has nowhere to read it from.");
             return false;
         }
 
         var folder = Path.Combine(root, "EFI", "OEM");
         if (FreeSpace(root) is { } free && free < data.Length + SpaceMargin)
         {
-            error = "The EFI system partition does not have enough free space.";
+            error = Loc.T("The EFI system partition does not have enough free space.");
             return false;
         }
 
@@ -132,7 +133,7 @@ internal static class BootLogo
 
             if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(data))
             {
-                error = "The picture read back differs from what was written; Acer's logo was left out.";
+                error = Loc.T("The picture read back differs from what was written; Acer's logo was left out.");
                 File.Delete(target);
                 return false;
             }
@@ -140,7 +141,7 @@ internal static class BootLogo
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            error = "The picture could not be written to the EFI system partition.";
+            error = Loc.T("The picture could not be written to the EFI system partition.");
             Logger.Warn("Boot logo: the write failed.", ex);
             return false;
         }
@@ -152,7 +153,7 @@ internal static class BootLogo
 
         if (previous is not null && !WriteSwitch(1))
         {
-            error = "The picture is in place, but the firmware refused to switch it on.";
+            error = Loc.T("The picture is in place, but the firmware refused to switch it on.");
             return false;
         }
 
@@ -166,7 +167,7 @@ internal static class BootLogo
         error = string.Empty;
         if (FindPartition() is not { } root)
         {
-            error = "No EFI system partition was found.";
+            error = Loc.T("No EFI system partition was found.");
             return false;
         }
 
@@ -184,7 +185,7 @@ internal static class BootLogo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            error = "Acer's logo is back, but a file could not be removed.";
+            error = Loc.T("Acer's logo is back, but a file could not be removed.");
             Logger.Warn("Boot logo: restore could not delete the picture.", ex);
             return false;
         }
@@ -204,8 +205,8 @@ internal static class BootLogo
     {
         var record = AcerSmbios.Read().Gaming(AcerGamingRecord.CustomBootLogo);
         var sw = ReadSwitch();
-        return $"record 0x0D={(record?.ToString() ?? "absent")}, misc 0x08={(sw?.ToString() ?? "no answer")}, " +
-               $"picture={(Read()?.Name ?? "none")}";
+        return Loc.F("record 0x0D={0}, misc 0x08={1}, picture={2}",
+                   record?.ToString() ?? "absent", sw?.ToString() ?? "no answer", Read()?.Name ?? "none");
     }
 
     private static bool ReadSupport()
