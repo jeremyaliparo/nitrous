@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.25.0 - 2026-12-16
+
+### Fixed
+
+- **The WHISPER badge no longer appears in Balanced, Performance or Turbo.** Both dashboards now show the label only in Quiet or Eco while Nitrous' WhisperMode request is active, ignoring a stale `WhisperActive` flag left over from an earlier Quiet/Eco session.
+
 ## 0.24.0 - 2026-12-16
 
 ### Added
