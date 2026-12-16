@@ -13,6 +13,7 @@ using Microsoft.Win32;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 
@@ -47,8 +48,8 @@ public sealed partial class SetupPage : UserControl
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
 
-        AboutVersionText.Text = $"Nitrous {UpdateManager.CurrentVersion}";
-        AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : $"Build {AppVersion.Commit}";
+        AboutVersionText.Text = Loc.F("Nitrous {0}", UpdateManager.CurrentVersion);
+        AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : Loc.F("Build {0}", AppVersion.Commit);
         Unloaded += (_, _) => _overlayOpacityDebouncer.Flush();
     }
 
@@ -125,8 +126,8 @@ public sealed partial class SetupPage : UserControl
                     BootLogoPreview.Source = preview;
                     BootLogoRemoveButton.IsEnabled = current is not null;
                     BootLogoStatus.Text = overrideStatus ?? (current is null
-                        ? "Acer's splash is showing. A change appears at the next power-on."
-                        : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.");
+                        ? Loc.T("Acer's splash is showing. A change appears at the next power-on.")
+                        : Loc.F("Custom picture in use ({0}); shown at the next power-on.", current.Value.Name));
                 });
             }
             catch (InvalidOperationException) { }
@@ -156,7 +157,7 @@ public sealed partial class SetupPage : UserControl
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Choose a boot logo",
+            Title = Loc.T("Choose a boot logo"),
             Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
             CheckFileExists = true
         };
@@ -164,7 +165,7 @@ public sealed partial class SetupPage : UserControl
 
         var path = dialog.FileName;
         BootLogoChooseButton.IsEnabled = false;
-        BootLogoStatus.Text = "Writing the picture to the EFI partition...";
+        BootLogoStatus.Text = Loc.T("Writing the picture to the EFI partition...");
 
         _ = Task.Run(() =>
         {
@@ -180,7 +181,7 @@ public sealed partial class SetupPage : UserControl
                         return;
                     }
 
-                    RefreshBootLogo("Written. Restart to see it at power-on.");
+                    RefreshBootLogo(Loc.T("Written. Restart to see it at power-on."));
                 }));
             }
             catch (InvalidOperationException)
@@ -192,7 +193,7 @@ public sealed partial class SetupPage : UserControl
     private void BootLogoRemove_Click(object sender, RoutedEventArgs e)
     {
         BootLogoRemoveButton.IsEnabled = false;
-        BootLogoStatus.Text = "Removing the picture...";
+        BootLogoStatus.Text = Loc.T("Removing the picture...");
 
         _ = Task.Run(() =>
         {
@@ -208,7 +209,7 @@ public sealed partial class SetupPage : UserControl
                         return;
                     }
 
-                    RefreshBootLogo("Acer's logo is back. Restart to see it.");
+                    RefreshBootLogo(Loc.T("Acer's logo is back. Restart to see it."));
                 }));
             }
             catch (InvalidOperationException)
@@ -223,7 +224,7 @@ public sealed partial class SetupPage : UserControl
 
         _isDiagnosticsExporting = true;
         ExportDiagnosticsButton.IsEnabled = false;
-        DiagnosticsStatus.Text = "Collecting diagnostics...";
+        DiagnosticsStatus.Text = Loc.T("Collecting diagnostics...");
 
         try
         {
@@ -233,15 +234,15 @@ public sealed partial class SetupPage : UserControl
                 : await DiagnosticsCollector.ExportAsync(progress: progress);
 
             DiagnosticsStatus.Text = result.ErrorCount == 0
-                ? "Diagnostics exported."
-                : $"Diagnostics exported with {result.ErrorCount} section error(s); see errors.txt.";
+                ? Loc.T("Diagnostics exported.")
+                : Loc.F("Diagnostics exported with {0} section error(s); see errors.txt.", result.ErrorCount);
 
             DiagnosticsCollector.OpenInExplorer(result.ZipPath);
         }
         catch (Exception ex)
         {
             Logger.Warn("Diagnostics: export failed.", ex);
-            DiagnosticsStatus.Text = "Export failed. See the log for details.";
+            DiagnosticsStatus.Text = Loc.T("Export failed. See the log for details.");
         }
         finally
         {
@@ -256,22 +257,22 @@ public sealed partial class SetupPage : UserControl
 
         _isEcProbing = true;
         EcProbeButton.IsEnabled = false;
-        DiagnosticsStatus.Text = "Reading Acer firmware interface...";
+        DiagnosticsStatus.Text = Loc.T("Reading Acer firmware interface...");
 
         try
         {
             var result = await EcProbe.RunAsync();
 
             DiagnosticsStatus.Text = result.ErrorCount == 0
-                ? "EC probe written."
-                : $"EC probe written with {result.ErrorCount} section error(s); see the report.";
+                ? Loc.T("EC probe written.")
+                : Loc.F("EC probe written with {0} section error(s); see the report.", result.ErrorCount);
 
             DiagnosticsCollector.OpenInExplorer(result.SummaryPath);
         }
         catch (Exception ex)
         {
             Logger.Warn("EC probe: failed.", ex);
-            DiagnosticsStatus.Text = "EC probe failed. See the log for details.";
+            DiagnosticsStatus.Text = Loc.T("EC probe failed. See the log for details.");
         }
         finally
         {
@@ -323,7 +324,7 @@ public sealed partial class SetupPage : UserControl
             LoadOverlayOptions();
 
             var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
-            ThemePresetBox.ItemsSource = presets.Select(p => p.Name).ToList();
+            ThemePresetBox.ItemsSource = presets.Select(p => Loc.T(p.Name)).ToList();
 
             // The one that matches what is applied, or nothing for a hand-picked combination.
             ThemePresetBox.SelectedIndex = Array.FindIndex(presets, p =>
@@ -333,15 +334,15 @@ public sealed partial class SetupPage : UserControl
 
             BuildAccentSwatches();
 
-            ThemeSurfaceBox.ItemsSource = ThemeManager.Surfaces.Select(s => s.Name).ToList();
+            ThemeSurfaceBox.ItemsSource = ThemeManager.Surfaces.Select(s => Loc.T(s.Name)).ToList();
             ThemeSurfaceBox.SelectedIndex = Math.Max(0,
                 Array.FindIndex(ThemeManager.Surfaces, s => s.Surface == ThemeManager.Surface));
 
-            ThemeCardBox.ItemsSource = ThemeManager.Cards.Select(c => c.Name).ToList();
+            ThemeCardBox.ItemsSource = ThemeManager.Cards.Select(c => Loc.T(c.Name)).ToList();
             ThemeCardBox.SelectedIndex = Math.Max(0,
                 Array.FindIndex(ThemeManager.Cards, c => c.Card == ThemeManager.Card));
 
-            ThemeFontBox.ItemsSource = ThemeManager.FontFamilies.Select(f => f.Name).ToList();
+            ThemeFontBox.ItemsSource = ThemeManager.FontFamilies.Select(f => Loc.T(f.Name)).ToList();
             ThemeFontBox.SelectedIndex = Math.Max(0,
                 Array.FindIndex(ThemeManager.FontFamilies, f => f.Family == ThemeManager.FontChoice));
 
@@ -411,7 +412,7 @@ public sealed partial class SetupPage : UserControl
                 Background = choice == ThemeManager.Auto
                     ? (Brush)FindResource("WellBrush")
                     : new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice)),
-                ToolTip = label
+                ToolTip = Loc.T(label)
             };
 
             if (choice == ThemeManager.Auto)
@@ -459,7 +460,7 @@ public sealed partial class SetupPage : UserControl
                     new GradientStop(Color.FromRgb(0xBF, 0x5A, 0xF5), 1.0)
                 }
             },
-            ToolTip = "Pick any colour"
+            ToolTip = Loc.T("Pick any colour")
         };
 
         custom.MouseLeftButtonUp += (_, _) =>
@@ -522,29 +523,29 @@ public sealed partial class SetupPage : UserControl
     /// </summary>
     private void BuildOverlayChoices()
     {
-        OsdDesignBox.ItemsSource = UiPreferences.OsdDesigns;
-        OsdPositionBox.ItemsSource = UiPreferences.OsdPositions;
+        OsdDesignBox.ItemsSource = UiPreferences.OsdDesigns.Select(Loc.T).ToList();
+        OsdPositionBox.ItemsSource = UiPreferences.OsdPositions.Select(Loc.T).ToList();
         OsdDurationBox.ItemsSource = UiPreferences.OsdDurations
-            .Select(seconds => seconds == 1 ? "1 second" : $"{seconds} seconds").ToList();
+            .Select(seconds => seconds == 1 ? Loc.T("1 second") : Loc.F("{0} seconds", seconds)).ToList();
         OsdSizeBox.ItemsSource = UiPreferences.OsdSizes.Select(percent => $"{percent}%").ToList();
-        TrayIconBox.ItemsSource = UiPreferences.TrayIconLabels;
+        TrayIconBox.ItemsSource = UiPreferences.TrayIconLabels.Select(Loc.T).ToList();
 
-        MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.Designs;
-        MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.Layouts;
-        MonitorPositionBox.ItemsSource = MonitorOverlayPreferences.Positions;
+        MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.Designs.Select(Loc.T).ToList();
+        MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.Layouts.Select(Loc.T).ToList();
+        MonitorPositionBox.ItemsSource = MonitorOverlayPreferences.Positions.Select(Loc.T).ToList();
         MonitorSizeBox.ItemsSource = MonitorOverlayPreferences.Sizes.Select(p => $"{p}%").ToList();
-        MonitorThemeBox.ItemsSource = MonitorOverlayPreferences.ThemeModes;
-        MonitorRefreshBox.ItemsSource = MonitorOverlayPreferences.IntervalLabels;
+        MonitorThemeBox.ItemsSource = MonitorOverlayPreferences.ThemeModes.Select(Loc.T).ToList();
+        MonitorRefreshBox.ItemsSource = MonitorOverlayPreferences.IntervalLabels.Select(Loc.T).ToList();
 
         MonitorFontBox.Items.Clear();
         MonitorFontBox.Items.Add(new ComboBoxItem
         {
-            Content = "Match theme",
+            Content = Loc.T("Match theme"),
             Tag = MonitorOverlayPreferences.FontMatchTheme
         });
         foreach (var (name, family) in ThemeManager.FontFamilies)
         {
-            var item = new ComboBoxItem { Content = name, Tag = family };
+            var item = new ComboBoxItem { Content = Loc.T(name), Tag = family };
             if (family != ThemeManager.AutoFont)
                 item.FontFamily = new System.Windows.Media.FontFamily(family);
             MonitorFontBox.Items.Add(item);
@@ -770,6 +771,7 @@ public sealed partial class SetupPage : UserControl
         {
             var colour = ModeColors.For(profile);
             var ink = ModeColors.InkFor(colour);
+            var display = Loc.T(name);
 
             var swatch = new Border
             {
@@ -782,14 +784,14 @@ public sealed partial class SetupPage : UserControl
                 Background = new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B)),
                 Child = new TextBlock
                 {
-                    Text = name[..1],
+                    Text = display[..1],
                     FontSize = 9,
                     FontWeight = FontWeights.Bold,
                     Foreground = new SolidColorBrush(Color.FromRgb(ink.R, ink.G, ink.B)),
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                     VerticalAlignment = System.Windows.VerticalAlignment.Center
                 },
-                ToolTip = $"{name}: the colour its toast and tray icon use"
+                ToolTip = Loc.F("{0}: the colour its toast and tray icon use", display)
             };
 
             var picked = profile;
@@ -960,7 +962,7 @@ public sealed partial class SetupPage : UserControl
         var width = SettingsManager.Get("DesktopWidth", 1280);
         var height = SettingsManager.Get("DesktopHeight", 820);
         ThemeWindowSizeText.Text = Shell?.WindowState == WindowState.Maximized
-            ? $"{width} x {height} · full screen"
+            ? Loc.F("{0} x {1} · full screen", width, height)
             : $"{width} x {height}";
     }
 
@@ -1080,13 +1082,13 @@ public sealed partial class SetupPage : UserControl
                    System.Windows.Forms.PowerLineStatus.Online;
 
         BatteryCalibrationCard.Visibility = Visibility.Visible;
-        BatteryCalibrationButton.Content = calibration.Active ? "Stop calibration" : "Start calibration";
+        BatteryCalibrationButton.Content = calibration.Active ? Loc.T("Stop calibration") : Loc.T("Start calibration");
         BatteryCalibrationButton.IsEnabled = calibration.Active || onAc;
         BatteryCalibrationStatus.Text = calibration.Active
-            ? "Running. The controller stops on its own once the pack is full."
+            ? Loc.T("Running. The controller stops on its own once the pack is full.")
             : onAc
-                ? "Not running. Start it when the machine can be left alone."
-                : "Not running. Plug in the adapter to start a calibration.";
+                ? Loc.T("Not running. Start it when the machine can be left alone.")
+                : Loc.T("Not running. Plug in the adapter to start a calibration.");
     }
 
     private async void BatteryCalibration_Click(object sender, RoutedEventArgs e)
@@ -1096,17 +1098,15 @@ public sealed partial class SetupPage : UserControl
         if (!calibration.Active)
         {
             var answer = MessageBox.Show(
-                "Calibration drains the battery to empty and charges it back to full, then stops on its own. " +
-                "It takes several hours, the adapter must stay connected and the machine should be left idle.\n\n" +
-                "Start the calibration now?",
-                "Battery calibration", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                Loc.T("Calibration drains the battery to empty and charges it back to full, then stops on its own. It takes several hours, the adapter must stay connected and the machine should be left idle.\n\nStart the calibration now?"),
+                Loc.T("Battery calibration"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
         }
 
         BatteryCalibrationButton.IsEnabled = false;
-        BatteryCalibrationStatus.Text = calibration.Active ? "Stopping..." : "Starting...";
+        BatteryCalibrationStatus.Text = calibration.Active ? Loc.T("Stopping...") : Loc.T("Starting...");
         if (!await AcerWmiManager.SetBatteryCalibrationAsync(!calibration.Active))
-            BatteryCalibrationStatus.Text = "The controller refused the request.";
+            BatteryCalibrationStatus.Text = Loc.T("The controller refused the request.");
         RefreshBatteryCalibration();
     }
     /// <summary>Power modes the firmware exposes, in Acer's order; matches the mode buttons.</summary>
@@ -1115,7 +1115,7 @@ public sealed partial class SetupPage : UserControl
     /// <summary>TrueHarmony presets a rule can ask for; "Leave" keeps whatever is playing.</summary>
     private static List<(string Key, string Label)> AppSoundChoices()
     {
-        var choices = new List<(string Key, string Label)> { ("", "Leave") };
+        var choices = new List<(string Key, string Label)> { ("", Loc.T("Leave")) };
         foreach (var (key, label) in DtsTrueHarmony.Presets)
             choices.Add((key, label));
         return choices;
@@ -1127,7 +1127,7 @@ public sealed partial class SetupPage : UserControl
         try
         {
             NewAppSceneBox.Items.Clear();
-            NewAppSceneBox.Items.Add(new ComboBoxItem { Content = "Choose a scene", Tag = "" });
+            NewAppSceneBox.Items.Add(new ComboBoxItem { Content = Loc.T("Choose a scene"), Tag = "" });
             foreach (var scene in SceneStore.Load())
                 NewAppSceneBox.Items.Add(new ComboBoxItem { Content = scene.Name, Tag = scene.Id });
             NewAppSceneBox.SelectedIndex = NewAppSceneBox.Items.Count > 1 ? 1 : 0;
@@ -1151,7 +1151,7 @@ public sealed partial class SetupPage : UserControl
             {
                 var empty = new TextBlock
                 {
-                    Text = "No rules yet. Add an app above.",
+                    Text = Loc.T("No rules yet. Add an app above."),
                     FontSize = 9.5,
                     Margin = new Thickness(0, 2, 0, 2)
                 };
@@ -1192,7 +1192,7 @@ public sealed partial class SetupPage : UserControl
             Width = 280,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Click to rename this rule; the executable stays the same."
+            ToolTip = Loc.T("Click to rename this rule; the executable stays the same.")
         };
         name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
         name.SetResourceReference(TextBox.BackgroundProperty, "WellBrush");
@@ -1223,7 +1223,7 @@ public sealed partial class SetupPage : UserControl
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 6, 0),
-            ToolTip = "Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none."
+            ToolTip = Loc.T("Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none.")
         };
         foreach (var (id, label) in sceneChoices)
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
@@ -1239,7 +1239,7 @@ public sealed partial class SetupPage : UserControl
             Padding = new Thickness(7, 0, 7, 0),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Remove this rule."
+            ToolTip = Loc.T("Remove this rule.")
         };
         remove.Click += AppRuleRemove_Click;
 
@@ -1265,9 +1265,9 @@ public sealed partial class SetupPage : UserControl
     /// <summary>The rule list's scene picker: empty means the rule's own mode, fans and sound.</summary>
     private static List<(string Id, string Label)> SceneChoices()
     {
-        var choices = new List<(string Id, string Label)> { ("", "Choose a scene") };
+        var choices = new List<(string Id, string Label)> { ("", Loc.T("Choose a scene")) };
         foreach (var scene in SceneStore.Load())
-            choices.Add((scene.Id, $"{scene.Name} · {scene.Profile}"));
+            choices.Add((scene.Id, Loc.F("{0} · {1}", scene.Name, Loc.T(scene.Profile.ToString()))));
         return choices;
     }
 
@@ -1312,14 +1312,14 @@ public sealed partial class SetupPage : UserControl
         _appRules.RemoveAt(index);
         SaveAppRules();
         BuildAppRuleList();
-        UpdateAppProfileStatus($"{removed} removed.");
+        UpdateAppProfileStatus(Loc.F("{0} removed.", removed));
     }
 
     private void AppBrowse_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Choose an app",
+            Title = Loc.T("Choose an app"),
             Filter = "Applications (*.exe)|*.exe",
             CheckFileExists = true
         };
@@ -1376,14 +1376,14 @@ public sealed partial class SetupPage : UserControl
         }
 
         if (AppRunningBox.Items.Count == 0)
-            AppRunningBox.Items.Add(new ComboBoxItem { Content = "No windowed apps found", IsEnabled = false });
+            AppRunningBox.Items.Add(new ComboBoxItem { Content = Loc.T("No windowed apps found"), IsEnabled = false });
     }
 
     private void AppRunningAdd_Click(object sender, RoutedEventArgs e)
     {
         if (AppRunningBox.SelectedItem is not ComboBoxItem { Tag: RunningApp app })
         {
-            UpdateAppProfileStatus("Pick a running app first.", warn: true);
+            UpdateAppProfileStatus(Loc.T("Pick a running app first."), warn: true);
             return;
         }
 
@@ -1397,14 +1397,14 @@ public sealed partial class SetupPage : UserControl
 
         if (_appRules.Exists(rule => string.Equals(rule.Executable, executable, StringComparison.OrdinalIgnoreCase)))
         {
-            UpdateAppProfileStatus($"{executable} is already in the list.", warn: true);
+            UpdateAppProfileStatus(Loc.F("{0} is already in the list.", executable), warn: true);
             return;
         }
 
         var sceneId = NewAppSceneBox.SelectedItem is ComboBoxItem { Tag: string chosenScene } ? chosenScene : "";
         if (string.IsNullOrEmpty(sceneId))
         {
-            UpdateAppProfileStatus("Pick a scene for the rule first.", warn: true);
+            UpdateAppProfileStatus(Loc.T("Pick a scene for the rule first."), warn: true);
             return;
         }
 
@@ -1420,7 +1420,7 @@ public sealed partial class SetupPage : UserControl
 
         SaveAppRules();
         BuildAppRuleList();
-        UpdateAppProfileStatus($"{executable} added. It takes effect within a few seconds.");
+        UpdateAppProfileStatus(Loc.F("{0} added. It takes effect within a few seconds.", executable));
     }
 
     private void SaveAppRules()
@@ -1442,7 +1442,7 @@ public sealed partial class SetupPage : UserControl
         if (AppProfileActiveText is null) return;
 
         var active = SettingsManager.Get(AppProfileStore.ActiveKey, "");
-        var text = string.IsNullOrWhiteSpace(active) ? "No app rule active" : $"Active: {active}";
+        var text = string.IsNullOrWhiteSpace(active) ? Loc.T("No app rule active") : Loc.F("Active: {0}", active);
 
         if (AppProfileActiveText.Text != text) AppProfileActiveText.Text = text;
         AppProfileActiveText.SetResourceReference(
@@ -1538,9 +1538,9 @@ public sealed partial class SetupPage : UserControl
 
             MicSummaryText.Text = devices.Count switch
             {
-                0 => "none",
-                1 => "1 device",
-                _ => $"{devices.Count} devices"
+                0 => Loc.T("none"),
+                1 => Loc.T("1 device"),
+                _ => Loc.F("{0} devices", devices.Count)
             };
             MicEmptyText.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -1588,7 +1588,7 @@ public sealed partial class SetupPage : UserControl
 
         var levelLabel = new TextBlock
         {
-            Text = "Input level",
+            Text = Loc.T("Input level"),
             FontSize = 10,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -1617,7 +1617,7 @@ public sealed partial class SetupPage : UserControl
             Style = (Style)FindResource("ToggleSwitch"),
             IsChecked = device.Muted,
             Tag = device.Id,
-            ToolTip = "Mutes this input at the Windows level."
+            ToolTip = Loc.T("Mutes this input at the Windows level.")
         };
         mute.Checked += MicrophoneMute_Toggled;
         mute.Unchecked += MicrophoneMute_Toggled;
@@ -1627,7 +1627,7 @@ public sealed partial class SetupPage : UserControl
             Style = (Style)FindResource("ToggleSwitch"),
             IsChecked = MicrophoneManager.PinLevel(device.Id) >= 0,
             Tag = device.Id,
-            ToolTip = "Puts this level back if another program moves it, and logs the change."
+            ToolTip = Loc.T("Puts this level back if another program moves it, and logs the change.")
         };
         keep.Checked += MicrophoneKeep_Toggled;
         keep.Unchecked += MicrophoneKeep_Toggled;
@@ -1640,8 +1640,8 @@ public sealed partial class SetupPage : UserControl
         };
         controls.Children.Add(levelHeader);
         controls.Children.Add(level);
-        controls.Children.Add(ToggleRow("Mute", mute));
-        controls.Children.Add(ToggleRow("Keep at this level", keep));
+        controls.Children.Add(ToggleRow(Loc.T("Mute"), mute));
+        controls.Children.Add(ToggleRow(Loc.T("Keep at this level"), keep));
 
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1681,10 +1681,10 @@ public sealed partial class SetupPage : UserControl
         var bits = new List<string>();
 
         if (string.Equals(device.Id, defaultId, StringComparison.OrdinalIgnoreCase))
-            bits.Add("Default input");
+            bits.Add(Loc.T("Default input"));
 
         var pinned = MicrophoneManager.PinLevel(device.Id);
-        bits.Add(pinned >= 0 ? $"pinned at {pinned * 100:0}%" : "not pinned");
+        bits.Add(pinned >= 0 ? Loc.F("pinned at {0:0}%", pinned * 100) : Loc.T("not pinned"));
         return string.Join(" \u00b7 ", bits) + ".";
     }
 
@@ -1759,7 +1759,7 @@ public sealed partial class SetupPage : UserControl
             UsbChargingFloorBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, 30));
             TogUsbCharging.ToolTip =
-                "Nitrous cannot reach this setting on this model; the OEM software may still offer it.";
+                Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
         }
 
         _usbChargingLoading = false;
@@ -1855,12 +1855,12 @@ public sealed partial class SetupPage : UserControl
         {
             (SetupCategoryTitle.Text, SetupCategorySub.Text) = category switch
             {
-                0 => ("POWER", "/ battery & automation"),
-                1 => ("SYSTEM", "/ telemetry & diagnostics"),
-                2 => ("KEYBOARD", "/ hotkeys & backlight"),
-                3 => ("THEME", "/ appearance & overlay"),
-                4 => ("SOUND", "/ microphone guard"),
-                _ => ("ABOUT", "/ version & links")
+                0 => (Loc.T("POWER"), Loc.T("/ battery & automation")),
+                1 => (Loc.T("SYSTEM"), Loc.T("/ telemetry & diagnostics")),
+                2 => (Loc.T("KEYBOARD"), Loc.T("/ hotkeys & backlight")),
+                3 => (Loc.T("THEME"), Loc.T("/ appearance & overlay")),
+                4 => (Loc.T("SOUND"), Loc.T("/ microphone guard")),
+                _ => (Loc.T("ABOUT"), Loc.T("/ version & links"))
             };
         }
         var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
@@ -1937,7 +1937,7 @@ public sealed partial class SetupPage : UserControl
 
             KeyboardTimeoutBox.Items.Clear();
             foreach (var (name, _) in offered)
-                KeyboardTimeoutBox.Items.Add(name);
+                KeyboardTimeoutBox.Items.Add(Loc.T(name));
 
             // The controller is the truth: NitroSense or a firmware reset can change the auto-off
             // without Nitrous knowing, and showing the saved value would claim a state it is not in.
@@ -1957,7 +1957,7 @@ public sealed partial class SetupPage : UserControl
             KeyboardTimeoutBox.IsEnabled = usable;
             KeyboardTimeoutBox.ToolTip = usable
                 ? null
-                : "Nitrous cannot reach this setting on this model; the OEM software may still offer it.";
+                : Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
         }
         finally
         {
@@ -2006,7 +2006,7 @@ public sealed partial class SetupPage : UserControl
             var levels = AcerWmiManager.KeyboardBrightnessLevels;
             KeyboardBrightnessBox.Items.Clear();
             foreach (var level in levels)
-                KeyboardBrightnessBox.Items.Add(level == 0 ? "Off" : $"{level}%");
+                KeyboardBrightnessBox.Items.Add(level == 0 ? Loc.T("Off") : $"{level}%");
 
             for (var index = 0; index < levels.Count; index++)
             {
@@ -2054,7 +2054,7 @@ public sealed partial class SetupPage : UserControl
             return;
         }
 
-        KeyboardBrightnessStatus.Text = "Brightness refused";
+        KeyboardBrightnessStatus.Text = Loc.T("Brightness refused");
         KeyboardBrightnessStatus.Visibility = Visibility.Visible;
     }
 
@@ -2112,7 +2112,7 @@ public sealed partial class SetupPage : UserControl
 
         BrightnessSyncOptions.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         KeyboardBrightnessBox.IsEnabled = _brightnessAvailable && !on;
-        BrightnessSyncStatus.Text = on ? "The tray is pulsing the backlight with the system audio." : string.Empty;
+        BrightnessSyncStatus.Text = on ? Loc.T("The tray is pulsing the backlight with the system audio.") : string.Empty;
 
         // Some Acer units drive the backlight through ACPI, where this traffic has caused audio
         // latency; say so rather than making the toggle a trap.
@@ -2145,7 +2145,7 @@ public sealed partial class SetupPage : UserControl
             // This model keeps the setting as a firmware timeout over APGeAction, which only offers
             // 30 seconds or never. The write is read back, so a refusal is reported, not claimed.
             if (AcerWmiManager.SetKeyboardAutoOff(seconds != 0)) KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
-            else ShowTimeoutStatus("Auto-off refused");
+            else ShowTimeoutStatus(Loc.T("Auto-off refused"));
             return;
         }
 
@@ -2153,7 +2153,7 @@ public sealed partial class SetupPage : UserControl
         {
             if (!AcerWmiManager.SetKeyboardBacklightTimeout(seconds))
             {
-                ShowTimeoutStatus("Auto-off refused");
+                ShowTimeoutStatus(Loc.T("Auto-off refused"));
                 return;
             }
 
@@ -2166,12 +2166,12 @@ public sealed partial class SetupPage : UserControl
                 return;
             }
 
-            ShowTimeoutStatus("This controller did not store the value.");
+            ShowTimeoutStatus(Loc.T("This controller did not store the value."));
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the auto-off could not be applied.", ex);
-            ShowTimeoutStatus("Auto-off failed. See the log.");
+            ShowTimeoutStatus(Loc.T("Auto-off failed. See the log."));
         }
     }
 

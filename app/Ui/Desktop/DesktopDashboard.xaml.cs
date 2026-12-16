@@ -14,6 +14,7 @@ using Microsoft.Win32;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 using Nitrous.Ui.Desktop.Pages;
@@ -232,7 +233,7 @@ public sealed partial class DesktopDashboard : Window
             var title = string.IsNullOrWhiteSpace(model) ||
                         model.Equals("Unknown System", StringComparison.OrdinalIgnoreCase)
                 ? model
-                : $"The {model}";
+                : Loc.F("The {0}", model);
 
             Dispatcher.InvokeAsync(() => SystemModelText.Text = title);
         });
@@ -386,7 +387,7 @@ public sealed partial class DesktopDashboard : Window
         Root.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
 
         if (BtnMaximize is not null)
-            BtnMaximize.ToolTip = maximized ? "Restore" : "Maximise";
+            BtnMaximize.ToolTip = maximized ? Loc.T("Restore") : Loc.T("Maximise");
 
         // Changing the window state can reset the extended style the opacity rides on.
         ApplyWindowOpacity(_opacity);
@@ -652,19 +653,19 @@ public sealed partial class DesktopDashboard : Window
 
         var live = IsVisible && WindowState != WindowState.Minimized;
         StatusLed.Fill = (Brush)FindResource(live ? "SuccessBrush" : "TextDimBrush");
-        StatusLedText.Text = live ? "LIVE" : "PAUSED";
+        StatusLedText.Text = live ? Loc.T("LIVE") : Loc.T("PAUSED");
 
         var vm = Vm;
         var nvml = live && _page is 0 or 1 && vm is { DeepGpuTelemetry: true };
-        StatusNvmlText.Text = nvml ? "NVML active" : "NVML idle";
+        StatusNvmlText.Text = nvml ? Loc.T("NVML active") : Loc.T("NVML idle");
 
         if (vm is null) return;
 
         StatusSampleText.Text = vm.LastSampleAt == default
-            ? "last sample --"
-            : $"last sample {(DateTime.Now - vm.LastSampleAt).TotalSeconds:0.0} s";
+            ? Loc.T("last sample --")
+            : Loc.F("last sample {0:0.0} s", (DateTime.Now - vm.LastSampleAt).TotalSeconds);
 
-        StatusGpuText.Text = vm.GpuAsleep ? "dGPU D3" : "dGPU awake";
+        StatusGpuText.Text = vm.GpuAsleep ? Loc.T("dGPU D3") : Loc.T("dGPU awake");
     }
 
     /// <summary>
@@ -700,7 +701,7 @@ public sealed partial class DesktopDashboard : Window
             DashPowerPillBorder.Background = (Brush)FindResource(online ? "DangerSoftBrush" : "SuccessSoftBrush");
             DashPowerPillIcon.Fill = powerColor;
             DashPowerPillText.Foreground = powerColor;
-            DashPowerPillText.Text = online ? "AC POWER" : "BATTERY";
+            DashPowerPillText.Text = online ? Loc.T("AC POWER") : Loc.T("BATTERY");
             DashPowerPillIcon.Data = online ? AcPillIcon : BatteryPillIcon;
         }
 
@@ -734,18 +735,18 @@ public sealed partial class DesktopDashboard : Window
             : FanProfile.Auto;
 
         var custom = fan == FanProfile.Medium;
-        DashFanModeTag.Text = custom ? "CUSTOM" : fan.ToString().ToUpperInvariant();
+        DashFanModeTag.Text = custom ? Loc.T("CUSTOM") : Loc.T(fan.ToString()).ToUpperInvariant();
         DashCpuFanDuty.Text = custom ? $"{vm.CpuFanSpeed}%" : DashFanModeTag.Text;
         DashGpuFanDuty.Text = custom ? $"{vm.GpuFanSpeed}%" : DashFanModeTag.Text;
 
         DashCoolBoostText.Text = _coolBoostAvailable
-            ? (_coolBoostOn == true ? "On" : "Off")
-            : "Not on this model";
+            ? (_coolBoostOn == true ? Loc.T("On") : Loc.T("Off"))
+            : Loc.T("Not on this model");
 
         // The ramp and the curve are Custom-mode settings; in Auto or Max they are not in use, so
         // the card shows a dash rather than a value that reads as applied.
         DashRampText.Text = custom ? vm.FanRampDown : "\u2014";
-        DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? "On" : "Off") : "\u2014";
+        DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? Loc.T("On") : Loc.T("Off")) : "\u2014";
 
         var sceneId = SceneStore.ActiveId;
         if (!string.Equals(sceneId, _lastActiveSceneId, StringComparison.Ordinal))
@@ -763,19 +764,19 @@ public sealed partial class DesktopDashboard : Window
         RampRow.Opacity = custom ? 1.0 : 0.5;
         CurveRow.Opacity = custom ? 1.0 : 0.5;
 
-        DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : "Off";
+        DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : Loc.T("Off");
         _setup?.SetChargeLimitText(DashChargeLimitText.Text);
         DashAutoChargeText.Text = DashChargeLimitText.Text;
-        DashAutoSwitchText.Text = vm.AutoSwitch ? "On" : "Off";
+        DashAutoSwitchText.Text = vm.AutoSwitch ? Loc.T("On") : Loc.T("Off");
 
         var rule = SettingsManager.Get(AppProfileStore.ActiveKey, "");
-        DashAppRuleText.Text = string.IsNullOrWhiteSpace(rule) ? "No rule active" : rule;
+        DashAppRuleText.Text = string.IsNullOrWhiteSpace(rule) ? Loc.T("No rule active") : rule;
 
         DashGpuThermalText.Text = vm.GpuThermalTargetNow > 0
-            ? $"{TemperatureDisplay.Convert(vm.GpuThermalTargetNow)} {TemperatureDisplay.Unit}"
-            : "Not set";
+            ? Loc.F("{0} {1}", TemperatureDisplay.Convert(vm.GpuThermalTargetNow), TemperatureDisplay.Unit)
+            : Loc.T("Not set");
 
-        DashGpuClockCapText.Text = vm.GpuClockCapNow > 0 ? $"{vm.GpuClockCapNow} MHz" : "No cap";
+        DashGpuClockCapText.Text = vm.GpuClockCapNow > 0 ? Loc.F("{0} MHz", vm.GpuClockCapNow) : Loc.T("No cap");
     }
 
     private void RefreshCoolBoost()
@@ -802,7 +803,7 @@ public sealed partial class DesktopDashboard : Window
         if (DashCpuPowerText is null) return;
 
         if (DashCpuPowerLabel is not null)
-            DashCpuPowerLabel.Text = PawnIo.HasAmdCpu ? "CPU limits" : "CPU PL1 / PL2";
+            DashCpuPowerLabel.Text = PawnIo.HasAmdCpu ? Loc.T("CPU limits") : Loc.T("CPU PL1 / PL2");
 
         _ = Task.Run(() =>
         {
@@ -1170,10 +1171,12 @@ public sealed partial class DesktopDashboard : Window
         TemperatureHoverGpuDot.Visibility = gpu ? Visibility.Visible : Visibility.Collapsed;
 
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
-        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
+        var when = seconds < 60
+            ? Loc.F("-{0} s", seconds)
+            : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
 
-        var text = cpu ? $"{when} \u00b7 CPU {TemperatureDisplay.Short((int)sample.Cpu)}" : when;
-        if (gpu) text += $" \u00b7 GPU {TemperatureDisplay.Short((int)sample.Gpu)}";
+        var text = cpu ? Loc.F("{0} \u00b7 CPU {1}", when, TemperatureDisplay.Short((int)sample.Cpu)) : when;
+        if (gpu) text += Loc.F(" \u00b7 GPU {0}", TemperatureDisplay.Short((int)sample.Gpu));
 
         TemperatureHoverText.Text = text;
         TemperatureHoverChip.Visibility = Visibility.Visible;

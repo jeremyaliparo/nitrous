@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Controls;
 
@@ -60,7 +61,7 @@ public sealed partial class ScenesPage : UserControl
     {
         SceneProfileBox.Items.Clear();
         foreach (var profile in ProfileChoices())
-            SceneProfileBox.Items.Add(new ComboBoxItem { Content = profile.ToString(), Tag = profile });
+            SceneProfileBox.Items.Add(new ComboBoxItem { Content = Loc.T(profile.ToString()), Tag = profile });
         SceneProfileBox.SelectionChanged += (_, _) =>
         {
             if (_loading) return;
@@ -70,29 +71,29 @@ public sealed partial class ScenesPage : UserControl
         };
 
         SceneFanBox.Items.Clear();
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = AppFanMode.Leave });
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = "Auto", Tag = AppFanMode.Auto });
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = "Max", Tag = AppFanMode.Max });
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = "Custom (saved speeds)", Tag = AppFanMode.Custom });
+        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = AppFanMode.Leave });
+        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Auto"), Tag = AppFanMode.Auto });
+        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Max"), Tag = AppFanMode.Max });
+        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Custom (saved speeds)"), Tag = AppFanMode.Custom });
 
         // CoolBoost exists only where the firmware function is CoolBoost.
         SceneCoolBoostBox.Items.Clear();
-        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
-        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "On", Tag = 1 });
-        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Off", Tag = 0 });
+        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
+        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("On"), Tag = 1 });
+        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Off"), Tag = 0 });
         SceneCoolBoostRow.Visibility = AcerWmiManager.CoolBoostSupported
             ? Visibility.Visible
             : Visibility.Collapsed;
 
         // Boost is offered on every board; package power limits on Intel MSR or mapped AMD SMU.
         SceneCpuBoostBox.Items.Clear();
-        SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+        SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
 
         SceneCpuLimitsFields.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
         SceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu;
         SceneCpuToggle.ToolTip = PawnIo.HasAmdCpu
-            ? "Set processor boost and AMD SMU package power / current limits."
-            : "Set processor boost and, on an Intel board, the package power limits.";
+            ? Loc.T("Set processor boost and AMD SMU package power / current limits.")
+            : Loc.T("Set processor boost and, on an Intel board, the package power limits.");
 
         LoadBoostModesAsync();
 
@@ -101,9 +102,9 @@ public sealed partial class ScenesPage : UserControl
         SceneGpuNote.Visibility = gpuReady ? Visibility.Collapsed : Visibility.Visible;
 
         SceneAudioBox.Items.Clear();
-        SceneAudioBox.Items.Add(new ComboBoxItem { Content = "Leave the sound alone", Tag = "" });
+        SceneAudioBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave the sound alone"), Tag = "" });
         foreach (var (key, label) in DtsTrueHarmony.Presets)
-            SceneAudioBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+            SceneAudioBox.Items.Add(new ComboBoxItem { Content = Loc.T(label), Tag = key });
     }
 
     private static PowerProfile[] ProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
@@ -191,8 +192,8 @@ public sealed partial class ScenesPage : UserControl
         }
 
         SceneCpuLimitsFields.Visibility = Visibility.Visible;
-        ScenePl1Label.Text = "Sustained (PL1)";
-        ScenePl2Label.Text = "Burst (PL2)";
+        ScenePl1Label.Text = Loc.T("Sustained (PL1)");
+        ScenePl2Label.Text = Loc.T("Burst (PL2)");
         ScenePl2Row.Visibility = Visibility.Visible;
         SceneTdcRow.Visibility = Visibility.Collapsed;
 
@@ -214,8 +215,8 @@ public sealed partial class ScenesPage : UserControl
     {
         SceneCpuLimitsFields.IsEnabled = true;
         SceneCpuLimitsFields.Visibility = Visibility.Visible;
-        ScenePl1Label.Text = "Package power (PPT)";
-        ScenePl2Label.Text = "Peak current (EDC)";
+        ScenePl1Label.Text = Loc.T("Package power (PPT)");
+        ScenePl2Label.Text = Loc.T("Peak current (EDC)");
 
         _loading = true;
         try
@@ -308,7 +309,7 @@ public sealed partial class ScenesPage : UserControl
                     {
                         var selectedTag = TagOf<int>(SceneCpuBoostBox);
                         SceneCpuBoostBox.Items.Clear();
-                        SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+                        SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
                         foreach (var mode in _boostModes)
                             SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
 
@@ -318,9 +319,9 @@ public sealed partial class ScenesPage : UserControl
                         SceneCpuToggle.IsEnabled = cpuAvailable;
                         SceneCpuToggle.ToolTip = cpuAvailable
                             ? (PawnIo.HasAmdCpu
-                                ? "Set processor boost and AMD SMU package power / current limits."
-                                : "Set processor boost and, on an Intel board, the package power limits.")
-                            : "This machine exposes no processor boost modes.";
+                                ? Loc.T("Set processor boost and AMD SMU package power / current limits.")
+                                : Loc.T("Set processor boost and, on an Intel board, the package power limits."))
+                            : Loc.T("This machine exposes no processor boost modes.");
                     }
                     finally
                     {
@@ -464,23 +465,23 @@ public sealed partial class ScenesPage : UserControl
 
         if (PawnIo.HasAmdCpu)
         {
-            ScenePl1Text.Text = $"{(int)Math.Round(ScenePl1Slider.Value)} W";
-            ScenePl2Text.Text = $"{(int)Math.Round(ScenePl2Slider.Value)} A";
-            SceneTdcText.Text = $"{(int)Math.Round(SceneTdcSlider.Value)} A";
+            ScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl1Slider.Value));
+            ScenePl2Text.Text = Loc.F("{0} A", (int)Math.Round(ScenePl2Slider.Value));
+            SceneTdcText.Text = Loc.F("{0} A", (int)Math.Round(SceneTdcSlider.Value));
         }
         else
         {
-            ScenePl1Text.Text = $"{(int)Math.Round(ScenePl1Slider.Value)} W";
-            ScenePl2Text.Text = $"{(int)Math.Round(ScenePl2Slider.Value)} W";
+            ScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl1Slider.Value));
+            ScenePl2Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl2Slider.Value));
         }
-        SceneGpuCoreText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value))} MHz";
-        SceneGpuMemoryText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value))} MHz";
+        SceneGpuCoreText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value)));
+        SceneGpuMemoryText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value)));
         SceneGpuThermalText.Text = AtSliderMaximum(SceneGpuThermalSlider)
-            ? "Default"
-            : $"{(int)Math.Round(SceneGpuThermalSlider.Value)} °C";
+            ? Loc.T("Default")
+            : Loc.F("{0} °C", (int)Math.Round(SceneGpuThermalSlider.Value));
         SceneGpuClockText.Text = AtSliderMaximum(SceneGpuClockSlider)
-            ? "No cap"
-            : $"{(int)Math.Round(SceneGpuClockSlider.Value)} MHz";
+            ? Loc.T("No cap")
+            : Loc.F("{0} MHz", (int)Math.Round(SceneGpuClockSlider.Value));
     }
 
     /// <summary>The top of a bounded range means "leave it to the driver", which is stored as zero.</summary>
@@ -544,7 +545,7 @@ public sealed partial class ScenesPage : UserControl
 
                 badge.Child = new TextBlock
                 {
-                    Text = "ACTIVE",
+                    Text = Loc.T("ACTIVE"),
                     FontFamily = (FontFamily)FindResource("UiFontFamily"),
                     FontSize = 7.5,
                     FontWeight = FontWeights.Bold,
@@ -592,7 +593,7 @@ public sealed partial class ScenesPage : UserControl
 
             var apply = new Button
             {
-                Content = scene.Id == active ? "Applied" : "Apply",
+                Content = scene.Id == active ? Loc.T("Applied") : Loc.T("Apply"),
                 Style = (Style)FindResource(scene.Id == active ? "SmallButton" : "AccentButton"),
                 Height = 22,
                 Padding = new Thickness(10, 0, 10, 0),
@@ -606,7 +607,7 @@ public sealed partial class ScenesPage : UserControl
             };
             buttons.Children.Add(apply);
 
-            var edit = new Button { Content = "Edit", Style = (Style)FindResource("SmallButton"), Margin = new Thickness(6, 0, 0, 0) };
+            var edit = new Button { Content = Loc.T("Edit"), Style = (Style)FindResource("SmallButton"), Margin = new Thickness(6, 0, 0, 0) };
             edit.Click += (_, _) => OpenEditor(scene);
             buttons.Children.Add(edit);
 
@@ -654,7 +655,7 @@ public sealed partial class ScenesPage : UserControl
         var saved = _scenes.Any(candidate => candidate.Id == scene.Id);
 
         SceneEditor.Visibility = Visibility.Visible;
-        SceneEditorTitle.Text = saved ? "Editing an existing scene" : "A new scene";
+        SceneEditorTitle.Text = saved ? Loc.T("Editing an existing scene") : Loc.T("A new scene");
         SceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
 
         _loading = true;
@@ -731,7 +732,7 @@ public sealed partial class ScenesPage : UserControl
         var name = (SceneNameBox.Text ?? "").Trim();
         if (name.Length == 0)
         {
-            SceneEditorTitle.Text = "A scene needs a name";
+            SceneEditorTitle.Text = Loc.T("A scene needs a name");
             SceneNameBox.Focus();
             return;
         }
@@ -739,7 +740,7 @@ public sealed partial class ScenesPage : UserControl
         if (_scenes.Any(scene => scene.Id != _editing.Id &&
                                  string.Equals(scene.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            SceneEditorTitle.Text = "That name is already taken";
+            SceneEditorTitle.Text = Loc.T("That name is already taken");
             SceneNameBox.Focus();
             return;
         }
@@ -844,8 +845,8 @@ public sealed partial class ScenesPage : UserControl
         if (_editing is null) return;
 
         var answer = MessageBox.Show(
-            $"Delete the scene \"{_editing.Name}\"?",
-            "Scenes", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            Loc.F("Delete the scene \"{0}\"?", _editing.Name),
+            Loc.T("Scenes"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
         _scenes.RemoveAll(scene => scene.Id == _editing.Id);

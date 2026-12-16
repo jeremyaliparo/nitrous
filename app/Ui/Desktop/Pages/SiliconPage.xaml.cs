@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 
@@ -150,9 +151,9 @@ public sealed partial class SiliconPage : UserControl
 
         var mode = vm.SelectedGpuMux;
         var answer = MessageBox.Show(
-            $"Switch the GPU mode to {GpuMux.Name(mode)}?\n\n{GpuMux.Describe(mode)}\n\n" +
-            "This is stored in the firmware and only takes effect after a restart. Save your work before restarting.",
-            "Nitrous - GPU mode",
+            Loc.F("Switch the GPU mode to {0}?\n\n{1}\n\nThis is stored in the firmware and only takes effect after a restart. Save your work before restarting.",
+                Loc.T(GpuMux.Name(mode)), GpuMux.Describe(mode)),
+            Loc.T("Nitrous - GPU mode"),
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
         if (answer != MessageBoxResult.Yes) return;
@@ -165,8 +166,8 @@ public sealed partial class SiliconPage : UserControl
     private void GpuMuxRestart_Click(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show(
-            "Restart now to apply the stored GPU mode?\n\nSave your work first.",
-            "Nitrous - Restart",
+            Loc.T("Restart now to apply the stored GPU mode?\n\nSave your work first."),
+            Loc.T("Nitrous - Restart"),
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
         if (answer != MessageBoxResult.Yes) return;
@@ -271,8 +272,10 @@ public sealed partial class SiliconPage : UserControl
         GpuPowerHoverDot.Visibility = Visibility.Visible;
 
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - nearest.At).TotalSeconds));
-        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
-        GpuPowerHoverText.Text = $"{when} \u00b7 {nearest.Watts:0.0} W";
+        var when = seconds < 60
+            ? Loc.F("-{0} s", seconds)
+            : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
+        GpuPowerHoverText.Text = Loc.F("{0} \u00b7 {1:0.0} W", when, nearest.Watts);
 
         GpuPowerHoverChip.Visibility = Visibility.Visible;
         GpuPowerHoverChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -335,9 +338,11 @@ public sealed partial class SiliconPage : UserControl
         CpuClockHoverDot.Visibility = Visibility.Visible;
 
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - nearest.At).TotalSeconds));
-        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
-        var text = $"{when} \u00b7 {nearest.Mhz / 1000.0:0.00} GHz \u00b7 {nearest.Usage}%";
-        if (nearest.Temp > 0) text += $" \u00b7 {TemperatureDisplay.Short(nearest.Temp)}";
+        var when = seconds < 60
+            ? Loc.F("-{0} s", seconds)
+            : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
+        var text = Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, nearest.Mhz / 1000.0, nearest.Usage);
+        if (nearest.Temp > 0) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(nearest.Temp));
         CpuClockHoverText.Text = text;
 
         CpuClockHoverChip.Visibility = Visibility.Visible;
@@ -388,13 +393,13 @@ public sealed partial class SiliconPage : UserControl
         PawnIoBadge.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
 
         var pawnIo = PawnIo.Answers;
-        PawnIoTag.Text = pawnIo ? "PAWNIO READY" : "PAWNIO OFF";
+        PawnIoTag.Text = pawnIo ? Loc.T("PAWNIO READY") : Loc.T("PAWNIO OFF");
         PawnIoTag.Foreground = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
 
         if (PawnIo.HasAmdCpu)
         {
             DisciplineLimitRule.Text =
-                "PPT, EDC and TDC are strictly lower-only caps - Nitrous never raises a limit above what the firmware reports.";
+                Loc.T("PPT, EDC and TDC are strictly lower-only caps - Nitrous never raises a limit above what the firmware reports.");
         }
 
         if (Vm is { } vm)

@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Enums;
 using System.ComponentModel;
@@ -94,7 +95,7 @@ public sealed partial class FanCurveWindow : Window
         TempAxis90.Text = TemperatureDisplay.Short(90);
         TempAxis100.Text = TemperatureDisplay.Short(100);
         TogSnapToGrid.Content =
-            $"Snap to Grid (5% / {TemperatureDisplay.Delta(5)}{TemperatureDisplay.Unit})";
+            Loc.F("Snap to Grid (5% / {0}{1})", TemperatureDisplay.Delta(5), TemperatureDisplay.Unit);
     }
 
     /// <summary>

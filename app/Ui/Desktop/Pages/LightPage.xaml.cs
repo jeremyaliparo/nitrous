@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 
@@ -46,13 +47,13 @@ public sealed partial class LightPage : UserControl
 
         // The sound styles the tray's sync uses, and which device the sync drives. Both are
         // settings the tray reads; the page only offers them.
-        SoundModeBox.Items.Add("Peak");
-        SoundModeBox.Items.Add("Spectrum");
-        SoundModeBox.Items.Add("Beat");
-        SoundModeBox.Items.Add("Vibe");
+        SoundModeBox.Items.Add(Loc.T("Peak"));
+        SoundModeBox.Items.Add(Loc.T("Spectrum"));
+        SoundModeBox.Items.Add(Loc.T("Beat"));
+        SoundModeBox.Items.Add(Loc.T("Vibe"));
 
-        SyncTargetBox.Items.Add("Keyboard");
-        SyncTargetBox.Items.Add("Keyboard + lid logo");
+        SyncTargetBox.Items.Add(Loc.T("Keyboard"));
+        SyncTargetBox.Items.Add(Loc.T("Keyboard + lid logo"));
 
         Scroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
@@ -95,7 +96,7 @@ public sealed partial class LightPage : UserControl
         _lightLoading = true;
         try
         {
-            LightStatusTag.Text = _light.Available ? "Controller ready" : "No controller";
+            LightStatusTag.Text = _light.Available ? Loc.T("Controller ready") : Loc.T("No controller");
 
             var effects = _light.DynamicEffects;
             KbEffectBox.ItemsSource = effects.Select(e => e.Name).ToList();
@@ -170,8 +171,8 @@ public sealed partial class LightPage : UserControl
             Zone3Btn.Visibility = zonedVisibility;
             Zone4Btn.Visibility = zonedVisibility;
             ZoneHint.Text = _light.Zoned
-                ? "This keyboard reports four zones, so each takes its own colour."
-                : "This keyboard has a single colour, so one colour applies to the whole keyboard.";
+                ? Loc.T("This keyboard reports four zones, so each takes its own colour.")
+                : Loc.T("This keyboard has a single colour, so one colour applies to the whole keyboard.");
 
             // The lid panel is replaced by a notice where the model has no addressable logo.
             UpdateLogoPanels();
@@ -243,8 +244,8 @@ public sealed partial class LightPage : UserControl
             KeyboardPreview.LidColor = LogoColour(_logoColour);
             KeyboardPreview.LidBrightness = 0.55;
 
-            LightEffectTag.Text = _light.SyncSource == LightingSync.SourceSound ? "Sound sync" : "Screen sync";
-            LightBrightnessTag.Text = "sync";
+            LightEffectTag.Text = _light.SyncSource == LightingSync.SourceSound ? Loc.T("Sound sync") : Loc.T("Screen sync");
+            LightBrightnessTag.Text = Loc.T("sync");
 
             PaintZoneChips();
             return;
@@ -680,11 +681,8 @@ public sealed partial class LightPage : UserControl
             new KeyboardColor(0, 255, 0), AcerKeyboard.LidDevice);
 
         var answer = MessageBox.Show(
-            "Did the 'N' logo on the lid change to green (or another colour that is not the power " +
-            "mode's colour)?\n\n" +
-            "The power mode colours the logo white, orange, red or violet. If it stayed on the " +
-            "power mode's colour, choose No.",
-            "Lid logo",
+            Loc.T("Did the 'N' logo on the lid change to green (or another colour that is not the power mode's colour)?\n\nThe power mode colours the logo white, orange, red or violet. If it stayed on the power mode's colour, choose No."),
+            Loc.T("Lid logo"),
             MessageBoxButton.YesNoCancel,
             MessageBoxImage.Question);
 
