@@ -11,6 +11,7 @@ using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Hooks;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 namespace Nitrous.Ui;
@@ -327,21 +328,21 @@ public sealed class TrayApplication : ApplicationContext
     private void BuildContextMenu()
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false };
-        menu.Items.Add("Open Nitrous", null, (s, e) => ShowDashboard());
+        menu.Items.Add(Loc.T("Open Nitrous"), null, (s, e) => ShowDashboard());
         if (NvidiaTools.Find() is { } vendorTool)
-            menu.Items.Add($"Open {vendorTool.Label}", null, (s, e) => NvidiaTools.Open());
-        _overlayMenuItem = new ToolStripMenuItem("Hardware Overlay", null, (s, e) => ToggleMonitorOverlayFromTray());
+            menu.Items.Add(Loc.F("Open {0}", vendorTool.Label), null, (s, e) => NvidiaTools.Open());
+        _overlayMenuItem = new ToolStripMenuItem(Loc.T("Hardware Overlay"), null, (s, e) => ToggleMonitorOverlayFromTray());
         menu.Items.Add(_overlayMenuItem);
         menu.Opening += (s, e) =>
         {
             if (_overlayMenuItem is not null)
                 _overlayMenuItem.Checked = MonitorOverlayPreferences.Enabled;
         };
-        menu.Items.Add("Reset Dashboard Position", null, (s, e) => ResetDashboardPosition());
-        menu.Items.Add("Check for Updates...", null, async (s, e) => await UpdateManager.CheckForUpdatesAsync(false, ExitFromAnyThread));
+        menu.Items.Add(Loc.T("Reset Dashboard Position"), null, (s, e) => ResetDashboardPosition());
+        menu.Items.Add(Loc.T("Check for Updates..."), null, async (s, e) => await UpdateManager.CheckForUpdatesAsync(false, ExitFromAnyThread));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Restart", null, Restart);
-        menu.Items.Add("Exit", null, Exit);
+        menu.Items.Add(Loc.T("Restart"), null, Restart);
+        menu.Items.Add(Loc.T("Exit"), null, Exit);
         trayIcon.ContextMenuStrip = menu;
     }
 
@@ -397,7 +398,7 @@ public sealed class TrayApplication : ApplicationContext
         {
             var fill = ModeColors.For(profile);
             key = $"mode|{profile}|{fill.ToArgb()}";
-            tooltip = $"Nitrous \u00b7 {profile}";
+            tooltip = Loc.F("Nitrous \u00b7 {0}", Loc.T(profile.ToString()));
             if (!string.Equals(key, _trayIconKey, StringComparison.Ordinal))
                 icon = TrayIconRenderer.Create(profile.ToString()[..1], fill, ModeColors.InkFor(fill));
         }
@@ -408,7 +409,7 @@ public sealed class TrayApplication : ApplicationContext
             {
                 var accent = AccentColor();
                 key = $"temperature|{TemperatureDisplay.Convert(temperature)}|{accent.ToArgb()}";
-                tooltip = $"Nitrous \u00b7 CPU {TemperatureDisplay.Short(temperature)}";
+                tooltip = Loc.F("Nitrous \u00b7 CPU {0}", TemperatureDisplay.Short(temperature));
                 if (!string.Equals(key, _trayIconKey, StringComparison.Ordinal))
                 {
                     icon = TrayIconRenderer.Create(
@@ -588,12 +589,8 @@ public sealed class TrayApplication : ApplicationContext
             : "Dashboard: the UI process would not start; see the log for the exception.");
 
         var text = gone
-            ? "Nitrous is still running, but the file it was started from is gone:\n\n" +
-              $"{path}\n\n" +
-              "That happens when a download is replaced or removed while Nitrous keeps running. This " +
-              "copy can no longer open its window, and a new copy cannot start while this one runs.\n\n" +
-              "Quit Nitrous now, then start the new file?"
-            : "Nitrous could not open its window.\n\nQuit Nitrous and start it again?";
+            ? Loc.F("Nitrous is still running, but the file it was started from is gone:\n\n{0}\n\nThat happens when a download is replaced or removed while Nitrous keeps running. This copy can no longer open its window, and a new copy cannot start while this one runs.\n\nQuit Nitrous now, then start the new file?", path)
+            : Loc.T("Nitrous could not open its window.\n\nQuit Nitrous and start it again?");
 
         var answer = MessageBox.Show(
             text, "Nitrous", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -720,7 +717,7 @@ public sealed class TrayApplication : ApplicationContext
         }
 
         if (trayIcon.Visible)
-            trayIcon.ShowBalloonTip(3000, "Nitrous", "Dashboard position reset. It will open centered.", ToolTipIcon.Info);
+            trayIcon.ShowBalloonTip(3000, "Nitrous", Loc.T("Dashboard position reset. It will open centered."), ToolTipIcon.Info);
     }
 
     private async void OnPowerStateChanged(object sender, PowerModeChangedEventArgs e)
@@ -1025,13 +1022,13 @@ public sealed class TrayApplication : ApplicationContext
                 // apply the whole bundle a second time.
                 SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
                 var autoText = autoScene.SetProfile
-                    ? $"{autoScene.Name} \u00b7 {profile}"
+                    ? $"{autoScene.Name} \u00b7 {Loc.T(profile.ToString())}"
                     : autoScene.Name;
-                if (!modeApplied) autoText += " \u00b7 NOT APPLIED";
+                if (!modeApplied) autoText += " \u00b7 " + Loc.T("NOT APPLIED");
 
                 ShowStatusOsd(
                     modeApplied ? Color.FromArgb(167, 139, 250) : Color.FromArgb(224, 30, 55),
-                    "SCENE",
+                    Loc.T("SCENE"),
                     autoText);
             }
 
@@ -1900,9 +1897,9 @@ public sealed class TrayApplication : ApplicationContext
 
             ShowStatusOsd(
                 profileApplied ? Color.FromArgb(167, 139, 250) : Color.FromArgb(224, 30, 55),
-                "SCENE",
+                Loc.T("SCENE"),
                 scene.SetProfile
-                    ? $"{scene.Name} \u00b7 {mode}" + (profileApplied ? "" : " \u00b7 NOT APPLIED")
+                    ? $"{scene.Name} \u00b7 {Loc.T(mode.ToString())}" + (profileApplied ? "" : " \u00b7 " + Loc.T("NOT APPLIED"))
                     : scene.Name);
         }
         finally
@@ -2329,9 +2326,9 @@ public sealed class TrayApplication : ApplicationContext
 
     private void ShowRuleOsd(string app, PowerProfile profile)
     {
-        var title = string.IsNullOrWhiteSpace(app) ? profile.ToString().ToUpperInvariant() : app.ToUpperInvariant();
+        var title = string.IsNullOrWhiteSpace(app) ? Loc.T(profile.ToString()).ToUpperInvariant() : app.ToUpperInvariant();
         ShowStatusOsd(ModeColors.For(profile),
-            $"APP PROFILE \u00b7 {profile.ToString().ToUpperInvariant()}", title);
+            Loc.F("APP PROFILE \u00b7 {0}", Loc.T(profile.ToString()).ToUpperInvariant()), title);
     }
 
     private static string ActiveRuleText(AppProfileRule rule, PowerProfile? profile)
@@ -2546,7 +2543,7 @@ public sealed class TrayApplication : ApplicationContext
 
         var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
         ShowStatusOsd(ModeColors.For(GetActivePowerProfile(isOnline)),
-            "APP PROFILES \u00b7 HOTKEY", enabled ? "ON" : "OFF");
+            Loc.T("APP PROFILES \u00b7 HOTKEY"), Loc.T(enabled ? "ON" : "OFF"));
 
         Logger.Info($"App profiles: {(enabled ? "enabled" : "disabled")} by hotkey.");
         AppProfileChangeSignal.Notify();
@@ -2594,8 +2591,8 @@ public sealed class TrayApplication : ApplicationContext
                     // The EC can report success while holding another mode, or refuse outright.
                     // Nothing is saved, so the settings keep describing what the machine runs.
                     Logger.Warn($"Power: {nextProfile} was refused; the firmware kept its mode.");
-                    ShowStatusOsd(Color.FromArgb(255, 69, 58), "POWER MODE",
-                        $"{nextProfile.ToString().ToUpperInvariant()} NOT APPLIED");
+                    ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("POWER MODE"),
+                        Loc.F("{0} NOT APPLIED", Loc.T(nextProfile.ToString()).ToUpperInvariant()));
                 }
                 else
                 {
@@ -2653,7 +2650,7 @@ public sealed class TrayApplication : ApplicationContext
         var devices = MicrophoneManager.Enumerate();
         if (devices.Count == 0)
         {
-            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES", "NO INPUT DEVICE");
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("MICROPHONES"), Loc.T("NO INPUT DEVICE"));
             return;
         }
 
@@ -2670,14 +2667,14 @@ public sealed class TrayApplication : ApplicationContext
 
             if (muted == 0)
             {
-                ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES", "COULD NOT CHANGE");
+                ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("MICROPHONES"), Loc.T("COULD NOT CHANGE"));
                 return;
             }
 
             Logger.Info($"Microphone: muted {muted} input(s) from the hotkey " +
                         $"({string.Join(", ", live.Take(muted).Select(device => device.Name))}).");
-            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES",
-                muted > 1 ? $"MUTED ({muted})" : "MUTED");
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("MICROPHONES"),
+                muted > 1 ? Loc.F("MUTED ({0})", muted) : Loc.T("MUTED"));
             return;
         }
 
@@ -2694,12 +2691,12 @@ public sealed class TrayApplication : ApplicationContext
         MicMutedByHotkey.Clear();
         if (restored == 0)
         {
-            ShowStatusOsd(Color.FromArgb(255, 69, 58), "MICROPHONES", "COULD NOT CHANGE");
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("MICROPHONES"), Loc.T("COULD NOT CHANGE"));
             return;
         }
 
         Logger.Info($"Microphone: restored {restored} input(s) from the hotkey.");
-        ShowStatusOsd(Color.FromArgb(167, 139, 250), "MICROPHONES", "LIVE");
+        ShowStatusOsd(Color.FromArgb(167, 139, 250), Loc.T("MICROPHONES"), Loc.T("LIVE"));
     }
 
     private async Task CycleFanModeAsync()
@@ -2722,13 +2719,13 @@ public sealed class TrayApplication : ApplicationContext
         var curve = SettingsManager.Get("IsCurveModeEnabled", 0) == 1;
         var title = next switch
         {
-            FanProfile.Auto => "AUTO",
-            FanProfile.Max => "MAX",
-            FanProfile.Medium => curve ? "CUSTOM (CURVE)" : "CUSTOM (FIXED)",
-            _ => next.ToString().ToUpperInvariant()
+            FanProfile.Auto => Loc.T("AUTO"),
+            FanProfile.Max => Loc.T("MAX"),
+            FanProfile.Medium => curve ? Loc.T("CUSTOM (CURVE)") : Loc.T("CUSTOM (FIXED)"),
+            _ => Loc.T(next.ToString()).ToUpperInvariant()
         };
 
-        ShowStatusOsd(Color.FromArgb(255, 159, 10), "FAN MODE", title);
+        ShowStatusOsd(Color.FromArgb(255, 159, 10), Loc.T("FAN MODE"), title);
 
         try
         {
@@ -2768,10 +2765,10 @@ public sealed class TrayApplication : ApplicationContext
         if (enable) SettingsManager.Save("KbSyncSource", source);
 
         var label = string.Equals(source, LightingSync.SourceScreen, StringComparison.Ordinal)
-            ? "SCREEN"
-            : "SOUND";
-        ShowStatusOsd(Color.FromArgb(167, 139, 250), "LIGHTING SYNC",
-            $"{label} {(enable ? "ON" : "OFF")}");
+            ? Loc.T("SCREEN")
+            : Loc.T("SOUND");
+        ShowStatusOsd(Color.FromArgb(167, 139, 250), Loc.T("LIGHTING SYNC"),
+            Loc.F("{0} {1}", label, Loc.T(enable ? "ON" : "OFF")));
 
         // Start/Stop joins the previous worker, so keep that off the hotkey's UI thread.
         _ = Task.Run(() =>
@@ -2788,7 +2785,7 @@ public sealed class TrayApplication : ApplicationContext
                 if (LightingSync.IsRunning) return;
 
                 SettingsManager.Save("KbSyncEnabled", 0);
-                ShowStatusOsd(Color.FromArgb(255, 69, 58), "LIGHTING SYNC", "UNAVAILABLE");
+                ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("LIGHTING SYNC"), Loc.T("UNAVAILABLE"));
             }
             catch (Exception ex)
             {
@@ -2803,13 +2800,13 @@ public sealed class TrayApplication : ApplicationContext
 
         if (!LightingZoned())
         {
-            ShowStatusOsd(Color.FromArgb(255, 69, 58), "LIGHTING", "NOT AVAILABLE");
+            ShowStatusOsd(Color.FromArgb(255, 69, 58), Loc.T("LIGHTING"), Loc.T("NOT AVAILABLE"));
             return;
         }
 
         if (SyncOn())
         {
-            ShowStatusOsd(Color.FromArgb(167, 139, 250), "LIGHTING", "SYNC IS ON");
+            ShowStatusOsd(Color.FromArgb(167, 139, 250), Loc.T("LIGHTING"), Loc.T("SYNC IS ON"));
             return;
         }
 
@@ -2833,7 +2830,7 @@ public sealed class TrayApplication : ApplicationContext
             name = cycle[next].Name;
             SettingsManager.Save("KbStyle", "Dynamic");
             SettingsManager.Save("KbEffect", name);
-            caption = "AREA EFFECT";
+            caption = Loc.T("AREA EFFECT");
         }
         else
         {
@@ -2844,11 +2841,11 @@ public sealed class TrayApplication : ApplicationContext
 
             name = cycle[next].Name;
             SettingsManager.Save("KbGlobal_Effect", name);
-            caption = "GLOBAL EFFECT";
+            caption = Loc.T("GLOBAL EFFECT");
         }
 
         SettingsManager.Save("KbLightingSource", area ? "Area" : "Global");
-        ShowStatusOsd(Color.FromArgb(167, 139, 250), caption, name.ToUpperInvariant());
+        ShowStatusOsd(Color.FromArgb(167, 139, 250), caption, Loc.T(name).ToUpperInvariant());
 
         _ = Task.Run(() => LightingSync.ReapplySavedPreset());
     }
@@ -2898,7 +2895,7 @@ public sealed class TrayApplication : ApplicationContext
         MonitorOverlayPreferences.Enabled = enabled;
         Logger.Info($"Overlay: {(enabled ? "enabled" : "disabled")} by hotkey.");
         ReconcileMonitorOverlay();
-        ShowStatusOsd(AccentColor(), "HARDWARE OVERLAY", enabled ? "ON" : "OFF");
+        ShowStatusOsd(AccentColor(), Loc.T("HARDWARE OVERLAY"), Loc.T(enabled ? "ON" : "OFF"));
     }
 
     private void ReconcileMonitorOverlay()

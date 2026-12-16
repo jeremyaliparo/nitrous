@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using System.Windows.Media;
 using Nitrous.Diagnostics;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui;
 
@@ -131,8 +132,7 @@ static class Program
         {
             Logger.Warn("Elevation: administrator=false; exiting.");
             MessageBox.Show(
-                "Nitrous needs administrator privileges to access the Acer EC (fans, power modes, " +
-                "battery limit) and Windows power plans.\n\nPlease run Nitrous as administrator.",
+                Loc.T("Nitrous needs administrator privileges to access the Acer EC (fans, power modes, battery limit) and Windows power plans.\n\nPlease run Nitrous as administrator."),
                 "Nitrous", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -165,8 +165,7 @@ static class Program
         if (!AcerWmiManager.IsHardwareSupported())
         {
             MessageBox.Show(
-                "This Acer model does not expose the AcerGamingFunction WMI interface, so Nitrous " +
-                "cannot control its fans or power modes.",
+                Loc.T("This Acer model does not expose the AcerGamingFunction WMI interface, so Nitrous cannot control its fans or power modes."),
                 "Nitrous", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
