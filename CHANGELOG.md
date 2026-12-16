@@ -9,6 +9,7 @@ published from the matching section of this file.
 
 - **UI languages: Russian, Ukrainian, Turkish, Portuguese, Spanish, German, French and Indonesian, with English as the default.** Pick a language in **Setup -> Theme** on either dashboard; the choice is saved globally and applies after the next launch. The dashboards, tray menu, OSD, hardware overlay, cards and dialogs are translated from embedded string tables inside the single-file executable, with untranslated text falling back to English; logs and diagnostics stay English and existing settings/scene names are preserved.
 - **Windows key lock.** A new toggle in **Setup -> Keyboard** (compact) and **Setup -> Keys** (desktop) locks the Windows key through the firmware's gaming profile — the same setting NitroSense exposes — with no Acer service required. The state is read from the firmware and checked after every write; the card hides when the firmware does not report it.
+- **System status OSDs.** The tray shows status cards when **Fn + Win** locks or unlocks the Windows key (**WINDOWS KEY · LOCKED / UNLOCKED**) and when **Fn + F10** disables or enables the touchpad (**TOUCHPAD · DISABLED / ENABLED**), using the existing OSD design, position, duration and size settings. Both are event-driven (low-level key hook / firmware event), with no polling or Acer service dependency; dashboard live refresh is signalled by the tray.
 
 ### Fixed
 
