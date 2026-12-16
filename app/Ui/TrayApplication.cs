@@ -264,6 +264,8 @@ public sealed class TrayApplication : ApplicationContext
         // The physical Mode key, on the models whose firmware raises an event for it and applies
         // nothing itself. It walks the same cycle as Nitrous' own hotkey.
         FirmwareEvents.ModeKeyPressed += OnModeKeyPressed;
+        _nitroHook.WindowsKeyLockPressed += OnWindowsKeyLockPressed;
+        FirmwareEvents.TouchpadChanged += OnTouchpadChanged;
         FirmwareEvents.Start();
 
         _hotkeys.HotkeyPressed += OnCustomHotkeyPressed;
@@ -295,11 +297,18 @@ public sealed class TrayApplication : ApplicationContext
             // instant without holding GDI+ surfaces for users who never switch profiles.
             if (_shuttingDown) return;
 
-            // The OSD is only opened by an action hotkey. Without one there is nothing to
-            // pre-warm, so skip the extra window handle and surfaces entirely.
-            if (!AnyOsdHotkey()) return;
-
-            RunOnUi(() => EnsureOsd()?.Prewarm());
+            // The OSD is also raised by system events (Fn + Win, the touchpad hotkey), so the
+            // window and those status cards are built even without an action hotkey.
+            RunOnUi(() =>
+            {
+                var osd = EnsureOsd();
+                if (osd is null) return;
+                if (AnyOsdHotkey()) osd.Prewarm();
+                osd.PrewarmStatus(Color.FromArgb(255, 69, 58), Loc.T("WINDOWS KEY"), Loc.T("LOCKED"));
+                osd.PrewarmStatus(Color.FromArgb(167, 139, 250), Loc.T("WINDOWS KEY"), Loc.T("UNLOCKED"));
+                osd.PrewarmStatus(Color.FromArgb(255, 69, 58), Loc.T("TOUCHPAD"), Loc.T("DISABLED"));
+                osd.PrewarmStatus(Color.FromArgb(167, 139, 250), Loc.T("TOUCHPAD"), Loc.T("ENABLED"));
+            });
         });
 
         // Apply the saved lighting preset once at startup. The dashboard no longer writes it on
@@ -2498,6 +2507,23 @@ public sealed class TrayApplication : ApplicationContext
     /// arrives whether or not it is running, so stepping here too would move the mode twice for one
     /// press. Only act when the OEM app is not there to do it.
     /// </summary>
+    private void OnWindowsKeyLockPressed(bool locked)
+    {
+        if (_shuttingDown) return;
+        Logger.Info($"Windows key lock: {(locked ? "locked" : "unlocked")} by Fn + Win.");
+        ShowStatusOsd(locked ? Color.FromArgb(255, 69, 58) : Color.FromArgb(167, 139, 250),
+            Loc.T("WINDOWS KEY"), Loc.T(locked ? "LOCKED" : "UNLOCKED"));
+        WindowsKeyLockChangeSignal.Notify();
+    }
+
+    private void OnTouchpadChanged(bool enabled)
+    {
+        if (_shuttingDown) return;
+        Logger.Info($"Touchpad: {(enabled ? "enabled" : "disabled")} by firmware event.");
+        ShowStatusOsd(enabled ? Color.FromArgb(167, 139, 250) : Color.FromArgb(255, 69, 58),
+            Loc.T("TOUCHPAD"), Loc.T(enabled ? "ENABLED" : "DISABLED"));
+    }
+
     private void OnHidModeKeyPressed(object? sender, EventArgs e)
     {
         if (IsOemSenseRunning())
@@ -3511,6 +3537,8 @@ public sealed class TrayApplication : ApplicationContext
         _microphoneWatcher = null;
         LightingSync.Stop();
         FirmwareEvents.Stop();
+        FirmwareEvents.TouchpadChanged -= OnTouchpadChanged;
+        _nitroHook.WindowsKeyLockPressed -= OnWindowsKeyLockPressed;
         _nitroHook.ModeKeyPressed -= OnHidModeKeyPressed;
         _nitroHook.Dispose();
         SystemEvents.PowerModeChanged -= OnPowerStateChanged;

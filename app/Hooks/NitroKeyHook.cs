@@ -24,6 +24,9 @@ namespace Nitrous.Hooks;
 /// The power-mode key rides the same collection with bytes 1-2 <c>85 FF</c> (report id <c>04</c>,
 /// measured on the AN16S-61 with every Acer service stopped). The firmware applies nothing itself
 /// on that model, so the key is only useful where the mode is stepped in software.
+///
+/// Fn + Win arrives in the low-level hook as <c>vk=0xFF</c> with <c>scan=0x59</c> (locked) or
+/// <c>0x62</c> (unlocked); plain Win is <c>0x5B</c>.
 /// </summary>
 public sealed partial class NitroKeyHook : IDisposable
 {
@@ -48,6 +51,10 @@ public sealed partial class NitroKeyHook : IDisposable
 
     public event EventHandler? NitroKeyPressed;
     public event EventHandler? ModeKeyPressed;
+    public event Action<bool>? WindowsKeyLockPressed;
+
+    private uint _lastWindowsKeyLockScan;
+    private long _lastWindowsKeyLockAt;
 
     private static readonly FrozenSet<uint> NitroScanCodes = new[] { 117u, 175u, 236u }.ToFrozenSet();
 
@@ -112,6 +119,17 @@ public sealed partial class NitroKeyHook : IDisposable
 
             if (NitroScanCodes.Contains(kbd.scanCode))
                 Raise();
+            else if (WindowsKeyLockStateFromScan(kbd.vkCode, kbd.scanCode) is { } locked)
+            {
+                var now = Environment.TickCount64;
+                if (kbd.scanCode != _lastWindowsKeyLockScan || now - _lastWindowsKeyLockAt >= 300)
+                {
+                    _lastWindowsKeyLockScan = kbd.scanCode;
+                    _lastWindowsKeyLockAt = now;
+                    try { WindowsKeyLockPressed?.Invoke(locked); }
+                    catch (Exception ex) { Logger.Warn("Windows key lock: handler failed.", ex); }
+                }
+            }
         }
 
         return CallNextHookEx(_hookID, nCode, wParam, lParam);
@@ -148,6 +166,18 @@ public sealed partial class NitroKeyHook : IDisposable
             try { ModeKeyPressed?.Invoke(this, EventArgs.Empty); }
             catch (Exception ex) { Logger.Warn("Mode key: handler failed.", ex); }
         }
+    }
+
+    /// <summary>Fn + Win arrives as vk 0xFF: scan 0x59 locks, 0x62 unlocks.</summary>
+    internal static bool? WindowsKeyLockStateFromScan(uint virtualKey, uint scanCode)
+    {
+        if (virtualKey != 0xFF) return null;
+        return scanCode switch
+        {
+            0x59 => true,
+            0x62 => false,
+            _ => null
+        };
     }
 
     private void Raise()

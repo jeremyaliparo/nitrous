@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -44,6 +45,13 @@ public sealed partial class SetupPage : UserControl
         BuildOverlayChoices();
         InitializeStickyKeys();
         InitializeWindowsKeyLock();
+        _windowsKeyLockSignal = WindowsKeyLockChangeSignal.CreateReceiver();
+        _windowsKeyLockWait = ThreadPool.RegisterWaitForSingleObject(_windowsKeyLockSignal, (_, _) =>
+        {
+            try { Dispatcher.BeginInvoke(new Action(RefreshWindowsKeyLock)); }
+            catch (InvalidOperationException) { }
+            catch (TaskCanceledException) { }
+        }, null, Timeout.Infinite, executeOnlyOnce: false);
 
         SetupScroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
@@ -51,7 +59,14 @@ public sealed partial class SetupPage : UserControl
 
         AboutVersionText.Text = Loc.F("Nitrous {0}", UpdateManager.CurrentVersion);
         AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : Loc.F("Build {0}", AppVersion.Commit);
-        Unloaded += (_, _) => _overlayOpacityDebouncer.Flush();
+        Unloaded += (_, _) =>
+        {
+            _overlayOpacityDebouncer.Flush();
+            _windowsKeyLockWait?.Unregister(null);
+            _windowsKeyLockWait = null;
+            _windowsKeyLockSignal?.Dispose();
+            _windowsKeyLockSignal = null;
+        };
     }
 
     private void OpenLink_Click(object sender, RoutedEventArgs e)
@@ -73,7 +88,6 @@ public sealed partial class SetupPage : UserControl
     internal void Tick()
     {
         if (SetupSoundTab.IsChecked == true) RefreshMicrophones();
-        if (SetupKeysTab.IsChecked == true && _windowsKeyLockAvailable && !_windowsKeyLockBusy) RefreshWindowsKeyLock();
         if (SetupPowerTab.IsChecked == true)
         {
             UpdateAppProfileActiveText();
@@ -2292,6 +2306,8 @@ public sealed partial class SetupPage : UserControl
 
     // --- Windows key lock ----------------------------------------------------------------
 
+    private EventWaitHandle? _windowsKeyLockSignal;
+    private RegisteredWaitHandle? _windowsKeyLockWait;
     private bool _windowsKeyLockLoading = true;
     private bool _windowsKeyLockBusy;
     private bool _windowsKeyLockAvailable;

@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -140,6 +142,14 @@ public sealed partial class NitrousDashboard : Window
         InitializeKeyboardLighting();
         InitializeStickyKeys();
         InitializeWindowsKeyLock();
+        var windowsKeyLockSignal = WindowsKeyLockChangeSignal.CreateReceiver();
+        _windowsKeyLockSignal = windowsKeyLockSignal;
+        _windowsKeyLockWait = ThreadPool.RegisterWaitForSingleObject(windowsKeyLockSignal, (_, _) =>
+        {
+            try { Dispatcher.BeginInvoke(new Action(RefreshWindowsKeyLock)); }
+            catch (InvalidOperationException) { }
+            catch (TaskCanceledException) { }
+        }, null, Timeout.Infinite, executeOnlyOnce: false);
         InitializeUsbCharging();
         InitializeLcdOverdrive();
         InitializeBootLogo();
@@ -242,14 +252,6 @@ public sealed partial class NitrousDashboard : Window
             _calibrationTick = 0;
             RefreshBatteryCalibration();
         }
-        // Only while Setup > Keyboard is open, so Fn + Win external changes show within ~1s without polling elsewhere.
-        if (SettingsPage.Visibility == Visibility.Visible && SetupKeyboardTab.IsChecked == true &&
-            _windowsKeyLockAvailable && !_windowsKeyLockBusy && ++_windowsKeyLockTick >= 2)
-        {
-            _windowsKeyLockTick = 0;
-            RefreshWindowsKeyLock();
-        }
-
         // The tray, a hotkey or another process may have asked for (or released) WhisperMode
         // without changing the mode, fan or refresh. That request is a registry flag, so follow
         // it every tick rather than only when one of the other values moves. The label only ever
@@ -3381,7 +3383,8 @@ public sealed partial class NitrousDashboard : Window
 
     // --- Windows key lock ----------------------------------------------------------------
 
-    private int _windowsKeyLockTick;
+    private EventWaitHandle? _windowsKeyLockSignal;
+    private RegisteredWaitHandle? _windowsKeyLockWait;
     private bool _windowsKeyLockLoading = true;
     private bool _windowsKeyLockBusy;
     private bool _windowsKeyLockAvailable;
@@ -3890,6 +3893,11 @@ public sealed partial class NitrousDashboard : Window
         SettingsManager.Save("WindowTop", (int)Top);
         SettingsManager.Save("WindowLeft", (int)Left);
         SettingsManager.Save("IsPinned", Topmost);
+
+        _windowsKeyLockWait?.Unregister(null);
+        _windowsKeyLockWait = null;
+        _windowsKeyLockSignal?.Dispose();
+        _windowsKeyLockSignal = null;
 
         (DataContext as DashboardViewModel)?.Dispose();
     }

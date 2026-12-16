@@ -179,33 +179,7 @@ public sealed class OsdForm : Form
         try
         {
             var layout = ComputeLayout();
-            var key = $"{caption}|{title}|{color.ToArgb()}|{layout.Size.Width}x{layout.Size.Height}|{layout.Design}";
-            if (!_statusCards.TryGetValue(key, out var surface))
-            {
-                while (_statusCards.Count >= MaxStatusCards && _statusCardOrder.Count > 0)
-                {
-                    var oldest = _statusCardOrder.Dequeue();
-                    if (_statusCards.TryGetValue(oldest, out var evicted))
-                    {
-                        if (ReferenceEquals(evicted, _surface))
-                        {
-                            _statusCardOrder.Enqueue(oldest);
-                            if (_statusCardOrder.Count <= 1) break;
-                            continue;
-                        }
-
-                        _statusCards.Remove(oldest);
-                        evicted.Dispose();
-                    }
-                }
-
-                surface = CardSurface.Create(layout.Size.Width, layout.Size.Height,
-                    graphics => RenderCardCore(graphics, layout.Size, color, caption, title, layout.Design));
-                _statusCards[key] = surface;
-                _statusCardOrder.Enqueue(key);
-            }
-
-            ShowSurface(surface, layout);
+            ShowSurface(GetStatusSurface(color, caption, title, layout), layout);
         }
         catch (Exception ex)
         {
@@ -215,6 +189,57 @@ public sealed class OsdForm : Form
             _frameTimer.Stop();
             _phase = Phase.Idle;
         }
+    }
+
+    /// <summary>Builds a status card ahead of the first display so its hotkey is instant.</summary>
+    public void PrewarmStatus(Color color, string caption, string title)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action(() => PrewarmStatus(color, caption, title))); }
+            catch (InvalidOperationException) { }
+            return;
+        }
+
+        try
+        {
+            _ = Handle;
+            GetStatusSurface(color, caption, title, ComputeLayout());
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("OSD: status prewarm failed.", ex);
+        }
+    }
+
+    private CardSurface GetStatusSurface(Color color, string caption, string title, OsdLayout layout)
+    {
+        var key = $"{caption}|{title}|{color.ToArgb()}|{layout.Size.Width}x{layout.Size.Height}|{layout.Design}";
+        if (_statusCards.TryGetValue(key, out var surface)) return surface;
+
+        while (_statusCards.Count >= MaxStatusCards && _statusCardOrder.Count > 0)
+        {
+            var oldest = _statusCardOrder.Dequeue();
+            if (_statusCards.TryGetValue(oldest, out var evicted))
+            {
+                if (ReferenceEquals(evicted, _surface))
+                {
+                    _statusCardOrder.Enqueue(oldest);
+                    if (_statusCardOrder.Count <= 1) break;
+                    continue;
+                }
+
+                _statusCards.Remove(oldest);
+                evicted.Dispose();
+            }
+        }
+
+        surface = CardSurface.Create(layout.Size.Width, layout.Size.Height,
+            graphics => RenderCardCore(graphics, layout.Size, color, caption, title, layout.Design));
+        _statusCards[key] = surface;
+        _statusCardOrder.Enqueue(key);
+        return surface;
     }
 
     private void ShowSurface(CardSurface surface, OsdLayout layout)

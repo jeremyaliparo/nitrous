@@ -17,6 +17,8 @@ namespace Nitrous.Managers;
 /// <see cref="Nitrous.Hooks.NitroKeyHook"/> carries, so this watcher stays idle rather than
 /// reporting a press that did not happen.
 ///
+/// The touchpad hotkey emits <c>01 82 00</c> (disabled) or <c>01 82 01</c> (enabled).
+///
 /// WMI ends the subscription when its service restarts, so it is re-established.
 /// </summary>
 internal static class FirmwareEvents
@@ -32,6 +34,9 @@ internal static class FirmwareEvents
 
     /// <summary>Raised on a worker thread for each Mode-key press.</summary>
     public static event Action? ModeKeyPressed;
+
+    /// <summary>Raised on a worker thread for each touchpad hotkey change; true is enabled.</summary>
+    public static event Action<bool>? TouchpadChanged;
 
     /// <summary>Starts watching; false when this model has no event class. Safe to call twice.</summary>
     public static bool Start()
@@ -96,10 +101,19 @@ internal static class FirmwareEvents
     {
         try
         {
-            if (!IsModeKey(e.NewEvent["EventDetail"] as byte[])) return;
+            var detail = e.NewEvent["EventDetail"] as byte[];
 
-            Logger.Info("Firmware event: mode key pressed.");
-            ModeKeyPressed?.Invoke();
+            if (IsModeKey(detail))
+            {
+                Logger.Info("Firmware event: mode key pressed.");
+                ModeKeyPressed?.Invoke();
+            }
+            else if (TryTouchpadState(detail, out var enabled))
+            {
+                Logger.Info($"Firmware event: touchpad {(enabled ? "enabled" : "disabled")}.");
+                try { TouchpadChanged?.Invoke(enabled); }
+                catch (Exception ex) { Logger.Warn("Firmware event: touchpad handler failed.", ex); }
+            }
         }
         finally
         {
@@ -111,6 +125,19 @@ internal static class FirmwareEvents
     /// <summary>Kind 7 with value 4 or 5 is the Mode key; anything else is another event.</summary>
     internal static bool IsModeKey(byte[]? detail) =>
         detail is { Length: >= 2 } && detail[0] == ModeKeyKind && detail[1] is 4 or 5;
+
+    /// <summary>Kind 1, value 0x82, state 0 or 1 is the touchpad hotkey.</summary>
+    internal static bool TryTouchpadState(byte[]? detail, out bool enabled)
+    {
+        if (detail is { Length: >= 3 } && detail[0] == 1 && detail[1] == 0x82 && detail[2] is 0 or 1)
+        {
+            enabled = detail[2] == 1;
+            return true;
+        }
+
+        enabled = false;
+        return false;
+    }
 
     private static void OnStopped(object sender, StoppedEventArgs e)
     {
