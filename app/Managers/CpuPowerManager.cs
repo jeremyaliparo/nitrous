@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -148,27 +149,27 @@ public static partial class CpuPowerManager
     private static BoostApplyResult ApplyBoostMode(bool isOnline, int value)
     {
         if (!TryAcquireMutex(TimeSpan.FromSeconds(5), out var mutex))
-            return new BoostApplyResult(false, "Could not acquire the power settings lock.", value);
+            return new BoostApplyResult(false, Loc.T("Could not acquire the power settings lock."), value);
 
         try
         {
             var scheme = GetActiveSchemeGuid();
             if (scheme == null)
-                return new BoostApplyResult(false, "Could not determine the active power scheme.", value);
+                return new BoostApplyResult(false, Loc.T("Could not determine the active power scheme."), value);
 
             var (options, _) = ReadBoostOptions();
             var mode = options.FirstOrDefault(option => option.Value == value);
             if (mode == null)
-                return new BoostApplyResult(false, $"Windows does not expose boost mode {value} on this system.", value);
+                return new BoostApplyResult(false, Loc.F("Windows does not expose boost mode {0} on this system.", value), value);
 
             if (!EnsureBoostBackup(scheme))
-                return new BoostApplyResult(false, "Could not back up the original boost values; refusing to modify them.", value);
+                return new BoostApplyResult(false, Loc.T("Could not back up the original boost values; refusing to modify them."), value);
 
             var previous = ReadSetting(scheme, BoostSetting, isOnline);
             if (!WriteSetting(scheme, BoostSetting, isOnline, value))
             {
                 RollBackBoostSide(scheme, isOnline, previous);
-                return new BoostApplyResult(false, "Windows rejected the boost value.", value);
+                return new BoostApplyResult(false, Loc.T("Windows rejected the boost value."), value);
             }
 
             ActivateScheme(scheme);
@@ -176,13 +177,13 @@ public static partial class CpuPowerManager
             if (applied == value)
             {
                 Logger.Info($"CPU boost: {(isOnline ? "AC" : "DC")} -> {mode.Name} ({value}).");
-                return new BoostApplyResult(true, $"{(isOnline ? "AC" : "Battery")} boost set to {mode.Name}.", value);
+                return new BoostApplyResult(true, Loc.F("{0} boost set to {1}.", isOnline ? Loc.T("AC") : Loc.T("Battery"), mode.Name), value);
             }
 
             RollBackBoostSide(scheme, isOnline, previous);
             Logger.Warn($"CPU boost: verification failed for {(isOnline ? "AC" : "DC")} " +
                         $"(wanted {value}, read {applied?.ToString() ?? "?"}).");
-            return new BoostApplyResult(false, "Windows did not keep the selected boost value.", value);
+            return new BoostApplyResult(false, Loc.T("Windows did not keep the selected boost value."), value);
         }
         catch (Exception ex)
         {
@@ -215,13 +216,13 @@ public static partial class CpuPowerManager
     private static BoostRestoreResult RestoreBoostOriginal()
     {
         if (!TryAcquireMutex(TimeSpan.FromSeconds(3), out var mutex))
-            return new BoostRestoreResult(false, "Could not acquire the power settings lock.");
+            return new BoostRestoreResult(false, Loc.T("Could not acquire the power settings lock."));
 
         try
         {
             var backups = ReadBoostBackups();
             if (backups.Count == 0)
-                return new BoostRestoreResult(true, "No boost backup was found.");
+                return new BoostRestoreResult(true, Loc.T("No boost backup was found."));
 
             var restoredSchemes = 0;
             var failedSchemes = 0;
@@ -275,9 +276,9 @@ public static partial class CpuPowerManager
 
             if (failedSchemes > 0)
                 return new BoostRestoreResult(false,
-                    $"Restored {restoredSchemes} scheme(s), but {failedSchemes} could not be restored. Backups were kept.");
+                    Loc.F("Restored {0} scheme(s), but {1} could not be restored. Backups were kept.", restoredSchemes, failedSchemes));
 
-            return new BoostRestoreResult(true, "Original Windows boost values restored.");
+            return new BoostRestoreResult(true, Loc.T("Original Windows boost values restored."));
         }
         catch (Exception ex)
         {
@@ -305,8 +306,8 @@ public static partial class CpuPowerManager
 
                 var name = ReadPossibleBoostName(index)
                            ?? (value.Value >= 0 && value.Value < FallbackBoostModeNames.Length
-                               ? FallbackBoostModeNames[value.Value]
-                               : $"Mode {value.Value}");
+                               ? Loc.T(FallbackBoostModeNames[value.Value])
+                               : Loc.F("Mode {0}", value.Value));
 
                 options.Add(new BoostModeOption(value.Value, name));
             }
@@ -321,7 +322,7 @@ public static partial class CpuPowerManager
 
         Logger.Warn("CPU boost: Windows exposed no boost modes; using the documented fallback list.");
         return (FallbackBoostModeNames
-            .Select((name, index) => new BoostModeOption(index, name))
+            .Select((name, index) => new BoostModeOption(index, Loc.T(name)))
             .ToList(), true);
     }
 

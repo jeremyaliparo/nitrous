@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
+using Nitrous.Localization;
 
 namespace Nitrous.Managers;
 
@@ -191,34 +192,34 @@ internal static class CpuPowerCap
         lock (Gate)
         {
             if (Ceilings(profile) is not { } mode)
-                return Fail("this mode does not report its limits.");
+                return Fail(Loc.T("this mode does not report its limits."));
 
             if (CpuPowerLimits.ReadRegisterRaw() is not { } raw)
-                return Fail("MSR 0x610 could not be read.");
+                return Fail(Loc.T("MSR 0x610 could not be read."));
 
             if ((raw & LockBit) != 0)
-                return Fail("the firmware has locked this until the next reboot.");
+                return Fail(Loc.T("the firmware has locked this until the next reboot."));
 
             var pl1 = Math.Clamp(pl1Watts ?? mode.Pl1, FloorWatts, mode.Pl1);
             var pl2 = Math.Clamp(pl2Watts ?? mode.Pl2, Math.Max(FloorWatts, pl1), mode.Pl2);
 
             if (pl1 > pl2)
-                return Fail("the sustained limit cannot sit above the burst limit.");
+                return Fail(Loc.T("the sustained limit cannot sit above the burst limit."));
 
             var value = (raw & ~Fields)
                         | ((ulong)pl1 * 8 & Pl1Mask)
                         | (((ulong)pl2 * 8) << 32 & Pl2Mask);
 
             if ((value & ~Fields) != (raw & ~Fields))
-                return Fail("the new value would have changed another field; nothing written.");
+                return Fail(Loc.T("the new value would have changed another field; nothing written."));
 
             if (!PawnIo.WriteMsr(CpuPowerLimits.PackagePowerLimit, value))
-                return Fail("the register refused the value.");
+                return Fail(Loc.T("the register refused the value."));
 
             if (CpuPowerLimits.ReadRegisterRaw() is not { } check || (check & Fields) != (value & Fields))
             {
                 PawnIo.WriteMsr(CpuPowerLimits.PackagePowerLimit, raw);
-                return Fail("the register did not keep the value; the old one is back.");
+                return Fail(Loc.T("the register did not keep the value; the old one is back."));
             }
 
 
@@ -226,8 +227,8 @@ internal static class CpuPowerCap
                         $"(this mode asks {mode.Pl1}/{mode.Pl2}).");
 
             return new Result(true, pl1 == mode.Pl1 && pl2 == mode.Pl2
-                ? "Following this mode's own limits."
-                : $"Capped to {pl1} W sustained / {pl2} W burst.");
+                ? Loc.T("Following this mode's own limits.")
+                : Loc.F("Capped to {0} W sustained / {1} W burst.", pl1, pl2));
         }
     }
 
@@ -240,13 +241,13 @@ internal static class CpuPowerCap
         lock (Gate)
         {
             if (Ceilings(profile) is not { } mode)
-                return Fail("this mode does not report its limits.");
+                return Fail(Loc.T("this mode does not report its limits."));
 
             if (CpuPowerLimits.ReadRegisterRaw() is not { } raw)
-                return Fail("MSR 0x610 could not be read.");
+                return Fail(Loc.T("MSR 0x610 could not be read."));
 
             if ((raw & LockBit) != 0)
-                return Fail("the firmware has locked this until the next reboot.");
+                return Fail(Loc.T("the firmware has locked this until the next reboot."));
 
             Logger.Info($"CPU power cap: clearing, this mode asks {mode.Pl1}/{mode.Pl2} W, register holds " +
                         $"{Applied()?.Pl1 ?? 0}/{Applied()?.Pl2 ?? 0} W.");
@@ -256,13 +257,13 @@ internal static class CpuPowerCap
                         | (((ulong)mode.Pl2 * 8) << 32 & Pl2Mask);
 
             if (!PawnIo.WriteMsr(CpuPowerLimits.PackagePowerLimit, value))
-                return Fail("the register refused the value.");
+                return Fail(Loc.T("the register refused the value."));
 
             if (CpuPowerLimits.ReadRegisterRaw() is not { } check || (check & Fields) != (value & Fields))
-                return Fail("the value did not stick; the register may be locked.");
+                return Fail(Loc.T("the value did not stick; the register may be locked."));
 
             Logger.Info($"CPU power cap: cleared, back to the mode's {mode.Pl1}/{mode.Pl2} W.");
-            return new Result(true, $"Back to {mode.Pl1} W sustained / {mode.Pl2} W burst.");
+            return new Result(true, Loc.F("Back to {0} W sustained / {1} W burst.", mode.Pl1, mode.Pl2));
         }
     }
 
@@ -527,11 +528,11 @@ internal static class CpuPowerCap
             return Fail(AmdSmuPowerLimit.UnsupportedReason());
 
         if (!PawnIo.IsInstalled)
-            return Fail("PawnIO is not installed.");
+            return Fail(Loc.T("PawnIO is not installed."));
 
         var ceiling = AmdCeilings(profile);
         if (ceiling is not { FastWatts: > 0 } mode)
-            return Fail("this mode's SMU power table could not be read, so no restore point exists.");
+            return Fail(Loc.T("this mode's SMU power table could not be read, so no restore point exists."));
 
         var (fast, slow, stapm, edc, tdc) = ClampAmdTargets(mode, pptWatts, edcAmps, tdcAmps);
 
@@ -552,11 +553,11 @@ internal static class CpuPowerCap
                             (tdc is null || tdc.Value == mode.TdcAmps);
 
             if (atCeiling)
-                return new Result(true, "Following this mode's own limits.");
+                return new Result(true, Loc.T("Following this mode's own limits."));
 
-            var summary = $"Capped to {verified.FastWatts} W PPT";
-            if (edc is > 0) summary += $" · {verified.EdcAmps ?? edc.Value} A EDC";
-            if (tdc is > 0) summary += $" · {verified.TdcAmps ?? tdc.Value} A TDC";
+            var summary = Loc.F("Capped to {0} W PPT", verified.FastWatts);
+            if (edc is > 0) summary += Loc.F(" · {0} A EDC", verified.EdcAmps ?? edc.Value);
+            if (tdc is > 0) summary += Loc.F(" · {0} A TDC", verified.TdcAmps ?? tdc.Value);
             return new Result(true, summary + ".");
         }
     }
@@ -568,7 +569,7 @@ internal static class CpuPowerCap
     {
         var original = ParseAmdCeiling(SettingsManager.Get(AmdOriginalKey, ""));
         if (original is not { FastWatts: > 0 } o)
-            return Fail("no stock AMD power table has been recorded.");
+            return Fail(Loc.T("no stock AMD power table has been recorded."));
 
         lock (Gate)
         {
@@ -582,7 +583,7 @@ internal static class CpuPowerCap
             Logger.Info($"CPU power cap (AMD SMU): restored the stock table {verified.FastWatts} W PPT" +
                         (verified.EdcAmps is { } e ? $", {e} A EDC" : "") +
                         (verified.TdcAmps is { } t ? $", {t} A TDC" : "") + ".");
-            return new Result(true, "Restored the stock AMD power table.");
+            return new Result(true, Loc.T("Restored the stock AMD power table."));
         }
     }
 
@@ -632,23 +633,23 @@ internal static class CpuPowerCap
         if (PawnIo.HasAmdCpu)
         {
             if (!AmdSmuPowerLimit.IsChipSupported || !PawnIo.IsInstalled)
-                return "Not managed";
+                return Loc.T("Not managed");
 
             if (!AmdSmuPowerLimit.TryReadTable(out var table, out _))
-                return "Not managed";
+                return Loc.T("Not managed");
 
-            var text = $"{table.FastWatts} W";
+            var text = Loc.F("{0} W", table.FastWatts);
             if (table.EdcAmps is { } edc && table.TdcAmps is { } tdc)
-                text += $" · {edc}/{tdc} A";
+                text += Loc.F(" · {0}/{1} A", edc, tdc);
             else if (table.EdcAmps is { } edcOnly)
-                text += $" · {edcOnly} A EDC";
+                text += Loc.F(" · {0} A EDC", edcOnly);
             else if (table.TdcAmps is { } tdcOnly)
-                text += $" · {tdcOnly} A TDC";
+                text += Loc.F(" · {0} A TDC", tdcOnly);
             return text;
         }
 
-        if (!PawnIo.HasIntelCpu) return "Not managed";
-        return Applied() is { } applied ? $"{applied.Pl1} / {applied.Pl2} W" : "Not managed";
+        if (!PawnIo.HasIntelCpu) return Loc.T("Not managed");
+        return Applied() is { } applied ? Loc.F("{0} / {1} W", applied.Pl1, applied.Pl2) : Loc.T("Not managed");
     }
 
     internal static AmdLimits? ParseAmdLimits(string? stored)
