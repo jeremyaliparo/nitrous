@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 namespace Nitrous.Ui;
@@ -275,7 +276,7 @@ internal sealed class HardwareOverlayForm : Form
         if (mask == MonitorMetric.None)
         {
             entries.Add(new MetricEntry(
-                "SYS", "NITROUS", "NO METRICS",
+                Loc.T("SYS"), Loc.T("NITROUS"), Loc.T("NO METRICS"),
                 palette.TextMuted.ToArgb(), palette.Accent.ToArgb(), -1));
             return;
         }
@@ -284,7 +285,7 @@ internal sealed class HardwareOverlayForm : Form
         {
             var val = s.CpuTemp > 0 ? TemperatureDisplay.Short(s.CpuTemp) : $"--{TemperatureDisplay.Unit}";
             var color = config.ThermalColor && s.CpuTemp > 0 ? TempColor(s.CpuTemp, palette) : palette.TextPrimary;
-            entries.Add(new MetricEntry("CPU", "CPU TEMP", val, color.ToArgb(), palette.Accent.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("CPU"), Loc.T("CPU TEMP"), val, color.ToArgb(), palette.Accent.ToArgb(),
                 s.CpuTemp > 0 ? Math.Clamp(s.CpuTemp, 0, 100) : 0));
         }
 
@@ -292,20 +293,20 @@ internal sealed class HardwareOverlayForm : Form
         {
             var val = s.CpuLoad >= 0 ? $"{s.CpuLoad}%" : "--%";
             var color = config.ThermalColor && s.CpuLoad >= 0 ? LoadColor(s.CpuLoad, palette) : palette.TextPrimary;
-            entries.Add(new MetricEntry("CPU", "CPU LOAD", val, color.ToArgb(), palette.Accent.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("CPU"), Loc.T("CPU LOAD"), val, color.ToArgb(), palette.Accent.ToArgb(),
                 s.CpuLoad >= 0 ? Math.Clamp(s.CpuLoad, 0, 100) : 0));
         }
 
         if ((mask & MonitorMetric.CpuClock) != 0)
         {
             var val = s.CpuClockMhz > 0 ? $"{s.CpuClockMhz / 1000.0:0.00} GHz" : "-- GHz";
-            entries.Add(new MetricEntry("CPU", "CPU CLK", val, palette.TextPrimary.ToArgb(), palette.Accent.ToArgb(), -1));
+            entries.Add(new MetricEntry(Loc.T("CPU"), Loc.T("CPU CLK"), val, palette.TextPrimary.ToArgb(), palette.Accent.ToArgb(), -1));
         }
 
         if ((mask & MonitorMetric.CpuFan) != 0)
         {
             var val = s.CpuRpm > 0 ? $"{s.CpuRpm} RPM" : "-- RPM";
-            entries.Add(new MetricEntry("CPU", "CPU FAN", val, palette.TextPrimary.ToArgb(), palette.Accent.ToArgb(), -1));
+            entries.Add(new MetricEntry(Loc.T("CPU"), Loc.T("CPU FAN"), val, palette.TextPrimary.ToArgb(), palette.Accent.ToArgb(), -1));
         }
 
         if ((mask & MonitorMetric.GpuTemp) != 0)
@@ -316,7 +317,7 @@ internal sealed class HardwareOverlayForm : Form
             var color = s.GpuTemp > 0
                 ? (config.ThermalColor ? TempColor(s.GpuTemp, palette) : palette.TextPrimary)
                 : palette.TextMuted;
-            entries.Add(new MetricEntry("GPU", "GPU TEMP", val, color.ToArgb(), palette.GpuAccent.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("GPU"), Loc.T("GPU TEMP"), val, color.ToArgb(), palette.GpuAccent.ToArgb(),
                 s.GpuTemp > 0 ? Math.Clamp(s.GpuTemp, 0, 100) : 0));
         }
 
@@ -326,7 +327,7 @@ internal sealed class HardwareOverlayForm : Form
             var color = s.GpuLoad >= 0
                 ? (config.ThermalColor ? LoadColor(s.GpuLoad, palette) : palette.TextPrimary)
                 : palette.TextMuted;
-            entries.Add(new MetricEntry("GPU", "GPU LOAD", val, color.ToArgb(), palette.GpuAccent.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("GPU"), Loc.T("GPU LOAD"), val, color.ToArgb(), palette.GpuAccent.ToArgb(),
                 s.GpuLoad >= 0 ? Math.Clamp(s.GpuLoad, 0, 100) : 0));
         }
 
@@ -334,14 +335,14 @@ internal sealed class HardwareOverlayForm : Form
         {
             var val = s.GpuClockMhz > 0 ? $"{s.GpuClockMhz} MHz" : s.GpuAsleep ? "D3" : "-- MHz";
             var color = s.GpuClockMhz > 0 ? palette.TextPrimary : palette.TextMuted;
-            entries.Add(new MetricEntry("GPU", "GPU CLK", val, color.ToArgb(), palette.GpuAccent.ToArgb(), -1));
+            entries.Add(new MetricEntry(Loc.T("GPU"), Loc.T("GPU CLK"), val, color.ToArgb(), palette.GpuAccent.ToArgb(), -1));
         }
 
         if ((mask & MonitorMetric.GpuPower) != 0)
         {
             var val = s.GpuPowerW > 0 ? $"{s.GpuPowerW:0.0} W" : s.GpuAsleep ? "D3" : "-- W";
             var color = s.GpuPowerW > 0 ? palette.TextPrimary : palette.TextMuted;
-            entries.Add(new MetricEntry("GPU", "GPU PWR", val, color.ToArgb(), palette.GpuAccent.ToArgb(), -1));
+            entries.Add(new MetricEntry(Loc.T("GPU"), Loc.T("GPU PWR"), val, color.ToArgb(), palette.GpuAccent.ToArgb(), -1));
         }
 
         if ((mask & MonitorMetric.GpuVram) != 0)
@@ -361,14 +362,14 @@ internal sealed class HardwareOverlayForm : Form
             var color = s.GpuVramTotalMb > 0
                 ? (config.ThermalColor ? LoadColor(pct, palette) : palette.TextPrimary)
                 : palette.TextMuted;
-            entries.Add(new MetricEntry("GPU", "VRAM", val, color.ToArgb(), palette.GpuAccent.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("GPU"), Loc.T("VRAM"), val, color.ToArgb(), palette.GpuAccent.ToArgb(),
                 s.GpuVramTotalMb > 0 ? pct : 0));
         }
 
         if ((mask & MonitorMetric.GpuFan) != 0)
         {
             var val = s.GpuRpm > 0 ? $"{s.GpuRpm} RPM" : "-- RPM";
-            entries.Add(new MetricEntry("GPU", "GPU FAN", val, palette.TextPrimary.ToArgb(), palette.GpuAccent.ToArgb(), -1));
+            entries.Add(new MetricEntry(Loc.T("GPU"), Loc.T("GPU FAN"), val, palette.TextPrimary.ToArgb(), palette.GpuAccent.ToArgb(), -1));
         }
 
         if ((mask & MonitorMetric.Ram) != 0)
@@ -379,7 +380,7 @@ internal sealed class HardwareOverlayForm : Form
             var color = config.ThermalColor && s.RamTotalGb > 0
                 ? LoadColor(s.RamPercent, palette)
                 : palette.TextPrimary;
-            entries.Add(new MetricEntry("RAM", "RAM", val, color.ToArgb(), palette.Accent.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("RAM"), Loc.T("RAM"), val, color.ToArgb(), palette.Accent.ToArgb(),
                 s.RamTotalGb > 0 ? s.RamPercent : 0));
         }
 
@@ -391,7 +392,7 @@ internal sealed class HardwareOverlayForm : Form
             var color = config.ThermalColor && s.HasBattery && !s.BatteryOnline && s.BatteryPercent <= 20
                 ? palette.Warn
                 : palette.TextPrimary;
-            entries.Add(new MetricEntry("BAT", "BATTERY", val, color.ToArgb(), palette.Success.ToArgb(),
+            entries.Add(new MetricEntry(Loc.T("BAT"), Loc.T("BATTERY"), val, color.ToArgb(), palette.Success.ToArgb(),
                 s.HasBattery ? s.BatteryPercent : -1));
         }
 
@@ -399,15 +400,15 @@ internal sealed class HardwareOverlayForm : Form
         {
             var shortMode = s.Profile switch
             {
-                PowerProfile.Performance => "PERF",
-                PowerProfile.Balanced => "BAL",
-                PowerProfile.Quiet => "QUIET",
-                PowerProfile.Turbo => "TURBO",
-                PowerProfile.Eco => "ECO",
+                PowerProfile.Performance => Loc.T("PERF"),
+                PowerProfile.Balanced => Loc.T("BAL"),
+                PowerProfile.Quiet => Loc.T("QUIET"),
+                PowerProfile.Turbo => Loc.T("TURBO"),
+                PowerProfile.Eco => Loc.T("ECO"),
                 _ => s.Profile.ToString().ToUpperInvariant()
             };
             var modeColor = AdjustModeColor(ModeColors.For(s.Profile), palette.IsLight);
-            entries.Add(new MetricEntry("MODE", "MODE", shortMode, modeColor.ToArgb(), modeColor.ToArgb(), -1));
+            entries.Add(new MetricEntry(Loc.T("MODE"), Loc.T("MODE"), shortMode, modeColor.ToArgb(), modeColor.ToArgb(), -1));
         }
     }
 

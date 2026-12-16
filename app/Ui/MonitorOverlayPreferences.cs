@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Text;
 using System.Linq;
 using Microsoft.Win32;
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 namespace Nitrous.Ui;
@@ -100,13 +101,18 @@ internal static class MonitorOverlayPreferences
     public const string DefaultMetricsString = "cpu_temp,cpu_load,gpu_temp,gpu_load,ram";
 
     public static readonly string[] Designs = ["Nitro", "Card", "Pill", "Minimal", "Meters"];
+    public static string[] DesignLabels => Array.ConvertAll(Designs, Loc.T);
     public static readonly string[] Layouts = ["Horizontal", "Vertical"];
+    public static string[] LayoutLabels => Array.ConvertAll(Layouts, Loc.T);
     public static readonly string[] Positions =
         ["Top left", "Top centre", "Top right", "Bottom left", "Bottom centre", "Bottom right"];
+    public static string[] PositionLabels => Array.ConvertAll(Positions, Loc.T);
     public static readonly int[] Sizes = [80, 90, 100, 110, 125, 150];
     public static readonly string[] ThemeModes = ["Match theme", "Dark", "Light"];
+    public static string[] ThemeModeLabels => Array.ConvertAll(ThemeModes, Loc.T);
     public static readonly int[] IntervalsMs = [500, 1000, 2000, 5000];
-    public static readonly string[] IntervalLabels = ["0.5 seconds", "1 second", "2 seconds", "5 seconds"];
+    public static string[] IntervalLabels =>
+        [Loc.T("0.5 seconds"), Loc.T("1 second"), Loc.T("2 seconds"), Loc.T("5 seconds")];
 
     public static readonly (MonitorMetric Flag, string Id, string Label, string ShortGroup)[] MetricDefinitions =
     [

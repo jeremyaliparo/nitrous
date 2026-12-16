@@ -1,3 +1,4 @@
+using Nitrous.Localization;
 using Nitrous.Managers;
 
 namespace Nitrous.Ui;
@@ -11,10 +12,14 @@ internal static class UiPreferences
     public static readonly string[] OsdPositions =
         ["Bottom centre", "Top centre", "Bottom right", "Bottom left"];
 
+    public static string[] OsdPositionLabels => Array.ConvertAll(OsdPositions, Loc.T);
+
     public static readonly int[] OsdDurations = [1, 2, 3, 4];
     public static readonly int[] OsdSizes = [80, 90, 100, 110, 120];
 
     public static readonly string[] OsdDesigns = ["Card", "Compact", "Minimal", "Nitro"];
+
+    public static string[] OsdDesignLabels => Array.ConvertAll(OsdDesigns, Loc.T);
 
     public enum ToastDesign
     {
@@ -44,7 +49,8 @@ internal static class UiPreferences
     };
 
     public static readonly string[] TrayIconStyles = ["logo", "mode", "temperature"];
-    public static readonly string[] TrayIconLabels = ["Logo", "Mode colour", "CPU temperature"];
+    public static string[] TrayIconLabels =>
+        [Loc.T("Logo"), Loc.T("Mode colour"), Loc.T("CPU temperature")];
 
     public static string OsdPosition
     {

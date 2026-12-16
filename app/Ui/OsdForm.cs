@@ -12,6 +12,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
+using Nitrous.Localization;
 
 namespace Nitrous.Ui;
 
@@ -500,8 +501,8 @@ public sealed class OsdForm : Form
 
     private void RenderCard(Graphics graphics, Size size, PowerProfile profile, Color accent,
         UiPreferences.ToastDesign design) =>
-        RenderCardCore(graphics, size, accent, "POWER PROFILE",
-            profile.ToString().ToUpperInvariant(), design);
+        RenderCardCore(graphics, size, accent, Loc.T("POWER PROFILE"),
+            Loc.T(profile.ToString().ToUpperInvariant()), design);
 
     private void RenderCardCore(Graphics graphics, Size size, Color accent, string caption, string title,
         UiPreferences.ToastDesign design)
