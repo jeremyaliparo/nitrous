@@ -624,6 +624,17 @@
 									</Grid>
 								</controls:ChamferedBorder>
 
+								<controls:ChamferedBorder x:Name="WindowsKeyLockCard" Style="{StaticResource DashPanel}" Margin="0,0,0,8" Visibility="Collapsed">
+									<Grid>
+										<Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+											<TextBlock Text="{loc:Tr S0661}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+											<TextBlock Text="{loc:Tr S0662}" FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+										</StackPanel>
+										<CheckBox x:Name="TogWindowsKeyLock" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ToggleSwitch}" Checked="WindowsKeyLock_Toggled" Unchecked="WindowsKeyLock_Toggled"/>
+									</Grid>
+								</controls:ChamferedBorder>
+
 								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
 									<Grid>
 										<Grid.ColumnDefinitions>

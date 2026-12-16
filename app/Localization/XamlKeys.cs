@@ -667,6 +667,8 @@ internal static class XamlKeys
         ["S0658"] = "SAVE & APPLY",
         ["S0659"] = "Language",
         ["S0660"] = "Applies after the next launch.",
+        ["S0661"] = "Windows key lock",
+        ["S0662"] = "Prevents the Windows key from opening the Start menu.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

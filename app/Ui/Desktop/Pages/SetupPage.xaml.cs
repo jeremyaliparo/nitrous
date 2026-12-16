@@ -43,6 +43,7 @@ public sealed partial class SetupPage : UserControl
         // The toast/tray lists never change while the app runs; only their selection does.
         BuildOverlayChoices();
         InitializeStickyKeys();
+        InitializeWindowsKeyLock();
 
         SetupScroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
@@ -1880,6 +1881,7 @@ public sealed partial class SetupPage : UserControl
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
         if (keys) RefreshKeyboardTimeout();
+        if (keys) RefreshWindowsKeyLock();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
 
@@ -2284,6 +2286,123 @@ public sealed partial class SetupPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("Sticky Keys: could not apply the change.", ex);
+        }
+    }
+
+    // --- Windows key lock ----------------------------------------------------------------
+
+    private bool _windowsKeyLockLoading = true;
+    private bool _windowsKeyLockBusy;
+    private bool _windowsKeyLockAvailable;
+
+    private void InitializeWindowsKeyLock()
+    {
+        _windowsKeyLockLoading = true;
+        (bool Supported, bool Locked)? state = null;
+
+        try
+        {
+            state = AcerWmiManager.GetWindowsKeyLock();
+            if (state is { } reported)
+                Logger.Info($"Windows key lock: firmware reports supported={reported.Supported}, locked={reported.Locked}.");
+            else
+                Logger.Warn("Windows key lock: the firmware did not answer.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Windows key lock: could not read the setting.", ex);
+        }
+        finally
+        {
+            ApplyWindowsKeyLockState(state);
+            _windowsKeyLockLoading = false;
+        }
+    }
+
+    private void RefreshWindowsKeyLock()
+    {
+        try
+        {
+            ApplyWindowsKeyLockState(AcerWmiManager.GetWindowsKeyLock());
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Windows key lock: could not read the setting.", ex);
+        }
+    }
+
+    private void ApplyWindowsKeyLockState((bool Supported, bool Locked)? state)
+    {
+        _windowsKeyLockAvailable = state is { Supported: true };
+        if (state is not { Supported: true } reported)
+        {
+            WindowsKeyLockCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        SetWindowsKeyLockToggle(reported.Locked);
+        WindowsKeyLockCard.Visibility = Visibility.Visible;
+    }
+
+    private void SetWindowsKeyLockToggle(bool locked)
+    {
+        var wasLoading = _windowsKeyLockLoading;
+        _windowsKeyLockLoading = true;
+        try
+        {
+            TogWindowsKeyLock.IsChecked = locked;
+        }
+        finally
+        {
+            _windowsKeyLockLoading = wasLoading;
+        }
+    }
+
+    private async void WindowsKeyLock_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_windowsKeyLockLoading || _windowsKeyLockBusy || !_windowsKeyLockAvailable) return;
+
+        var wanted = TogWindowsKeyLock.IsChecked == true;
+        _windowsKeyLockBusy = true;
+
+        try
+        {
+            if (!AcerWmiManager.SetWindowsKeyLock(wanted))
+            {
+                Logger.Warn("Windows key lock: the firmware refused the change.");
+                SetWindowsKeyLockToggle(!wanted);
+                return;
+            }
+
+            var readAny = false;
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                await Task.Delay(120);
+                var applied = AcerWmiManager.GetWindowsKeyLock();
+                if (applied is { Supported: true, Locked: var locked } && locked == wanted) return;
+                if (applied is null) continue;
+
+                readAny = true;
+                if (attempt == 2)
+                {
+                    Logger.Warn($"Windows key lock: wrote {wanted}, firmware reports supported={applied.Value.Supported}, locked={applied.Value.Locked}.");
+                    _windowsKeyLockAvailable = false;
+                    SetWindowsKeyLockToggle(false);
+                    WindowsKeyLockCard.Visibility = Visibility.Collapsed;
+                }
+            }
+
+            if (!readAny)
+                Logger.Warn("Windows key lock: could not read the setting back.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Windows key lock: could not apply the change.", ex);
+            SetWindowsKeyLockToggle(!wanted);
+        }
+        finally
+        {
+            _windowsKeyLockBusy = false;
         }
     }
 }
