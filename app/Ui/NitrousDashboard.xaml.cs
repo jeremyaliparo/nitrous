@@ -13,6 +13,7 @@ using Microsoft.Win32;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Theme;
 
@@ -128,10 +129,10 @@ public sealed partial class NitrousDashboard : Window
         _profileSyncTimer.Start();
 
         DashVersionText.Text = GpuVersionText.Text = KeyboardVersionText.Text = SettingsVersionText.Text = ScenesVersionText.Text =
-            $"Nitrous {UpdateManager.CurrentVersion}";
+            Loc.F("Nitrous {0}", UpdateManager.CurrentVersion);
 
-        AboutVersionText.Text = $"Nitrous {UpdateManager.CurrentVersion}";
-        AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : $"Build {AppVersion.Commit}";
+        AboutVersionText.Text = Loc.F("Nitrous {0}", UpdateManager.CurrentVersion);
+        AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : Loc.F("Build {0}", AppVersion.Commit);
 
         _autoOffRearmTimer.Tick += (_, _) => RearmKeyboardAutoOff();
         _fnBrightnessTimer.Tick += (_, _) => FlushFnBrightness();
@@ -169,10 +170,10 @@ public sealed partial class NitrousDashboard : Window
 
             // Reads as a title rather than a bare asset tag: "The Nitro AN16S-61". A machine whose
             // model cannot be read keeps the neutral placeholder instead of "The Unknown System".
-            var title = string.IsNullOrWhiteSpace(modelName) ||
-                        modelName.Equals("Unknown System", StringComparison.OrdinalIgnoreCase)
-                ? modelName
-                : $"The {modelName}";
+            var unknownModel = string.Equals(modelName, "Unknown System", StringComparison.OrdinalIgnoreCase);
+            var title = string.IsNullOrWhiteSpace(modelName) || unknownModel
+                ? (unknownModel ? Loc.T("Unknown System") : modelName)
+                : Loc.F("The {0}", modelName);
 
             Dispatcher.InvokeAsync(() => SystemModelText.Text = title);
         });
@@ -471,10 +472,10 @@ public sealed partial class NitrousDashboard : Window
         TemperatureHoverGpuDot.Visibility = gpu ? Visibility.Visible : Visibility.Collapsed;
 
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
-        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
+        var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
 
-        var text = cpu ? $"{when} \u00b7 CPU {TemperatureDisplay.Short((int)sample.Cpu)}" : when;
-        if (gpu) text += $" \u00b7 GPU {TemperatureDisplay.Short((int)sample.Gpu)}";
+        var text = cpu ? Loc.F("{0} \u00b7 CPU {1}", when, TemperatureDisplay.Short((int)sample.Cpu)) : when;
+        if (gpu) text += Loc.F(" \u00b7 GPU {0}", TemperatureDisplay.Short((int)sample.Gpu));
 
         TemperatureHoverText.Text = text;
         TemperatureHoverChip.Visibility = Visibility.Visible;
@@ -560,9 +561,9 @@ public sealed partial class NitrousDashboard : Window
         GpuPowerHoverDot.Visibility = Visibility.Visible;
 
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
-        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
+        var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
 
-        GpuPowerHoverText.Text = $"{when} \u00b7 {sample.Watts:0.0} W";
+        GpuPowerHoverText.Text = Loc.F("{0} \u00b7 {1:0.0} W", when, sample.Watts);
         GpuPowerHoverText.Visibility = Visibility.Visible;
         GpuPowerValuePanel.Visibility = Visibility.Collapsed;
     }
@@ -629,9 +630,9 @@ public sealed partial class NitrousDashboard : Window
         CpuClockHoverDot.Visibility = Visibility.Visible;
 
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
-        var when = seconds < 60 ? $"-{seconds} s" : $"-{seconds / 60}:{seconds % 60:00}";
-        var text = $"{when} \u00b7 {sample.Mhz / 1000.0:0.00} GHz \u00b7 {sample.Usage}%";
-        if (sample.Temp > 0) text += $" \u00b7 {TemperatureDisplay.Short(sample.Temp)}";
+        var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
+        var text = Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, sample.Mhz / 1000.0, sample.Usage);
+        if (sample.Temp > 0) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(sample.Temp));
         CpuClockHoverText.Text = text;
 
         CpuClockHoverChip.Visibility = Visibility.Visible;
@@ -667,7 +668,7 @@ public sealed partial class NitrousDashboard : Window
         if (DataContext is DashboardViewModel vm)
         {
             vm.GpuAsleep = true;
-            vm.GpuStateText = "Asleep · D3";
+            vm.GpuStateText = Loc.T("Asleep \u00b7 D3");
         }
     }
 
@@ -933,7 +934,7 @@ public sealed partial class NitrousDashboard : Window
     private void BuildAppearanceSwatches()
     {
         AccentSwatchRow.Children.Clear();
-        AccentSwatchRow.Children.Add(CreateSwatch(ThemeManager.Auto, "Match the Windows accent", null));
+        AccentSwatchRow.Children.Add(CreateSwatch(ThemeManager.Auto, Loc.T("Match the Windows accent"), null));
 
         foreach (var (name, hex) in ThemePalette.Choices)
             AccentSwatchRow.Children.Add(CreateSwatch(hex, name, ThemePalette.Parse(hex)));
@@ -987,7 +988,7 @@ public sealed partial class NitrousDashboard : Window
             Style = (Style)FindResource("AccentSwatchStyle"),
             Content = ring,
             Tag = CustomSwatchTag,
-            ToolTip = "Pick any colour",
+            ToolTip = Loc.T("Pick any colour"),
             Margin = new Thickness(0)
         };
 
@@ -1132,12 +1133,11 @@ public sealed partial class NitrousDashboard : Window
                 _ => 2
             };
 
-            var resolved = ThemeManager.IsLight ? "light" : "dark";
             ThemeModeHint.Text = ThemeManager.Mode switch
             {
-                AppTheme.System => $"Following Windows: {resolved}. Editing the {resolved} theme.",
-                AppTheme.Light => "Editing the light theme.",
-                _ => "Editing the dark theme."
+                AppTheme.System => Loc.F("Following Windows: {0}. Editing the {0} theme.", ThemeManager.IsLight ? Loc.T("light") : Loc.T("dark")),
+                AppTheme.Light => Loc.T("Editing the light theme."),
+                _ => Loc.T("Editing the dark theme.")
             };
 
             ThemePresetBox.SelectedIndex = IndexOfPreset();
@@ -1174,7 +1174,7 @@ public sealed partial class NitrousDashboard : Window
         ThemePresetBox.Items.Clear();
         foreach (var preset in ActivePresets)
             ThemePresetBox.Items.Add(new ComboBoxItem { Content = preset.Name });
-        ThemePresetBox.Items.Add(new ComboBoxItem { Content = "Custom", IsEnabled = false });
+        ThemePresetBox.Items.Add(new ComboBoxItem { Content = Loc.T("Custom"), IsEnabled = false });
 
         BackgroundBox.Items.Clear();
         foreach (var (name, _) in ThemeManager.Surfaces)
@@ -1288,14 +1288,14 @@ public sealed partial class NitrousDashboard : Window
             MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.Designs;
             MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.Layouts;
             MonitorPositionBox.ItemsSource = MonitorOverlayPreferences.Positions;
-            MonitorSizeBox.ItemsSource = MonitorOverlayPreferences.Sizes.Select(p => $"{p}%").ToList();
+            MonitorSizeBox.ItemsSource = MonitorOverlayPreferences.Sizes.Select(p => Loc.F("{0}%", p)).ToList();
             MonitorThemeBox.ItemsSource = MonitorOverlayPreferences.ThemeModes;
             MonitorRefreshBox.ItemsSource = MonitorOverlayPreferences.IntervalLabels;
 
             MonitorFontBox.Items.Clear();
             MonitorFontBox.Items.Add(new ComboBoxItem
             {
-                Content = "Match theme",
+                Content = Loc.T("Match theme"),
                 Tag = MonitorOverlayPreferences.FontMatchTheme
             });
             foreach (var (name, family) in ThemeManager.FontFamilies)
@@ -1318,7 +1318,7 @@ public sealed partial class NitrousDashboard : Window
 
             var overlayOpacity = MonitorOverlayPreferences.OpacityPercent;
             MonitorOpacitySlider.Value = overlayOpacity;
-            MonitorOpacityText.Text = $"{overlayOpacity}%";
+            MonitorOpacityText.Text = Loc.F("{0}%", overlayOpacity);
 
             MonitorThemeBox.SelectedIndex = Math.Clamp((int)MonitorOverlayPreferences.ThemeMode, 0,
                 MonitorOverlayPreferences.ThemeModes.Length - 1);
@@ -1411,7 +1411,7 @@ public sealed partial class NitrousDashboard : Window
     {
         percent = Math.Clamp(percent, 90, 100);
         Opacity = percent / 100.0;
-        WindowOpacityText.Text = $"{percent}%";
+        WindowOpacityText.Text = Loc.F("{0}%", percent);
     }
 
     private void ApplyDashCardVisibility()
@@ -1567,7 +1567,7 @@ public sealed partial class NitrousDashboard : Window
         if (_dashboardOptionsLoading || !IsLoaded) return;
 
         var percent = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
-        MonitorOpacityText.Text = $"{percent}%";
+        MonitorOpacityText.Text = Loc.F("{0}%", percent);
         _overlayOpacityDebouncer.Debounce(50, () =>
         {
             SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
@@ -1671,7 +1671,7 @@ public sealed partial class NitrousDashboard : Window
             {
                 Style = (Style)FindResource("AccentSwatchStyle"),
                 Content = ring,
-                ToolTip = $"{name}: change the toast and tray colour",
+                ToolTip = Loc.F("{0}: change the toast and tray colour", name),
                 Margin = new Thickness(0, 0, 4, 0)
             };
             button.Click += (_, _) => PickOsdColour(profile, name);
@@ -1735,30 +1735,30 @@ public sealed partial class NitrousDashboard : Window
         };
 
         CompactSceneFanBox.Items.Clear();
-        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = AppFanMode.Leave });
-        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Auto", Tag = AppFanMode.Auto });
-        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Max", Tag = AppFanMode.Max });
-        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = "Custom (saved speeds)", Tag = AppFanMode.Custom });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = AppFanMode.Leave });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Auto"), Tag = AppFanMode.Auto });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Max"), Tag = AppFanMode.Max });
+        CompactSceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Custom (saved speeds)"), Tag = AppFanMode.Custom });
 
         // CoolBoost exists only where the firmware function is CoolBoost; elsewhere the row stays
         // hidden rather than offering a switch the model cannot honour.
         CompactSceneCoolBoostBox.Items.Clear();
-        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
-        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "On", Tag = 1 });
-        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = "Off", Tag = 0 });
+        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
+        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("On"), Tag = 1 });
+        CompactSceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Off"), Tag = 0 });
         CompactSceneCoolBoostRow.Visibility = AcerWmiManager.CoolBoostSupported
             ? Visibility.Visible
             : Visibility.Collapsed;
 
         // Boost is offered on every board; package power limits on Intel MSR or mapped AMD SMU.
         CompactSceneCpuBoostBox.Items.Clear();
-        CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+        CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
 
         CompactSceneCpuLimitsFields.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
         CompactSceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu;
         CompactSceneCpuToggle.ToolTip = PawnIo.HasAmdCpu
-            ? "Set processor boost and AMD SMU package power / current limits."
-            : "Set processor boost and, on an Intel board, the package power limits.";
+            ? Loc.T("Set processor boost and AMD SMU package power / current limits.")
+            : Loc.T("Set processor boost and, on an Intel board, the package power limits.");
 
         LoadCompactBoostModesAsync();
 
@@ -1767,7 +1767,7 @@ public sealed partial class NitrousDashboard : Window
         CompactSceneGpuNote.Visibility = gpuReady ? Visibility.Collapsed : Visibility.Visible;
 
         CompactSceneAudioBox.Items.Clear();
-        CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = "Leave the sound alone", Tag = "" });
+        CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave the sound alone"), Tag = "" });
         foreach (var (key, label) in DtsTrueHarmony.Presets)
             CompactSceneAudioBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
     }
@@ -1829,8 +1829,8 @@ public sealed partial class NitrousDashboard : Window
         }
 
         CompactSceneCpuLimitsFields.Visibility = Visibility.Visible;
-        CompactScenePl1Label.Text = "Sustained (PL1)";
-        CompactScenePl2Label.Text = "Burst (PL2)";
+        CompactScenePl1Label.Text = Loc.T("Sustained (PL1)");
+        CompactScenePl2Label.Text = Loc.T("Burst (PL2)");
         CompactScenePl2Row.Visibility = Visibility.Visible;
         CompactSceneTdcRow.Visibility = Visibility.Collapsed;
 
@@ -1852,8 +1852,8 @@ public sealed partial class NitrousDashboard : Window
     {
         CompactSceneCpuLimitsFields.IsEnabled = true;
         CompactSceneCpuLimitsFields.Visibility = Visibility.Visible;
-        CompactScenePl1Label.Text = "Package power (PPT)";
-        CompactScenePl2Label.Text = "Peak current (EDC)";
+        CompactScenePl1Label.Text = Loc.T("Package power (PPT)");
+        CompactScenePl2Label.Text = Loc.T("Peak current (EDC)");
 
         _compactSceneFieldsLoading = true;
         try
@@ -1971,7 +1971,7 @@ public sealed partial class NitrousDashboard : Window
                     {
                         var selectedTag = CompactSceneTagOf<int>(CompactSceneCpuBoostBox);
                         CompactSceneCpuBoostBox.Items.Clear();
-                        CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = "Leave unchanged", Tag = -1 });
+                        CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
                         foreach (var mode in _compactBoostModes)
                             CompactSceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
 
@@ -1982,9 +1982,9 @@ public sealed partial class NitrousDashboard : Window
                         CompactSceneCpuToggle.IsEnabled = cpuAvailable;
                         CompactSceneCpuToggle.ToolTip = cpuAvailable
                             ? (PawnIo.HasAmdCpu
-                                ? "Set processor boost and AMD SMU package power / current limits."
-                                : "Set processor boost and, on an Intel board, the package power limits.")
-                            : "This machine exposes no processor boost modes.";
+                                ? Loc.T("Set processor boost and AMD SMU package power / current limits.")
+                                : Loc.T("Set processor boost and, on an Intel board, the package power limits."))
+                            : Loc.T("This machine exposes no processor boost modes.");
                     }
                     finally
                     {
@@ -2140,23 +2140,23 @@ public sealed partial class NitrousDashboard : Window
 
         if (PawnIo.HasAmdCpu)
         {
-            CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
-            CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} A";
-            CompactSceneTdcText.Text = $"{(int)Math.Round(CompactSceneTdcSlider.Value)} A";
+            CompactScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(CompactScenePl1Slider.Value));
+            CompactScenePl2Text.Text = Loc.F("{0} A", (int)Math.Round(CompactScenePl2Slider.Value));
+            CompactSceneTdcText.Text = Loc.F("{0} A", (int)Math.Round(CompactSceneTdcSlider.Value));
         }
         else
         {
-            CompactScenePl1Text.Text = $"{(int)Math.Round(CompactScenePl1Slider.Value)} W";
-            CompactScenePl2Text.Text = $"{(int)Math.Round(CompactScenePl2Slider.Value)} W";
+            CompactScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(CompactScenePl1Slider.Value));
+            CompactScenePl2Text.Text = Loc.F("{0} W", (int)Math.Round(CompactScenePl2Slider.Value));
         }
-        CompactSceneGpuCoreText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuCoreSlider.Value))} MHz";
-        CompactSceneGpuMemoryText.Text = $"{NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuMemorySlider.Value))} MHz";
+        CompactSceneGpuCoreText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuCoreSlider.Value)));
+        CompactSceneGpuMemoryText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(CompactSceneGpuMemorySlider.Value)));
         CompactSceneGpuThermalText.Text = AtSliderMaximum(CompactSceneGpuThermalSlider)
-            ? "Default"
-            : $"{(int)Math.Round(CompactSceneGpuThermalSlider.Value)} °C";
+            ? Loc.T("Default")
+            : Loc.F("{0} \u00b0C", (int)Math.Round(CompactSceneGpuThermalSlider.Value));
         CompactSceneGpuClockText.Text = AtSliderMaximum(CompactSceneGpuClockSlider)
-            ? "No cap"
-            : $"{(int)Math.Round(CompactSceneGpuClockSlider.Value)} MHz";
+            ? Loc.T("No cap")
+            : Loc.F("{0} MHz", (int)Math.Round(CompactSceneGpuClockSlider.Value));
     }
 
     /// <summary>The top of a bounded range means "leave it to the driver", which is stored as zero.</summary>
@@ -2224,7 +2224,7 @@ public sealed partial class NitrousDashboard : Window
 
                 var badgeText = new TextBlock
                 {
-                    Text = "ACTIVE",
+                    Text = Loc.T("ACTIVE"),
                     FontSize = 7.5,
                     FontWeight = FontWeights.Bold
                 };
@@ -2255,7 +2255,7 @@ public sealed partial class NitrousDashboard : Window
 
             var edit = new Button
             {
-                Content = "EDIT",
+                Content = Loc.T("EDIT"),
                 Style = (Style)FindResource("GhostBtn"),
                 FontSize = 9,
                 FontWeight = FontWeights.Bold,
@@ -2268,11 +2268,11 @@ public sealed partial class NitrousDashboard : Window
 
             var apply = new Button
             {
-                Content = scene.Id == active ? "APPLIED" : "APPLY",
+                Content = scene.Id == active ? Loc.T("APPLIED") : Loc.T("APPLY"),
                 Style = (Style)FindResource("SetupActionButtonStyle"),
                 IsEnabled = scene.Id != active,
                 VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "Set every part of this scene now."
+                ToolTip = Loc.T("Set every part of this scene now.")
             };
             if (scene.Id != active)
                 apply.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextSecondaryBrush");
@@ -2321,10 +2321,10 @@ public sealed partial class NitrousDashboard : Window
 
     private void CompactNewScene_Click(object sender, RoutedEventArgs e)
     {
-        var name = "Scene";
+        var name = Loc.T("Scene");
         for (var i = 1; i < 50; i++)
         {
-            var candidate = $"Scene {i}";
+            var candidate = Loc.F("Scene {0}", i);
             if (_compactScenes.All(scene => !string.Equals(scene.Name, candidate, StringComparison.OrdinalIgnoreCase)))
             {
                 name = candidate;
@@ -2343,7 +2343,7 @@ public sealed partial class NitrousDashboard : Window
         var saved = _compactScenes.Any(candidate => candidate.Id == scene.Id);
 
         CompactSceneEditor.Visibility = Visibility.Visible;
-        CompactSceneEditorTitle.Text = saved ? "Editing a saved scene" : "A new scene";
+        CompactSceneEditorTitle.Text = saved ? Loc.T("Editing a saved scene") : Loc.T("A new scene");
         CompactSceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
 
         _compactSceneFieldsLoading = true;
@@ -2423,7 +2423,7 @@ public sealed partial class NitrousDashboard : Window
         var name = (CompactSceneNameBox.Text ?? "").Trim();
         if (name.Length == 0)
         {
-            CompactSceneEditorTitle.Text = "A scene needs a name";
+            CompactSceneEditorTitle.Text = Loc.T("A scene needs a name");
             CompactSceneNameBox.Focus();
             return;
         }
@@ -2431,7 +2431,7 @@ public sealed partial class NitrousDashboard : Window
         if (_compactScenes.Any(scene => scene.Id != _compactEditing.Id &&
                                         string.Equals(scene.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            CompactSceneEditorTitle.Text = "That name is already taken";
+            CompactSceneEditorTitle.Text = Loc.T("That name is already taken");
             CompactSceneNameBox.Focus();
             return;
         }
@@ -2538,8 +2538,8 @@ public sealed partial class NitrousDashboard : Window
         if (_compactEditing is null) return;
 
         var answer = MessageBox.Show(
-            $"Delete the scene \"{_compactEditing.Name}\"?",
-            "Scenes", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            Loc.F("Delete the scene \"{0}\"?", _compactEditing.Name),
+            Loc.T("Scenes"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
         _compactScenes.RemoveAll(scene => scene.Id == _compactEditing.Id);
@@ -2557,7 +2557,7 @@ public sealed partial class NitrousDashboard : Window
         BuildNewAppSceneChoices();
             AppRunningBox.Items.Add(new ComboBoxItem
             {
-                Content = "Choose a running app",
+                Content = Loc.T("Choose a running app"),
                 IsEnabled = false
             });
             AppRunningBox.SelectedIndex = 0;
@@ -2582,7 +2582,7 @@ public sealed partial class NitrousDashboard : Window
     private void BuildNewAppSceneChoices()
     {
         NewAppSceneBox.Items.Clear();
-        NewAppSceneBox.Items.Add(new ComboBoxItem { Content = "Choose a scene", Tag = "" });
+        NewAppSceneBox.Items.Add(new ComboBoxItem { Content = Loc.T("Choose a scene"), Tag = "" });
         foreach (var scene in SceneStore.Load())
             NewAppSceneBox.Items.Add(new ComboBoxItem { Content = scene.Name, Tag = scene.Id });
 
@@ -2601,7 +2601,7 @@ public sealed partial class NitrousDashboard : Window
             {
                 var empty = new TextBlock
                 {
-                    Text = "No rules yet. Add an app above.",
+                    Text = Loc.T("No rules yet. Add an app above."),
                     FontSize = 9.5,
                     Margin = new Thickness(0, 2, 0, 0)
                 };
@@ -2633,7 +2633,7 @@ public sealed partial class NitrousDashboard : Window
             Padding = new Thickness(5, 2, 5, 2),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Click to rename this rule; the executable stays the same."
+            ToolTip = Loc.T("Click to rename this rule; the executable stays the same.")
         };
         name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
         name.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
@@ -2658,7 +2658,7 @@ public sealed partial class NitrousDashboard : Window
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(6, 0, 0, 0),
-            ToolTip = "Remove this rule."
+            ToolTip = Loc.T("Remove this rule.")
         };
         remove.Click += AppRuleRemove_Click;
 
@@ -2669,7 +2669,7 @@ public sealed partial class NitrousDashboard : Window
             Style = (Style)FindResource("CompactComboBoxStyle"),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none."
+            ToolTip = Loc.T("Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none.")
         };
         foreach (var (id, label) in sceneChoices)
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
@@ -2716,9 +2716,9 @@ public sealed partial class NitrousDashboard : Window
     /// <summary>The rule list's scene picker: empty means the rule's own mode, fans and sound.</summary>
     private static List<(string Id, string Label)> SceneChoices()
     {
-        var choices = new List<(string Id, string Label)> { ("", "Choose a scene") };
+        var choices = new List<(string Id, string Label)> { ("", Loc.T("Choose a scene")) };
         foreach (var scene in SceneStore.Load())
-            choices.Add((scene.Id, $"{scene.Name} · {scene.Profile}"));
+            choices.Add((scene.Id, Loc.F("{0} \u00b7 {1}", scene.Name, Loc.T(scene.Profile.ToString()))));
         return choices;
     }
 
@@ -2767,15 +2767,15 @@ public sealed partial class NitrousDashboard : Window
         _appRules.RemoveAt(index);
         SaveAppRules();
         BuildAppProfileList();
-        UpdateAppProfileStatus("Rule removed.");
+        UpdateAppProfileStatus(Loc.T("Rule removed."));
     }
 
     private void AppBrowse_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Choose an app",
-            Filter = "Applications (*.exe)|*.exe",
+            Title = Loc.T("Choose an app"),
+            Filter = Loc.T("Applications (*.exe)|*.exe"),
             CheckFileExists = true
         };
 
@@ -2823,7 +2823,7 @@ public sealed partial class NitrousDashboard : Window
         {
             var item = new ComboBoxItem
             {
-                Content = $"{app.Title} \u00b7 {app.Executable}",
+                Content = Loc.F("{0} \u00b7 {1}", app.Title, app.Executable),
                 Tag = app
             };
             AppRunningBox.Items.Add(item);
@@ -2836,14 +2836,14 @@ public sealed partial class NitrousDashboard : Window
         }
 
         if (AppRunningBox.Items.Count == 0)
-            AppRunningBox.Items.Add(new ComboBoxItem { Content = "No windowed apps found", IsEnabled = false });
+            AppRunningBox.Items.Add(new ComboBoxItem { Content = Loc.T("No windowed apps found"), IsEnabled = false });
     }
 
     private void AppRunningAdd_Click(object sender, RoutedEventArgs e)
     {
         if (AppRunningBox.SelectedItem is not ComboBoxItem { Tag: RunningApp app })
         {
-            UpdateAppProfileStatus("Pick a running app first.", warn: true);
+            UpdateAppProfileStatus(Loc.T("Pick a running app first."), warn: true);
             return;
         }
 
@@ -2857,13 +2857,13 @@ public sealed partial class NitrousDashboard : Window
 
         if (string.IsNullOrEmpty(sceneId))
         {
-            UpdateAppProfileStatus("Pick a scene for the rule first.", warn: true);
+            UpdateAppProfileStatus(Loc.T("Pick a scene for the rule first."), warn: true);
             return;
         }
 
         if (_appRules.Exists(r => string.Equals(r.Executable, executable, StringComparison.OrdinalIgnoreCase)))
         {
-            UpdateAppProfileStatus($"{executable} is already in the list.", warn: true);
+            UpdateAppProfileStatus(Loc.F("{0} is already in the list.", executable), warn: true);
             return;
         }
 
@@ -2879,7 +2879,7 @@ public sealed partial class NitrousDashboard : Window
 
         SaveAppRules();
         BuildAppProfileList();
-        UpdateAppProfileStatus($"{executable} added. It takes effect within a few seconds.");
+        UpdateAppProfileStatus(Loc.F("{0} added. It takes effect within a few seconds.", executable));
     }
 
     private void SaveAppRules()
@@ -2901,7 +2901,7 @@ public sealed partial class NitrousDashboard : Window
     private void UpdateAppProfileActiveText()
     {
         var active = SettingsManager.Get(AppProfileStore.ActiveKey, "");
-        var text = string.IsNullOrWhiteSpace(active) ? "No app rule active" : $"Active: {active}";
+        var text = string.IsNullOrWhiteSpace(active) ? Loc.T("No app rule active") : Loc.F("Active: {0}", active);
 
         if (AppProfileActiveText.Text != text)
             AppProfileActiveText.Text = text;
@@ -3159,7 +3159,7 @@ public sealed partial class NitrousDashboard : Window
         var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                        System.Windows.Forms.PowerLineStatus.Online;
         var powerColor = (Brush)FindResource(isOnline ? "DangerBrush" : "SuccessBrush");
-        var powerText = isOnline ? "AC POWER" : "BATTERY";
+        var powerText = isOnline ? Loc.T("AC POWER") : Loc.T("BATTERY");
 
         var acGeom = Geometry.Parse("M16,7V3H14V7H10V3H8V7C8,10 9.79,11.4 11,11.83V16H13V11.83C14.21,11.4 16,10 16,7M10,18H14V22H10V18Z");
         var battGeom = Geometry.Parse("M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z");
@@ -3218,7 +3218,7 @@ public sealed partial class NitrousDashboard : Window
             if (DataContext is DashboardViewModel hotkeys)
                 hotkeys.NvidiaHotkeyText = string.IsNullOrWhiteSpace(nvidiaBinding)
                     ? string.Empty
-                    : $"Hotkey: {HotkeyBinding.Format(nvidiaBinding)}";
+                    : Loc.F("Hotkey: {0}", HotkeyBinding.Format(nvidiaBinding));
         }
 
         var profileChanged =
@@ -3309,7 +3309,7 @@ public sealed partial class NitrousDashboard : Window
             else
             {
                 TogStickyKeys.IsEnabled = false;
-                TogStickyKeys.ToolTip = "Windows did not report the sticky keys setting.";
+                TogStickyKeys.ToolTip = Loc.T("Windows did not report the sticky keys setting.");
                 Logger.Warn("Sticky Keys: the setting could not be read.");
             }
         }
@@ -3467,13 +3467,13 @@ public sealed partial class NitrousDashboard : Window
                    System.Windows.Forms.PowerLineStatus.Online;
 
         BatteryCalibrationCard.Visibility = Visibility.Visible;
-        BatteryCalibrationButton.Content = calibration.Active ? "STOP CALIBRATION" : "START CALIBRATION";
+        BatteryCalibrationButton.Content = calibration.Active ? Loc.T("STOP CALIBRATION") : Loc.T("START CALIBRATION");
         BatteryCalibrationButton.IsEnabled = calibration.Active || onAc;
         BatteryCalibrationStatus.Text = calibration.Active
-            ? "Running. The controller stops on its own once the pack is full."
+            ? Loc.T("Running. The controller stops on its own once the pack is full.")
             : onAc
-                ? "Not running. Start it when the machine can be left alone."
-                : "Not running. Plug in the adapter to start a calibration.";
+                ? Loc.T("Not running. Start it when the machine can be left alone.")
+                : Loc.T("Not running. Plug in the adapter to start a calibration.");
     }
 
     private async void BatteryCalibration_Click(object sender, RoutedEventArgs e)
@@ -3483,17 +3483,15 @@ public sealed partial class NitrousDashboard : Window
         if (!calibration.Active)
         {
             var answer = MessageBox.Show(
-                "Calibration drains the battery to empty and charges it back to full, then stops on its own. " +
-                "It takes several hours, the adapter must stay connected and the machine should be left idle.\n\n" +
-                "Start the calibration now?",
-                "Battery calibration", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                Loc.T("Calibration drains the battery to empty and charges it back to full, then stops on its own. It takes several hours, the adapter must stay connected and the machine should be left idle.\n\nStart the calibration now?"),
+                Loc.T("Battery calibration"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
         }
 
         BatteryCalibrationButton.IsEnabled = false;
-        BatteryCalibrationStatus.Text = calibration.Active ? "Stopping..." : "Starting...";
+        BatteryCalibrationStatus.Text = calibration.Active ? Loc.T("Stopping...") : Loc.T("Starting...");
         if (!await AcerWmiManager.SetBatteryCalibrationAsync(!calibration.Active))
-            BatteryCalibrationStatus.Text = "The controller refused the request.";
+            BatteryCalibrationStatus.Text = Loc.T("The controller refused the request.");
         RefreshBatteryCalibration();
     }
     private bool _autoSwitchLoading;
@@ -3652,7 +3650,7 @@ public sealed partial class NitrousDashboard : Window
 
         _fnBrightnessLevel = value;
 
-        var text = $"Fn keys are at {value}%. Moving this slider applies the saved preset.";
+        var text = Loc.F("Fn keys are at {0}%. Moving this slider applies the saved preset.", value);
         GlobalFnBrightnessHint.Text = text;
         // The register only has the five steps, so compare like with like or a 43% slider would
         // keep reporting a difference after it has been applied.
@@ -4033,9 +4031,8 @@ public sealed partial class NitrousDashboard : Window
 
         var mode = vm.SelectedGpuMux;
         var answer = MessageBox.Show(
-            $"Switch the GPU mode to {GpuMux.Name(mode)}?\n\n{GpuMux.Describe(mode)}\n\n" +
-            "This is stored in the firmware and only takes effect after a restart. Save your work before restarting.",
-            "Nitrous - GPU mode",
+            Loc.F("Switch the GPU mode to {0}?\n\n{1}\n\nThis is stored in the firmware and only takes effect after a restart. Save your work before restarting.", GpuMux.Name(mode), GpuMux.Describe(mode)),
+            Loc.T("Nitrous - GPU mode"),
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
         if (answer != MessageBoxResult.Yes) return;
@@ -4048,8 +4045,8 @@ public sealed partial class NitrousDashboard : Window
     private void GpuMuxRestart_Click(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show(
-            "Restart now to apply the stored GPU mode?\n\nSave your work first.",
-            "Nitrous - Restart",
+            Loc.T("Restart now to apply the stored GPU mode?\n\nSave your work first."),
+            Loc.T("Nitrous - Restart"),
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
         if (answer != MessageBoxResult.Yes) return;
@@ -4125,10 +4122,8 @@ public sealed partial class NitrousDashboard : Window
         }
 
         GpuThermalHint.Text = state.Thermal is { } thermal
-            ? $"Allowed {TemperatureDisplay.Short(thermal.Min)}\u2013{TemperatureDisplay.Short(thermal.Default)}; " +
-              $"{TemperatureDisplay.Short(thermal.Default)} is the driver default. " +
-              "Lower runs cooler and quieter at the cost of boost."
-            : "The GPU is asleep, so the target cannot be read or set.";
+            ? Loc.F("Allowed {0}\u2013{1}; {1} is the driver default. Lower runs cooler and quieter at the cost of boost.", TemperatureDisplay.Short(thermal.Min), TemperatureDisplay.Short(thermal.Default))
+            : Loc.T("The GPU is asleep, so the target cannot be read or set.");
 
         // GpuClockLimitHint is bound to GpuClockHintText: it follows the staged offset as it is dragged,
         // which is the number that used to look stale.
@@ -4293,17 +4288,17 @@ public sealed partial class NitrousDashboard : Window
             _ => LightingSync.SoundModeSpectrum
         };
 
-        SoundModeBox.Items.Add("Peak");
-        SoundModeBox.Items.Add("Spectrum");
-        SoundModeBox.Items.Add("Beat");
-        SoundModeBox.Items.Add("Vibe");
+        SoundModeBox.Items.Add(Loc.T("Peak"));
+        SoundModeBox.Items.Add(Loc.T("Spectrum"));
+        SoundModeBox.Items.Add(Loc.T("Beat"));
+        SoundModeBox.Items.Add(Loc.T("Vibe"));
         SoundModeBox.SelectedIndex = soundMode == LightingSync.SoundModePeak ? 0
             : soundMode == LightingSync.SoundModeBeat ? 2
             : soundMode == LightingSync.SoundModeVibe ? 3
             : 1;
 
-        SyncTargetBox.Items.Add("Keyboard");
-        SyncTargetBox.Items.Add("Keyboard + lid logo");
+        SyncTargetBox.Items.Add(Loc.T("Keyboard"));
+        SyncTargetBox.Items.Add(Loc.T("Keyboard + lid logo"));
         SyncTargetBox.SelectedIndex = _syncTarget == LightingSync.TargetKeyboard ? 0 : 1;
 
         TogScreenSync.IsChecked = _syncEnabled && _syncSource == LightingSync.SourceScreen;
@@ -4347,7 +4342,7 @@ public sealed partial class NitrousDashboard : Window
             : KeyboardTimeouts;
 
         foreach (var (name, _) in offeredTimeouts)
-            KeyboardTimeoutBox.Items.Add(name);
+            KeyboardTimeoutBox.Items.Add(Loc.T(name));
 
         // The controller is the truth. NitroSense, a firmware reset or another tool can change the
         // auto-off without Nitrous knowing, and showing the saved value would then claim a state the
@@ -4378,8 +4373,8 @@ public sealed partial class NitrousDashboard : Window
         KeyboardTimeoutBox.ToolTip = usable
             ? null
             : timeoutRefused
-                ? "This keyboard controller does not store an auto-off."
-                : "Nitrous cannot reach this setting on this model; the OEM software may still offer it.";
+                ? Loc.T("This keyboard controller does not store an auto-off.")
+                : Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
 
         // Brightness on a model with no lighting controller. The EC HID keeps it on the newer units;
         // APGeAction keeps it on the WMI-only ones. ENEK models already have it on the LIGHT page.
@@ -4408,7 +4403,7 @@ public sealed partial class NitrousDashboard : Window
 
         var brightnessLevels = AcerWmiManager.KeyboardBrightnessLevels;
         foreach (var level in brightnessLevels)
-            KeyboardBrightnessBox.Items.Add(level == 0 ? "Off" : $"{level}%");
+            KeyboardBrightnessBox.Items.Add(level == 0 ? Loc.T("Off") : Loc.F("{0}%", level));
 
         for (var i = 0; i < brightnessLevels.Count; i++)
         {
@@ -4465,9 +4460,9 @@ public sealed partial class NitrousDashboard : Window
         UpdateZoneButtons();
 
         KeyboardLightingStatus.Text = !_keyboardAvailable
-            ? "Colours not reachable"
+            ? Loc.T("Colours not reachable")
             : !_keyboardZoned
-                ? "Single-colour keyboard"
+                ? Loc.T("Single-colour keyboard")
                 : string.Empty;
 
         UpdateLightingInteractivity();
@@ -4596,16 +4591,16 @@ public sealed partial class NitrousDashboard : Window
         KbSingleColorBtn.IsEnabled = _keyboardAvailable && !screenSync;
 
         var hint = screenSync
-            ? "Screen sync uses the screen's colours."
+            ? Loc.T("Screen sync uses the screen's colours.")
             : null;
-        Zone1Btn.ToolTip = hint ?? "Zone 1 colour";
-        Zone2Btn.ToolTip = hint ?? "Zone 2 colour";
-        Zone3Btn.ToolTip = hint ?? "Zone 3 colour";
-        Zone4Btn.ToolTip = hint ?? "Zone 4 colour";
-        ZoneAllBtn.ToolTip = hint ?? "Set all four zones to one colour.";
-        KbSingleColorBtn.ToolTip = hint ?? "The keyboard's colour";
+        Zone1Btn.ToolTip = hint ?? Loc.T("Zone 1 colour");
+        Zone2Btn.ToolTip = hint ?? Loc.T("Zone 2 colour");
+        Zone3Btn.ToolTip = hint ?? Loc.T("Zone 3 colour");
+        Zone4Btn.ToolTip = hint ?? Loc.T("Zone 4 colour");
+        ZoneAllBtn.ToolTip = hint ?? Loc.T("Set all four zones to one colour.");
+        KbSingleColorBtn.ToolTip = hint ?? Loc.T("The keyboard's colour");
 
-        ZoneHint.Text = "This keyboard has a single colour, so one colour applies to the whole keyboard.";
+        ZoneHint.Text = Loc.T("This keyboard has a single colour, so one colour applies to the whole keyboard.");
         ZoneHint.Visibility = !_keyboardZoned ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -4633,7 +4628,7 @@ public sealed partial class NitrousDashboard : Window
         GlobalBrightness.IsEnabled = _keyboardAvailable && KeyboardLighting.EffectsWritable;
         GlobalEffectBox.ToolTip = KeyboardLighting.EffectsWritable
             ? null
-            : "This model's lighting takes zone colours only.";
+            : Loc.T("This model's lighting takes zone colours only.");
         GlobalSpeed.IsEnabled = _keyboardAvailable && globalAnimated && (!syncOn || soundSync) &&
                                 KeyboardLighting.EffectsWritable;
         GlobalSpeedRow.Visibility = globalAnimated ? Visibility.Visible : Visibility.Collapsed;
@@ -4672,14 +4667,14 @@ public sealed partial class NitrousDashboard : Window
         SoundModeBox.IsEnabled = syncOn;
         SyncTargetBox.IsEnabled = syncOn && LogoIsUsable;
         TogScreenSync.ToolTip = !_keyboardAvailable
-            ? "This model has no lighting controller."
+            ? Loc.T("This model has no lighting controller.")
             : !_keyboardZoned
-                ? "Screen sync needs the four-zone lighting controller."
+                ? Loc.T("Screen sync needs the four-zone lighting controller.")
                 : null;
         TogSoundSync.ToolTip = !_keyboardAvailable
-            ? "This model has no lighting controller."
+            ? Loc.T("This model has no lighting controller.")
             : !_keyboardZoned
-                ? "Sound sync needs the four-zone lighting controller."
+                ? Loc.T("Sound sync needs the four-zone lighting controller.")
                 : null;
 
         // The animated effects run their own palette, so a chosen colour does nothing for either
@@ -4688,20 +4683,20 @@ public sealed partial class NitrousDashboard : Window
         var globalColourEditable = globalHasColour && !screenSync;
         GlobalColorBtn.IsEnabled = _keyboardAvailable && globalColourEditable;
         GlobalColorBtn.ToolTip = screenSync
-            ? "Screen sync uses the screen's colours."
+            ? Loc.T("Screen sync uses the screen's colours.")
             : syncOn
-                ? "Sound sync uses this as its base colour."
+                ? Loc.T("Sound sync uses this as its base colour.")
                 : globalHasColour
-                    ? "Keyboard and cover-logo colour"
-                    : "Only Static uses a chosen colour; the animated effects run their own palette.";
+                    ? Loc.T("Keyboard and cover-logo colour")
+                    : Loc.T("Only Static uses a chosen colour; the animated effects run their own palette.");
         if (globalColourEditable) PaintColourButton(GlobalColorBtn, _globalColor);
-        else PaintColourButton(GlobalColorBtn, new KeyboardColor(60, 60, 60), "Auto");
+        else PaintColourButton(GlobalColorBtn, new KeyboardColor(60, 60, 60), Loc.T("Auto"));
 
         KbStaticTab.IsEnabled = !screenSync;
         KbDynamicTab.IsEnabled = !screenSync;
         ScreenSyncKeyboardHint.Text = screenSync
-            ? "Screen sync controls the colours; brightness is the cap."
-            : "Sound sync follows the selected effect; the lid stays static.";
+            ? Loc.T("Screen sync controls the colours; brightness is the cap.")
+            : Loc.T("Sound sync follows the selected effect; the lid stays static.");
         ScreenSyncKeyboardHint.Visibility = screenSync || soundSync
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -4710,7 +4705,7 @@ public sealed partial class NitrousDashboard : Window
         KeyboardBrightness.IsEnabled = _keyboardAvailable && KeyboardLighting.EffectsWritable;
         KeyboardEffectBox.ToolTip = KeyboardLighting.EffectsWritable
             ? null
-            : "This model's lighting takes zone colours only.";
+            : Loc.T("This model's lighting takes zone colours only.");
         KbSpeed.IsEnabled = _keyboardAvailable && IsAnimated(_keyboardEffect) && !screenSync &&
                             KeyboardLighting.EffectsWritable;
         KbSpeedRow.Visibility = KbDynamicTab.IsChecked == true && IsAnimated(_keyboardEffect)
@@ -4725,16 +4720,16 @@ public sealed partial class NitrousDashboard : Window
         LogoSpeedRow.Visibility = IsAnimated(_logoEffect) ? Visibility.Visible : Visibility.Collapsed;
         LogoColorBtn.IsEnabled = _keyboardAvailable && logoHasColour && !logoOwnedBySync;
         LogoColorBtn.ToolTip = logoOwnedBySync
-            ? "Sync is controlling the lid."
+            ? Loc.T("Sync is controlling the lid.")
             : logoHasColour
-                ? "Cover-logo colour"
-                : "Breathing and Neon cycle their own colours; the firmware ignores the one sent.";
+                ? Loc.T("Cover-logo colour")
+                : Loc.T("Breathing and Neon cycle their own colours; the firmware ignores the one sent.");
         LogoCheckBtn.IsEnabled = _keyboardAvailable && !logoOwnedBySync;
-        LogoCheckBtn.ToolTip = logoOwnedBySync ? "Sync is controlling the lid." : null;
+        LogoCheckBtn.ToolTip = logoOwnedBySync ? Loc.T("Sync is controlling the lid.") : null;
         LogoSyncHint.Visibility = logoOwnedBySync ? Visibility.Visible : Visibility.Collapsed;
 
         if (logoHasColour) PaintColourButton(LogoColorBtn, _logoColor);
-        else PaintColourButton(LogoColorBtn, new KeyboardColor(60, 60, 60), "Auto");
+        else PaintColourButton(LogoColorBtn, new KeyboardColor(60, 60, 60), Loc.T("Auto"));
 
         UpdateZoneInteractivity();
     }
@@ -4878,8 +4873,8 @@ public sealed partial class NitrousDashboard : Window
 
         KeyboardLightingStatus.Text = on
             ? source == LightingSync.SourceSound
-                ? "Sound sync — the tray follows the audio"
-                : "Screen sync — the tray follows the screen"
+                ? Loc.T("Sound sync — the tray follows the audio")
+                : Loc.T("Screen sync — the tray follows the screen")
             : string.Empty;
     }
 
@@ -4895,7 +4890,7 @@ public sealed partial class NitrousDashboard : Window
     private void ScreenSaturation_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         var value = (int)Math.Round(e.NewValue);
-        if (ScreenSaturationText != null) ScreenSaturationText.Text = $"{value}%";
+        if (ScreenSaturationText != null) ScreenSaturationText.Text = Loc.F("{0}%", value);
         if (IgnoreLightingChanges) return;
 
         SettingsManager.Save("KbSyncSaturation", value);
@@ -4904,7 +4899,7 @@ public sealed partial class NitrousDashboard : Window
     private void ScreenFloor_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         var value = (int)Math.Round(e.NewValue);
-        if (ScreenFloorText != null) ScreenFloorText.Text = $"{value}%";
+        if (ScreenFloorText != null) ScreenFloorText.Text = Loc.F("{0}%", value);
         if (IgnoreLightingChanges) return;
 
         SettingsManager.Save("KbSyncFloor", value);
@@ -5045,12 +5040,8 @@ public sealed partial class NitrousDashboard : Window
                 new KeyboardColor(0, 255, 0), AcerKeyboard.LidDevice);
 
             var answer = MessageBox.Show(
-                "Did the 'N' logo on the lid change to green (or another colour that is not the power " +
-                "mode's colour)?\n\n" +
-                "The power mode colours the logo white, orange, red or violet. If it stayed on the " +
-                "power mode's colour, choose No.\n\n" +
-                "Choose Cancel and it will ask again the next time you open Lighting.",
-                "Lid logo",
+                Loc.T("Did the 'N' logo on the lid change to green (or another colour that is not the power mode's colour)?\n\nThe power mode colours the logo white, orange, red or violet. If it stayed on the power mode's colour, choose No.\n\nChoose Cancel and it will ask again the next time you open Lighting."),
+                Loc.T("Lid logo"),
                 MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Question);
 
@@ -5253,7 +5244,7 @@ public sealed partial class NitrousDashboard : Window
 
         KeyboardBrightnessStatus.Text = AcerWmiManager.SetKeyboardBrightness(level)
             ? string.Empty
-            : "Brightness refused";
+            : Loc.T("Brightness refused");
     }
 
     /// <summary>
@@ -5318,7 +5309,7 @@ public sealed partial class NitrousDashboard : Window
         BrightnessSyncOptions.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         KeyboardBrightnessBox.IsEnabled = _keyboardBrightnessAvailable && !on;
         BrightnessSyncStatus.Text = on
-            ? "The tray is pulsing the backlight with the system audio."
+            ? Loc.T("The tray is pulsing the backlight with the system audio.")
             : string.Empty;
 
         // Ace Knight, ANV15-51: ten of ten LatencyMon runs flagged audio latency with this effect
@@ -5346,7 +5337,7 @@ public sealed partial class NitrousDashboard : Window
             KeyboardTimeoutStatus.Text = AcerWmiManager.SetKeyboardAutoOff(
                 seconds != 0, _keyboardBrightnessAvailable ? _keyboardBrightnessLevel : null)
                 ? string.Empty
-                : "Auto-off refused";
+                : Loc.T("Auto-off refused");
 
             return;
         }
@@ -5356,7 +5347,7 @@ public sealed partial class NitrousDashboard : Window
             if (!AcerWmiManager.SetKeyboardBacklightTimeout(
                     seconds, _keyboardBrightnessAvailable ? _keyboardBrightnessLevel : null))
             {
-                KeyboardTimeoutStatus.Text = "Auto-off refused";
+                KeyboardTimeoutStatus.Text = Loc.T("Auto-off refused");
                 return;
             }
 
@@ -5382,13 +5373,13 @@ public sealed partial class NitrousDashboard : Window
             SettingsManager.Save("KbTimeoutRefused", 1);
             _keyboardTimeoutAvailable = false;
             KeyboardTimeoutBox.IsEnabled = false;
-            KeyboardTimeoutBox.ToolTip = "This keyboard controller does not store an auto-off.";
-            KeyboardTimeoutStatus.Text = "Auto-off not supported";
+            KeyboardTimeoutBox.ToolTip = Loc.T("This keyboard controller does not store an auto-off.");
+            KeyboardTimeoutStatus.Text = Loc.T("Auto-off not supported");
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: could not set the backlight auto-off.", ex);
-            KeyboardTimeoutStatus.Text = "Auto-off change failed";
+            KeyboardTimeoutStatus.Text = Loc.T("Auto-off change failed");
         }
     }
 
@@ -5422,7 +5413,7 @@ public sealed partial class NitrousDashboard : Window
     private void InitializeUsbCharging()
     {
         foreach (var floor in AcerWmiProtocol.UsbChargingFloors)
-            UsbChargingFloorBox.Items.Add($"{floor}%");
+            UsbChargingFloorBox.Items.Add(Loc.F("{0}%", floor));
 
         var state = AcerWmiManager.GetUsbCharging();
         _usbChargingAvailable = state.HasValue;
@@ -5442,7 +5433,7 @@ public sealed partial class NitrousDashboard : Window
             UsbChargingFloorBox.SelectedIndex =
                 Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, 30);
             TogUsbCharging.ToolTip =
-                "Nitrous cannot reach this setting on this model; the OEM software may still offer it.";
+                Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
         }
 
         _usbChargingLoading = false;
@@ -5620,8 +5611,8 @@ public sealed partial class NitrousDashboard : Window
                     BootLogoPreview.Source = preview;
                     BootLogoRemoveButton.IsEnabled = current is not null;
                     BootLogoStatus.Text = overrideStatus ?? (current is null
-                        ? "Acer's splash is showing. A change appears at the next power-on."
-                        : $"Custom picture in use ({current.Value.Name}); shown at the next power-on.");
+                        ? Loc.T("Acer's splash is showing. A change appears at the next power-on.")
+                        : Loc.F("Custom picture in use ({0}); shown at the next power-on.", current.Value.Name));
                 });
             }
             catch (InvalidOperationException) { }
@@ -5651,15 +5642,15 @@ public sealed partial class NitrousDashboard : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Choose a boot logo",
-            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+            Title = Loc.T("Choose a boot logo"),
+            Filter = Loc.T("Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*"),
             CheckFileExists = true
         };
         if (dialog.ShowDialog(this) != true) return;
 
         var path = dialog.FileName;
         BootLogoChooseButton.IsEnabled = false;
-        BootLogoStatus.Text = "Writing the picture to the EFI partition...";
+        BootLogoStatus.Text = Loc.T("Writing the picture to the EFI partition...");
 
         _ = Task.Run(() =>
         {
@@ -5675,7 +5666,7 @@ public sealed partial class NitrousDashboard : Window
                         return;
                     }
 
-                    RefreshBootLogo("Written. Restart to see it at power-on.");
+                    RefreshBootLogo(Loc.T("Written. Restart to see it at power-on."));
                 }));
             }
             catch (InvalidOperationException) { }
@@ -5685,7 +5676,7 @@ public sealed partial class NitrousDashboard : Window
     private void BootLogoRemove_Click(object sender, RoutedEventArgs e)
     {
         BootLogoRemoveButton.IsEnabled = false;
-        BootLogoStatus.Text = "Removing the picture...";
+        BootLogoStatus.Text = Loc.T("Removing the picture...");
 
         _ = Task.Run(() =>
         {
@@ -5701,7 +5692,7 @@ public sealed partial class NitrousDashboard : Window
                         return;
                     }
 
-                    RefreshBootLogo("Acer's logo is back. Restart to see it.");
+                    RefreshBootLogo(Loc.T("Acer's logo is back. Restart to see it."));
                 }));
             }
             catch (InvalidOperationException) { }
@@ -5759,8 +5750,8 @@ public sealed partial class NitrousDashboard : Window
         for (var i = 0; i < displays.Count; i++)
         {
             var display = displays[i];
-            var name = string.IsNullOrWhiteSpace(display.Monitor) ? $"Display {i + 1}" : display.Monitor;
-            var label = display.IsPrimary ? $"{name} · Primary" : name;
+            var name = string.IsNullOrWhiteSpace(display.Monitor) ? Loc.F("Display {0}", i + 1) : display.Monitor;
+            var label = display.IsPrimary ? Loc.F("{0} \u00b7 Primary", name) : name;
             choices.Add(new DisplayChoice(label, display));
         }
 
@@ -5788,9 +5779,9 @@ public sealed partial class NitrousDashboard : Window
     /// <summary>Auto and the rates one monitor declares at its current resolution.</summary>
     private void PopulateRefreshChoices(DisplayChoice? display)
     {
-        var choices = new List<RefreshChoice> { new("Auto", null) };
+        var choices = new List<RefreshChoice> { new(Loc.T("Auto"), null) };
         foreach (var hz in display?.Target.Rates ?? Array.Empty<int>())
-            choices.Add(new RefreshChoice($"{hz} Hz", hz));
+            choices.Add(new RefreshChoice(Loc.F("{0} Hz", hz), hz));
 
         RefreshModeBox.ItemsSource = choices;
         RefreshModeBox.DisplayMemberPath = nameof(RefreshChoice.Label);
@@ -5869,9 +5860,9 @@ public sealed partial class NitrousDashboard : Window
 
         var text = name;
         if (display.CurrentHz > 0)
-            text = text.Length == 0 ? $"{display.CurrentHz} Hz" : $"{text} @ {display.CurrentHz} Hz";
+            text = text.Length == 0 ? Loc.F("{0} Hz", display.CurrentHz) : Loc.F("{0} @ {1} Hz", text, display.CurrentHz);
         if (bits > 0)
-            text = text.Length == 0 ? $"{bits}-bit" : $"{text} · {bits}-bit";
+            text = text.Length == 0 ? Loc.F("{0}-bit", bits) : Loc.F("{0} \u00b7 {1}-bit", text, bits);
 
         DisplayCurrentText.Text = text;
         DisplayCurrentText.ToolTip = text.Length > 0 ? text : null;
@@ -5904,7 +5895,7 @@ public sealed partial class NitrousDashboard : Window
         else if (SettingsManager.Get("DtsAvailable", -1) != 0)
         {
             SoundPresetBox.IsEnabled = false;
-            SoundCurrentText.Text = "Reading the audio controller\u2026";
+            SoundCurrentText.Text = Loc.T("Reading the audio controller\u2026");
             TrueHarmonyCard.Visibility = Visibility.Visible;
             UpdateSoundSectionVisibility();
         }
@@ -5982,7 +5973,7 @@ public sealed partial class NitrousDashboard : Window
         _soundLoading = false;
 
         SoundCurrentText.Text = message ?? DtsTrueHarmony.OutputLabel(state.OutputSuffix);
-        SoundCurrentText.ToolTip = $"{state.FriendlyName} · {state.OutputSuffix}";
+        SoundCurrentText.ToolTip = Loc.F("{0} \u00b7 {1}", state.FriendlyName, state.OutputSuffix);
         TrueHarmonyCard.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateSoundSectionVisibility();
 
@@ -5990,8 +5981,7 @@ public sealed partial class NitrousDashboard : Window
         // otherwise a preset change looks broken while the audio is on Bluetooth or HDMI.
         var offEndpoint = !state.IsDefaultEndpoint && !string.IsNullOrWhiteSpace(state.DefaultEndpoint);
         SoundOutputHint.Text = offEndpoint
-            ? $"TrueHarmony only affects the {DtsTrueHarmony.OutputLabel(state.OutputSuffix)}. " +
-              $"Windows is playing on {state.DefaultEndpoint}."
+            ? Loc.F("TrueHarmony only affects the {0}. Windows is playing on {1}.", DtsTrueHarmony.OutputLabel(state.OutputSuffix), state.DefaultEndpoint)
             : string.Empty;
         SoundOutputHint.Visibility = offEndpoint ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -6063,7 +6053,7 @@ public sealed partial class NitrousDashboard : Window
             {
                 if (!_micRows.TryGetValue(device.Id, out var row)) continue;
 
-                row.Percent.Text = $"{device.Level * 100:0}%";
+                row.Percent.Text = Loc.F("{0:0}%", device.Level * 100);
                 if (!row.Level.IsMouseCaptureWithin)
                     row.Level.Value = Math.Round(device.Level * 100, 1);
                 row.Mute.IsChecked = device.Muted;
@@ -6099,8 +6089,8 @@ public sealed partial class NitrousDashboard : Window
             MicSummaryText.Text = devices.Count switch
             {
                 0 => "",
-                1 => "1 device",
-                _ => $"{devices.Count} devices"
+                1 => Loc.T("1 device"),
+                _ => Loc.F("{0} devices", devices.Count)
             };
             MicEmptyText.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -6123,7 +6113,7 @@ public sealed partial class NitrousDashboard : Window
 
         var percent = new TextBlock
         {
-            Text = $"{device.Level * 100:0}%",
+            Text = Loc.F("{0:0}%", device.Level * 100),
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
@@ -6149,7 +6139,7 @@ public sealed partial class NitrousDashboard : Window
         };
         level.ValueChanged += MicRowLevel_Changed;
 
-        var muteLabel = SmallLabel("Mute");
+        var muteLabel = SmallLabel(Loc.T("Mute"));
         var mute = new CheckBox
         {
             Style = (Style)FindResource("ModernToggleStyle"),
@@ -6161,7 +6151,7 @@ public sealed partial class NitrousDashboard : Window
         mute.Checked += MicRowMute_Toggled;
         mute.Unchecked += MicRowMute_Toggled;
 
-        var keepLabel = SmallLabel("Keep at this level");
+        var keepLabel = SmallLabel(Loc.T("Keep at this level"));
         var keep = new CheckBox
         {
             Style = (Style)FindResource("ModernToggleStyle"),
@@ -6169,7 +6159,7 @@ public sealed partial class NitrousDashboard : Window
             Tag = device.Id,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Puts this level back if another program lowers it, and logs the change."
+            ToolTip = Loc.T("Puts this level back if another program lowers it, and logs the change.")
         };
         keep.Checked += MicRowKeep_Toggled;
         keep.Unchecked += MicRowKeep_Toggled;
@@ -6222,7 +6212,7 @@ public sealed partial class NitrousDashboard : Window
         if (_micLoading || sender is not Slider { Tag: string id } slider) return;
         if (!_micRows.TryGetValue(id, out var row)) return;
 
-        row.Percent.Text = $"{slider.Value:0}%";
+        row.Percent.Text = Loc.F("{0:0}%", slider.Value);
         if (!MicrophoneManager.SetLevel(id, slider.Value / 100.0)) return;
 
         // A moved slider on a pinned device is the new target: keep follows the user.
@@ -6317,12 +6307,12 @@ public sealed partial class NitrousDashboard : Window
                     _keyboardEffect, _keyboardBrightness, _keyboardSpeed, leftwards: false, _zoneColors[0])
                 : KeyboardLighting.SetZoneColors(_zoneColors, _keyboardBrightness);
 
-            KeyboardLightingStatus.Text = applied ? string.Empty : "The keyboard refused the change";
+            KeyboardLightingStatus.Text = applied ? string.Empty : Loc.T("The keyboard refused the change");
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: lighting change failed.", ex);
-            KeyboardLightingStatus.Text = "Lighting change failed";
+            KeyboardLightingStatus.Text = Loc.T("Lighting change failed");
         }
 
         SettingsManager.Save("KbLightingSource", "Area");
@@ -6345,12 +6335,12 @@ public sealed partial class NitrousDashboard : Window
 
             // A model without a lid simply refuses this; at launch that is not worth a message.
             if (reportFailure)
-                KeyboardLightingStatus.Text = applied ? string.Empty : "The cover logo refused the change";
+                KeyboardLightingStatus.Text = applied ? string.Empty : Loc.T("The cover logo refused the change");
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: cover-logo change failed.", ex);
-            if (reportFailure) KeyboardLightingStatus.Text = "Cover-logo change failed";
+            if (reportFailure) KeyboardLightingStatus.Text = Loc.T("Cover-logo change failed");
         }
 
         SettingsManager.Save("KbLightingSource", "Area");
@@ -6392,7 +6382,7 @@ public sealed partial class NitrousDashboard : Window
 
             KeyboardLightingStatus.Text = keyboardApplied && logoApplied
                 ? string.Empty
-                : "A device refused the change";
+                : Loc.T("A device refused the change");
 
             Logger.Info($"Keyboard: global {_globalEffect} at {_globalBrightness}%, step {step} " +
                         $"(keyboard {keyboardSpeed}, logo {step}) - " +
@@ -6401,7 +6391,7 @@ public sealed partial class NitrousDashboard : Window
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: global lighting change failed.", ex);
-            KeyboardLightingStatus.Text = "Lighting change failed";
+            KeyboardLightingStatus.Text = Loc.T("Lighting change failed");
         }
 
         SettingsManager.Save("KbLightingSource", "Global");
@@ -6475,7 +6465,7 @@ public sealed partial class NitrousDashboard : Window
 
         _isDiagnosticsExporting = true;
         ExportDiagnosticsButton.IsEnabled = false;
-        ExportDiagnosticsStatus.Text = "Collecting diagnostics...";
+        ExportDiagnosticsStatus.Text = Loc.T("Collecting diagnostics...");
 
         try
         {
@@ -6485,18 +6475,18 @@ public sealed partial class NitrousDashboard : Window
                 : await DiagnosticsCollector.ExportAsync(progress: progress);
 
             ExportDiagnosticsStatus.Text = result.ErrorCount == 0
-                ? "Diagnostics exported."
-                : $"Diagnostics exported with {result.ErrorCount} section error(s); see errors.txt.";
+                ? Loc.T("Diagnostics exported.")
+                : Loc.F("Diagnostics exported with {0} section error(s); see errors.txt.", result.ErrorCount);
 
             DiagnosticsCollector.OpenInExplorer(result.ZipPath);
         }
         catch (Exception ex)
         {
             Logger.Warn("Diagnostics: export failed.", ex);
-            ExportDiagnosticsStatus.Text = "Export failed. See the log for details.";
+            ExportDiagnosticsStatus.Text = Loc.T("Export failed. See the log for details.");
             MessageBox.Show(
-                $"Could not export diagnostics:\n\n{ex.Message}",
-                "Nitrous Diagnostics", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Loc.F("Could not export diagnostics:\n\n{0}", ex.Message),
+                Loc.T("Nitrous Diagnostics"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -6511,25 +6501,25 @@ public sealed partial class NitrousDashboard : Window
 
         _isEcProbing = true;
         EcProbeButton.IsEnabled = false;
-        ExportDiagnosticsStatus.Text = "Reading Acer firmware interface...";
+        ExportDiagnosticsStatus.Text = Loc.T("Reading Acer firmware interface...");
 
         try
         {
             var result = await EcProbe.RunAsync();
 
             ExportDiagnosticsStatus.Text = result.ErrorCount == 0
-                ? "EC probe written."
-                : $"EC probe written with {result.ErrorCount} section error(s); see the report.";
+                ? Loc.T("EC probe written.")
+                : Loc.F("EC probe written with {0} section error(s); see the report.", result.ErrorCount);
 
             DiagnosticsCollector.OpenInExplorer(result.SummaryPath);
         }
         catch (Exception ex)
         {
             Logger.Warn("EC probe: failed.", ex);
-            ExportDiagnosticsStatus.Text = "EC probe failed. See the log for details.";
+            ExportDiagnosticsStatus.Text = Loc.T("EC probe failed. See the log for details.");
             MessageBox.Show(
-                $"Could not run the EC probe:\n\n{ex.Message}",
-                "Nitrous Diagnostics", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Loc.F("Could not run the EC probe:\n\n{0}", ex.Message),
+                Loc.T("Nitrous Diagnostics"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -6552,8 +6542,8 @@ public sealed partial class NitrousDashboard : Window
         {
             Logger.Warn("Diagnostics: could not open the log folder.", ex);
             MessageBox.Show(
-                $"Could not open the log folder:\n\n{ex.Message}",
-                "Nitrous Diagnostics", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Loc.F("Could not open the log folder:\n\n{0}", ex.Message),
+                Loc.T("Nitrous Diagnostics"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -6573,7 +6563,7 @@ public sealed partial class NitrousDashboard : Window
         // ESC clears the hotkey.
         if (e.Key == Key.Escape)
         {
-            txt.Text = "None";
+            txt.Text = Loc.T("None");
             SettingsManager.Save(settingKey, "");
             HotkeyChangeSignal.Notify();
             Keyboard.ClearFocus();

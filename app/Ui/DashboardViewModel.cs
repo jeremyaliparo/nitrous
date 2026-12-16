@@ -12,6 +12,7 @@ using System.Windows.Media;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Helpers;
+using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Mvvm;
 using Nitrous.Ui.Theme;
@@ -114,14 +115,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _chartAxisBottom, value);
     }
 
-    private string _chartTimeLeft = "-2m";
+    private string _chartTimeLeft = Loc.T("-2m");
     public string ChartTimeLeft
     {
         get => _chartTimeLeft;
         set => SetProperty(ref _chartTimeLeft, value);
     }
 
-    private string _chartTimeMid = "-1m";
+    private string _chartTimeMid = Loc.T("-1m");
     public string ChartTimeMid
     {
         get => _chartTimeMid;
@@ -253,14 +254,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _hasGpuPowerLimit, value);
     }
 
-    private string _gpuChartTimeLeft = "-2m";
+    private string _gpuChartTimeLeft = Loc.T("-2m");
     public string GpuChartTimeLeft
     {
         get => _gpuChartTimeLeft;
         set => SetProperty(ref _gpuChartTimeLeft, value);
     }
 
-    private string _gpuChartTimeMid = "-1m";
+    private string _gpuChartTimeMid = Loc.T("-1m");
     public string GpuChartTimeMid
     {
         get => _gpuChartTimeMid;
@@ -295,7 +296,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _cpuClockSamples, value);
     }
 
-    private string _cpuClockText = "-- GHz";
+    private string _cpuClockText = Loc.T("-- GHz");
     public string CpuClockText
     {
         get => _cpuClockText;
@@ -306,14 +307,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public string CpuClockNotice => _cpuClockNotice;
     public bool HasCpuClockNotice => _cpuClockNotice.Length > 0;
 
-    private string _cpuChartTimeLeft = "-2m";
+    private string _cpuChartTimeLeft = Loc.T("-2m");
     public string CpuChartTimeLeft
     {
         get => _cpuChartTimeLeft;
         set => SetProperty(ref _cpuChartTimeLeft, value);
     }
 
-    private string _cpuChartTimeMid = "-1m";
+    private string _cpuChartTimeMid = Loc.T("-1m");
     public string CpuChartTimeMid
     {
         get => _cpuChartTimeMid;
@@ -323,7 +324,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private double _cpuChartWidth = ChartWidth;
     private double _cpuChartHeight = ChartHeight;
 
-    private string _gpuPowerValueText = "-- W";
+    private string _gpuPowerValueText = Loc.T("-- W");
     public string GpuPowerValueText
     {
         get => _gpuPowerValueText;
@@ -587,7 +588,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         GpuSparkMax = gpu.Count == 0 ? 100 : gpu.Max() + 1;
     }
 
-    private string _gpuStateText = "Asleep";
+    private string _gpuStateText = Loc.T("Asleep");
     public string GpuStateText
     {
         get => _gpuStateText;
@@ -627,12 +628,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var parts = new List<string>(2);
 
         var thermal = GpuThermalTargetNow > 0 ? GpuThermalTargetNow : GpuThermalMaximum;
-        if (thermal > 0) parts.Add($"Thermal target {TemperatureDisplay.Short(thermal)}");
+        if (thermal > 0) parts.Add(Loc.F("Thermal target {0}", TemperatureDisplay.Short(thermal)));
 
         if (GpuClockMaximum > 0)
             parts.Add(GpuClockCapNow > 0 && GpuClockCapNow < GpuClockMaximum
-                ? $"Clock cap {GpuClockCapNow} MHz"
-                : "No clock cap");
+                ? Loc.F("Clock cap {0} MHz", GpuClockCapNow)
+                : Loc.T("No clock cap"));
 
         GpuLimitSummaryText = string.Join(" \u00b7 ", parts);
     }
@@ -812,7 +813,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             if (GpuMuxAvailable)
             {
                 _gpuMuxSelected = state!.Value.Current;
-                GpuMuxCurrentText = $"Stored: {GpuMux.Name(_gpuMuxSelected)}";
+                GpuMuxCurrentText = Loc.F("Stored: {0}", GpuMux.Name(_gpuMuxSelected));
                 GpuMuxHintText = GpuMux.Describe(_gpuMuxSelected);
             }
             else
@@ -855,7 +856,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         if (result.Ok && result.Stored is { } stored)
         {
-            GpuMuxCurrentText = $"Stored: {GpuMux.Name(stored)}";
+            GpuMuxCurrentText = Loc.F("Stored: {0}", GpuMux.Name(stored));
             GpuMuxHintText = GpuMux.Describe(stored);
         }
     }
@@ -865,17 +866,17 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private bool _disposed;
 
     private bool _loadingBoostModes;
-    private const string BoostOffWarning = "Boost is off: the CPU stays at base clock; games may lose FPS.";
+    private static string BoostOffWarning => Loc.T("Boost is off: the CPU stays at base clock; games may lose FPS.");
     private bool _boostRestoreInProgress;
     private IReadOnlyList<CpuPowerManager.BoostModeOption> _boostModes =
         Array.Empty<CpuPowerManager.BoostModeOption>();
     private CpuPowerManager.BoostModeOption? _boostMode;
     private bool _isBoostSupported;
-    private string _boostStatusText = "Reading supported Windows boost modes...";
+    private string _boostStatusText = Loc.T("Reading supported Windows boost modes...");
 
     private bool _acerServiceRefreshInProgress;
     private bool _acerServiceOperationInProgress;
-    private string _acerServicesStatusText = "Scanning Acer services...";
+    private string _acerServicesStatusText = Loc.T("Scanning Acer services...");
     private string _acerServicesDetailText = "";
     private bool _canDisableAcerServices;
     private bool _canRestoreAcerServices;
@@ -887,13 +888,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _powerPillWattsText, value);
     }
 
-    private string _cpuTempText = $"-- {TemperatureDisplay.Unit}";
+    private string _cpuTempText = Loc.F("-- {0}", TemperatureDisplay.Unit);
     public string CpuTempText { get => _cpuTempText; set => SetProperty(ref _cpuTempText, value); }
 
     private string _cpuTempColor = ThemeManager.TextPrimaryHex;
     public string CpuTempColor { get => _cpuTempColor; set => SetProperty(ref _cpuTempColor, value); }
 
-    private string _cpuRpmText = "-- RPM";
+    private string _cpuRpmText = Loc.T("-- RPM");
     public string CpuRpmText { get => _cpuRpmText; set => SetProperty(ref _cpuRpmText, value); }
 
     /// <summary>Short "· 12%" suffix; empty until a second sample exists.</summary>
@@ -917,16 +918,16 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _gpuHistoryPoints, value);
     }
 
-    private string _gpuTempText = $"-- {TemperatureDisplay.Unit}";
+    private string _gpuTempText = Loc.F("-- {0}", TemperatureDisplay.Unit);
     public string GpuTempText { get => _gpuTempText; set => SetProperty(ref _gpuTempText, value); }
 
-    private string _gpuRpmText = "-- RPM";
+    private string _gpuRpmText = Loc.T("-- RPM");
     public string GpuRpmText { get => _gpuRpmText; set => SetProperty(ref _gpuRpmText, value); }
 
     private string _gpuTempColor = ThemeManager.TextPrimaryHex;
     public string GpuTempColor { get => _gpuTempColor; set => SetProperty(ref _gpuTempColor, value); }
 
-    private string _applyBtnText = "APPLY";
+    private string _applyBtnText = Loc.T("APPLY");
     public string ApplyBtnText { get => _applyBtnText; set => SetProperty(ref _applyBtnText, value); }
 
     private string _applyBtnColor = ThemeManager.AccentDeepHex;
@@ -969,16 +970,16 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                     GpuClockLimit.SaveFor(currentProfile, cap);
                 }
 
-                ApplyBtnText = "ERROR";
+                ApplyBtnText = Loc.T("ERROR");
                 ApplyBtnColor = ThemeManager.DangerHex;
                 GpuClockStatusText =
-                    $"{currentProfile}: the GPU is asleep, so tuning was saved and will apply when it wakes.";
+                    Loc.F("{0}: the GPU is asleep, so tuning was saved and will apply when it wakes.", Loc.T(currentProfile.ToString()));
                 Logger.Info($"GPU tuning: {GpuClockStatusText}");
 
                 GpuTuningApplied?.Invoke();
 
                 await Task.Delay(2000);
-                ApplyBtnText = "APPLY";
+                ApplyBtnText = Loc.T("APPLY");
                 ApplyBtnColor = ThemeManager.AccentDeepHex;
                 return;
             }
@@ -990,11 +991,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             var refused = new List<string>();
 
             if (offsetsApplied)
-                applied.Add($"{FormatOffset(GpuCoreOffset)} / {FormatOffset(GpuMemoryOffset)} MHz offsets");
+                applied.Add(Loc.F("{0} / {1} MHz offsets", FormatOffset(GpuCoreOffset), FormatOffset(GpuMemoryOffset)));
             else if (_gpuManager.IsGpuSleeping)
-                refused.Add("the GPU is asleep, so the offsets were saved but not written");
+                refused.Add(Loc.T("the GPU is asleep, so the offsets were saved but not written"));
             else
-                refused.Add($"offsets ({error})");
+                refused.Add(Loc.F("offsets ({0})", error));
 
             if (GpuThermalEditable)
             {
@@ -1003,11 +1004,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (result.Ok)
                 {
                     GpuThermalTarget.SaveFor(currentProfile, target);
-                    applied.Add(target == 0 ? "the driver's temperature" : TemperatureDisplay.Short(target));
+                    applied.Add(target == 0 ? Loc.T("the driver's temperature") : TemperatureDisplay.Short(target));
                 }
                 else
                 {
-                    refused.Add($"thermal target ({result.Message})");
+                    refused.Add(Loc.F("thermal target ({0})", result.Message));
                 }
             }
 
@@ -1018,29 +1019,29 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (result.Ok)
                 {
                     GpuClockLimit.SaveFor(currentProfile, cap);
-                    applied.Add(cap == 0 ? "no clock cap" : $"{cap} MHz cap");
+                    applied.Add(cap == 0 ? Loc.T("no clock cap") : Loc.F("{0} MHz cap", cap));
                 }
                 else
                 {
-                    refused.Add($"clock cap ({result.Message})");
+                    refused.Add(Loc.F("clock cap ({0})", result.Message));
                 }
             }
 
             var ok = refused.Count == 0;
 
-            ApplyBtnText = ok ? (source == "reset" ? "RESET!" : "APPLIED!") : "ERROR";
+            ApplyBtnText = ok ? (source == "reset" ? Loc.T("RESET!") : Loc.T("APPLIED!")) : Loc.T("ERROR");
             ApplyBtnColor = ok ? ThemeManager.SuccessHex : ThemeManager.DangerHex;
 
             GpuClockStatusText = ok
-                ? $"Applied {string.Join(", ", applied)} to {currentProfile}."
-                : $"{currentProfile}: {string.Join("; ", refused)}.";
+                ? Loc.F("Applied {0} to {1}.", string.Join(", ", applied), Loc.T(currentProfile.ToString()))
+                : Loc.F("{0}: {1}.", Loc.T(currentProfile.ToString()), string.Join("; ", refused));
 
             if (!ok) Logger.Warn($"GPU tuning: {GpuClockStatusText}");
 
             GpuTuningApplied?.Invoke();
 
             await Task.Delay(2000);
-            ApplyBtnText = "APPLY";
+            ApplyBtnText = Loc.T("APPLY");
             ApplyBtnColor = ThemeManager.AccentDeepHex;
         }
         catch (Exception ex)
@@ -1058,7 +1059,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     public void RefreshAccentColours()
     {
-        if (ApplyBtnText == "APPLY") ApplyBtnColor = ThemeManager.AccentDeepHex;
+        if (ApplyBtnText == Loc.T("APPLY")) ApplyBtnColor = ThemeManager.AccentDeepHex;
     }
 
     private int _gpuCoreOffset;
@@ -1180,7 +1181,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     }
 
     public string GpuThermalMaximumText =>
-        _gpuThermalMaximum <= 0 ? "—" : $"{TemperatureDisplay.Short(_gpuThermalMaximum)} default";
+        _gpuThermalMaximum <= 0 ? "—" : Loc.F("{0} default", TemperatureDisplay.Short(_gpuThermalMaximum));
 
     private int _gpuThermalLimit;
     public int GpuThermalLimit
@@ -1196,7 +1197,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     public string GpuThermalLimitText =>
         GpuThermalMaximum <= 0 ? "—"
-        : GpuThermalLimit >= GpuThermalMaximum ? $"{TemperatureDisplay.Short(GpuThermalLimit)} (default)"
+        : GpuThermalLimit >= GpuThermalMaximum ? Loc.F("{0} (default)", TemperatureDisplay.Short(GpuThermalLimit))
         : TemperatureDisplay.Short(GpuThermalLimit);
 
     /// <summary>Re-reads the unit choice for the limits that are shown as text, not polled.</summary>
@@ -1263,11 +1264,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// moves while the offset is dragged, which is the number that looked stale before.
     /// </summary>
     public string GpuClockHintText => _gpuClockStockMaximum <= 0
-        ? "The GPU does not report a maximum clock while it is asleep."
+        ? Loc.T("The GPU does not report a maximum clock while it is asleep.")
         : GpuCoreOffset == 0
-            ? $"Up to {GpuClockMaximum} MHz, the driver's maximum. The far right is no cap; drag it left to cap the boost."
-            : $"Up to {GpuClockMaximum} MHz with the {FormatOffset(GpuCoreOffset)} offset " +
-              $"(driver maximum {_gpuClockStockMaximum}). The far right is no cap; drag it left to cap the boost.";
+            ? Loc.F("Up to {0} MHz, the driver's maximum. The far right is no cap; drag it left to cap the boost.", GpuClockMaximum)
+            : Loc.F("Up to {0} MHz with the {1} offset (driver maximum {2}). The far right is no cap; drag it left to cap the boost.", GpuClockMaximum, FormatOffset(GpuCoreOffset), _gpuClockStockMaximum);
 
     private int _gpuClockCap;
     public int GpuClockCap
@@ -1290,8 +1290,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     {
         get =>
             GpuClockMaximum <= 0 ? "-"
-            : GpuClockCap >= GpuClockMaximum ? "No cap"
-            : $"{GpuClockCap} MHz";
+            : GpuClockCap >= GpuClockMaximum ? Loc.T("No cap")
+            : Loc.F("{0} MHz", GpuClockCap);
         set
         {
             if (TryParseClockLimit(value, out var cap)) GpuClockCap = cap;
@@ -1402,7 +1402,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 // new ownership immediately.
                 SettingsManager.Save(NvidiaGpuManager.ManageGpuClocksKey, 1);
                 _manageGpuClocks = true;
-                GpuClockStatusText = "Nitrous manages GPU clocks. Applying the active profile offsets...";
+                GpuClockStatusText = Loc.T("Nitrous manages GPU clocks. Applying the active profile offsets...");
                 OnPropertyChanged(nameof(ManageGpuClocks));
                 OnPropertyChanged(nameof(GpuOffsetsEditable));
                 OnPropertyChanged(nameof(GpuThermalEditable));
@@ -1415,14 +1415,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             if (_gpuManager.TryGetAppliedOffsets(out var appliedCore, out var appliedMemory))
             {
                 var choice = MessageBox.Show(
-                    $"Nitrous recorded these GPU offsets from its last write:\n\n" +
-                    $"Core: {appliedCore:+#;-#;0} MHz\n" +
-                    $"Memory: {appliedMemory:+#;-#;0} MHz\n\n" +
-                    "Clear them back to 0/0 now?\n\n" +
-                    "Yes: write 0/0 once (only if the GPU still shows these values)\n" +
-                    "No: leave them as they are\n" +
-                    "Cancel: keep GPU clock management on",
-                    "Nitrous GPU clocks",
+                    Loc.F("Nitrous recorded these GPU offsets from its last write:\n\nCore: {0:+#;-#;0} MHz\nMemory: {1:+#;-#;0} MHz\n\nClear them back to 0/0 now?\n\nYes: write 0/0 once (only if the GPU still shows these values)\nNo: leave them as they are\nCancel: keep GPU clock management on", appliedCore, appliedMemory),
+                    Loc.T("Nitrous GPU clocks"),
                     MessageBoxButton.YesNoCancel,
                     MessageBoxImage.Question);
 
@@ -1452,14 +1446,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 var cleared = _gpuManager.TryClearAppliedOffsets(out var message);
                 Logger.Info($"GPU OC: disable cleanup: {message}");
                 GpuClockStatusText = cleared
-                    ? "GPU clock management is off. Nitrous cleared its offsets to 0/0."
-                    : $"GPU clock management is off. {message}";
+                    ? Loc.T("GPU clock management is off. Nitrous cleared its offsets to 0/0.")
+                    : Loc.F("GPU clock management is off. {0}", message);
             }
             else
             {
                 GpuClockStatusText =
-                    "GPU clock management is off. Nitrous will not write GPU clocks. " +
-                    "Current offsets are left as they are.";
+                    Loc.T("GPU clock management is off. Nitrous will not write GPU clocks. Current offsets are left as they are.");
             }
 
             RefreshGpuOffsets();
@@ -1473,7 +1466,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _gpuClockStatusText, value);
     }
 
-    private string _gpuNameText = "NVIDIA GPU";
+    private string _gpuNameText = Loc.T("NVIDIA GPU");
     public string GpuNameText { get => _gpuNameText; set => SetProperty(ref _gpuNameText, value); }
 
     private string _gpuArchText = "--";
@@ -2172,10 +2165,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     private void ClearDeepTelemetryUI()
     {
-        GpuNameText = "NVIDIA GPU (NO DATA)";
+        GpuNameText = Loc.T("NVIDIA GPU (NO DATA)");
         GpuArchText = "--";
-        GpuStateText = "Deep GPU telemetry is off";
-        GpuLoadText = "-- %";
+        GpuStateText = Loc.T("Deep GPU telemetry is off");
+        GpuLoadText = Loc.T("-- %");
         GpuLoadColor = ThemeManager.TextMutedHex;
         GpuLoadPercent = 0;
         GpuVramShortText = "--";
@@ -2184,9 +2177,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         GpuTempMeterText = "--";
         GpuTempPercent = 0;
         GpuPStateText = "--";
-        GpuCoreClockText = "-- MHz";
-        GpuMemClockText = "-- MHz";
-        GpuPowerValueText = "-- W";
+        GpuCoreClockText = Loc.T("-- MHz");
+        GpuMemClockText = Loc.T("-- MHz");
+        GpuPowerValueText = Loc.T("-- W");
         GpuPowerLimitText = "";
         GpuPowerFooterText = "";
         GpuChargerLimited = false;
@@ -2217,11 +2210,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     private void ClearCpuClockUI()
     {
-        CpuClockText = "-- GHz";
+        CpuClockText = Loc.T("-- GHz");
         CpuClockLineGeometry = Geometry.Empty;
         CpuClockAreaGeometry = Geometry.Empty;
         CpuClockSamples = Array.Empty<CpuClockPoint>();
-        SetCpuClockNotice("Deep CPU telemetry is off. Turn it on in Setup > System.");
+        SetCpuClockNotice(Loc.T("Deep CPU telemetry is off. Turn it on in Setup > System."));
     }
 
     private bool _runOnStartup;
@@ -2239,7 +2232,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             _runOnStartup = !value;
             OnPropertyChanged(nameof(RunOnStartup));
             MessageBox.Show(
-                $"Could not {(value ? "enable" : "disable")} the startup task. See the Nitrous log for details.",
+                Loc.F("Could not {0} the startup task. See the Nitrous log for details.", value ? Loc.T("enable") : Loc.T("disable")),
                 "Nitrous", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2311,10 +2304,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 BoostStatusText = snapshot.Error != null
                     ? snapshot.Error
                     : snapshot.SchemeGuid == null
-                        ? "Could not determine the active Windows power plan."
+                        ? Loc.T("Could not determine the active Windows power plan.")
                         : snapshot.UsedFallback
-                            ? "Windows did not expose the supported list; using the standard modes."
-                            : "Applies to the active Windows power plan.";
+                            ? Loc.T("Windows did not expose the supported list; using the standard modes.")
+                            : Loc.T("Applies to the active Windows power plan.");
                 BoostWarning = false;
 
                 // A disabled boost leaves the CPU at base clock, which a game notices; say so, and say
@@ -2334,9 +2327,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                               ?? sceneBoost.CpuBoost.ToString();
 
                         if (sceneBoost.CpuBoost == 0)
-                            warning = $"{BoostOffWarning} Active scene '{sceneBoost.Name}' sets it.";
+                            warning = Loc.F("{0} Active scene '{1}' sets it.", BoostOffWarning, sceneBoost.Name);
                         else if (sceneBoostName != BoostMode?.Name)
-                            warning = $"Active scene '{sceneBoost.Name}' overrides boost to {sceneBoostName}.";
+                            warning = Loc.F("Active scene '{0}' overrides boost to {1}.", sceneBoost.Name, sceneBoostName);
                     }
                     else if (BoostMode?.Value == 0)
                     {
@@ -2360,7 +2353,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             await RunOnUiAsync(() =>
             {
                 IsBoostSupported = false;
-                BoostStatusText = "Could not read the Windows boost modes.";
+                BoostStatusText = Loc.T("Could not read the Windows boost modes.");
                 BoostWarning = false;
             });
         }
@@ -2379,7 +2372,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             await RunOnUiAsync(() =>
             {
                 var status = ac.Success && dc.Success
-                    ? $"Boost set to {BoostMode?.Name ?? value.ToString()} on AC and battery."
+                    ? Loc.F("Boost set to {0} on AC and battery.", BoostMode?.Name ?? value.ToString())
                     : ac.Success ? dc.Message : ac.Message;
 
                 if (ac.Success && dc.Success && value == 0)
@@ -2409,7 +2402,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             await RunOnUiAsync(() =>
             {
-                BoostStatusText = "Restoring the original boost values...";
+                BoostStatusText = Loc.T("Restoring the original boost values...");
                 BoostWarning = false;
             });
             var result = await CpuPowerManager.RestoreBoostOriginalAsync();
@@ -2448,8 +2441,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (state.Error != null)
                 {
                     AcerServicesStatusText = state.Services.Count > 0
-                        ? $"{state.Services.Count} Acer service(s) detected"
-                        : "Could not read Acer services.";
+                        ? Loc.F("{0} Acer service(s) detected", state.Services.Count)
+                        : Loc.T("Could not read Acer services.");
                     AcerServicesDetailText = state.Error;
                     CanDisableAcerServices = false;
                     CanRestoreAcerServices = false;
@@ -2457,18 +2450,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 }
 
                 AcerServicesStatusText = state.Services.Count == 0
-                    ? "No Acer-related services were found."
-                    : $"{state.Services.Count} Acer service(s) detected";
+                    ? Loc.T("No Acer-related services were found.")
+                    : Loc.F("{0} Acer service(s) detected", state.Services.Count);
 
                 var details = new List<string>
                 {
-                    $"{state.EnabledCount} enabled",
-                    $"{state.RunningCount} running"
+                    Loc.F("{0} enabled", state.EnabledCount),
+                    Loc.F("{0} running", state.RunningCount)
                 };
                 if (state.BackupExists)
-                    details.Add("backup ready");
+                    details.Add(Loc.T("backup ready"));
                 else if (state.EnabledCount == 0 && state.RunningCount == 0)
-                    details.Add("already disabled; no Nitrous backup to restore");
+                    details.Add(Loc.T("already disabled; no Nitrous backup to restore"));
 
                 AcerServicesDetailText = string.Join(" · ", details);
 
@@ -2481,7 +2474,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             Logger.Warn("Acer services: refresh failed.", ex);
             await RunOnUiAsync(() =>
             {
-                AcerServicesStatusText = "Could not read Acer services.";
+                AcerServicesStatusText = Loc.T("Could not read Acer services.");
                 AcerServicesDetailText = ex.Message;
                 CanDisableAcerServices = false;
                 CanRestoreAcerServices = false;
@@ -2505,8 +2498,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 await RunOnUiAsync(() =>
                 {
                     AcerServicesStatusText = state.Services.Count > 0
-                        ? $"{state.Services.Count} Acer service(s) detected"
-                        : "Could not read Acer services.";
+                        ? Loc.F("{0} Acer service(s) detected", state.Services.Count)
+                        : Loc.T("Could not read Acer services.");
                     AcerServicesDetailText = state.Error;
                 });
                 return;
@@ -2516,7 +2509,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             {
                 await RunOnUiAsync(() =>
                 {
-                    AcerServicesStatusText = "No Acer-related services were found.";
+                    AcerServicesStatusText = Loc.T("No Acer-related services were found.");
                     AcerServicesDetailText = "";
                 });
                 return;
@@ -2526,18 +2519,16 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 $"  • {service.DisplayName} ({service.Name})"));
 
             if (MessageBox.Show(
-                    $"Stop and disable these Acer services?\n\n{names}\n\n" +
-                    "OEM hotkeys, lighting, fan tools, or Acer Care may stop working. " +
-                    "Nitrous saves their original start types and can restore them later.",
-                    "Disable Acer services", MessageBoxButton.YesNo, MessageBoxImage.Warning) !=
+                    Loc.F("Stop and disable these Acer services?\n\n{0}\n\nOEM hotkeys, lighting, fan tools, or Acer Care may stop working. Nitrous saves their original start types and can restore them later.", names),
+                    Loc.T("Disable Acer services"), MessageBoxButton.YesNo, MessageBoxImage.Warning) !=
                 MessageBoxResult.Yes)
                 return;
 
             _acerServiceOperationInProgress = true;
             await RunOnUiAsync(() =>
             {
-                AcerServicesStatusText = "Stopping and disabling Acer services...";
-                AcerServicesDetailText = "This can take a few seconds.";
+                AcerServicesStatusText = Loc.T("Stopping and disabling Acer services...");
+                AcerServicesDetailText = Loc.T("This can take a few seconds.");
                 CanDisableAcerServices = false;
                 CanRestoreAcerServices = false;
             });
@@ -2547,8 +2538,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             await RunOnUiAsync(() =>
             {
                 AcerServicesStatusText = result.Success
-                    ? "Acer services disabled."
-                    : "Acer service change incomplete.";
+                    ? Loc.T("Acer services disabled.")
+                    : Loc.T("Acer service change incomplete.");
                 AcerServicesDetailText = result.Message;
             });
         }
@@ -2558,7 +2549,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             await RefreshAcerServicesAsync();
             await RunOnUiAsync(() =>
             {
-                AcerServicesStatusText = "Could not disable Acer services.";
+                AcerServicesStatusText = Loc.T("Could not disable Acer services.");
                 AcerServicesDetailText = ex.Message;
             });
         }
@@ -2575,16 +2566,16 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         try
         {
             if (MessageBox.Show(
-                    "Restore the Acer services to the start types and running state saved by Nitrous?",
-                    "Restore Acer services", MessageBoxButton.YesNo, MessageBoxImage.Question) !=
+                    Loc.T("Restore the Acer services to the start types and running state saved by Nitrous?"),
+                    Loc.T("Restore Acer services"), MessageBoxButton.YesNo, MessageBoxImage.Question) !=
                 MessageBoxResult.Yes)
                 return;
 
             _acerServiceOperationInProgress = true;
             await RunOnUiAsync(() =>
             {
-                AcerServicesStatusText = "Restoring Acer services...";
-                AcerServicesDetailText = "This can take a few seconds.";
+                AcerServicesStatusText = Loc.T("Restoring Acer services...");
+                AcerServicesDetailText = Loc.T("This can take a few seconds.");
                 CanDisableAcerServices = false;
                 CanRestoreAcerServices = false;
             });
@@ -2594,8 +2585,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             await RunOnUiAsync(() =>
             {
                 AcerServicesStatusText = result.Success
-                    ? "Acer services restored."
-                    : "Acer service restore incomplete.";
+                    ? Loc.T("Acer services restored.")
+                    : Loc.T("Acer service restore incomplete.");
                 AcerServicesDetailText = result.Message;
             });
         }
@@ -2605,7 +2596,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             await RefreshAcerServicesAsync();
             await RunOnUiAsync(() =>
             {
-                AcerServicesStatusText = "Could not restore Acer services.";
+                AcerServicesStatusText = Loc.T("Could not restore Acer services.");
                 AcerServicesDetailText = ex.Message;
             });
         }
@@ -2618,10 +2609,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private static string FormatBatteryPower(SystemInfoManager.BatteryPowerTelemetry battery)
     {
         if (battery.PowerOnline && battery.Charging && battery.ChargeRateMw > 500)
-            return $"· {Math.Round(battery.ChargeRateMw / 1000.0, MidpointRounding.AwayFromZero):0} W";
+            return Loc.F("· {0:0} W", Math.Round(battery.ChargeRateMw / 1000.0, MidpointRounding.AwayFromZero));
 
         if (!battery.PowerOnline && battery.Discharging && battery.DischargeRateMw > 500)
-            return $"· {Math.Round(battery.DischargeRateMw / 1000.0, MidpointRounding.AwayFromZero):0} W";
+            return Loc.F("· {0:0} W", Math.Round(battery.DischargeRateMw / 1000.0, MidpointRounding.AwayFromZero));
 
         return "";
     }
@@ -2637,7 +2628,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 {
                     ShowSavedGpuOffsetsWhileAsleep();
                     GpuClockStatusText =
-                        "GPU clock management is on. The GPU is asleep; saved tuning will apply when it wakes.";
+                        Loc.T("GPU clock management is on. The GPU is asleep; saved tuning will apply when it wakes.");
                 });
                 return;
             }
@@ -2656,14 +2647,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 {
                     SetGpuOffsets(core, memory);
                     GpuClockStatusText =
-                        $"Nitrous manages GPU clocks. {profile} is active at " +
-                        $"{core:+#;-#;0}/{memory:+#;-#;0} MHz.";
+                        Loc.F("Nitrous manages GPU clocks. {0} is active at {1:+#;-#;0}/{2:+#;-#;0} MHz.", Loc.T(profile.ToString()), core, memory);
                 }
                 else
                 {
                     GpuClockStatusText =
-                        $"GPU clock management is on, but the offsets could not be read ({error}). " +
-                        "The GPU may be asleep; Nitrous will retry at the next profile change or watchdog tick.";
+                        Loc.F("GPU clock management is on, but the offsets could not be read ({0}). The GPU may be asleep; Nitrous will retry at the next profile change or watchdog tick.", error);
                 }
             });
         }
@@ -2671,7 +2660,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             Logger.Warn("GPU OC: enabling clock management failed.", ex);
             await RunOnUiAsync(() =>
-                GpuClockStatusText = $"GPU clock management is on, but applying the offsets failed: {ex.Message}");
+                GpuClockStatusText = Loc.F("GPU clock management is on, but applying the offsets failed: {0}", ex.Message));
         }
     }
 
@@ -2722,7 +2711,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             SettingsManager.Get($"GpuMemory_{profile}", 0));
 
         GpuClockStatusText =
-            "The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.";
+            Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.");
     }
     private bool ConfirmEnableGpuClockManagement()
     {
@@ -2730,30 +2719,30 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var afterburnerStarts = !afterburnerRunning && IsAfterburnerSetToStart();
 
         var message = new System.Text.StringBuilder();
-        message.AppendLine("Nitrous will own the GPU core and memory clock offsets.");
+        message.AppendLine(Loc.T("Nitrous will own the GPU core and memory clock offsets."));
         message.AppendLine();
-        message.AppendLine("Per-profile offsets will be written at startup, profile switches, hotkeys, AC/DC changes, resume, and every 30 seconds.");
-        message.AppendLine("A profile set to 0/0 MHz returns the GPU to stock clocks.");
-        message.AppendLine("Nitrous writes only P0 clock deltas. It cannot preserve a voltage/frequency curve applied by another tool.");
+        message.AppendLine(Loc.T("Per-profile offsets will be written at startup, profile switches, hotkeys, AC/DC changes, resume, and every 30 seconds."));
+        message.AppendLine(Loc.T("A profile set to 0/0 MHz returns the GPU to stock clocks."));
+        message.AppendLine(Loc.T("Nitrous writes only P0 clock deltas. It cannot preserve a voltage/frequency curve applied by another tool."));
 
         if (afterburnerRunning)
         {
             message.AppendLine();
-            message.AppendLine("MSI Afterburner is running right now. Two tools writing GPU clocks will fight, and your mV curve may reset.");
-            message.AppendLine("Before enabling, set Afterburner's Core and Memory sliders to 0 or close Afterburner.");
+            message.AppendLine(Loc.T("MSI Afterburner is running right now. Two tools writing GPU clocks will fight, and your mV curve may reset."));
+            message.AppendLine(Loc.T("Before enabling, set Afterburner's Core and Memory sliders to 0 or close Afterburner."));
         }
         else if (afterburnerStarts)
         {
             message.AppendLine();
-            message.AppendLine("MSI Afterburner is set to start with Windows. If it also applies clocks, the two tools will fight and your mV curve may reset.");
+            message.AppendLine(Loc.T("MSI Afterburner is set to start with Windows. If it also applies clocks, the two tools will fight and your mV curve may reset."));
         }
 
         message.AppendLine();
-        message.Append("Enable GPU clock management?");
+        message.Append(Loc.T("Enable GPU clock management?"));
 
         return MessageBox.Show(
                    message.ToString(),
-                   "Nitrous GPU clocks",
+                   Loc.T("Nitrous GPU clocks"),
                    MessageBoxButton.YesNo,
                    MessageBoxImage.Warning) == MessageBoxResult.Yes;
     }
@@ -2823,7 +2812,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             display = display[..^" GPU".Length].TrimEnd();
 
         if (string.IsNullOrWhiteSpace(display))
-            return "NVIDIA GPU";
+            return Loc.T("NVIDIA GPU");
 
         if (display.StartsWith("NVIDIA ", StringComparison.OrdinalIgnoreCase))
             return display;
@@ -2967,10 +2956,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         ChartAxisBottom = TemperatureDisplay.Axis(yMin);
 
         var half = _chartSpanMinutes / 2.0;
-        ChartTimeLeft = $"-{_chartSpanMinutes}m";
+        ChartTimeLeft = Loc.F("-{0}m", _chartSpanMinutes);
         ChartTimeMid = half % 1 == 0
-            ? $"-{half:0}m"
-            : $"-{(int)half}:{(int)((half % 1) * 60):00}";
+            ? Loc.F("-{0:0}m", half)
+            : Loc.F("-{0}:{1:00}", (int)half, (int)((half % 1) * 60));
 
         (CpuHistoryStatsText, GpuHistoryStatsText, AuxHistoryStatsText) =
             FormatStats(visible, showCpu, showGpu);
@@ -3044,10 +3033,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             : _gpuChartHeight;
 
         var half = _gpuChartSpanMinutes / 2.0;
-        GpuChartTimeLeft = $"-{_gpuChartSpanMinutes}m";
+        GpuChartTimeLeft = Loc.F("-{0}m", _gpuChartSpanMinutes);
         GpuChartTimeMid = half % 1 == 0
-            ? $"-{half:0}m"
-            : $"-{(int)half}:{(int)((half % 1) * 60):00}";
+            ? Loc.F("-{0:0}m", half)
+            : Loc.F("-{0}:{1:00}", (int)half, (int)((half % 1) * 60));
     }
 
     /// <summary>
@@ -3106,10 +3095,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         CpuClockSamples = points;
 
         var half = _cpuChartSpanMinutes / 2.0;
-        CpuChartTimeLeft = $"-{_cpuChartSpanMinutes}m";
+        CpuChartTimeLeft = Loc.F("-{0}m", _cpuChartSpanMinutes);
         CpuChartTimeMid = half % 1 == 0
-            ? $"-{half:0}m"
-            : $"-{(int)half}:{(int)((half % 1) * 60):00}";
+            ? Loc.F("-{0:0}m", half)
+            : Loc.F("-{0}:{1:00}", (int)half, (int)((half % 1) * 60));
     }
 
     /// <summary>
@@ -3316,10 +3305,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
 
         var aux = new List<string>(2);
-        if (cpuRpm > 0) aux.Add(gpuRpm > 0 ? $"Fans {cpuRpm}/{gpuRpm} RPM" : $"Fans {cpuRpm} RPM");
-        if (cpuLoad > 0) aux.Add(gpuLoad > 0 ? $"Load {cpuLoad}/{gpuLoad}%" : $"Load {cpuLoad}%");
+        if (cpuRpm > 0) aux.Add(gpuRpm > 0 ? Loc.F("Fans {0}/{1} RPM", cpuRpm, gpuRpm) : Loc.F("Fans {0} RPM", cpuRpm));
+        if (cpuLoad > 0) aux.Add(gpuLoad > 0 ? Loc.F("Load {0}/{1}%", cpuLoad, gpuLoad) : Loc.F("Load {0}%", cpuLoad));
 
-        return ($"CPU {cpu}", $"GPU {gpu}", string.Join(" \u00b7 ", aux));
+        return (Loc.F("CPU {0}", cpu), Loc.F("GPU {0}", gpu), string.Join(" \u00b7 ", aux));
     }
 
     private static string Range(List<HistorySample> samples, bool cpu)
@@ -3342,8 +3331,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         return count == 0
             ? "--"
-            : $"{TemperatureDisplay.Convert(lo)}\u2013{TemperatureDisplay.Convert(hi)} \u00b7 " +
-              $"avg {TemperatureDisplay.Convert((int)Math.Round((double)total / count))} {TemperatureDisplay.Unit}";
+            : Loc.F("{0}\u2013{1} \u00b7 avg {2} {3}", TemperatureDisplay.Convert(lo), TemperatureDisplay.Convert(hi), TemperatureDisplay.Convert((int)Math.Round((double)total / count)), TemperatureDisplay.Unit);
     }
 
     private void StartTelemetryPolling()
@@ -3464,9 +3452,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             PowerPillWattsText = FormatBatteryPower(battery);
 
                             CpuTempText = TemperatureDisplay.Reading(telemetry.CpuTemp);
-                            CpuRpmText = telemetry.CpuRpm > 0 ? $"{telemetry.CpuRpm} RPM" : "-- RPM";
-                            CpuUsageText = cpuUsage is { } usage ? $"{usage}%" : "--%";
-                            CpuClockText = cpuClock > 0 ? $"{cpuClock / 1000.0:0.00} GHz" : "-- GHz";
+                            CpuRpmText = telemetry.CpuRpm > 0 ? Loc.F("{0} RPM", telemetry.CpuRpm) : Loc.T("-- RPM");
+                            CpuUsageText = cpuUsage is { } usage ? Loc.F("{0}%", usage) : Loc.T("--%");
+                            CpuClockText = cpuClock > 0 ? Loc.F("{0:0.00} GHz", cpuClock / 1000.0) : Loc.T("-- GHz");
                             CpuTempColor = telemetry.CpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
                             CpuArcPercent = Math.Clamp(telemetry.CpuTemp, 0, 100);
                             CpuTempValueText = telemetry.CpuTemp > 0
@@ -3477,8 +3465,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                             var gpuTemp = chartGpuTemp;
                             GpuTempText = TemperatureDisplay.Reading(gpuTemp);
-                            GpuRpmText = telemetry.GpuRpm > 0 ? $"{telemetry.GpuRpm} RPM" : "-- RPM";
-                            GpuUsageText = smi is { HasData: true } ? $"{smi.GpuLoad}%" : "--%";
+                            GpuRpmText = telemetry.GpuRpm > 0 ? Loc.F("{0} RPM", telemetry.GpuRpm) : Loc.T("-- RPM");
+                            GpuUsageText = smi is { HasData: true } ? Loc.F("{0}%", smi.GpuLoad) : Loc.T("--%");
                             GpuTempColor = gpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
                             GpuArcPercent = Math.Clamp(gpuTemp, 0, 100);
                             GpuTempValueText = gpuTemp > 0 ? TemperatureDisplay.Convert(gpuTemp).ToString() : "--";
@@ -3487,31 +3475,30 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             UpdateHistoryChart();
 
                             if (DeepCpuTelemetry && _cpuTelemetryActive && !CpuClock.Supported)
-                                SetCpuClockNotice("Windows is not reporting an effective clock on this machine.");
+                                SetCpuClockNotice(Loc.T("Windows is not reporting an effective clock on this machine."));
 
                             GpuAsleep = gpuAsleep;
                             GpuStateText = smi is { HasData: true } state
-                                ? $"{state.PState} · awake"
-                                : gpuAsleep ? "Asleep · D3" : "Waiting for the driver";
+                                ? Loc.F("{0} · awake", state.PState)
+                                : gpuAsleep ? Loc.T("Asleep · D3") : Loc.T("Waiting for the driver");
 
                             if (smi is { HasData: true } gpuData)
                             {
                                 GpuNameText = FormatGpuName(gpuData.Name);
                                 GpuArchText = gpuData.Architecture;
 
-                                GpuLoadText = $"{gpuData.GpuLoad}%";
+                                GpuLoadText = Loc.F("{0}%", gpuData.GpuLoad);
                                 GpuLoadPercent = Math.Clamp(gpuData.GpuLoad, 0, 100);
                                 GpuLoadColor = gpuData.GpuLoad >= 95 ? ThemeManager.DangerHex : (gpuData.GpuLoad >= 80 ? ThemeManager.WarnHex : ThemeManager.TextPrimaryHex);
 
                                 var target = GpuThermalTargetNow > 0
                                     ? GpuThermalTargetNow
                                     : GpuThermalMaximum > 0 ? GpuThermalMaximum : 87;
-                                GpuTempMeterText = $"{TemperatureDisplay.Convert(gpuData.CoreTemp)} / " +
-                                                   $"{TemperatureDisplay.Convert(target)} {TemperatureDisplay.Unit}";
+                                GpuTempMeterText = Loc.F("{0} / {1} {2}", TemperatureDisplay.Convert(gpuData.CoreTemp), TemperatureDisplay.Convert(target), TemperatureDisplay.Unit);
                                 GpuTempPercent = Math.Clamp(100.0 * gpuData.CoreTemp / target, 0, 100);
 
                                 GpuVramShortText = gpuData.VramTotalMb > 0
-                                    ? $"{gpuData.VramUsedMb / 1024.0:0.0} / {gpuData.VramTotalMb / 1024.0:0.0} GB"
+                                    ? Loc.F("{0:0.0} / {1:0.0} GB", gpuData.VramUsedMb / 1024.0, gpuData.VramTotalMb / 1024.0)
                                     : "--";
                                 GpuVramPercent = gpuData.VramTotalMb > 0
                                     ? Math.Clamp(100.0 * gpuData.VramUsedMb / gpuData.VramTotalMb, 0, 100)
@@ -3520,11 +3507,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                                 GpuDeepTempColor = gpuData.CoreTemp >= 85 ? ThemeManager.DangerHex : (gpuData.CoreTemp >= 78 ? ThemeManager.WarnHex : ThemeManager.TextPrimaryHex);
 
                                 GpuPStateText = gpuData.PState;
-                                GpuCoreClockText = $"{gpuData.CurrentCoreClock} MHz";
-                                GpuMemClockText = $"{gpuData.CurrentMemoryClock} MHz";
+                                GpuCoreClockText = Loc.F("{0} MHz", gpuData.CurrentCoreClock);
+                                GpuMemClockText = Loc.F("{0} MHz", gpuData.CurrentMemoryClock);
 
-                                GpuPowerValueText = $"{gpuData.PowerDrawW:0.0} W";
-                                GpuPowerLimitText = gpuData.EnforcedPowerLimitW > 0 ? $"/ {gpuData.EnforcedPowerLimitW:0} W" : "";
+                                GpuPowerValueText = Loc.F("{0:0.0} W", gpuData.PowerDrawW);
+                                GpuPowerLimitText = gpuData.EnforcedPowerLimitW > 0 ? Loc.F("/ {0:0} W", gpuData.EnforcedPowerLimitW) : "";
                                 var chargerLimited = ChargerLimitsDevice(
                                     System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                                     System.Windows.Forms.PowerLineStatus.Online,
@@ -3533,10 +3520,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                                     gpuData.MaxPowerLimitW);
                                 GpuPowerFooterText = gpuData.EnforcedPowerLimitW > 0
                                     ? chargerLimited
-                                        ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · charger limited"
+                                        ? Loc.F("{0:0} W enforced · charger limited", gpuData.EnforcedPowerLimitW)
                                         : gpuData.MaxPowerLimitW > 0
-                                            ? $"{gpuData.EnforcedPowerLimitW:0} W enforced · {gpuData.MaxPowerLimitW:0} W max"
-                                            : $"{gpuData.EnforcedPowerLimitW:0} W enforced"
+                                            ? Loc.F("{0:0} W enforced · {1:0} W max", gpuData.EnforcedPowerLimitW, gpuData.MaxPowerLimitW)
+                                            : Loc.F("{0:0} W enforced", gpuData.EnforcedPowerLimitW)
                                     : "";
                                 GpuChargerLimited = gpuData.EnforcedPowerLimitW > 0 && chargerLimited;
                             }
@@ -3550,10 +3537,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                                 GpuVramPercent = 0;
                                 GpuTempMeterText = "--";
                                 GpuTempPercent = 0;
-                                GpuPStateText = gpuAsleep ? "Asleep" : "--";
-                                GpuCoreClockText = "-- MHz";
-                                GpuMemClockText = "-- MHz";
-                                GpuPowerValueText = "-- W";
+                                GpuPStateText = gpuAsleep ? Loc.T("Asleep") : "--";
+                                GpuCoreClockText = Loc.T("-- MHz");
+                                GpuMemClockText = Loc.T("-- MHz");
+                                GpuPowerValueText = Loc.T("-- W");
                                 GpuPowerLimitText = "";
                                 GpuPowerFooterText = "";
                                 GpuChargerLimited = false;
