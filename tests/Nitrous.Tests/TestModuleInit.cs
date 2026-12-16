@@ -10,5 +10,6 @@ internal static class TestModuleInit
     internal static void Init()
     {
         Nitrous.Localization.Loc.UseLanguage("en");
+        Nitrous.Managers.SettingsManager.SuppressWrites = true;
     }
 }

@@ -58,6 +58,7 @@ static class Program
         // reads no hardware, so a screenshot should not need an administrator prompt.
         if (TryParseCapture(args) is { } capture)
         {
+            Nitrous.Managers.SettingsManager.SuppressWrites = true;
             Environment.ExitCode = Nitrous.Ui.UiCapture.Run(
                 capture.Page, capture.Output, capture.Scale, capture.SettleMs);
             return;

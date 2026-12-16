@@ -11,8 +11,11 @@ public static class SettingsManager
 {
     private const string RegPath = @"Software\Nitrous";
 
+    public static bool SuppressWrites { get; set; }
+
     public static bool TrySave(string key, object value)
     {
+        if (SuppressWrites) return true;
         try
         {
             using RegistryKey regKey = Registry.CurrentUser.CreateSubKey(RegPath);
@@ -92,6 +95,7 @@ public static class SettingsManager
 
     public static void Delete(string key)
     {
+        if (SuppressWrites) return;
         try
         {
             using RegistryKey? regKey = Registry.CurrentUser.OpenSubKey(RegPath, writable: true);
