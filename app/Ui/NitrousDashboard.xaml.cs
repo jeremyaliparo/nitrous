@@ -1268,6 +1268,10 @@ public sealed partial class NitrousDashboard : Window
         {
             CornerStyleBox.SelectedIndex = (int)CornerStyles.Current;
             TemperatureUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
+            LanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
+            var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
+            var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
+            LanguageBox.SelectedIndex = Math.Max(0, Loc.Languages.ToList().FindIndex(l => l.Code == languageCode));
             TogCompactNav.IsChecked = SettingsManager.Get("CompactNav", 0) == 1;
             WindowOpacitySlider.Value = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100);
             TogCardTemperature.IsChecked = SettingsManager.Get("ShowTemperatureCard", 1) == 1;
@@ -1285,11 +1289,11 @@ public sealed partial class NitrousDashboard : Window
             TrayIconBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(UiPreferences.TrayIconStyles, UiPreferences.TrayIconStyle));
 
-            MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.Designs;
-            MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.Layouts;
-            MonitorPositionBox.ItemsSource = MonitorOverlayPreferences.Positions;
+            MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.DesignLabels;
+            MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.LayoutLabels;
+            MonitorPositionBox.ItemsSource = MonitorOverlayPreferences.PositionLabels;
             MonitorSizeBox.ItemsSource = MonitorOverlayPreferences.Sizes.Select(p => Loc.F("{0}%", p)).ToList();
-            MonitorThemeBox.ItemsSource = MonitorOverlayPreferences.ThemeModes;
+            MonitorThemeBox.ItemsSource = MonitorOverlayPreferences.ThemeModeLabels;
             MonitorRefreshBox.ItemsSource = MonitorOverlayPreferences.IntervalLabels;
 
             MonitorFontBox.Items.Clear();
@@ -1474,6 +1478,13 @@ public sealed partial class NitrousDashboard : Window
         SettingsManager.Save("TemperatureUnit", unit);
         (DataContext as DashboardViewModel)?.RefreshTemperatureLabels();
         AppearanceChangeSignal.Notify();
+    }
+
+    private void Language_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_dashboardOptionsLoading || LanguageBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save(Loc.SettingKey, Loc.Languages[LanguageBox.SelectedIndex].Code);
     }
 
     private void OsdPosition_Changed(object sender, SelectionChangedEventArgs e)

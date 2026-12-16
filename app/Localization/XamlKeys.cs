@@ -665,6 +665,8 @@ internal static class XamlKeys
         ["S0656"] = "Tip: Drag any waypoint circle to adjust temperature thresholds.",
         ["S0657"] = "Reset to Defaults",
         ["S0658"] = "SAVE & APPLY",
+        ["S0659"] = "Language",
+        ["S0660"] = "Applies after the next launch.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

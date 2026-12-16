@@ -1916,6 +1916,15 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
+											<TextBlock Text="{loc:Tr S0659}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0660}"/>
+											<ComboBox Grid.Column="1" x:Name="LanguageBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="Language_Changed" ToolTip="{loc:Tr S0660}"/>
+										</Grid>
+										<TextBlock Text="{loc:Tr S0660}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" Margin="0,4,0,0" TextWrapping="Wrap"/>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
 											<TextBlock Text="{loc:Tr S0181}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0182}"/>
 											<CheckBox Grid.Column="1" x:Name="TogCompactNav" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center"
 												Checked="CompactNav_Toggled" Unchecked="CompactNav_Toggled"

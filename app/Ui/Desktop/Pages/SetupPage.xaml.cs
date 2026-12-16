@@ -348,6 +348,10 @@ public sealed partial class SetupPage : UserControl
 
             ThemeCornersBox.SelectedIndex = (int)CornerStyles.Current;
             ThemeUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
+            ThemeLanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
+            var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
+            var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
+            ThemeLanguageBox.SelectedIndex = Math.Max(0, Loc.Languages.ToList().FindIndex(l => l.Code == languageCode));
             TogThemeScrollbars.IsChecked = SettingsProfile.Get("ShowScrollbars", 1) == 1;
 
             var scale = SettingsProfile.Get("UiScale", 100);
@@ -898,6 +902,13 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
         AppearanceChangeSignal.Notify();
+    }
+
+    private void ThemeLanguage_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeLanguageBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save(Loc.SettingKey, Loc.Languages[ThemeLanguageBox.SelectedIndex].Code);
     }
 
     private void ThemeScrollbars_Changed(object sender, RoutedEventArgs e)
