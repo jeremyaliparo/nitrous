@@ -73,6 +73,7 @@ public sealed partial class SetupPage : UserControl
     internal void Tick()
     {
         if (SetupSoundTab.IsChecked == true) RefreshMicrophones();
+        if (SetupKeysTab.IsChecked == true && _windowsKeyLockAvailable && !_windowsKeyLockBusy) RefreshWindowsKeyLock();
         if (SetupPowerTab.IsChecked == true)
         {
             UpdateAppProfileActiveText();
@@ -2321,9 +2322,10 @@ public sealed partial class SetupPage : UserControl
 
     private void RefreshWindowsKeyLock()
     {
+        if (_windowsKeyLockBusy) return;
         try
         {
-            ApplyWindowsKeyLockState(AcerWmiManager.GetWindowsKeyLock());
+            if (AcerWmiManager.GetWindowsKeyLock() is { } state) ApplyWindowsKeyLockState(state);
         }
         catch (Exception ex)
         {

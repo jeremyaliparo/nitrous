@@ -242,6 +242,13 @@ public sealed partial class NitrousDashboard : Window
             _calibrationTick = 0;
             RefreshBatteryCalibration();
         }
+        // Only while Setup > Keyboard is open, so Fn + Win external changes show within ~1s without polling elsewhere.
+        if (SettingsPage.Visibility == Visibility.Visible && SetupKeyboardTab.IsChecked == true &&
+            _windowsKeyLockAvailable && !_windowsKeyLockBusy && ++_windowsKeyLockTick >= 2)
+        {
+            _windowsKeyLockTick = 0;
+            RefreshWindowsKeyLock();
+        }
 
         // The tray, a hotkey or another process may have asked for (or released) WhisperMode
         // without changing the mode, fan or refresh. That request is a registry flag, so follow
@@ -3374,6 +3381,7 @@ public sealed partial class NitrousDashboard : Window
 
     // --- Windows key lock ----------------------------------------------------------------
 
+    private int _windowsKeyLockTick;
     private bool _windowsKeyLockLoading = true;
     private bool _windowsKeyLockBusy;
     private bool _windowsKeyLockAvailable;
@@ -3404,9 +3412,10 @@ public sealed partial class NitrousDashboard : Window
 
     private void RefreshWindowsKeyLock()
     {
+        if (_windowsKeyLockBusy) return;
         try
         {
-            ApplyWindowsKeyLockState(AcerWmiManager.GetWindowsKeyLock());
+            if (AcerWmiManager.GetWindowsKeyLock() is { } state) ApplyWindowsKeyLockState(state);
         }
         catch (Exception ex)
         {
