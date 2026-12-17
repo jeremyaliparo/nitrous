@@ -77,6 +77,8 @@ public sealed class TrayApplication : ApplicationContext
     private OverlayTelemetrySnapshot _lastOverlaySnapshot;
     private bool _hasOverlaySnapshot;
     private ToolStripMenuItem? _overlayMenuItem;
+    private ToolStripMenuItem? _powerModeMenuItem;
+    private ToolStripMenuItem? _scenesMenuItem;
 
     private readonly Icon _appIcon;
     private Icon? _generatedIcon;
@@ -167,6 +169,7 @@ public sealed class TrayApplication : ApplicationContext
     private const int HK_APP_PROFILES = 7;
     private const int HK_MUTE_MIC = 8;
     private const int HK_TOGGLE_OVERLAY = 9;
+    private const int HK_CYCLE_SCENE = 10;
     private const int HK_DASHBOARD = 99;
 
     private static readonly (string Name, KeyboardEffect Effect)[] GlobalEffectCycle =
@@ -342,10 +345,17 @@ public sealed class TrayApplication : ApplicationContext
             menu.Items.Add(Loc.F("Open {0}", vendorTool.Label), null, (s, e) => NvidiaTools.Open());
         _overlayMenuItem = new ToolStripMenuItem(Loc.T("Hardware Overlay"), null, (s, e) => ToggleMonitorOverlayFromTray());
         menu.Items.Add(_overlayMenuItem);
+        _powerModeMenuItem = new ToolStripMenuItem(Loc.T("Power Mode"));
+        menu.Items.Add(_powerModeMenuItem);
+        _scenesMenuItem = new ToolStripMenuItem(Loc.T("Scenes"));
+        menu.Items.Add(_scenesMenuItem);
         menu.Opening += (s, e) =>
         {
             if (_overlayMenuItem is not null)
                 _overlayMenuItem.Checked = MonitorOverlayPreferences.Enabled;
+
+            RebuildPowerModeMenu();
+            RebuildScenesMenu();
         };
         menu.Items.Add(Loc.T("Reset Dashboard Position"), null, (s, e) => ResetDashboardPosition());
         menu.Items.Add(Loc.T("Check for Updates..."), null, async (s, e) => await UpdateManager.CheckForUpdatesAsync(false, ExitFromAnyThread));
@@ -353,6 +363,46 @@ public sealed class TrayApplication : ApplicationContext
         menu.Items.Add(Loc.T("Restart"), null, Restart);
         menu.Items.Add(Loc.T("Exit"), null, Exit);
         trayIcon.ContextMenuStrip = menu;
+    }
+
+    private void RebuildPowerModeMenu()
+    {
+        if (_powerModeMenuItem is null) return;
+
+        _powerModeMenuItem.DropDownItems.Clear();
+        var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+        var active = GetActivePowerProfile(isOnline);
+        foreach (var mode in AcerWmiManager.AllowedProfileChoices(isOnline))
+        {
+            var target = mode;
+            var item = new ToolStripMenuItem(Loc.T(target.ToString())) { Checked = target == active };
+            item.Click += async (s, e) =>
+            {
+                try { await ApplyPowerModeAsync(target); }
+                catch (Exception ex) { Logger.Warn($"Power: the tray menu could not apply {target}.", ex); }
+            };
+            _powerModeMenuItem.DropDownItems.Add(item);
+        }
+    }
+
+    private void RebuildScenesMenu()
+    {
+        if (_scenesMenuItem is null) return;
+
+        _scenesMenuItem.DropDownItems.Clear();
+        var scenes = SceneStore.Load();
+        var active = SceneStore.ActiveId;
+        foreach (var scene in scenes)
+        {
+            var id = scene.Id;
+            _scenesMenuItem.DropDownItems.Add(
+                new ToolStripMenuItem(scene.Name, null, (s, e) => SceneStore.SetActive(id))
+                {
+                    Checked = id == active
+                });
+        }
+
+        _scenesMenuItem.Enabled = scenes.Count > 0;
     }
 
     private void RecordCpuTemp(int temp)
@@ -2371,9 +2421,10 @@ public sealed class TrayApplication : ApplicationContext
 
         _hotkeys.UnregisterAll(
             HK_CYCLE_POWER, HK_CYCLE_FAN, HK_SCREEN_SYNC, HK_SOUND_SYNC, HK_NEXT_EFFECT,
-            HK_NVIDIA_APP, HK_APP_PROFILES, HK_MUTE_MIC, HK_TOGGLE_OVERLAY, HK_DASHBOARD);
+            HK_NVIDIA_APP, HK_APP_PROFILES, HK_MUTE_MIC, HK_TOGGLE_OVERLAY, HK_CYCLE_SCENE, HK_DASHBOARD);
 
         RegisterSavedHotkey("Hotkey_CyclePower", HK_CYCLE_POWER);
+        RegisterSavedHotkey("Hotkey_CycleScene", HK_CYCLE_SCENE);
         RegisterSavedHotkey("Hotkey_Dashboard", HK_DASHBOARD);
         RegisterSavedHotkey("Hotkey_CycleFan", HK_CYCLE_FAN);
         RegisterSavedHotkey("Hotkey_NvidiaApp", HK_NVIDIA_APP);
@@ -2402,7 +2453,7 @@ public sealed class TrayApplication : ApplicationContext
     {
         string[] keys =
         {
-            "Hotkey_CyclePower", "Hotkey_CycleFan", "Hotkey_ScreenSync",
+            "Hotkey_CyclePower", "Hotkey_CycleScene", "Hotkey_CycleFan", "Hotkey_ScreenSync",
             "Hotkey_SoundSync", "Hotkey_NextEffect", "Hotkey_MuteMic",
             "Hotkey_ToggleOverlay"
         };
@@ -2437,6 +2488,10 @@ public sealed class TrayApplication : ApplicationContext
         {
             case HK_CYCLE_POWER:
                 _ = CyclePowerModeAsync();
+                break;
+            case HK_CYCLE_SCENE:
+                if (SceneStore.NextSceneId(SceneStore.Load(), SceneStore.ActiveId) is { } nextSceneId)
+                    SceneStore.SetActive(nextSceneId);
                 break;
             case HK_CYCLE_FAN:
                 _ = CycleFanModeAsync();
@@ -2580,21 +2635,20 @@ public sealed class TrayApplication : ApplicationContext
     {
         if (_shuttingDown) return;
 
+        PowerProfile nextProfile;
         await _powerGate.WaitAsync();
         try
         {
             if (_shuttingDown) return;
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-            var acDcKey = isOnline ? "LastAcPowerMode" : "LastDcPowerMode";
-
             var currentProfile = GetActivePowerProfile(isOnline);
 
             // On battery the cycle stays inside the modes an unplugged machine should reach by
             // tapping the key: Quiet, Balanced and Eco where the controller has it. The louder
             // modes are not in it. A machine that arrives here already in Performance or Turbo
             // (an app rule, or just unplugged) steps down to Quiet.
-            var nextProfile = isOnline
+            nextProfile = isOnline
                 ? currentProfile switch
                 {
                     PowerProfile.Quiet => PowerProfile.Balanced,
@@ -2607,6 +2661,27 @@ public sealed class TrayApplication : ApplicationContext
                         ? PowerProfile.Eco
                         : PowerProfile.Quiet)
                     : PowerProfile.Balanced;
+        }
+        finally
+        {
+            _powerGate.Release();
+        }
+
+        await ApplyPowerModeAsync(nextProfile);
+    }
+
+    private async Task ApplyPowerModeAsync(PowerProfile target)
+    {
+        if (_shuttingDown) return;
+
+        await _powerGate.WaitAsync();
+        try
+        {
+            if (_shuttingDown) return;
+
+            var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            var acDcKey = isOnline ? "LastAcPowerMode" : "LastDcPowerMode";
+            var nextProfile = AcerWmiManager.ClampModeForSource(target, isOnline);
 
             try
             {
@@ -2634,7 +2709,7 @@ public sealed class TrayApplication : ApplicationContext
             }
             catch (Exception ex)
             {
-                Logger.Error($"Power: failed to cycle to {nextProfile}.", ex);
+                Logger.Error($"Power: failed to apply {nextProfile}.", ex);
             }
         }
         finally

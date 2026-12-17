@@ -3233,6 +3233,7 @@ public sealed partial class NitrousDashboard : Window
         if (TxtHkCycle != null)
         {
             TxtHkCycle.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_CyclePower", ""));
+            TxtHkCycleScene.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_CycleScene", ""));
             TxtHkDash.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_Dashboard", ""));
             TxtHkAppProfiles.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_AppProfiles", ""));
             TxtHkFan.Text = HotkeyBinding.Format(SettingsManager.Get("Hotkey_CycleFan", ""));

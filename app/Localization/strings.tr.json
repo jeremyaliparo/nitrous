@@ -1305,5 +1305,7 @@
   "UNLOCKED": "KİLİT AÇIK",
   "TOUCHPAD": "DOKUNMATİK YÜZEY",
   "DISABLED": "KAPALI",
-  "ENABLED": "AÇIK"
+  "ENABLED": "AÇIK",
+  "Next scene": "Sonraki sahne",
+  "Steps to the next saved scene and applies it.": "Kaydedilen sonraki sahneye geçer ve uygular."
 }

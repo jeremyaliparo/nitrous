@@ -1305,5 +1305,7 @@
   "UNLOCKED": "TIDAK TERKUNCI",
   "TOUCHPAD": "TOUCHPAD",
   "DISABLED": "NONAKTIF",
-  "ENABLED": "AKTIF"
+  "ENABLED": "AKTIF",
+  "Next scene": "Adegan berikutnya",
+  "Steps to the next saved scene and applies it.": "Berpindah ke adegan tersimpan berikutnya dan menerapkannya."
 }

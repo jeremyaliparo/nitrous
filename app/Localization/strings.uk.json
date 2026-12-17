@@ -1305,5 +1305,7 @@
   "UNLOCKED": "РОЗБЛОКОВАНА",
   "TOUCHPAD": "ТАЧПАД",
   "DISABLED": "ВИКЛЮЧЕНО",
-  "ENABLED": "УВІМКНЕНО"
+  "ENABLED": "УВІМКНЕНО",
+  "Next scene": "Наступна сцена",
+  "Steps to the next saved scene and applies it.": "Переходить до наступної збереженої сцени та застосовує її."
 }

@@ -1305,5 +1305,7 @@
   "UNLOCKED": "DESBLOQUEADA",
   "TOUCHPAD": "PANEL TÁCTIL",
   "DISABLED": "DESACTIVADO",
-  "ENABLED": "ACTIVADO"
+  "ENABLED": "ACTIVADO",
+  "Next scene": "Siguiente escena",
+  "Steps to the next saved scene and applies it.": "Pasa a la siguiente escena guardada y la aplica."
 }

@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+using Nitrous.Managers;
+using Xunit;
+
+namespace Nitrous.Tests;
+
+public sealed class TraySceneCycleTests
+{
+    private static List<Scene> Scenes() =>
+    [
+        new() { Id = "a", Name = "A" },
+        new() { Id = "b", Name = "B" },
+        new() { Id = "c", Name = "C" }
+    ];
+
+    [Fact]
+    public void EmptyList_ReturnsNull()
+    {
+        Assert.Null(SceneStore.NextSceneId(new List<Scene>(), "a"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("missing")]
+    public void NoActiveOrMissingActive_ReturnsFirst(string? activeId)
+    {
+        Assert.Equal("a", SceneStore.NextSceneId(Scenes(), activeId));
+    }
+
+    [Fact]
+    public void MiddleActive_ReturnsNext()
+    {
+        Assert.Equal("c", SceneStore.NextSceneId(Scenes(), "b"));
+    }
+
+    [Fact]
+    public void LastActive_WrapsToFirst()
+    {
+        Assert.Equal("a", SceneStore.NextSceneId(Scenes(), "c"));
+    }
+
+    [Fact]
+    public void SingleScene_ReturnsItself()
+    {
+        var scenes = new List<Scene> { new() { Id = "only", Name = "Only" } };
+        Assert.Equal("only", SceneStore.NextSceneId(scenes, "only"));
+        Assert.Equal("only", SceneStore.NextSceneId(scenes, null));
+    }
+}

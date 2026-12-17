@@ -1305,5 +1305,7 @@
   "UNLOCKED": "ENTSPERRT",
   "TOUCHPAD": "TOUCHPAD",
   "DISABLED": "DEAKTIVIERT",
-  "ENABLED": "AKTIVIERT"
+  "ENABLED": "AKTIVIERT",
+  "Next scene": "Nächste Szene",
+  "Steps to the next saved scene and applies it.": "Wechselt zur nächsten gespeicherten Szene und wendet sie an."
 }

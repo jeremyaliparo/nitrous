@@ -1305,5 +1305,7 @@
   "UNLOCKED": "UNLOCKED",
   "TOUCHPAD": "TOUCHPAD",
   "DISABLED": "DISABLED",
-  "ENABLED": "ENABLED"
+  "ENABLED": "ENABLED",
+  "Next scene": "Next scene",
+  "Steps to the next saved scene and applies it.": "Steps to the next saved scene and applies it."
 }

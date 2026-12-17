@@ -254,6 +254,26 @@ public static class SceneStore
     public static string ActiveId => SettingsManager.Get(ActiveKey, "");
 
     /// <summary>
+    /// The scene after the active one, wrapping at the end. No active scene (or one that was
+    /// deleted) starts from the first; an empty list has nothing to advance to.
+    /// </summary>
+    public static string? NextSceneId(IReadOnlyList<Scene> scenes, string? activeId)
+    {
+        if (scenes.Count == 0) return null;
+        if (string.IsNullOrEmpty(activeId)) return scenes[0].Id;
+
+        var index = -1;
+        for (var i = 0; i < scenes.Count; i++)
+        {
+            if (!string.Equals(scenes[i].Id, activeId, StringComparison.Ordinal)) continue;
+            index = i;
+            break;
+        }
+
+        return index < 0 ? scenes[0].Id : scenes[(index + 1) % scenes.Count].Id;
+    }
+
+    /// <summary>
     /// When the list was last written. The tray's scene tracker reads it so a dashboard save that
     /// has landed but has not been applied yet is not mistaken for a manual change.
     /// </summary>
