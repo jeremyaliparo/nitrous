@@ -5,9 +5,17 @@ published from the matching section of this file.
 
 ## 0.25.0 - 2026-12-16
 
+### Added
+
+- **Power modes and Scenes from the tray.** The tray menu now has **Power Mode** and **Scenes** submenus with the active entry checked, and Setup gains a **Next scene** global hotkey that steps through saved scenes and applies each one with the scene toast. All new labels are translated across the nine UI languages.
+
 ### Fixed
 
 - **The WHISPER badge no longer appears in Balanced, Performance or Turbo.** Both dashboards now show the label only in Quiet or Eco while Nitrous' WhisperMode request is active, ignoring a stale `WhisperActive` flag left over from an earlier Quiet/Eco session.
+- **A skipped Whisper Mode release catches up when the dGPU wakes.** If leaving Quiet or Eco could not send the NVAPI release because the dGPU was asleep, the tray sends it on the first awake tick outside Quiet/Eco without waking the GPU.
+- **Turning CPU tuning off on battery no longer writes the AMD AC stock table.** The restore uses the active battery ceiling when one is recorded and otherwise leaves the SMU table alone.
+- **Lighting effect names follow the selected UI language** in both dashboards while saved values stay canonical English, and the desktop Theme preset list shows a disabled **Custom** entry instead of going blank for a hand-picked theme.
+- **Scene CPU boost labels stay in one language.** Known boost values save canonical English and display in the current UI language, so changing languages no longer produces mixed-language scene summaries.
 
 ## 0.24.0 - 2026-12-16
 
