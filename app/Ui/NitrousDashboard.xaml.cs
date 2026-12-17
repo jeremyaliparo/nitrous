@@ -713,11 +713,15 @@ public sealed partial class NitrousDashboard : Window
         // Captures are headless; a modal capability question would block the render.
         _captureMode = true;
 
-        // The card is hidden on this machine (AMD), so its Intel-only states cannot be reached here
-        // without an override. "setup-limits" previews the not-installed state; "setup-limits-card"
-        // fills the card with representative numbers so the site shot can show the sliders.
+        // On AMD the card shows the real PPT/EDC/TDC limits (or the install-needed state when the
+        // driver is absent), so only Intel needs a preview: "setup-limits" previews the not-installed
+        // state and "setup-limits-card" fills the card with representative PL1/PL2 numbers for the
+        // site shot. On AMD "setup-limits-card" leaves the normal real card.
         var requested = page?.ToLowerInvariant() ?? string.Empty;
-        if (requested.Contains("limits-card")) _cpuLimits.ShowIntelPreview();
+        if (requested.Contains("limits-card"))
+        {
+            if (!PawnIo.HasAmdCpu) _cpuLimits.ShowIntelPreview();
+        }
         else if (requested.Contains("limits")) _cpuLimits.ShowInstallNeeded();
 
         var key = requested;

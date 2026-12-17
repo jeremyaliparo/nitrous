@@ -555,7 +555,7 @@
       <div class="shell">
         <div class="section-head reveal">
           <p class="eyebrow"><span class="eyebrow-line"></span>Inside the app</p>
-          <h2>Four tabs. No dashboard filler.</h2>
+          <h2>Seven tabs. No dashboard filler.</h2>
           <p class="lede">
             A compact, portrait-first control panel that sits next to your game. Telemetry is
             only polled while the relevant tab is open.
@@ -604,6 +604,13 @@
               <span class="tab-body">
                 <span class="tab-title">Profiles</span>
                 <span class="tab-desc">Power and fan rules that follow a running game or app.</span>
+              </span>
+            </button>
+            <button class="screen-tab" type="button" id="tab-scenes" role="tab" aria-selected="false" aria-controls="panel-scenes" tabindex="-1">
+              <span class="tab-index">07</span>
+              <span class="tab-body">
+                <span class="tab-title">Scenes</span>
+                <span class="tab-desc">One-click bundles of power mode, fans, CPU/GPU tuning and sound, with Auto-Switch on AC and battery.</span>
               </span>
             </button>
           </div>
@@ -655,6 +662,14 @@
                   <img src="assets/app-profiles.png" width="375" height="660" alt="Nitrous Setup, Power category: App Profiles with a Cyberpunk 2077 rule set to Performance and Max fans and a Visual Studio Code rule set to Quiet fans unchanged" loading="lazy" decoding="async">
                 </div>
                 <figcaption>Setup · App Profiles</figcaption>
+              </figure>
+            </div>
+            <div class="shot-panel" id="panel-scenes" role="tabpanel" aria-labelledby="tab-scenes" hidden>
+              <figure class="shot">
+                <div class="app-frame app-frame-sm">
+                  <img src="assets/scenes.png" width="375" height="660" alt="Nitrous Scenes tab: saved scene cards such as Battery and Daily, each bundling power mode, fan mode, CPU/GPU tuning and sound, with Apply and Edit actions and the Active badge" loading="lazy" decoding="async">
+                </div>
+                <figcaption>Scenes · one-click profiles</figcaption>
               </figure>
             </div>
             <p class="shot-hint"><span class="pulse-dot" aria-hidden="true"></span>Live app · v<span data-gh-version>0.21.0</span></p>
