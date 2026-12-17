@@ -242,6 +242,17 @@ public sealed class AuditRegressionTests
         Assert.Equal((-1, -1), AmdSmuPowerLimit.FamilyOffsets(0x00770001));
     }
 
+    [Theory]
+    [InlineData(true, false, false)]   // AC: restore the recorded stock table
+    [InlineData(true, true, false)]    // AC with DC ceiling: still restore the recorded stock table
+    [InlineData(false, true, false)]   // battery with stored DC ceiling: ResetAmd
+    [InlineData(false, false, true)]   // battery without stored DC ceiling: skip
+    public void CpuPowerCap_SkipAmdRestoreOnBattery_Table(
+        bool online, bool hasStoredDcCeiling, bool expected)
+    {
+        Assert.Equal(expected, CpuPowerCap.SkipAmdRestoreOnBattery(online, hasStoredDcCeiling));
+    }
+
     [Fact]
     public void CpuPowerCap_ClampAmdTargets_EnforcesStrictlyLowerOnlyAndStockRestore()
     {

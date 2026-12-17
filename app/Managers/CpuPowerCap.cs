@@ -587,9 +587,30 @@ internal static class CpuPowerCap
         }
     }
 
+    /// <summary>
+    /// True when restoring the recorded AMD stock table on battery must be skipped: no learned DC ceiling
+    /// exists to seed <see cref="ResetAmd"/>, and the recorded table may be the AC one.
+    /// </summary>
+    internal static bool SkipAmdRestoreOnBattery(bool online, bool hasStoredDcCeiling) =>
+        !online && !hasStoredDcCeiling;
+
     /// <summary>The "no cap" restore for this machine: the stock table on AMD, the mode's request on Intel.</summary>
-    public static Result RestoreFor(PowerProfile profile) =>
-        IsAmd ? RestoreAmdOriginal() : Reset(profile);
+    public static Result RestoreFor(PowerProfile profile)
+    {
+        if (!IsAmd) return Reset(profile);
+
+        var online = IsOnline();
+        var hasStoredDcCeiling = !online &&
+            ParseAmdCeiling(SettingsManager.Get(AmdMaxKey((profile, false)), "")) is not null;
+        if (SkipAmdRestoreOnBattery(online, hasStoredDcCeiling))
+        {
+            Logger.Info($"CPU power cap (AMD SMU): on battery with no stored DC ceiling for {profile}; " +
+                        "leaving the SMU untouched.");
+            return new Result(true, "");
+        }
+
+        return online ? RestoreAmdOriginal() : ResetAmd(profile);
+    }
 
     private static void ReassertAmd(PowerProfile activeMode, PowerProfile savedFrom)
     {
