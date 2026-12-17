@@ -60,6 +60,15 @@ internal static class WhisperMode
     public static bool IsActiveFor(PowerProfile mode) =>
         IsActiveFor(mode, SettingsManager.Get("WhisperActive", 0) == 1);
 
+    internal static bool ShouldReleaseStale(PowerProfile mode, bool gpuAwake, int storedWhisperActive) =>
+        gpuAwake && storedWhisperActive == 1 && mode is not (PowerProfile.Quiet or PowerProfile.Eco);
+
+    public static void ReleaseStaleForMode(PowerProfile activeMode, bool gpuAwake)
+    {
+        if (!ShouldReleaseStale(activeMode, gpuAwake, SettingsManager.Get("WhisperActive", 0))) return;
+        Apply(false);
+    }
+
     /// <summary>
     /// Asks nvtopps to treat WhisperMode as requested, or to stop. Safe to call on every mode change:
     /// the request is only sent when the state actually changes, and never throws.

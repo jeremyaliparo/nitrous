@@ -3438,6 +3438,10 @@ public sealed class TrayApplication : ApplicationContext
                     {
                         var profile = NvidiaGpuManager.TuningProfile();
                         if (_shuttingDown) break;
+
+                        WhisperMode.ReleaseStaleForMode(
+                            GetActivePowerProfile(SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online),
+                            gpuAwake: !GpuPowerState.IsAsleep);
                         if (GpuPowerState.IsAsleep) continue;
 
                         if (!await _gpuManager.EnsureClocksAppliedAsync(profile))
