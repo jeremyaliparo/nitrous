@@ -2481,9 +2481,10 @@ public sealed partial class NitrousDashboard : Window
 
         _compactEditing.SetCpu = CompactSceneCpuToggle.IsChecked == true;
         _compactEditing.CpuBoost = CompactSceneTagOf<int>(CompactSceneCpuBoostBox);
-        _compactEditing.CpuBoostName = (CompactSceneCpuBoostBox.SelectedItem as ComboBoxItem)?.Content?.ToString() is { } label &&
-                                       _compactEditing.CpuBoost >= 0
-            ? label
+        _compactEditing.CpuBoostName = _compactEditing.CpuBoost >= 0
+            ? CpuPowerManager.CanonicalBoostModeName(
+                _compactEditing.CpuBoost,
+                (CompactSceneCpuBoostBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "")
             : "";
 
         if (PawnIo.HasAmdCpu)

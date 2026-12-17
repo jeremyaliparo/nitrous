@@ -2092,8 +2092,9 @@ public sealed class TrayApplication : ApplicationContext
             if (current.HasValue && current.Value != scene.CpuBoost)
             {
                 scene.CpuBoost = current.Value;
-                scene.CpuBoostName = snapshot.Options
-                    .FirstOrDefault(option => option.Value == current.Value)?.Name ?? "";
+                scene.CpuBoostName = CpuPowerManager.CanonicalBoostModeName(
+                    current.Value,
+                    snapshot.Options.FirstOrDefault(option => option.Value == current.Value)?.Name ?? "");
                 changed = true;
             }
         }

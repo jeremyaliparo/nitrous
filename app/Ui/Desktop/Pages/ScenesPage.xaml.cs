@@ -759,9 +759,10 @@ public sealed partial class ScenesPage : UserControl
 
         _editing.SetCpu = SceneCpuToggle.IsChecked == true;
         _editing.CpuBoost = TagOf<int>(SceneCpuBoostBox);
-        _editing.CpuBoostName = _editing.CpuBoost >= 0 &&
-                                SceneCpuBoostBox.SelectedItem is ComboBoxItem { Content: string cpuLabel }
-            ? cpuLabel
+        _editing.CpuBoostName = _editing.CpuBoost >= 0
+            ? CpuPowerManager.CanonicalBoostModeName(
+                _editing.CpuBoost,
+                SceneCpuBoostBox.SelectedItem is ComboBoxItem { Content: string cpuLabel } ? cpuLabel : "")
             : "";
 
         if (PawnIo.HasAmdCpu)

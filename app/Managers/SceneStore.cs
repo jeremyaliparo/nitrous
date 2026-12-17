@@ -87,7 +87,7 @@ public sealed class Scene
     private string CpuSummary()
     {
         var text = CpuBoost >= 0
-            ? $"CPU {CpuBoostName}".TrimEnd()
+            ? $"CPU {CpuPowerManager.BoostModeDisplayName(CpuBoost, CpuBoostName)}".TrimEnd()
             : "CPU";
 
         if (PawnIo.HasAmdCpu)
@@ -326,7 +326,8 @@ public static class SceneStore
             if (!Enum.IsDefined(scene.Fan) || scene.Fan == AppFanMode.Leave) scene.Fan = AppFanMode.Auto;
 
             scene.CpuBoost = scene.CpuBoost < 0 ? -1 : scene.CpuBoost;
-            scene.CpuBoostName = (scene.CpuBoostName ?? "").Trim();
+            scene.CpuBoostName = CpuPowerManager.CanonicalBoostModeName(
+                scene.CpuBoost, (scene.CpuBoostName ?? "").Trim());
             scene.CpuPl1 = Math.Clamp(scene.CpuPl1, 0, 500);
             scene.CpuPl2 = Math.Clamp(scene.CpuPl2, 0, 500);
             scene.CpuTdc = Math.Clamp(scene.CpuTdc, 0, 500);

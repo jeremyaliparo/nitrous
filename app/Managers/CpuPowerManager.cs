@@ -67,6 +67,12 @@ public static partial class CpuPowerManager
         "Efficient Aggressive At Guaranteed"
     };
 
+    internal static string CanonicalBoostModeName(int value, string label) =>
+        value >= 0 && value < FallbackBoostModeNames.Length ? FallbackBoostModeNames[value] : label;
+
+    internal static string BoostModeDisplayName(int value, string storedName) =>
+        value >= 0 && value < FallbackBoostModeNames.Length ? Loc.T(FallbackBoostModeNames[value]) : storedName;
+
     private static PowerProfile _pendingProfile;
     private static bool _pendingIsOnline;
     private static int _pendingVersion;
