@@ -340,13 +340,16 @@ public sealed partial class SetupPage : UserControl
             LoadOverlayOptions();
 
             var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
-            ThemePresetBox.ItemsSource = presets.Select(p => Loc.T(p.Name)).ToList();
+            var presetItems = presets.Select(p => new ComboBoxItem { Content = Loc.T(p.Name) }).ToList();
+            presetItems.Add(new ComboBoxItem { Content = Loc.T("Custom"), IsEnabled = false });
+            ThemePresetBox.ItemsSource = presetItems;
 
-            // The one that matches what is applied, or nothing for a hand-picked combination.
-            ThemePresetBox.SelectedIndex = Array.FindIndex(presets, p =>
+            // The one that matches what is applied, or the trailing "Custom" entry for a hand-picked combination.
+            var presetIndex = Array.FindIndex(presets, p =>
                 string.Equals(p.Accent, ThemeManager.Choice, StringComparison.OrdinalIgnoreCase) &&
                 p.Surface == ThemeManager.Surface &&
                 p.Card == ThemeManager.Card);
+            ThemePresetBox.SelectedIndex = presetIndex >= 0 ? presetIndex : presets.Length;
 
             BuildAccentSwatches();
 
@@ -872,7 +875,8 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading || ThemePresetBox.SelectedIndex < 0) return;
 
         var presets = ThemeManager.IsLight ? LightPresets : DarkPresets;
-        var preset = presets[Math.Min(ThemePresetBox.SelectedIndex, presets.Length - 1)];
+        if (ThemePresetBox.SelectedIndex >= presets.Length) return;
+        var preset = presets[ThemePresetBox.SelectedIndex];
 
         ThemeManager.SetPreset(Application.Current, preset.Accent, preset.Surface, preset.Card);
         OnThemeShown();

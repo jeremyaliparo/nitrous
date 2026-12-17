@@ -4373,13 +4373,13 @@ public sealed partial class NitrousDashboard : Window
         _keyboardEffects = KeyboardEffects.Where(e => KeyboardLighting.SupportsEffect(e.Effect)).ToArray();
 
         foreach (var (name, _) in _dynamicEffects)
-            KeyboardEffectBox.Items.Add(name);
+            KeyboardEffectBox.Items.Add(Loc.T(name));
 
         foreach (var (name, _) in _keyboardEffects)
-            GlobalEffectBox.Items.Add(name);
+            GlobalEffectBox.Items.Add(Loc.T(name));
 
         foreach (var (name, _) in LogoEffects)
-            LogoEffectBox.Items.Add(name);
+            LogoEffectBox.Items.Add(Loc.T(name));
 
         _keyboardEffect = LoadEffect(KeyboardEffectBox, _dynamicEffects, "KbEffect");
         _globalEffect = LoadEffect(GlobalEffectBox, _keyboardEffects, "KbGlobal_Effect");

@@ -99,20 +99,18 @@ public sealed partial class LightPage : UserControl
             LightStatusTag.Text = _light.Available ? Loc.T("Controller ready") : Loc.T("No controller");
 
             var effects = _light.DynamicEffects;
-            KbEffectBox.ItemsSource = effects.Select(e => e.Name).ToList();
-            GlobalEffectBox.ItemsSource = _light.EffectChoices.Select(e => e.Name).ToList();
-            LogoEffectBox.ItemsSource = LightingSection.LogoEffects.Select(e => e.Name).ToList();
+            KbEffectBox.ItemsSource = effects.Select(e => Loc.T(e.Name)).ToList();
+            GlobalEffectBox.ItemsSource = _light.EffectChoices.Select(e => Loc.T(e.Name)).ToList();
+            LogoEffectBox.ItemsSource = LightingSection.LogoEffects.Select(e => Loc.T(e.Name)).ToList();
 
             var savedEffect = SettingsManager.Get("KbEffect", "Wave");
-            KbEffectBox.SelectedItem = effects.FirstOrDefault(e => e.Name == savedEffect).Name ?? effects.FirstOrDefault().Name;
+            KbEffectBox.SelectedIndex = EffectIndex(effects, savedEffect);
 
             var globalName = SettingsManager.Get("KbGlobal_Effect", "Static");
-            GlobalEffectBox.SelectedItem = _light.EffectChoices.FirstOrDefault(e => e.Name == globalName).Name
-                                            ?? _light.EffectChoices.FirstOrDefault().Name;
+            GlobalEffectBox.SelectedIndex = EffectIndex(_light.EffectChoices, globalName);
 
             var logoName = SettingsManager.Get("KbLogo_Effect", "Static");
-            LogoEffectBox.SelectedIndex = Math.Max(0,
-                Array.FindIndex(LightingSection.LogoEffects, e => e.Name == logoName));
+            LogoEffectBox.SelectedIndex = EffectIndex(LightingSection.LogoEffects, logoName);
 
             _globalColour = KeyboardColor.FromHex(SettingsManager.Get("KbGlobal_Color", _light.Zone(0).ToHex()));
             _logoColour = KeyboardColor.FromHex(SettingsManager.Get("KbLogo_Color", _light.Zone(0).ToHex()));
@@ -257,7 +255,7 @@ public sealed partial class LightPage : UserControl
             // that rather than the Area zones.
             var colour = LogoColour(_globalColour);
             KeyboardPreview.ZoneColors = new[] { colour, colour, colour, colour };
-            KeyboardPreview.EffectName = GlobalEffectBox.SelectedItem as string ?? "Static";
+            KeyboardPreview.EffectName = SelectedEffectName(GlobalEffectBox, _light.EffectChoices);
             KeyboardPreview.Brightness = Math.Clamp(GlobalBrightnessSlider.Value / 100, 0, 1);
             KeyboardPreview.Speed = LightingSection.KeyboardSpeedFor((int)Math.Round(GlobalSpeedSlider.Value));
             KeyboardPreview.LidColor = colour;
@@ -265,7 +263,7 @@ public sealed partial class LightPage : UserControl
             // Global drives both devices with the one level, as the firmware write does.
             KeyboardPreview.LidBrightness = Math.Clamp(GlobalBrightnessSlider.Value / 100, 0, 1);
 
-            LightEffectTag.Text = KeyboardPreview.EffectName;
+            LightEffectTag.Text = Loc.T(KeyboardPreview.EffectName);
             LightBrightnessTag.Text = $"{GlobalBrightnessSlider.Value:0}%";
         }
         else
@@ -274,13 +272,13 @@ public sealed partial class LightPage : UserControl
             var animated = keyboard && KbDynamicTab.IsChecked == true;
 
             KeyboardPreview.ZoneColors = zoned;
-            KeyboardPreview.EffectName = animated ? KbEffectBox.SelectedItem as string ?? "Static" : "Static";
+            KeyboardPreview.EffectName = animated ? SelectedEffectName(KbEffectBox, _light.DynamicEffects) : "Static";
             KeyboardPreview.Brightness = Math.Clamp(KbBrightnessSlider.Value / 100, 0, 1);
             KeyboardPreview.Speed = (int)Math.Round(KbSpeedSlider.Value);
             KeyboardPreview.LidColor = LogoColour(_logoColour);
             KeyboardPreview.LidBrightness = Math.Clamp(LogoBrightnessSlider.Value / 100, 0, 1);
 
-            LightEffectTag.Text = KeyboardPreview.EffectName;
+            LightEffectTag.Text = Loc.T(KeyboardPreview.EffectName);
             LightBrightnessTag.Text = $"{KbBrightnessSlider.Value:0}%";
         }
 
@@ -432,19 +430,34 @@ public sealed partial class LightPage : UserControl
         else
         {
             SettingsManager.Save("KbSpeed", speed);
-            _light.ApplyEffect(EffectFor(KbEffectBox.SelectedItem as string), brightness, speed);
+            _light.ApplyEffect(SelectedEffect(KbEffectBox, _light.DynamicEffects), brightness, speed);
         }
 
         ShowLightingStatus();
     }
 
-    private static KeyboardEffect EffectFor(string? name) =>
-        LightingSection.KeyboardEffects.FirstOrDefault(e => e.Name == name).Effect;
+    private static int EffectIndex(
+        IReadOnlyList<(string Name, KeyboardEffect Effect)> table, string? name)
+    {
+        for (var i = 0; i < table.Count; i++)
+        {
+            if (table[i].Name == name) return i;
+        }
 
-    private static KeyboardEffect EffectFor(
-        string? name,
-        IReadOnlyList<(string Name, KeyboardEffect Effect)> choices) =>
-        choices.FirstOrDefault(e => e.Name == name).Effect;
+        return 0;
+    }
+
+    private static string SelectedEffectName(
+        ComboBox box, IReadOnlyList<(string Name, KeyboardEffect Effect)> table) =>
+        box.SelectedIndex >= 0 && box.SelectedIndex < table.Count
+            ? table[box.SelectedIndex].Name
+            : "Static";
+
+    private static KeyboardEffect SelectedEffect(
+        ComboBox box, IReadOnlyList<(string Name, KeyboardEffect Effect)> table) =>
+        box.SelectedIndex >= 0 && box.SelectedIndex < table.Count
+            ? table[box.SelectedIndex].Effect
+            : KeyboardEffect.Static;
 
     private void ShowLightingStatus()
     {
@@ -491,7 +504,7 @@ public sealed partial class LightPage : UserControl
     {
         if (!_light.Available) return;
 
-        var effect = EffectFor(GlobalEffectBox.SelectedItem as string, _light.EffectChoices);
+        var effect = SelectedEffect(GlobalEffectBox, _light.EffectChoices);
         _light.ApplyGlobal(
             effect,
             _globalColour,
