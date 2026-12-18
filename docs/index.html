@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nitrous — Pure hardware control for Acer Nitro laptops</title>
-  <meta name="description" content="Nitrous is a portable, open-source NitroSense alternative for Acer Nitro laptops. Fan curves, firmware power modes, GPU clocks, Acer TrueHarmony, refresh rate, RGB and diagnostics — with no background services and no telemetry.">
+  <meta name="description" content="Nitrous is a portable, open-source NitroSense alternative for Acer Nitro laptops. Firmware power modes, Scenes, custom fan curves, Intel & AMD CPU limits, GPU tuning, Hardware Monitor Overlay, TrueHarmony, refresh rate and RGB — with zero background services.">
   <meta name="author" content="Jeremy Aliparo">
   <meta name="theme-color" content="#06060a">
   <meta name="color-scheme" content="dark">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nitrous">
   <meta property="og:title" content="Nitrous — Pure hardware control for Acer Nitro laptops">
-  <meta property="og:description" content="One portable executable. Firmware power modes, fan curves, GPU clocks, Acer TrueHarmony, refresh rate and RGB — backed up before every write.">
+  <meta property="og:description" content="One portable executable. Firmware power modes, Scenes, fan curves, Intel & AMD CPU limits, GPU clocks, Hardware Overlay, TrueHarmony and RGB — backed up before every write.">
   <meta property="og:url" content="https://jeremyaliparo.github.io/nitrous/">
   <meta property="og:image" content="https://jeremyaliparo.github.io/nitrous/assets/og.jpg">
   <meta property="og:image:alt" content="The Nitrous logo and wordmark with the tagline 'Pure hardware control for Acer Nitro laptops', beside a violet and cyan light ribbon on black.">
@@ -21,7 +21,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Nitrous — Pure hardware control for Acer Nitro laptops">
-  <meta name="twitter:description" content="One portable executable. Firmware power modes, fan curves, GPU clocks, Acer TrueHarmony, refresh rate and RGB — backed up before every write.">
+  <meta name="twitter:description" content="One portable executable. Firmware power modes, Scenes, fan curves, Intel & AMD CPU limits, GPU clocks, Hardware Overlay, TrueHarmony and RGB — backed up before every write.">
   <meta name="twitter:image" content="https://jeremyaliparo.github.io/nitrous/assets/og.jpg">
 
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -35,8 +35,8 @@
   <link rel="stylesheet" href="css/styles.css">
   <noscript>
     <style>
-      .copy-btn { display: none; }
-      @media (max-width: 900px) {
+      .copy-btn, .mode-console, .overlay-controls, .zoom-btn { display: none; }
+      @media (max-width: 920px) {
         .site-header,
         .site-header.is-scrolled {
           position: static;
@@ -77,12 +77,12 @@
           "@type": "SoftwareApplication",
           "@id": "https://jeremyaliparo.github.io/nitrous/#app",
           "name": "Nitrous",
-          "description": "Portable, open-source hardware control for Acer Nitro laptops: fan curves, firmware power modes, GPU clock offsets, Acer TrueHarmony, refresh rate, keyboard and lid lighting, and diagnostics.",
+          "description": "Portable, open-source hardware control for Acer Nitro laptops: firmware power modes, Scenes, fan curves, Intel and AMD CPU limits, GPU clock offsets, Hardware Resource Monitor Overlay, Acer TrueHarmony, refresh rate, keyboard and lid lighting, and diagnostics.",
           "url": "https://jeremyaliparo.github.io/nitrous/",
           "downloadUrl": "https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Windows 10, Windows 11",
-          "softwareVersion": "0.21.0",
+          "softwareVersion": "0.24.0",
           "license": "https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE",
           "softwareHelp": "https://github.com/jeremyaliparo/nitrous#readme",
           "releaseNotes": "https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md",
@@ -132,6 +132,9 @@
     </defs>
     <symbol id="i-github" viewBox="0 0 24 24">
       <path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.42c.58.1.79-.25.79-.56v-2.2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.18c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .5Z"/>
+    </symbol>
+    <symbol id="i-discord" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M20.3 4.6A18 18 0 0 0 15.9 3l-.5 1a16.6 16.6 0 0 0-6.8 0L8.1 3a18 18 0 0 0-4.4 1.6C1 8.1.3 11.6.7 15a18 18 0 0 0 5.4 2.7l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a12.8 12.8 0 0 0 11.2 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8A18 18 0 0 0 23.3 15c.5-4-.6-7.4-3-10.4ZM8.6 13.3c-1 0-1.9-.9-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm6.8 0c-1 0-1.9-.9-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/>
     </symbol>
     <symbol id="i-download" viewBox="0 0 24 24">
       <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -211,6 +214,41 @@
         <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
       </g>
     </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/>
+        <path d="m3 12 9 4.5 9-4.5"/>
+        <path d="m3 16.5 9 4.5 9-4.5"/>
+      </g>
+    </symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24">
+      <path d="M2.5 12h4l2.5-6.5 5 13 2.5-6.5h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24">
+      <path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9.5"/>
+        <path d="M2.5 12h19M12 2.5c2.6 2.7 4 6 4 9.5s-1.4 6.8-4 9.5c-2.6-2.7-4-6-4-9.5s1.4-6.8 4-9.5Z"/>
+      </g>
+    </symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24">
+      <path d="M19 4C11 4 5 8.5 5 16c0 1.4.4 2.7 1 3.8C9.5 16 13.5 12.5 17 11c-2.5 2-5.5 4.5-8 8 1.2.6 2.5 1 4 1 6.5 0 9-5.5 9-16Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-feather" viewBox="0 0 24 24">
+      <path d="M20.2 4.2a5.5 5.5 0 0 0-7.8 0L4.5 12.1V19.5h7.4l8.3-7.5a5.5 5.5 0 0 0 0-7.8ZM15 9 4.5 19.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.5 17a8.5 8.5 0 1 1 15 0"/>
+        <path d="m12 13 4-4"/>
+        <circle cx="12" cy="14" r="1.2" fill="currentColor"/>
+      </g>
+    </symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24">
+      <path d="M12.5 2.5c.5 3.5-2.5 5.5-2.5 8 0 1.4 1 2.5 2.2 2.5 1.4 0 2.3-1.2 2.3-2.7 2.5 1.5 4 4.2 4 6.7a6.5 6.5 0 1 1-13 0c0-3.8 2.8-6.9 7-14.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    </symbol>
   </svg>
 
   <a class="skip-link" href="#main">Skip to content</a>
@@ -220,17 +258,17 @@
       <a class="brand" href="#top">
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 8h12l24 34V8h12v48H44L20 22v34H8z" fill="url(#nitroGrad)"/></svg>
         <span class="brand-name">Nitrous</span>
-        <span class="brand-tag">v<span data-gh-version>0.21.0</span></span>
+        <span class="brand-tag">v<span data-gh-version>0.24.0</span></span>
       </a>
 
       <nav class="nav" id="primary-nav" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#screens">Screens</a>
+        <a href="#screens">Dashboards</a>
+        <a href="#overlay">Overlay</a>
+        <a href="#features">Capabilities</a>
         <a href="#safety">Safety</a>
-        <a href="#compatibility">Compatibility</a>
-        <a href="#faq">FAQ</a>
-        <a href="nitrous-dashboard-prototype-v2.html">Prototype</a>
-        <a class="nav-sim" href="simulator.html">Try Simulation</a>
+        <a href="#compatibility">Models</a>
+        <a href="#start">Quick Start</a>
+        <a class="nav-sim" href="simulator.html">RGB Simulator</a>
       </nav>
 
       <div class="header-actions">
@@ -238,7 +276,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
         </a>
         <a class="icon-link" href="https://discord.gg/PGWzb3mHbG" target="_blank" rel="noopener" aria-label="Discord community">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.6A18 18 0 0 0 15.9 3l-.5 1a16.6 16.6 0 0 0-6.8 0L8.1 3a18 18 0 0 0-4.4 1.6C1 8.1.3 11.6.7 15a18 18 0 0 0 5.4 2.7l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a12.8 12.8 0 0 0 11.2 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8A18 18 0 0 0 23.3 15c.5-4-.6-7.4-3-10.4ZM8.6 13.3c-1 0-1.9-.9-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm6.8 0c-1 0-1.9-.9-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-discord"/></svg>
         </a>
         <a class="btn btn-primary btn-sm header-download" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
           <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -253,20 +291,18 @@
   </header>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero" id="top">
+    <!-- Hero Cockpit -->
+    <section class="hero" id="top" data-mode="turbo">
       <div class="hero-bg" aria-hidden="true">
-        <div class="hero-grid"></div>
-        <div class="hero-glow glow-violet"></div>
-        <div class="hero-glow glow-red"></div>
-        <div class="hero-glow glow-blue"></div>
+        <div class="hero-glow glow-mode"></div>
+        <div class="hero-glow glow-cyan"></div>
       </div>
 
       <div class="shell hero-inner">
         <div class="hero-copy">
           <p class="badge reveal">
             <span class="pulse-dot" aria-hidden="true"></span>
-            Open source&nbsp;·&nbsp;Windows&nbsp;10/11&nbsp;·&nbsp;MIT
+            Open Source · Windows 10/11 · 9 Languages
           </p>
 
           <h1 class="reveal delay-1">
@@ -274,50 +310,88 @@
           </h1>
 
           <p class="lede hero-lede reveal delay-2">
-            Nitrous is the lightweight NitroSense alternative for Acer Nitro laptops.
-            No OEM service stack, no telemetry daemon — just one portable executable
-            talking straight to the firmware.
+            Nitrous replaces the Acer OEM service stack with one portable executable talking
+            straight to your embedded controller, CPU limits, GPU driver, and lighting hardware.
           </p>
 
           <div class="hero-cta reveal delay-3">
             <a class="btn btn-primary btn-lg" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
               <svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>
-              Download Nitrous <span class="btn-version" data-gh-version>0.21.0</span>
+              Download Nitrous <span class="btn-version" data-gh-version>0.24.0</span>
+            </a>
+            <a class="btn btn-sim btn-lg" href="simulator.html">
+              <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+              Try RGB Simulator
             </a>
             <a class="btn btn-ghost btn-lg" href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener">
               <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
-              View source
-            </a>
-            <a class="btn btn-ghost btn-lg btn-sim" href="simulator.html">
-              <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
-              Try the simulator
+              Source
             </a>
           </div>
 
-          <ul class="hero-meta reveal delay-4">
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Windows 10 / 11 x64</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>.NET 10 Desktop Runtime</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>No installer</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-gh-size>1.4 MB</span></li>
+          <ul class="hero-meta reveal delay-3">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>0 Background Services</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>0 Idle dGPU Wakes</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><span data-gh-size>1.5 MB</span> Portable</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>MIT Licensed</li>
           </ul>
         </div>
 
-        <div class="hero-visual">
-          <div class="visual-ring" aria-hidden="true"></div>
-          <div class="app-frame">
-            <img src="assets/dashboard.png" width="375" height="660" alt="The Nitrous dashboard showing CPU and GPU temperatures, fan speeds, power profile, refresh rate and fan mode for an Acer Nitro AN16S-61" fetchpriority="high" decoding="async">
+        <div class="hero-stage reveal delay-2">
+          <div class="cockpit-canvas">
+            <div class="hud-pill" aria-live="polite">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span>EC CONNECTED</span>
+              <span class="hud-sep" aria-hidden="true"></span>
+              <b data-hero-mode-label>TURBO</b>
+              <span class="hud-sep" aria-hidden="true"></span>
+              <span data-hero-tgp>115 W TGP</span>
+              <span class="hud-sep" aria-hidden="true"></span>
+              <span data-hero-rpm>4280 RPM</span>
+              <span class="hud-whisper" data-hero-whisper hidden>WHISPER</span>
+            </div>
+
+            <div class="chamfer desktop-showcase-frame">
+              <div class="chamfer-inner">
+                <img src="assets/desktop-dash.png" width="1280" height="820" alt="Nitrous Desktop Dashboard showing CPU and GPU radial gauges, airflow meters, firmware power modes, thermal history, display refresh rate and TrueHarmony" fetchpriority="high" decoding="async">
+              </div>
+            </div>
+
+            <div class="compact-inset" aria-hidden="true">
+              <div class="chamfer compact-inset-frame">
+                <div class="chamfer-inner">
+                  <img src="assets/dashboard.png" width="375" height="660" alt="" fetchpriority="high" decoding="async">
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="float-chip chip-ec">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            EC CONNECTED
-          </div>
-          <div class="float-chip chip-temps">
-            <span>CPU <b>45&nbsp;°C</b></span>
-            <span>GPU <b>43&nbsp;°C</b></span>
-            <span>FANS <b>1672&nbsp;RPM</b></span>
-          </div>
-          <div class="float-chip chip-hz">
-            <b>144</b> Hz
+
+          <div class="chamfer mode-console">
+            <div class="chamfer-inner mode-console-inner">
+              <div class="mode-buttons" role="group" aria-label="Preview Nitrous firmware power modes">
+                <button class="mode-btn" type="button" data-mode-btn="eco" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg>Eco
+                </button>
+                <button class="mode-btn" type="button" data-mode-btn="quiet" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-feather"/></svg>Quiet
+                </button>
+                <button class="mode-btn" type="button" data-mode-btn="balanced" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>Balanced
+                </button>
+                <button class="mode-btn" type="button" data-mode-btn="performance" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>Perf
+                </button>
+                <button class="mode-btn is-active" type="button" data-mode-btn="turbo" aria-pressed="true">
+                  <svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg>Turbo
+                </button>
+              </div>
+              <div class="mode-meter" aria-hidden="true">
+                <span data-hero-note>AC · Full thermal headroom</span>
+                <span class="seg-bar" data-hero-segments>
+                  <i class="is-lit"></i><i class="is-lit"></i><i class="is-lit"></i><i class="is-lit"></i><i class="is-lit"></i><i class="is-lit"></i>
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -329,16 +403,16 @@
             <dd>0</dd>
           </div>
           <div class="stat">
-            <dt>Telemetry</dt>
-            <dd>None</dd>
+            <dt>Idle dGPU wakes</dt>
+            <dd>0</dd>
           </div>
           <div class="stat">
-            <dt>Portable executable</dt>
-            <dd data-gh-size>1.4 MB</dd>
+            <dt>UI languages</dt>
+            <dd>9</dd>
           </div>
           <div class="stat">
-            <dt>License</dt>
-            <dd>MIT</dd>
+            <dt>Portable binary</dt>
+            <dd data-gh-size>1.5 MB</dd>
           </div>
           <div class="stat">
             <dt>GitHub stars</dt>
@@ -348,472 +422,648 @@
       </div>
     </section>
 
-    <!-- Why -->
+    <!-- Telemetry Audit -->
     <section class="section" id="why">
       <div class="shell">
         <div class="section-head reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Why Nitrous</p>
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Telemetry Audit</p>
           <h2>OEM control centers ask a lot.<br>Nitrous asks for one folder.</h2>
           <p class="lede">
-            A typical vendor stack installs services, schedules updaters and wakes your
-            discrete GPU just to read a temperature. Nitrous replaces the whole thing
-            with a single executable you can move or delete.
+            Vendor suites install background services, run updaters, and wake your discrete GPU
+            just to read a sensor. Nitrous keeps only a lightweight tray process and backs up
+            every baseline before touching a byte.
           </p>
         </div>
 
         <div class="compare">
-          <div class="compare-card compare-oem reveal">
-            <div class="compare-head">
-              <span class="eyebrow">The usual stack</span>
-              <h3>Vendor control center</h3>
+          <div class="chamfer compare-card compare-oem reveal">
+            <div class="chamfer-inner compare-body">
+              <div class="compare-head">
+                <div>
+                  <span class="eyebrow">The usual stack</span>
+                  <h3>Vendor control center</h3>
+                </div>
+                <span class="compare-tag">Heavy</span>
+              </div>
+              <ul class="compare-list">
+                <li><span class="mark mark-x" aria-hidden="true"></span>Persistent background services and telemetry daemons</li>
+                <li><span class="mark mark-x" aria-hidden="true"></span>Wakes sleeping <code>D3</code> dGPUs just to check temperature</li>
+                <li><span class="mark mark-x" aria-hidden="true"></span>Bundled installers, webviews, and auto-updaters</li>
+                <li><span class="mark mark-x" aria-hidden="true"></span>Changes power plans or services with no snapshot to restore</li>
+              </ul>
             </div>
-            <ul class="compare-list">
-              <li><span class="mark mark-x" aria-hidden="true"></span>Background service and telemetry daemon</li>
-              <li><span class="mark mark-x" aria-hidden="true"></span>Wakes the dGPU to poll a sensor</li>
-              <li><span class="mark mark-x" aria-hidden="true"></span>Installer, drivers and updater bundled in</li>
-              <li><span class="mark mark-x" aria-hidden="true"></span>Settings applied with no baseline to return to</li>
-            </ul>
           </div>
 
-          <div class="compare-card compare-nitro reveal delay-1">
-            <div class="compare-head">
-              <span class="eyebrow">Nitrous</span>
-              <h3>One portable executable</h3>
+          <div class="chamfer compare-card compare-nitro reveal delay-1">
+            <div class="chamfer-inner compare-body">
+              <div class="compare-head">
+                <div>
+                  <span class="eyebrow">Nitrous</span>
+                  <h3>One portable executable</h3>
+                </div>
+                <span class="compare-tag">Verified</span>
+              </div>
+              <ul class="compare-list">
+                <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Zero Windows services—just a quiet tray process with isolated helper hosts</li>
+                <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Checks <code>D3</code> GPU state via cached Windows PnP queries without waking silicon</li>
+                <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Single <code>.exe</code> with SHA-256 verified self-updates and no installer</li>
+                <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>CPU states, boost modes, and Acer services are snapshotted before writes</li>
+              </ul>
             </div>
-            <ul class="compare-list">
-              <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Nothing runs at idle except a quiet tray process</li>
-              <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Sleeping GPUs are checked via Windows PnP, never woken</li>
-              <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Single <code>.exe</code>, no installer, SHA-256 verified updates</li>
-              <li><span class="mark mark-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>Every change is clamped, isolated or backed up first</li>
-            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Features -->
+    <!-- Unified Dual-Dashboard Showcase -->
+    <section class="section" id="screens">
+      <div class="shell">
+        <div class="showcase-header reveal" id="window">
+          <div class="section-head">
+            <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Two Dashboards, One Engine</p>
+            <h2>Full Desktop Window.<br>Or a 375 px Tray Card.</h2>
+            <p class="lede">
+              Switch anytime in <strong>Setup → Theme → Dashboard</strong>. Both modes share the exact
+              same firmware engine while keeping independent accents, scales, opacity, and pin states.
+            </p>
+          </div>
+
+          <div class="mode-switch-pill" role="group" aria-label="Choose dashboard layout">
+            <button class="switch-seg is-active" type="button" data-showcase-mode="desktop" aria-pressed="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-display"/></svg>
+              Desktop Window
+            </button>
+            <button class="switch-seg" type="button" data-showcase-mode="compact" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>
+              Compact Card
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Window Panel -->
+        <div class="showcase-panel" id="showcase-desktop">
+          <div class="desktop-gallery reveal">
+            <div class="rail-tabs" role="tablist" aria-label="Desktop window pages" aria-orientation="vertical">
+              <button class="rail-tab is-active" type="button" id="wtab-dash" role="tab" aria-selected="true" aria-controls="wpanel-dash" tabindex="0">
+                <span class="tab-index">01</span>
+                <span class="tab-body">
+                  <span class="tab-title">DASH</span>
+                  <span class="tab-desc">CPU &amp; GPU radial gauges, airflow, power modes, thermal history, display, and TrueHarmony.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="wtab-silicon" role="tab" aria-selected="false" aria-controls="wpanel-silicon" tabindex="-1">
+                <span class="tab-index">02</span>
+                <span class="tab-body">
+                  <span class="tab-title">SILICON</span>
+                  <span class="tab-desc">Intel PL1/PL2 &amp; AMD SMU PPT/EDC/TDC caps, GPU offsets, thermal target, clock lock, and MUX.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="wtab-light" role="tab" aria-selected="false" aria-controls="wpanel-light" tabindex="-1">
+                <span class="tab-index">03</span>
+                <span class="tab-body">
+                  <span class="tab-title">LIGHT</span>
+                  <span class="tab-desc">Live keyboard preview, Global &amp; Area presets, lid logo, and screen + audio sync.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="wtab-scenes" role="tab" aria-selected="false" aria-controls="wpanel-scenes" tabindex="-1">
+                <span class="tab-index">04</span>
+                <span class="tab-body">
+                  <span class="tab-title">SCENES</span>
+                  <span class="tab-desc">One-click bundles of power mode, fans, TrueHarmony, CoolBoost, and opt-in CPU/GPU overrides.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="wtab-setup" role="tab" aria-selected="false" aria-controls="wpanel-setup" tabindex="-1">
+                <span class="tab-index">05</span>
+                <span class="tab-body">
+                  <span class="tab-title">SETUP</span>
+                  <span class="tab-desc">Power &amp; App Rules, System &amp; Services, Keys &amp; Win Lock, Sound, Overlay, and 9 Languages.</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="chamfer stage-wrap">
+              <div class="chamfer-inner stage-inner">
+                <div class="shot-panel" id="wpanel-dash" role="tabpanel" aria-labelledby="wtab-dash">
+                  <div class="shot-frame-bar">
+                    <span>DASH · Overview &amp; Live Telemetry (1280 × 820)</span>
+                    <button class="zoom-btn" type="button" data-lightbox-src="assets/desktop-dash.png" data-lightbox-caption="Desktop Window — DASH (AN16S-61)">
+                      <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg> Expand
+                    </button>
+                  </div>
+                  <div class="shot-img-wrap">
+                    <img src="assets/desktop-dash.png" width="1280" height="820" alt="Desktop DASH page: gauges, airflow, power modes, thermal history, display and TrueHarmony" decoding="async">
+                  </div>
+                </div>
+
+                <div class="shot-panel" id="wpanel-silicon" role="tabpanel" aria-labelledby="wtab-silicon" hidden>
+                  <div class="shot-frame-bar">
+                    <span>SILICON · Processor &amp; Graphics Tuning</span>
+                    <button class="zoom-btn" type="button" data-lightbox-src="assets/desktop-silicon.png" data-lightbox-caption="Desktop Window — SILICON">
+                      <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg> Expand
+                    </button>
+                  </div>
+                  <div class="shot-img-wrap">
+                    <img src="assets/desktop-silicon.png" width="1280" height="820" alt="Desktop SILICON page: processor and graphics columns, CPU power limits and GPU tuning" decoding="async">
+                  </div>
+                </div>
+
+                <div class="shot-panel" id="wpanel-light" role="tabpanel" aria-labelledby="wtab-light" hidden>
+                  <div class="shot-frame-bar">
+                    <span>LIGHT · Keyboard Preview, Presets &amp; Sync</span>
+                    <button class="zoom-btn" type="button" data-lightbox-src="assets/desktop-light.png" data-lightbox-caption="Desktop Window — LIGHT">
+                      <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg> Expand
+                    </button>
+                  </div>
+                  <div class="shot-img-wrap">
+                    <img src="assets/desktop-light.png" width="1280" height="820" alt="Desktop LIGHT page: keyboard preview, Global and Area presets, and screen and sound sync" decoding="async">
+                  </div>
+                </div>
+
+                <div class="shot-panel" id="wpanel-scenes" role="tabpanel" aria-labelledby="wtab-scenes" hidden>
+                  <div class="shot-frame-bar">
+                    <span>SCENES · One-Click Hardware Bundles</span>
+                    <button class="zoom-btn" type="button" data-lightbox-src="assets/desktop-scenes.png" data-lightbox-caption="Desktop Window — SCENES">
+                      <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg> Expand
+                    </button>
+                  </div>
+                  <div class="shot-img-wrap">
+                    <img src="assets/desktop-scenes.png" width="1280" height="820" alt="Desktop SCENES page: saved scene cards and the scene editor" decoding="async">
+                  </div>
+                </div>
+
+                <div class="shot-panel" id="wpanel-setup" role="tabpanel" aria-labelledby="wtab-setup" hidden>
+                  <div class="shot-frame-bar">
+                    <span>SETUP · Power, System, Keys, Sound &amp; Theme</span>
+                    <button class="zoom-btn" type="button" data-lightbox-src="assets/desktop-setup.png" data-lightbox-caption="Desktop Window — SETUP">
+                      <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg> Expand
+                    </button>
+                  </div>
+                  <div class="shot-img-wrap">
+                    <img src="assets/desktop-setup.png" width="1280" height="820" alt="Desktop SETUP page: category rail and Theme settings" decoding="async">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Card Panel -->
+        <div class="showcase-panel" id="showcase-compact" hidden>
+          <div class="compact-gallery">
+            <div class="rail-tabs" role="tablist" aria-label="Compact card views" aria-orientation="vertical">
+              <button class="rail-tab is-active" type="button" id="tab-dashboard" role="tab" aria-selected="true" aria-controls="panel-dashboard" tabindex="0">
+                <span class="tab-index">01</span>
+                <span class="tab-body">
+                  <span class="tab-title">DASH</span>
+                  <span class="tab-desc">Temperatures, thermal sparkline, power pills, display refresh rate, and sound preset.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="tab-gpu" role="tab" aria-selected="false" aria-controls="panel-gpu" tabindex="-1">
+                <span class="tab-index">02</span>
+                <span class="tab-body">
+                  <span class="tab-title">SILICON</span>
+                  <span class="tab-desc">Live GPU clocks, VRAM, power chart, thermal cap, and clock lock—polled only when open.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="tab-keyboard" role="tab" aria-selected="false" aria-controls="panel-keyboard" tabindex="-1">
+                <span class="tab-index">03</span>
+                <span class="tab-body">
+                  <span class="tab-title">LIGHT</span>
+                  <span class="tab-desc">Global &amp; Area presets, 4-zone colours, cover logo, and Screen / Sound sync.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="tab-scenes" role="tab" aria-selected="false" aria-controls="panel-scenes" tabindex="-1">
+                <span class="tab-index">04</span>
+                <span class="tab-body">
+                  <span class="tab-title">SCENES</span>
+                  <span class="tab-desc">Apply or edit saved bundles in a single click from the 375 px tray panel.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="tab-settings" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">
+                <span class="tab-index">05</span>
+                <span class="tab-body">
+                  <span class="tab-title">SETUP · CPU Power Limits</span>
+                  <span class="tab-desc">Intel PL1/PL2 &amp; AMD Ryzen SMU caps, boost modes, battery limit, and calibration.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="tab-profiles" role="tab" aria-selected="false" aria-controls="panel-profiles" tabindex="-1">
+                <span class="tab-index">06</span>
+                <span class="tab-body">
+                  <span class="tab-title">SETUP · App Rules</span>
+                  <span class="tab-desc">Automatically apply a Scene while a game or app runs, then restore on exit.</span>
+                </span>
+              </button>
+              <button class="rail-tab" type="button" id="tab-appearance" role="tab" aria-selected="false" aria-controls="panel-appearance" tabindex="-1">
+                <span class="tab-index">07</span>
+                <span class="tab-body">
+                  <span class="tab-title">SETUP · Theme &amp; Overlay</span>
+                  <span class="tab-desc">Dark/Light presets, custom accents, UI scale, language picker, and Monitor HUD setup.</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="compact-stage-box">
+              <div class="shot-panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/dashboard.png" width="375" height="660" alt="Compact DASH tab" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact DASH · AN16S-61</p>
+              </div>
+              <div class="shot-panel" id="panel-gpu" role="tabpanel" aria-labelledby="tab-gpu" hidden>
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/gpu.png" width="375" height="660" alt="Compact SILICON tab" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact SILICON · RTX 5060 Laptop</p>
+              </div>
+              <div class="shot-panel" id="panel-keyboard" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/keyboard.png" width="375" height="660" alt="Compact LIGHT tab" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact LIGHT · Sound Sync &amp; Presets</p>
+              </div>
+              <div class="shot-panel" id="panel-scenes" role="tabpanel" aria-labelledby="tab-scenes" hidden>
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/scenes.png" width="375" height="660" alt="Compact SCENES tab" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact SCENES · One-Click Profiles</p>
+              </div>
+              <div class="shot-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/settings.png" width="375" height="660" alt="Compact SETUP CPU limits" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact SETUP · CPU Power Limits</p>
+              </div>
+              <div class="shot-panel" id="panel-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/app-profiles.png" width="375" height="660" alt="Compact SETUP App Rules" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact SETUP · App Rules</p>
+              </div>
+              <div class="shot-panel" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance" hidden>
+                <div class="chamfer compact-frame">
+                  <div class="chamfer-inner">
+                    <img src="assets/appearance.png" width="375" height="660" alt="Compact SETUP Theme" decoding="async">
+                  </div>
+                </div>
+                <p class="compact-caption">Compact SETUP · Theme &amp; Appearance</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Hardware Overlay Playground -->
+    <section class="section" id="overlay">
+      <div class="shell">
+        <div class="section-head reveal">
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Hardware Resource Monitor Overlay</p>
+          <h2>Always-on telemetry.<br>Zero WPF overhead.</h2>
+          <p class="lede">
+            Rendered by the tray process onto a single click-through layered surface. Pick from
+            13 metrics, 5 designs, horizontal or vertical layouts, 6 screen positions, and thermal
+            colour alerts—with zero overhead when disabled and zero <code>D3</code> dGPU wakes.
+          </p>
+        </div>
+
+        <div class="overlay-controls reveal">
+          <div class="control-group" role="group" aria-label="Overlay design">
+            <span class="control-label">Design</span>
+            <button class="seg-btn is-active" type="button" data-ov-design="nitro" aria-pressed="true">Nitro</button>
+            <button class="seg-btn" type="button" data-ov-design="card" aria-pressed="false">Card</button>
+            <button class="seg-btn" type="button" data-ov-design="pill" aria-pressed="false">Pill</button>
+            <button class="seg-btn" type="button" data-ov-design="minimal" aria-pressed="false">Minimal</button>
+            <button class="seg-btn" type="button" data-ov-design="meters" aria-pressed="false">Meters</button>
+          </div>
+
+          <div class="control-group" role="group" aria-label="Overlay layout">
+            <span class="control-label">Layout</span>
+            <button class="seg-btn is-active" type="button" data-ov-layout="horizontal" aria-pressed="true">Horizontal</button>
+            <button class="seg-btn" type="button" data-ov-layout="vertical" aria-pressed="false">Vertical</button>
+          </div>
+
+          <div class="control-group" role="group" aria-label="Overlay theme">
+            <span class="control-label">Theme</span>
+            <button class="seg-btn is-active" type="button" data-ov-theme="dark" aria-pressed="true">Dark</button>
+            <button class="seg-btn" type="button" data-ov-theme="light" aria-pressed="false">Light</button>
+          </div>
+        </div>
+
+        <div class="chamfer overlay-viewport reveal">
+          <div class="chamfer-inner overlay-canvas" id="overlay-stage" data-theme="dark">
+            <div class="hud-preview" id="overlay-hud" data-design="nitro" data-layout="horizontal">
+              <div class="hud-metric">
+                <span class="hud-k">CPU</span>
+                <span class="hud-meter-track"><i style="width: 44%"></i></span>
+                <span class="hud-v is-cpu">63 °C · 34%</span>
+              </div>
+              <span class="hud-divider" aria-hidden="true"></span>
+              <div class="hud-metric">
+                <span class="hud-k">GPU</span>
+                <span class="hud-meter-track"><i class="is-gpu" style="width: 68%"></i></span>
+                <span class="hud-v is-gpu">61 °C · 84 W</span>
+              </div>
+              <span class="hud-divider" aria-hidden="true"></span>
+              <div class="hud-metric">
+                <span class="hud-k">FANS</span>
+                <span class="hud-v">3420 RPM</span>
+              </div>
+              <span class="hud-divider" aria-hidden="true"></span>
+              <div class="hud-metric">
+                <span class="hud-k">RAM</span>
+                <span class="hud-meter-track"><i class="is-ram" style="width: 52%"></i></span>
+                <span class="hud-v">16.6 GB</span>
+              </div>
+              <span class="hud-divider" aria-hidden="true"></span>
+              <div class="hud-metric">
+                <span class="hud-k">MODE</span>
+                <span class="hud-v is-mode">PERF</span>
+              </div>
+            </div>
+            <span class="overlay-canvas-bg-label">Interactive HTML simulation · 13 selectable sensors in Nitrous</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Machined Bento Capabilities -->
     <section class="section" id="features">
       <div class="shell">
         <div class="section-head reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Capabilities</p>
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Capabilities</p>
           <h2>Everything you'd open NitroSense for.<br>Nothing you wouldn't.</h2>
           <p class="lede">
-            Powered by the same Acer WMI classes and embedded-controller HID interface the
-            OEM software uses. Nitrous probes what your model exposes at startup and enables
-            only that.
+            Probed directly from your SMBIOS, Acer WMI classes, EC HID endpoints, and CPU/GPU
+            driver interfaces. Unsupported controls hide or explain why instead of failing silently.
           </p>
         </div>
 
         <div class="bento">
-          <article class="feature span-2 reveal">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-fan"/></svg></span>
-              <span class="feature-kicker">Cooling</span>
-            </div>
-            <h3>Cooling that thinks in curves.</h3>
-            <p>
-              Per-profile custom fan curves, manual control from <strong>1% to 100%</strong>,
-              Auto and Max. Ramp shaping spins fans up instantly under load but steps them
-              down gradually, so short CPU bursts never turn into revving.
-            </p>
-            <div class="feature-viz viz-fan" aria-hidden="true">
-              <svg viewBox="0 0 320 96" class="fan-chart">
-                <defs>
-                  <linearGradient id="fanFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#a78bfa" stop-opacity=".32"/>
-                    <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <path d="M0 88 L0 74 30 72 52 70 60 28 78 24 104 60 140 58 170 44 198 46 220 60 250 62 274 52 300 54 320 50 L320 96 L0 96 Z" fill="url(#fanFill)"/>
-                <path d="M0 74 30 72 52 70 60 28 78 24 104 60 140 58 170 44 198 46 220 60 250 62 274 52 300 54 320 50" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-linejoin="round"/>
-              </svg>
-              <div class="viz-legend">
-                <span><i class="dot dot-violet"></i>Rise instantly</span>
-                <span><i class="dot dot-dim"></i>Fall gradually</span>
+          <article class="chamfer feature span-2 reveal">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-fan"/></svg></span>
+                <span class="feature-kicker">Cooling &amp; Ramp Shaping</span>
+              </div>
+              <h3>Fan curves that never rev on bursts.</h3>
+              <p>
+                Per-profile custom curves alongside Auto, Max, and manual <strong>1%–100%</strong>
+                control. Instant spin-up meets gradual ramp-down so brief CPU spikes stay silent,
+                with CoolBoost enabled wherever firmware exposes it.
+              </p>
+              <div class="feature-viz viz-fan" aria-hidden="true">
+                <svg viewBox="0 0 320 84" class="fan-chart">
+                  <defs>
+                    <linearGradient id="fanFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#b388ff" stop-opacity=".34"/>
+                      <stop offset="1" stop-color="#b388ff" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M0 78 L0 66 32 64 52 62 60 22 78 18 110 52 146 50 176 38 204 40 232 54 264 55 292 46 320 46 L320 84 L0 84 Z" fill="url(#fanFill)"/>
+                  <path d="M0 66 32 64 52 62 60 22 78 18 110 52 146 50 176 38 204 40 232 54 264 55 292 46 320 46" fill="none" stroke="#b388ff" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <div class="viz-legend">
+                  <span><i class="dot dot-violet"></i>Instant rise on load</span>
+                  <span><i class="dot dot-dim"></i>Gradual descent · 1% hard floor</span>
+                </div>
               </div>
             </div>
           </article>
 
-          <article class="feature reveal delay-1">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span>
-              <span class="feature-kicker">Power &amp; EC</span>
-            </div>
-            <h3>Firmware modes, not pretend buttons.</h3>
-            <p>
-              Quiet, Balanced, Performance and Turbo go straight to the firmware - through the
-              embedded controller where there is one, through Acer WMI where there isn't - so the
-              enforced GPU power limit follows. On an AN16S-61 that's 80 / 85 / 100 / 115 W; on a
-              WMI-only ANV15-41, 65 W at Performance.
-            </p>
-            <div class="feature-viz viz-modes" aria-hidden="true">
-              <span>Quiet</span><span>Bal</span><span class="is-on">Perf</span><span>Turbo</span>
-            </div>
-            <div class="viz-power-extra" aria-hidden="true">
-              <span>CPU min / max <b>per profile</b></span>
-              <span>Battery limiter <b>on / off</b></span>
-            </div>
-          </article>
-
-          <article class="feature reveal">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span>
-              <span class="feature-kicker">GPU</span>
-            </div>
-            <h3>Clocks on your terms. Opt-in.</h3>
-            <p>
-              Per-profile core and memory offsets with live clocks, utilization and thermals.
-              Read-only by default so external tools are never overwritten. Enable it and a
-              30-second watchdog repairs driver drift.
-            </p>
-            <div class="feature-viz viz-gpu" aria-hidden="true">
-              <div class="viz-slider-row"><span>Core offset</span><b>+100 MHz</b></div>
-              <div class="viz-slider"><span></span></div>
-              <div class="viz-toggle-row"><span>Nitrous manages GPU clocks</span><i class="viz-switch is-on"></i></div>
+          <article class="chamfer feature reveal delay-1">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span>
+                <span class="feature-kicker">Power &amp; CPU Limits</span>
+              </div>
+              <h3>EC modes + Intel &amp; AMD lower-only caps.</h3>
+              <p>
+                Eco (battery-only), Quiet, Balanced, Performance, and Turbo write straight to EC/WMI.
+                With <a href="https://pawnio.eu" target="_blank" rel="noopener" style="color:var(--violet-soft)">PawnIO</a> installed,
+                cap Intel <code>PL1</code>/<code>PL2</code> or AMD Ryzen <code>PPT</code>/<code>EDC</code>/<code>TDC</code> strictly below firmware ceilings.
+              </p>
+              <div class="feature-viz" aria-hidden="true">
+                <div class="viz-modes">
+                  <span>Eco</span><span>Quiet</span><span>Bal</span><span class="is-on">Perf</span><span>Turbo</span>
+                </div>
+                <div class="viz-chips">
+                  <span class="mini-chip">Intel <b>PL1 / PL2</b></span>
+                  <span class="mini-chip">Ryzen <b>PPT / TDC</b></span>
+                  <span class="mini-chip">Battery <b>Calibrate</b></span>
+                </div>
+              </div>
             </div>
           </article>
 
-          <article class="feature reveal delay-1">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-display"/></svg></span>
-              <span class="feature-kicker">Display</span>
-            </div>
-            <h3>Refresh rate per monitor.</h3>
-            <p>
-              Every attached display keeps its own rate, with a Monitor selector when there is more
-              than one. Auto uses your chosen rate on AC and 60 Hz on battery. The list is what the
-              monitor declares in its EDID plus the rate it is running, so it matches Windows
-              Settings, and the cards are named from the monitor itself. LCD overdrive appears only
-              where the display reports support.
-            </p>
-            <div class="feature-viz viz-hz" aria-hidden="true">
-              <b>144</b><span>Hz</span>
-              <em>Auto · 60 Hz on battery</em>
-            </div>
-          </article>
-
-          <article class="feature reveal">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
-              <span class="feature-kicker"><strong>TOTAL LIGHTNING CONTROL</strong></span>
-            </div>
-            <h3>Four zones, and the lid.</h3>
-            <p>
-              Global and Area are two presets on one page: four per-zone colours or one effect
-              across all zones, brightness and speed, plus the lid's cover logo with its own
-              Static, Breathing and Neon effects. Follow the screen's colours, drive the active effect from the system audio with Peak, Spectrum, Beat or Vibe, or combine screen colours with an audio beat; saturation and a silence floor keep it controllable. The keyboard acknowledges a power-mode change
-              in the mode's colour, and auto-off lives next to the hotkeys in Setup.
-            </p>
-            <div class="feature-viz viz-zones" aria-hidden="true">
-              <i></i><i></i><i></i><i></i>
-              <span class="viz-brightness"><i></i></span>
+          <article class="chamfer feature reveal">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span>
+                <span class="feature-kicker">Scenes &amp; Automation</span>
+              </div>
+              <h3>One-click hardware bundles.</h3>
+              <p>
+                Combine power mode, fans, TrueHarmony, CoolBoost, and opt-in CPU/GPU overrides into
+                Scenes. Trigger them by AC/DC plug state, per-game executable rules, tray menu, or a
+                <strong>Next Scene</strong> hotkey.
+              </p>
+              <div class="feature-viz viz-scenes" aria-hidden="true">
+                <div class="scene-row">
+                  <span>Quiet occasion</span>
+                  <span>Eco · Auto</span>
+                </div>
+                <div class="scene-row is-active">
+                  <span>Gaming occasion</span>
+                  <span class="scene-pill">ACTIVE · Perf</span>
+                </div>
+                <div class="scene-row">
+                  <span>Cyberpunk2077.exe</span>
+                  <span>Auto-Rule</span>
+                </div>
+              </div>
             </div>
           </article>
 
-          <article class="feature span-2 reveal delay-2">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></span>
-              <span class="feature-kicker">System &amp; diagnostics</span>
-            </div>
-            <h3>An exit path for every change.</h3>
-            <p>
-              Snapshot and disable stock Acer background services, then restore their exact
-              start types, delayed-auto flags and running states. Export a redacted diagnostic
-              bundle and probe your EC read-only when something isn't exposed.
-            </p>
-            <div class="feature-viz viz-log" aria-hidden="true">
-              <div><span class="log-tag">BACKUP</span><span class="log-msg">acer-services-backup.json</span><b>saved</b></div>
-              <div><span class="log-tag">DIAG</span><span class="log-msg">Nitrous-Diagnostics-2026-11-01.zip</span><b>redacted</b></div>
-              <div><span class="log-tag">EC PROBE</span><span class="log-msg">read-only · no writes</span><b>ok</b></div>
+          <article class="chamfer feature reveal delay-1">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span>
+                <span class="feature-kicker">GPU &amp; MUX</span>
+              </div>
+              <h3>Opt-in tuning. Zero D3 wake.</h3>
+              <p>
+                Core (<code>0–300</code>) and memory (<code>0–1000</code>) offsets, thermal target,
+                clock cap, and BIOS MUX (respecting Advanced Optimus). Off by default; flags weak
+                chargers and isolates one-shot NVML writes out of the tray.
+              </p>
+              <div class="feature-viz viz-gpu" aria-hidden="true">
+                <div class="viz-slider-row"><span>Core offset</span><b>+150 MHz</b></div>
+                <div class="viz-slider"><span></span></div>
+                <div class="viz-toggle-row"><span>dGPU sleep guard</span><span class="mini-chip">D3 · No Wake</span></div>
+              </div>
             </div>
           </article>
 
-          <article class="feature reveal">
-            <div class="feature-top">
-              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg></span>
-              <span class="feature-kicker">Open source</span>
+          <article class="chamfer feature reveal delay-2">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+                <span class="feature-kicker">Lighting &amp; Sync</span>
+              </div>
+              <h3>Four zones, lid logo &amp; sync.</h3>
+              <p>
+                Global and Area presets over EC HID or Acer WMI, cover logo control, mode-change
+                flashes, and live Screen &amp; Sound Sync with Spectrum, Beat, and the 5-step Vibe
+                engine.
+              </p>
+              <div class="feature-viz" aria-hidden="true">
+                <div class="viz-zones"><i></i><i></i><i></i><i></i></div>
+                <div class="viz-chips">
+                  <span class="mini-chip">4-Zone HID</span>
+                  <span class="mini-chip">Screen + Vibe</span>
+                  <span class="mini-chip">Cover Logo</span>
+                </div>
+              </div>
             </div>
-            <h3>Auditable end to end.</h3>
-            <p>
-              MIT licensed, built on .NET 10, no telemetry. Read every WMI and EC write before
-              you run it — or build it yourself from source.
-            </p>
-            <div class="feature-viz viz-oss" aria-hidden="true">
-              <span class="badge-mit">MIT</span>
-              <span class="oss-line">No telemetry · No installer</span>
+          </article>
+
+          <article class="chamfer feature reveal">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-display"/></svg></span>
+                <span class="feature-kicker">Display &amp; TrueHarmony</span>
+              </div>
+              <h3>EDID refresh &amp; DTS APO4.</h3>
+              <p>
+                Per-monitor refresh rates read straight from EDID with battery 60 Hz auto-drop and
+                LCD Overdrive, paired with direct Acer TrueHarmony audio presets following your active
+                output.
+              </p>
+              <div class="feature-viz" aria-hidden="true">
+                <div class="viz-chips">
+                  <span class="mini-chip"><b>180 Hz</b> AC / 60 Hz DC</span>
+                  <span class="mini-chip">LCD Overdrive</span>
+                  <span class="mini-chip">DTS APO4</span>
+                </div>
+              </div>
             </div>
-            <a class="text-link oss-link" href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener">
-              Browse the source <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
-            </a>
+          </article>
+
+          <article class="chamfer feature span-2 reveal delay-1">
+            <div class="chamfer-inner feature-inner">
+              <div class="feature-top">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></span>
+                <span class="feature-kicker">System, OSDs &amp; Diagnostics</span>
+              </div>
+              <h3>Reversible services, native OSDs &amp; 9 languages.</h3>
+              <p>
+                Snapshot and disable stock Acer background services with exact JSON restore, lock
+                the Windows key in firmware, mute every mic globally, get clean status OSDs for
+                <strong>Fn + Win</strong> and <strong>Fn + F10</strong>, and export redacted
+                diagnostics or run read-only EC/SMU probes.
+              </p>
+              <div class="feature-viz viz-log" aria-hidden="true">
+                <div><span class="log-tag">SNAPSHOT</span><span class="log-msg">acer-services-backup.json</span><b>saved</b></div>
+                <div><span class="log-tag">OSD</span><span class="log-msg">WINDOWS KEY · LOCKED / TOUCHPAD · DISABLED</span><b>instant</b></div>
+                <div><span class="log-tag">PROBE</span><span class="log-msg">EC &amp; Ryzen SMU read-only diagnostic bundle</span><b>redacted</b></div>
+              </div>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Screens -->
-    <section class="section" id="screens">
-      <div class="shell">
-        <div class="section-head reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Inside the app</p>
-          <h2>Seven tabs. No dashboard filler.</h2>
-          <p class="lede">
-            A compact, portrait-first control panel that sits next to your game. Telemetry is
-            only polled while the relevant tab is open.
-          </p>
-        </div>
-
-        <div class="screens-grid reveal">
-          <div class="screen-tabs" role="tablist" aria-label="Nitrous screenshots" aria-orientation="vertical">
-            <button class="screen-tab is-active" type="button" id="tab-dashboard" role="tab" aria-selected="true" aria-controls="panel-dashboard" tabindex="0">
-              <span class="tab-index">01</span>
-              <span class="tab-body">
-                <span class="tab-title">Dashboard</span>
-                <span class="tab-desc">Temps, fan RPM, power profile, refresh rate and fan mode at a glance.</span>
-              </span>
-            </button>
-            <button class="screen-tab" type="button" id="tab-gpu" role="tab" aria-selected="false" aria-controls="panel-gpu" tabindex="-1">
-              <span class="tab-index">02</span>
-              <span class="tab-body">
-                <span class="tab-title">GPU</span>
-                <span class="tab-desc">Live clocks, VRAM, power and P0 state — polled only while this tab is open.</span>
-              </span>
-            </button>
-            <button class="screen-tab" type="button" id="tab-keyboard" role="tab" aria-selected="false" aria-controls="panel-keyboard" tabindex="-1">
-              <span class="tab-index">03</span>
-              <span class="tab-body">
-                <span class="tab-title">Lighting</span>
-                <span class="tab-desc">Global and Area presets, per-zone colours, screen or audio sync and the lid's cover logo.</span>
-              </span>
-            </button>
-            <button class="screen-tab" type="button" id="tab-settings" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">
-              <span class="tab-index">04</span>
-              <span class="tab-body">
-                <span class="tab-title">Setup</span>
-                <span class="tab-desc">CPU limits, boost modes, battery charge limit, USB charging, hotkeys and appearance.</span>
-              </span>
-            </button>
-            <button class="screen-tab" type="button" id="tab-appearance" role="tab" aria-selected="false" aria-controls="panel-appearance" tabindex="-1">
-              <span class="tab-index">05</span>
-              <span class="tab-body">
-                <span class="tab-title">Theme</span>
-                <span class="tab-desc">Light, dark, or System themes, accent swatches, corners, UI scale and the toast and tray choices.</span>
-              </span>
-            </button>
-            <button class="screen-tab" type="button" id="tab-profiles" role="tab" aria-selected="false" aria-controls="panel-profiles" tabindex="-1">
-              <span class="tab-index">06</span>
-              <span class="tab-body">
-                <span class="tab-title">Profiles</span>
-                <span class="tab-desc">Power and fan rules that follow a running game or app.</span>
-              </span>
-            </button>
-            <button class="screen-tab" type="button" id="tab-scenes" role="tab" aria-selected="false" aria-controls="panel-scenes" tabindex="-1">
-              <span class="tab-index">07</span>
-              <span class="tab-body">
-                <span class="tab-title">Scenes</span>
-                <span class="tab-desc">One-click bundles of power mode, fans, CPU/GPU tuning and sound, with Auto-Switch on AC and battery.</span>
-              </span>
-            </button>
-          </div>
-
-          <div class="shot-stage">
-            <div class="shot-panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/dashboard.png" width="375" height="660" alt="Nitrous dashboard: CPU and GPU temperatures with a labelled temperature graph and min-max averages, fan speeds, Performance power mode, refresh rate and Auto fans" loading="lazy" decoding="async">
-                </div>
-                <figcaption>Dashboard · AN16S-61</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="panel-gpu" role="tabpanel" aria-labelledby="tab-gpu" hidden>
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/gpu.png" width="375" height="660" alt="Nitrous GPU tab: core and memory clocks, a two-minute power chart against the enforced limit, load, VRAM and temperature meters, and the Advanced Optimus note" loading="lazy" decoding="async">
-                </div>
-                <figcaption>GPU · RTX 5060 Laptop</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="panel-keyboard" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/keyboard.png" width="375" height="660" alt="Nitrous Lighting tab: the Global and Area presets with effect, colour, brightness and speed, and the screen and sound sync controls" loading="lazy" decoding="async">
-                </div>
-                <figcaption>Lighting · Global preset</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/settings.png" width="375" height="660" alt="Nitrous setup tab, Power category: the CPU power limit card with its sustained and burst 1 W sliders, the mode's request as each slider's ceiling, and Apply and Reset" loading="lazy" decoding="async">
-                </div>
-                <figcaption>Setup · CPU power limits</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance" hidden>
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/appearance.png" width="375" height="660" alt="Nitrous Theme tab: theme presets, accent swatches, background and section presets, font and UI scale, corners, temperature unit and the dashboard card and overlay choices" loading="lazy" decoding="async">
-                </div>
-                <figcaption>Theme · presets and appearance</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="panel-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/app-profiles.png" width="375" height="660" alt="Nitrous Setup, Power category: App Profiles with a Cyberpunk 2077 rule set to Performance and Max fans and a Visual Studio Code rule set to Quiet fans unchanged" loading="lazy" decoding="async">
-                </div>
-                <figcaption>Setup · App Profiles</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="panel-scenes" role="tabpanel" aria-labelledby="tab-scenes" hidden>
-              <figure class="shot">
-                <div class="app-frame app-frame-sm">
-                  <img src="assets/scenes.png" width="375" height="660" alt="Nitrous Scenes tab: saved scene cards such as Battery and Daily, each bundling power mode, fan mode, CPU/GPU tuning and sound, with Apply and Edit actions and the Active badge" loading="lazy" decoding="async">
-                </div>
-                <figcaption>Scenes · one-click profiles</figcaption>
-              </figure>
-            </div>
-            <p class="shot-hint"><span class="pulse-dot" aria-hidden="true"></span>Live app · v<span data-gh-version>0.21.0</span></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Desktop dashboard -->
-    <section class="section" id="window">
-      <div class="shell">
-        <div class="section-head reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>The same app, full window</p>
-          <h2>The card is the default.<br>The window is opt-in.</h2>
-          <p class="lede">
-            Switch in <strong>Setup &rarr; Theme &rarr; Dashboard</strong> and the compact card becomes a
-            full window: DASH, SILICON, LIGHT and SETUP on a navigation rail, with room for the gauges
-            and the charts. Same telemetry, same controls, same firmware. Each mode keeps its own
-            accent, theme, scale, opacity and pin, so picking one never restyles the other.
-          </p>
-        </div>
-
-        <div class="window-gallery reveal">
-          <div class="window-tabs" role="tablist" aria-label="Desktop dashboard pages">
-            <button class="window-tab is-active" type="button" id="wtab-dash" role="tab" aria-selected="true" aria-controls="wpanel-dash">
-              <span class="window-tab-name">DASH</span>
-              <span class="window-tab-desc">Temperatures, airflow, the mode you are in, the thermal history and the display.</span>
-            </button>
-            <button class="window-tab" type="button" id="wtab-silicon" role="tab" aria-selected="false" aria-controls="wpanel-silicon" tabindex="-1">
-              <span class="window-tab-name">SILICON</span>
-              <span class="window-tab-desc">Processor and graphics columns, CPU power limits, GPU tuning, MUX and Advanced Optimus.</span>
-            </button>
-            <button class="window-tab" type="button" id="wtab-light" role="tab" aria-selected="false" aria-controls="wpanel-light" tabindex="-1">
-              <span class="window-tab-name">LIGHT</span>
-              <span class="window-tab-desc">Preview, presets, per-zone colours, effects, screen and sound sync and the lid logo.</span>
-            </button>
-            <button class="window-tab" type="button" id="wtab-setup" role="tab" aria-selected="false" aria-controls="wpanel-setup" tabindex="-1">
-              <span class="window-tab-name">SETUP</span>
-              <span class="window-tab-desc">Power, System, Keyboard, Sound and Theme, including this window's own appearance.</span>
-            </button>
-          </div>
-
-          <div class="shot-stage window-stage">
-            <div class="shot-panel" id="wpanel-dash" role="tabpanel" aria-labelledby="wtab-dash">
-              <figure class="shot">
-                <a class="shot-link" href="assets/desktop-dash.png" target="_blank" rel="noopener">
-                  <div class="app-frame app-frame-wide">
-                    <img src="assets/desktop-dash.png" width="1280" height="820" alt="Nitrous desktop dashboard, DASH page: processor and graphics gauges, airflow, the Performance power profile, the temperature history chart and the display card" loading="lazy" decoding="async">
-                  </div>
-                </a>
-                <figcaption>DASH &mdash; AN16S-61</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="wpanel-silicon" role="tabpanel" aria-labelledby="wtab-silicon" hidden>
-              <figure class="shot">
-                <a class="shot-link" href="assets/desktop-silicon.png" target="_blank" rel="noopener">
-                  <div class="app-frame app-frame-wide">
-                    <img src="assets/desktop-silicon.png" width="1280" height="820" alt="Nitrous desktop dashboard, SILICON page: processor and graphics columns with CPU sustained and burst power limits, GPU core and memory offsets, the thermal target and the clock cap" loading="lazy" decoding="async">
-                  </div>
-                </a>
-                <figcaption>SILICON &mdash; CPU limits and GPU tuning</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="wpanel-light" role="tabpanel" aria-labelledby="wtab-light" hidden>
-              <figure class="shot">
-                <a class="shot-link" href="assets/desktop-light.png" target="_blank" rel="noopener">
-                  <div class="app-frame app-frame-wide">
-                    <img src="assets/desktop-light.png" width="1280" height="820" alt="Nitrous desktop dashboard, LIGHT page: the keyboard preview, Global and Area presets, effects, per-zone colours and the screen and sound sync card" loading="lazy" decoding="async">
-                  </div>
-                </a>
-                <figcaption>LIGHT &mdash; presets and sync</figcaption>
-              </figure>
-            </div>
-            <div class="shot-panel" id="wpanel-setup" role="tabpanel" aria-labelledby="wtab-setup" hidden>
-              <figure class="shot">
-                <a class="shot-link" href="assets/desktop-setup.png" target="_blank" rel="noopener">
-                  <div class="app-frame app-frame-wide">
-                    <img src="assets/desktop-setup.png" width="1280" height="820" alt="Nitrous desktop dashboard, SETUP page: the Power, System, Keyboard, Sound and Theme rail beside the Theme category with its own accent, background, scale and opacity" loading="lazy" decoding="async">
-                  </div>
-                </a>
-                <figcaption>SETUP &mdash; this window's own theme</figcaption>
-              </figure>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Safety -->
+    <!-- Safety Vault -->
     <section class="section" id="safety">
       <div class="shell safety-grid">
         <div class="safety-intro reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Safety by design</p>
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Safety by Design</p>
           <h2>Every write has an undo.</h2>
           <p class="lede">
-            Nitrous touches the embedded controller and the GPU driver. That's why each
-            change is clamped, isolated or snapshotted <em>before</em> a single byte is written.
+            Nitrous speaks directly to your embedded controller, CPU power interfaces, and GPU
+            driver. Every state change passes through a strict snapshot-and-verify pipeline.
           </p>
-          <div class="callout callout-warn">
+
+          <div class="write-pipeline" aria-label="Write verification pipeline">
+            <span class="pipe-step">1. Snapshot</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-step">2. Clamp</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-step">3. Write</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-step">4. Readback</span>
+            <span class="pipe-arrow" aria-hidden="true">→</span>
+            <span class="pipe-step">5. Revert</span>
+          </div>
+
+          <div class="callout-warn">
             <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
             <p>
-              Nitrous is unofficial and not affiliated with Acer. Firmware varies between
-              models — use it at your own risk.
+              Nitrous is an unofficial MIT-licensed project not affiliated with Acer Inc. Firmware
+              varies by model—use at your own risk.
             </p>
           </div>
         </div>
 
         <ol class="safety-list">
-          <li class="reveal">
-            <span class="safety-num">01</span>
-            <div>
-              <h3>A hard 1% fan floor</h3>
-              <p>Manual speeds and custom curves are clamped in both the UI and the WMI layer, so a stale registry value can never zero-out your fans.</p>
+          <li class="chamfer safety-item reveal">
+            <div class="chamfer-inner safety-item-inner">
+              <span class="safety-num">01</span>
+              <div>
+                <h3>Hard 1% minimum fan floor</h3>
+                <p>Manual speeds and custom curves are clamped in both UI and WMI layers so stale values can never zero-out your fans.</p>
+              </div>
             </div>
           </li>
-          <li class="reveal">
-            <span class="safety-num">02</span>
-            <div>
-              <h3>CPU limits are backed up</h3>
-              <p>Original AC/DC min/max processor states are captured before modification and restored on exit or after an abrupt crash.</p>
-              <code class="path">HKCU\Software\Nitrous\CpuPowerBackup_&lt;scheme&gt;_{AC|DC}_{Min|Max}</code>
+          <li class="chamfer safety-item reveal">
+            <div class="chamfer-inner safety-item-inner">
+              <span class="safety-num">02</span>
+              <div>
+                <h3>Lower-only CPU limits &amp; baseline backups</h3>
+                <p>Intel PL1/PL2 and AMD SMU caps never exceed firmware requests and revert if readback fails. Windows min/max baselines restore on exit.</p>
+                <code class="path">HKCU\Software\Nitrous\CpuPowerBackup_&lt;scheme&gt;_{AC|DC}_{Min|Max}</code>
+              </div>
             </div>
           </li>
-          <li class="reveal">
-            <span class="safety-num">03</span>
-            <div>
-              <h3>Boost mode is reversible</h3>
-              <p>Boost is a persistent Windows preference, so Nitrous keeps a snapshot and exposes an explicit <strong>RESTORE</strong> in Setup — even across reboots.</p>
-              <code class="path">HKCU\Software\Nitrous\CpuBoostBackup_&lt;scheme&gt;_{AC|DC}</code>
+          <li class="chamfer safety-item reveal">
+            <div class="chamfer-inner safety-item-inner">
+              <span class="safety-num">03</span>
+              <div>
+                <h3>Reversible processor boost mode</h3>
+                <p>Because Windows boost mode persists across reboots, Nitrous saves your exact original setting and offers one-click <strong>RESTORE</strong>.</p>
+                <code class="path">HKCU\Software\Nitrous\CpuBoostBackup_&lt;scheme&gt;_{AC|DC}</code>
+              </div>
             </div>
           </li>
-          <li class="reveal">
-            <span class="safety-num">04</span>
-            <div>
-              <h3>OEM services are snapshotted</h3>
-              <p>Before stopping anything, Nitrous records the exact start types, delayed-auto flags and running states. Services you had already disabled are left untouched.</p>
-              <code class="path">%LOCALAPPDATA%\Nitrous\acer-services-backup.json</code>
+          <li class="chamfer safety-item reveal">
+            <div class="chamfer-inner safety-item-inner">
+              <span class="safety-num">04</span>
+              <div>
+                <h3>Exact Acer service snapshots</h3>
+                <p>Start types, delayed-auto flags, and running states are saved before stopping OEM services. Services already disabled are untouched.</p>
+                <code class="path">%LOCALAPPDATA%\Nitrous\acer-services-backup.json</code>
+              </div>
             </div>
           </li>
-          <li class="reveal">
-            <span class="safety-num">05</span>
-            <div>
-              <h3>GPU clock ownership is opt-in</h3>
-              <p>Off by default, including across updates. With the switch off, startup, profile switches, hotkeys, AC/DC transitions, resume, the watchdog, APPLY and RESET perform <strong>zero GPU writes</strong>.</p>
+          <li class="chamfer safety-item reveal">
+            <div class="chamfer-inner safety-item-inner">
+              <span class="safety-num">05</span>
+              <div>
+                <h3>Opt-in GPU clocks &amp; D3 sleep isolation</h3>
+                <p><strong>Manage GPU tuning</strong> stays OFF by default. Sleeping <code>D3</code> GPUs are checked via PnP state and never woken; NVML runs in short-lived child hosts.</p>
+              </div>
             </div>
           </li>
         </ol>
@@ -824,73 +1074,95 @@
     <section class="section" id="compatibility">
       <div class="shell">
         <div class="section-head reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Compatibility</p>
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Compatibility</p>
           <h2>Probed, not hardcoded.</h2>
           <p class="lede">
-            Nothing in Nitrous is pinned to a model string. At startup it inspects your SMBIOS
-            tables, available WMI methods and EC HID interfaces, then enables what your
-            firmware actually answers.
+            Nothing in Nitrous is pinned to a model name. At startup it probes SMBIOS tables, WMI
+            methods, and EC HID interfaces—lighting up every capability your firmware supports.
           </p>
         </div>
 
         <div class="models">
-          <article class="model-card reveal">
-            <div class="model-head">
-              <span class="model-badge">Confirmed</span>
-              <svg class="icon model-icon" aria-hidden="true"><use href="#i-cpu"/></svg>
+          <article class="chamfer model-card reveal">
+            <div class="chamfer-inner model-card-inner">
+              <div class="model-head">
+                <span class="model-badge">Confirmed</span>
+                <svg class="icon model-icon" aria-hidden="true"><use href="#i-cpu"/></svg>
+              </div>
+              <h3>Acer Nitro 16S</h3>
+              <p class="model-code">AN16S-61</p>
+              <ul class="model-tags">
+                <li>EC HID + WMI</li>
+                <li>4-zone RGB + logo</li>
+                <li>Ryzen SMU limits</li>
+                <li>115 W Turbo</li>
+              </ul>
+              <p class="model-foot">SMBIOS · AcerGamingFunction · EC HID</p>
             </div>
-            <h3>Acer Nitro 16S</h3>
-            <p class="model-code">AN16S-61</p>
-            <ul class="model-tags">
-              <li>EC HID + WMI</li>
-              <li>4-zone RGB + logo</li>
-              <li>115 W Turbo</li>
-              <li>Custom curves</li>
-            </ul>
-            <p class="model-foot">SMBIOS · AcerGamingFunction · EC HID</p>
           </article>
 
-          <article class="model-card reveal delay-1">
-            <div class="model-head">
-              <span class="model-badge">Confirmed</span>
-              <svg class="icon model-icon" aria-hidden="true"><use href="#i-cpu"/></svg>
+          <article class="chamfer model-card reveal delay-1">
+            <div class="chamfer-inner model-card-inner">
+              <div class="model-head">
+                <span class="model-badge">Confirmed</span>
+                <svg class="icon model-icon" aria-hidden="true"><use href="#i-cpu"/></svg>
+              </div>
+              <h3>Acer Nitro V 15</h3>
+              <p class="model-code">ANV15-41</p>
+              <ul class="model-tags">
+                <li>WMI path</li>
+                <li>65 W Performance</li>
+                <li>Ryzen SMU</li>
+                <li>3-step backlight</li>
+              </ul>
+              <p class="model-foot">SMBIOS · AcerGamingFunction</p>
             </div>
-            <h3>Acer Nitro V 15</h3>
-            <p class="model-code">ANV15-41</p>
-            <ul class="model-tags">
-              <li>WMI path</li>
-              <li>65 W Performance</li>
-              <li>Verified with nvidia-smi</li>
-            </ul>
-            <p class="model-foot">SMBIOS · AcerGamingFunction</p>
           </article>
 
-          <article class="model-card model-note reveal delay-2">
-            <div class="model-head">
-              <span class="model-badge model-badge-ghost">Unlisted?</span>
+          <article class="chamfer model-card reveal delay-2">
+            <div class="chamfer-inner model-card-inner">
+              <div class="model-head">
+                <span class="model-badge">Confirmed</span>
+                <svg class="icon model-icon" aria-hidden="true"><use href="#i-cpu"/></svg>
+              </div>
+              <h3>Acer Nitro 5 (2019)</h3>
+              <p class="model-code">AN517-51</p>
+              <ul class="model-tags">
+                <li>Gaming WMI</li>
+                <li>Power modes</li>
+                <li>Fan control</li>
+                <li>Telemetry</li>
+              </ul>
+              <p class="model-foot">SMBIOS · AcerGamingFunction</p>
             </div>
-            <h3>It should still work.</h3>
-            <p>
-              If your Nitro follows the same Acer protocol, the controls your firmware exposes
-              light up automatically. Greyed-out controls explain themselves on hover.
-              Run <strong>Setup → Diagnostics → EC PROBE</strong> and open an issue if
-              something is missing.
-            </p>
-            <a class="text-link" href="https://github.com/jeremyaliparo/nitrous/issues" target="_blank" rel="noopener">
-              Open an issue <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
-            </a>
+          </article>
+
+          <article class="chamfer model-card model-note reveal delay-3">
+            <div class="chamfer-inner model-card-inner">
+              <div class="model-head">
+                <span class="model-badge model-badge-ghost">Unlisted Model?</span>
+              </div>
+              <h3>Should work out of the box.</h3>
+              <p>
+                Nitrous supports 2019–2026 Acer Nitro laptops using the standard gaming WMI or EC
+                protocol. Run <strong>Setup → Diagnostics → EC PROBE</strong> (or <code>--probe-smu</code> on AMD) if anything is missing.
+              </p>
+              <a class="text-link" href="https://github.com/jeremyaliparo/nitrous/issues" target="_blank" rel="noopener">
+                Open an issue <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+              </a>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Quick start -->
+    <!-- Quick Start -->
     <section class="section" id="start">
       <div class="shell">
         <div class="section-head reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Quick start</p>
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Quick Start</p>
           <h2>Portable by default.</h2>
-          <p class="lede">Download, verify, run. No installer and no service to uninstall.</p>
+          <p class="lede">Download, verify the SHA-256 checksum, and launch from any folder.</p>
         </div>
 
         <div class="start-grid">
@@ -898,16 +1170,20 @@
             <div class="step reveal">
               <span class="step-num">1</span>
               <div class="step-body">
-                <h3>Check the requirements</h3>
+                <h3>Check requirements</h3>
                 <ul class="check-list">
-                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Windows 10 or 11, x64</li>
+                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Windows 10 or Windows 11 (x64)</li>
                   <li>
                     <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
                     <a href="https://dotnet.microsoft.com/download/dotnet/10.0" target="_blank" rel="noopener">.NET 10 Desktop Runtime (x64)</a>
                     <span class="check-note">required</span>
                   </li>
-                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Administrator — requested by the app manifest</li>
-                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>An Acer Nitro laptop with the gaming WMI interface</li>
+                  <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Administrator privileges (requested via manifest)</li>
+                  <li>
+                    <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+                    <a href="https://pawnio.eu" target="_blank" rel="noopener">PawnIO</a>
+                    <span class="check-note">optional · CPU caps</span>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -915,11 +1191,10 @@
             <div class="step reveal">
               <span class="step-num">2</span>
               <div class="step-body">
-                <h3>Download and verify</h3>
-                <p>Grab <code>Nitrous.exe</code> and <code>SHA256SUMS</code> from the latest release, then check the hash in PowerShell:</p>
+                <h3>Download &amp; verify checksum</h3>
+                <p>Grab <code>Nitrous.exe</code> and <code>SHA256SUMS</code> from the latest release and verify in PowerShell:</p>
                 <div class="code-block">
                   <div class="code-head">
-                    <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                     <span class="code-title">PowerShell</span>
                     <button class="copy-btn" type="button" data-copy="Get-FileHash .\Nitrous.exe -Algorithm SHA256">
                       <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
@@ -928,49 +1203,57 @@
                   </div>
                   <pre><code><span class="tok-cmd">Get-FileHash</span> .\Nitrous.exe -Algorithm SHA256</code></pre>
                 </div>
-                <p class="fineprint">Compare the output to the matching line in <code>SHA256SUMS</code>. Updates from inside the app are verified the same way.</p>
+                <p class="fineprint">In-app auto-updates run the exact same SHA-256 and PE-header verification before swapping binaries.</p>
               </div>
             </div>
 
             <div class="step reveal">
               <span class="step-num">3</span>
               <div class="step-body">
-                <h3>Run it from anywhere</h3>
-                <p>Move the <code>.exe</code> to a permanent folder and launch it. Nitrous lives in the tray — click the icon or press <kbd>Ctrl</kbd> + <kbd>Home</kbd> to summon the dashboard. Hotkeys are rebindable on the Setup page.</p>
-                <p class="fineprint">Disabling Acer services is strictly opt-in. If you do, <strong>Setup → Acer Background Services → RESTORE</strong> brings back the exact previous state.</p>
+                <h3>Launch &amp; essential shortcuts</h3>
+                <p>Move <code>Nitrous.exe</code> into a permanent folder (e.g. <code>C:\Tools\Nitrous</code>). Nitrous lives quietly in your system tray.</p>
+                <div class="hotkey-grid">
+                  <div class="hotkey-row"><span>Summon / hide dashboard</span><span><kbd>Ctrl</kbd> + <kbd>Home</kbd></span></div>
+                  <div class="hotkey-row"><span>Open NVIDIA App / Control Panel</span><span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></span></div>
+                  <div class="hotkey-row"><span>Global microphone mute / unmute</span><span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd></span></div>
+                  <div class="hotkey-row"><span>Win lock / Touchpad OSD</span><span><kbd>Fn</kbd> + <kbd>Win</kbd> / <kbd>F10</kbd></span></div>
+                </div>
               </div>
             </div>
           </div>
 
-          <aside class="release-card reveal delay-2" aria-label="Latest release">
-            <div class="release-glow" aria-hidden="true"></div>
-            <div class="release-head">
-              <span class="eyebrow">Latest release</span>
-              <span class="release-badge">Stable</span>
+          <aside class="chamfer release-card reveal delay-2" aria-label="Latest release">
+            <div class="chamfer-inner release-inner">
+              <div class="release-head">
+                <span class="eyebrow">Latest Release</span>
+                <span class="release-badge">Stable</span>
+              </div>
+              <p class="release-version">v<span data-gh-version>0.24.0</span></p>
+              <p class="release-date">Released <span data-gh-date>Dec 16, 2026</span></p>
+
+              <dl class="release-rows">
+                <div><dt>Platform</dt><dd>Windows 10 / 11 x64</dd></div>
+                <div><dt>Runtime</dt><dd>.NET 10 Desktop</dd></div>
+                <div><dt>Executable</dt><dd data-gh-size>1.5 MB</dd></div>
+                <div><dt>Licence</dt><dd>MIT</dd></div>
+              </dl>
+
+              <div class="release-actions">
+                <a class="btn btn-primary btn-block" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                  Download Nitrous.exe
+                </a>
+                <a class="btn btn-ghost btn-block" href="https://github.com/jeremyaliparo/nitrous/releases" target="_blank" rel="noopener">
+                  Release notes &amp; checksums
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+                </a>
+              </div>
+
+              <p class="release-foot">
+                <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+                <span>SHA-256 verified · <a href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener"><span data-gh-stars>22</span> stars</a></span>
+              </p>
             </div>
-            <p class="release-version">v<span data-gh-version>0.21.0</span></p>
-            <p class="release-date">Released <span data-gh-date>Dec 5, 2026</span></p>
-
-            <dl class="release-rows">
-              <div><dt>Platform</dt><dd>Windows 10 / 11 x64</dd></div>
-              <div><dt>Runtime</dt><dd>.NET 10 Desktop</dd></div>
-              <div><dt>Download</dt><dd data-gh-size>1.4 MB</dd></div>
-              <div><dt>License</dt><dd>MIT</dd></div>
-            </dl>
-
-            <a class="btn btn-primary btn-block" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
-              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-              Download Nitrous.exe
-            </a>
-            <a class="btn btn-ghost btn-block" href="https://github.com/jeremyaliparo/nitrous/releases" target="_blank" rel="noopener">
-              Release notes &amp; checksums
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
-            </a>
-
-            <p class="release-foot">
-              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
-              SHA-256 verified · <a href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener"><span data-gh-stars>22</span> stars on GitHub</a>
-            </p>
           </aside>
         </div>
       </div>
@@ -980,11 +1263,11 @@
     <section class="section" id="faq">
       <div class="shell">
         <div class="section-head section-head-center reveal">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Troubleshooting</p>
+          <p class="eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>Troubleshooting</p>
           <h2>If something looks off.</h2>
           <p class="lede">
-            Most surprises come from another tool managing the same hardware, or from firmware
-            that only implements part of the Acer protocol.
+            Most surprises come from another tool fighting for the same clock registers, or from
+            firmware exposing a subset of the Acer protocol.
           </p>
         </div>
 
@@ -993,19 +1276,19 @@
             <summary>GPU offsets keep resetting to 0<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
             <div class="faq-body">
               <ul>
-                <li>Make sure the background tray process is running — the clock watchdog lives there.</li>
-                <li>Confirm <strong>Nitrous manages GPU clocks</strong> is ON in the GPU page.</li>
-                <li>Check <code>%LOCALAPPDATA%\Nitrous\logs\nitrous.log</code> for <code>GPU OC</code>, <code>NVAPI</code> or <code>NVML</code> warnings. Every write logs its trigger, old value and new value.</li>
-                <li>A dGPU in <code>D3</code> sleep cannot be read or written. Nitrous checks the Windows PnP state without waking it and skips polling until the GPU wakes.</li>
+                <li>Ensure the background tray process is running—the 30-second clock watchdog lives there.</li>
+                <li>Verify <strong>Manage GPU tuning</strong> is ON on the <code>SILICON</code> page.</li>
+                <li>Check <code>%LOCALAPPDATA%\Nitrous\logs\nitrous.log</code> for <code>GPU OC</code>, <code>NVAPI</code>, or <code>NVML</code> entries.</li>
+                <li>A sleeping dGPU in <code>D3</code> cannot be read or written; Nitrous skips polling until it wakes rather than writing false zeros.</li>
               </ul>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>My Afterburner sliders or voltage curve reset<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
+            <summary>My Afterburner sliders or mV curve reset<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
             <div class="faq-body">
-              <p>Run only one clock manager at a time. Either turn <strong>Nitrous manages GPU clocks</strong> OFF, or zero Afterburner's core and memory sliders and let Nitrous own per-profile offsets.</p>
-              <p>Nitrous writes a sparse P0 packet with <code>0</code> base-voltage entries, which replaces the driver's active P0 override and drops external voltage/frequency curves.</p>
+              <p>Run only one GPU clock manager at a time. Either turn <strong>Manage GPU tuning</strong> OFF in Nitrous, or clear Afterburner's core/memory sliders and let Nitrous handle per-profile offsets.</p>
+              <p>Nitrous writes sparse P0 clock deltas with <code>0</code> voltage entries, which replaces any external voltage/frequency curve.</p>
             </div>
           </details>
 
@@ -1013,9 +1296,9 @@
             <summary>Fans aren't following my custom curve<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
             <div class="faq-body">
               <ul>
-                <li>Custom curves only execute when the fan mode is set to <strong>Custom / Medium</strong> and curve mode is on.</li>
+                <li>Custom curves only run when fan mode is set to <strong>Custom</strong> and curve mode is enabled.</li>
                 <li>Confirm Nitrous is running as Administrator and your laptop exposes <code>AcerGamingFunction</code>.</li>
-                <li>If a WMI write fails, the engine retries on the next 2-second tick — the log shows the failure.</li>
+                <li>Failed WMI writes automatically retry on the next 2-second tick and are logged.</li>
               </ul>
             </div>
           </details>
@@ -1023,30 +1306,22 @@
           <details class="faq-item">
             <summary>Acer hotkeys or lighting stopped working<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
             <div class="faq-body">
-              <p>Open <strong>Setup → Acer Background Services → RESTORE</strong> to re-enable and restart the OEM services.</p>
-              <p>If it reports <em>already disabled; no Nitrous backup to restore</em>, the services were disabled outside Nitrous — re-enable them in <code>services.msc</code>. A partial restore keeps <code>acer-services-backup.json</code> so you can retry.</p>
+              <p>Open <strong>Setup → Acer Background Services → RESTORE</strong> to re-enable and start OEM services from your exact snapshot.</p>
+              <p>If it says <em>already disabled; no Nitrous backup to restore</em>, those services were disabled outside Nitrous—re-enable them in <code>services.msc</code>.</p>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>A control is greyed out<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
+            <summary>A control is greyed out or hidden<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
             <div class="faq-body">
-              <p>Nitrous disables what your firmware doesn't answer instead of failing silently. Hover the control to see the exact reason.</p>
+              <p>Nitrous disables or hides controls when your firmware does not answer them. Hover any disabled control for the exact reason:</p>
               <ul>
-                <li><strong>Keyboard zones</strong> need a 4-zone RGB keyboard; single-colour models get one Colour chip instead.</li>
-                <li><strong>The LIGHT tab</strong> is absent on models with no reachable lighting controller. The Fn keys may still work, but no user-mode interface exposes that.</li>
-                <li><strong>The cover logo</strong> is confirmed once with a test colour; if it didn't light up, the controls are replaced by an explanation and nothing more is written.</li>
-                <li><strong>Keyboard auto-off</strong> now lives in <strong>Setup → KEYBOARD</strong> and still uses a firmware timeout command, so it needs the embedded-controller interface.</li>
-                <li><strong>USB charging while off</strong> needs an Acer WMI class that some BIOS versions implement only partially.</li>
-                <li><strong>LCD overdrive</strong> is a panel property, so it is hidden rather than greyed where unsupported.</li>
+                <li><strong>Keyboard zones / LIGHT tab:</strong> Requires a 4-zone RGB or reachable controller; 3-step Fn-only keyboards hide redundant brightness sliders.</li>
+                <li><strong>Cover logo:</strong> Tested once on first visit; if unresponsive, controls explain why and stop writing.</li>
+                <li><strong>CoolBoost:</strong> Shown only where firmware confirms <code>APGeAction</code> function 7 is CoolBoost.</li>
+                <li><strong>BIOS GPU MUX:</strong> Hidden automatically on NVIDIA Advanced Optimus laptops (use the NVIDIA App instead).</li>
+                <li><strong>LCD Overdrive:</strong> Hidden when the panel reports no overdrive support.</li>
               </ul>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary>Auto-update says "manual download required"<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
-            <div class="faq-body">
-              <p>The release didn't publish a GitHub asset digest or checksum file, so Nitrous refuses to update itself. Download it from the Releases page and verify the hash manually.</p>
             </div>
           </details>
 
@@ -1054,11 +1329,11 @@
             <summary>Where are my logs and diagnostic bundles?<svg class="icon faq-plus" aria-hidden="true"><use href="#i-close"/></svg></summary>
             <div class="faq-body">
               <ul>
-                <li><code>%LOCALAPPDATA%\Nitrous\logs\nitrous.log</code> — rotated at 1 MB, up to 3 archives, tagged by process role and PID.</li>
-                <li><code>%LOCALAPPDATA%\Nitrous\diagnostics</code> — exported ZIP bundles.</li>
-                <li><code>HKCU\Software\Nitrous</code> — preferences plus CPU power and boost baselines.</li>
+                <li><code>%LOCALAPPDATA%\Nitrous\logs\nitrous.log</code> — rotated at 1 MB (3 archives), tagged by role &amp; PID.</li>
+                <li><code>%LOCALAPPDATA%\Nitrous\diagnostics</code> — redacted diagnostic ZIP exports.</li>
+                <li><code>HKCU\Software\Nitrous</code> — settings, Scenes, and CPU/boost baseline backups.</li>
               </ul>
-              <p>Export a bundle from <strong>Setup → Diagnostics → Export Diagnostics</strong>. Nothing is uploaded automatically: usernames, paths, SIDs, emails and IP/MAC addresses are scrubbed, and serial numbers and system UUIDs are never collected.</p>
+              <p>Nothing is uploaded automatically: usernames, machine names, paths, SIDs, emails, and IP/MAC addresses are scrubbed before export.</p>
             </div>
           </details>
         </div>
@@ -1066,7 +1341,7 @@
         <div class="report-strip reveal">
           <div>
             <h3>Found a bug or unsupported control?</h3>
-            <p>Attach a redacted diagnostic bundle — it makes firmware differences actionable.</p>
+            <p>Export a redacted diagnostic bundle in <strong>Setup → Diagnostics</strong> and attach it to your issue.</p>
           </div>
           <a class="btn btn-ghost" href="https://github.com/jeremyaliparo/nitrous/issues" target="_blank" rel="noopener">
             <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
@@ -1076,25 +1351,30 @@
       </div>
     </section>
 
-    <!-- CTA -->
+    <!-- Final CTA -->
     <section class="section cta-section">
       <div class="shell">
-        <div class="cta-panel reveal">
-          <div class="cta-glow" aria-hidden="true"></div>
-          <svg class="cta-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 8h12l24 34V8h12v48H44L20 22v34H8z" fill="url(#nitroGrad)"/></svg>
-          <h2>Stop feeding the service stack.</h2>
-          <p class="lede">One executable. One tray icon. Your firmware, on your terms.</p>
-          <div class="cta-actions">
-            <a class="btn btn-primary btn-lg" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
-              <svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>
-              Download for Windows
-            </a>
-            <a class="btn btn-ghost btn-lg" href="https://github.com/jeremyaliparo/nitrous#readme" target="_blank" rel="noopener">
-              Read the docs
-              <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
-            </a>
+        <div class="chamfer cta-panel reveal">
+          <div class="chamfer-inner cta-inner">
+            <svg class="cta-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 8h12l24 34V8h12v48H44L20 22v34H8z" fill="url(#nitroGrad)"/></svg>
+            <h2>Stop feeding the service stack.</h2>
+            <p class="lede">One executable. One tray icon. Your Nitro hardware, on your terms.</p>
+            <div class="cta-actions">
+              <a class="btn btn-primary btn-lg" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
+                <svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>
+                Download for Windows
+              </a>
+              <a class="btn btn-sim btn-lg" href="simulator.html">
+                <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+                Try RGB Simulator
+              </a>
+              <a class="btn btn-ghost btn-lg" href="https://github.com/jeremyaliparo/nitrous#readme" target="_blank" rel="noopener">
+                Read the docs
+                <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+              </a>
+            </div>
+            <p class="cta-foot">v<span data-gh-version>0.24.0</span> · MIT · Windows 10/11 x64 · .NET 10 Desktop Runtime</p>
           </div>
-          <p class="cta-foot">v<span data-gh-version>0.21.0</span> · MIT · Windows 10/11 x64 · .NET 10 Desktop Runtime</p>
         </div>
       </div>
     </section>
@@ -1114,22 +1394,22 @@
               <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
             </a>
             <a class="icon-link" href="https://discord.gg/PGWzb3mHbG" target="_blank" rel="noopener" aria-label="Discord community">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.6A18 18 0 0 0 15.9 3l-.5 1a16.6 16.6 0 0 0-6.8 0L8.1 3a18 18 0 0 0-4.4 1.6C1 8.1.3 11.6.7 15a18 18 0 0 0 5.4 2.7l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a12.8 12.8 0 0 0 11.2 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8A18 18 0 0 0 23.3 15c.5-4-.6-7.4-3-10.4ZM8.6 13.3c-1 0-1.9-.9-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm6.8 0c-1 0-1.9-.9-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="#i-discord"/></svg>
             </a>
           </div>
           <p class="footer-status">
             <span class="pulse-dot" aria-hidden="true"></span>
-            Actively maintained · v<span data-gh-version>0.21.0</span> · <span data-gh-date>Dec 5, 2026</span>
+            <span>Actively maintained · v<span data-gh-version>0.24.0</span> · <span data-gh-date>Dec 16, 2026</span></span>
           </p>
         </div>
 
         <nav class="footer-col" aria-label="Product">
           <h3>Product</h3>
-          <a href="#features">Features</a>
-          <a href="#screens">Screenshots</a>
+          <a href="#screens">Dashboards</a>
+          <a href="#overlay">Overlay HUD</a>
+          <a href="#features">Capabilities</a>
           <a href="#safety">Safety</a>
           <a href="#compatibility">Compatibility</a>
-          <a href="#faq">FAQ</a>
         </nav>
 
         <nav class="footer-col" aria-label="Project">
@@ -1137,15 +1417,14 @@
           <a href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener">Source code</a>
           <a href="https://github.com/jeremyaliparo/nitrous/releases" target="_blank" rel="noopener">Releases</a>
           <a href="https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-          <a href="https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE" target="_blank" rel="noopener">MIT license</a>
+          <a href="https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE" target="_blank" rel="noopener">MIT licence</a>
           <a href="https://github.com/jeremyaliparo/nitrous/blob/master/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Third-party notices</a>
         </nav>
 
         <nav class="footer-col" aria-label="Resources">
           <h3>Resources</h3>
-          <a href="nitrous-dashboard-prototype-v2.html">Prototype v2 - SILICON</a>
+          <a href="simulator.html">RGB Simulator</a>
           <a href="https://github.com/jeremyaliparo/nitrous#readme" target="_blank" rel="noopener">Documentation</a>
-          <a href="https://github.com/jeremyaliparo/nitrous#building-from-source" target="_blank" rel="noopener">Build from source</a>
           <a href="https://github.com/jeremyaliparo/nitrous/issues" target="_blank" rel="noopener">Issues</a>
           <a href="https://dotnet.microsoft.com/download/dotnet/10.0" target="_blank" rel="noopener">.NET 10 runtime</a>
         </nav>
@@ -1158,12 +1437,19 @@
     </div>
   </footer>
 
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption" hidden>
+    <div class="lightbox-dialog">
+      <div class="lightbox-head">
+        <span id="lightbox-caption">Screenshot</span>
+        <button class="lightbox-close" type="button" id="lightbox-close" aria-label="Close preview">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <img class="lightbox-img" id="lightbox-img" alt="">
+    </div>
+  </div>
+
   <div class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   <script src="js/main.js" defer></script>
 </body>
 </html>
-
-
-
-
-

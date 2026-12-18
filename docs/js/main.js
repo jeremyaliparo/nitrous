@@ -1,13 +1,13 @@
 /* ==========================================================================
    Nitrous site — progressive enhancement only.
-   Everything renders and reads correctly without JavaScript.
+   Everything renders and reads cleanly without JavaScript.
    ========================================================================== */
 
 (function () {
   "use strict";
 
   var REPO = "jeremyaliparo/nitrous";
-  var CACHE_KEY = "nitrous:repo:v1";
+  var CACHE_KEY = "nitrous:repo:v2";
   var CACHE_TTL = 10 * 60 * 1000;
 
   var $ = function (selector, root) {
@@ -26,11 +26,11 @@
   var ticking = false;
 
   function onScroll() {
-    if (ticking) return;
+    if (ticking || !header) return;
     ticking = true;
     window.requestAnimationFrame(function () {
       header.classList.toggle("is-scrolled", window.scrollY > 8);
-      if (window.scrollY < 240) {
+      if (window.scrollY < 220) {
         navLinks.forEach(function (link) {
           link.classList.remove("is-active");
         });
@@ -43,6 +43,7 @@
   onScroll();
 
   function setNav(open) {
+    if (!navToggle) return;
     document.body.classList.toggle("nav-open", open);
     navToggle.setAttribute("aria-expanded", String(open));
     navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
@@ -62,21 +63,14 @@
     });
   }
 
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && document.body.classList.contains("nav-open")) {
-      setNav(false);
-      navToggle.focus();
-    }
-  });
-
   document.addEventListener("click", function (event) {
     if (!document.body.classList.contains("nav-open")) return;
-    if (header.contains(event.target)) return;
+    if (header && header.contains(event.target)) return;
     setNav(false);
   });
 
   window.addEventListener("resize", function () {
-    if (window.innerWidth > 900) setNav(false);
+    if (window.innerWidth > 920) setNav(false);
   });
 
   /* ---------------------------- Active section --------------------------- */
@@ -84,7 +78,7 @@
   var watched = navLinks
     .map(function (link) {
       var id = link.getAttribute("href");
-      var section = id && id.length > 1 ? $(id) : null;
+      var section = id && id.charAt(0) === "#" && id.length > 1 ? $(id) : null;
       return section ? { link: link, section: section } : null;
     })
     .filter(Boolean);
@@ -103,7 +97,7 @@
           if (match) match.link.classList.add("is-active");
         });
       },
-      { rootMargin: "-42% 0px -52% 0px", threshold: 0 }
+      { rootMargin: "-38% 0px -54% 0px", threshold: 0 }
     );
 
     watched.forEach(function (item) {
@@ -129,7 +123,7 @@
           observer.unobserve(entry.target);
         });
       },
-      { threshold: 0.1, rootMargin: "0px 0px -60px 0px" }
+      { threshold: 0.08, rootMargin: "0px 0px -48px 0px" }
     );
 
     revealItems.forEach(function (item) {
@@ -137,7 +131,120 @@
     });
   }
 
-  /* ------------------------------- Tabs ---------------------------------- */
+  /* ------------------------- Hero Power Mode Demo ------------------------ */
+
+  var hero = $("#top");
+  var modeSpecs = {
+    eco: {
+      label: "ECO",
+      tgp: "Battery · Auto",
+      rpm: "1450 RPM",
+      note: "Battery-only · Whisper active",
+      segments: 1,
+      whisper: true
+    },
+    quiet: {
+      label: "QUIET",
+      tgp: "80 W TGP",
+      rpm: "1680 RPM",
+      note: "Low acoustics · Whisper active",
+      segments: 2,
+      whisper: true
+    },
+    balanced: {
+      label: "BALANCED",
+      tgp: "85 W TGP",
+      rpm: "2380 RPM",
+      note: "Everyday baseline · Auto curves",
+      segments: 3,
+      whisper: false
+    },
+    performance: {
+      label: "PERFORMANCE",
+      tgp: "100 W TGP",
+      rpm: "3420 RPM",
+      note: "Sustained gaming · High boost",
+      segments: 5,
+      whisper: false
+    },
+    turbo: {
+      label: "TURBO",
+      tgp: "115 W TGP",
+      rpm: "4280 RPM",
+      note: "AC · Full thermal headroom",
+      segments: 6,
+      whisper: false
+    }
+  };
+
+  var heroModeBtns = $$("[data-mode-btn]");
+  var heroModeLabel = $("[data-hero-mode-label]");
+  var heroTgp = $("[data-hero-tgp]");
+  var heroRpm = $("[data-hero-rpm]");
+  var heroNote = $("[data-hero-note]");
+  var heroWhisper = $("[data-hero-whisper]");
+  var heroSegments = $$("[data-hero-segments] i");
+
+  function setHeroMode(mode) {
+    var spec = modeSpecs[mode];
+    if (!hero || !spec) return;
+
+    hero.setAttribute("data-mode", mode);
+    if (heroModeLabel) heroModeLabel.textContent = spec.label;
+    if (heroTgp) heroTgp.textContent = spec.tgp;
+    if (heroRpm) heroRpm.textContent = spec.rpm;
+    if (heroNote) heroNote.textContent = spec.note;
+    if (heroWhisper) heroWhisper.hidden = !spec.whisper;
+
+    heroSegments.forEach(function (bar, idx) {
+      bar.classList.toggle("is-lit", idx < spec.segments);
+    });
+
+    heroModeBtns.forEach(function (btn) {
+      var active = btn.getAttribute("data-mode-btn") === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  heroModeBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setHeroMode(btn.getAttribute("data-mode-btn"));
+    });
+  });
+
+  /* --------------------- Unified Showcase & Tablists --------------------- */
+
+  var showcaseBtns = $$("[data-showcase-mode]");
+  var desktopPanel = $("#showcase-desktop");
+  var compactPanel = $("#showcase-compact");
+
+  function setShowcaseMode(mode) {
+    var isDesktop = mode === "desktop";
+    if (desktopPanel) desktopPanel.hidden = !isDesktop;
+    if (compactPanel) compactPanel.hidden = isDesktop;
+
+    showcaseBtns.forEach(function (btn) {
+      var active = btn.getAttribute("data-showcase-mode") === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  showcaseBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setShowcaseMode(btn.getAttribute("data-showcase-mode"));
+    });
+  });
+
+  if (window.location.hash === "#window") {
+    setShowcaseMode("desktop");
+  }
+  window.addEventListener("hashchange", function () {
+    if (window.location.hash === "#window") {
+      setShowcaseMode("desktop");
+    }
+  });
 
   var tablists = $$("[role='tablist']");
   tablists.forEach(function (tablist) {
@@ -181,6 +288,110 @@
       });
     });
   });
+
+  /* --------------------------- Overlay Playground ------------------------ */
+
+  var overlayStage = $("#overlay-stage");
+  var overlayHud = $("#overlay-hud");
+  var ovDesignBtns = $$("[data-ov-design]");
+  var ovLayoutBtns = $$("[data-ov-layout]");
+  var ovThemeBtns = $$("[data-ov-theme]");
+
+  function bindOverlayGroup(buttons, attr, target) {
+    buttons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var value = btn.getAttribute(attr);
+        if (!target || !value) return;
+        var dataAttr = attr.replace("data-ov-", "data-");
+        target.setAttribute(dataAttr, value);
+        buttons.forEach(function (other) {
+          var active = other === btn;
+          other.classList.toggle("is-active", active);
+          other.setAttribute("aria-pressed", String(active));
+        });
+      });
+    });
+  }
+
+  bindOverlayGroup(ovDesignBtns, "data-ov-design", overlayHud);
+  bindOverlayGroup(ovLayoutBtns, "data-ov-layout", overlayHud);
+  bindOverlayGroup(ovThemeBtns, "data-ov-theme", overlayStage);
+
+  /* ------------------------------ Lightbox ------------------------------- */
+
+  var lightbox = $("#lightbox");
+  var lightboxImg = $("#lightbox-img");
+  var lightboxCaption = $("#lightbox-caption");
+  var lightboxClose = $("#lightbox-close");
+  var lastFocused = null;
+
+  function openLightbox(src, caption, trigger) {
+    if (!lightbox || !lightboxImg) return;
+    lastFocused = trigger || document.activeElement;
+    lightboxImg.src = src;
+    lightboxImg.alt = caption || "Nitrous screenshot";
+    if (lightboxCaption) lightboxCaption.textContent = caption || "Screenshot";
+    lightbox.hidden = false;
+    document.body.style.overflow = "hidden";
+    if (lightboxClose) lightboxClose.focus();
+  }
+
+  function closeLightbox() {
+    if (!lightbox || lightbox.hidden) return;
+    lightbox.hidden = true;
+    document.body.style.overflow = "";
+    if (lightboxImg) lightboxImg.removeAttribute("src");
+    if (lastFocused && typeof lastFocused.focus === "function") {
+      lastFocused.focus();
+    }
+  }
+
+  $$("[data-lightbox-src]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      openLightbox(
+        btn.getAttribute("data-lightbox-src"),
+        btn.getAttribute("data-lightbox-caption"),
+        btn
+      );
+    });
+  });
+
+  if (lightboxClose) {
+    lightboxClose.addEventListener("click", closeLightbox);
+  }
+  if (lightbox) {
+    lightbox.addEventListener("click", function (event) {
+      if (event.target === lightbox) closeLightbox();
+    });
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    if (lightbox && !lightbox.hidden) {
+      closeLightbox();
+      return;
+    }
+    if (document.body.classList.contains("nav-open")) {
+      setNav(false);
+      if (navToggle) navToggle.focus();
+    }
+  });
+
+  /* ------------------------- Feature pointer glow ------------------------ */
+
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    $$(".feature").forEach(function (card) {
+      var inner = $(".feature-inner", card);
+      if (!inner) return;
+      card.addEventListener("pointermove", function (event) {
+        var rect = card.getBoundingClientRect();
+        var x = event.clientX - rect.left;
+        var y = event.clientY - rect.top;
+        inner.style.setProperty("--mx", x + "px");
+        inner.style.setProperty("--my", y + "px");
+      });
+    });
+  }
 
   /* ------------------------------- Copy ---------------------------------- */
 
@@ -250,18 +461,6 @@
     });
   });
 
-  /* ------------------------- Feature pointer glow ------------------------ */
-
-  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    $$(".feature").forEach(function (card) {
-      card.addEventListener("pointermove", function (event) {
-        var rect = card.getBoundingClientRect();
-        var x = ((event.clientX - rect.left) / rect.width) * 100;
-        card.style.setProperty("--mx", x + "%");
-      });
-    });
-  }
-
   /* --------------------------- Live repo stats --------------------------- */
 
   var els = {
@@ -296,7 +495,7 @@
 
   function applyStats(stats) {
     setAll(els.version, stats.version);
-    setAll(els.stars, stats.stars ? stats.stars.toLocaleString("en-US") : null);
+    setAll(els.stars, stats.stars !== null && stats.stars !== undefined ? stats.stars.toLocaleString("en-US") : null);
     setAll(els.size, stats.size);
     setAll(els.date, stats.date);
   }
@@ -317,8 +516,18 @@
     try {
       window.sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), stats: stats }));
     } catch (error) {
-      /* storage may be unavailable — not important */
+      /* storage may be unavailable */
     }
+  }
+
+  function findExeAsset(assets) {
+    if (!Array.isArray(assets) || !assets.length) return null;
+    for (var i = 0; i < assets.length; i++) {
+      if (assets[i] && /^nitrous\.exe$/i.test(assets[i].name || "")) {
+        return assets[i];
+      }
+    }
+    return assets[0];
   }
 
   function loadStats() {
@@ -343,10 +552,11 @@
     ]).then(function (results) {
       var release = results[0];
       var repo = results[1];
+      var exeAsset = release ? findExeAsset(release.assets) : null;
       var stats = {
         version: release && release.tag_name ? String(release.tag_name).replace(/^v/, "") : null,
         stars: repo && typeof repo.stargazers_count === "number" ? repo.stargazers_count : null,
-        size: release && release.assets && release.assets[0] ? formatSize(release.assets[0].size) : null,
+        size: exeAsset ? formatSize(exeAsset.size) : null,
         date: release && release.published_at ? formatDate(release.published_at) : null
       };
 
