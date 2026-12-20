@@ -50,7 +50,11 @@ internal static class UiPreferences
 
     public static readonly string[] TrayIconStyles = ["logo", "mode", "temperature"];
     public static string[] TrayIconLabels =>
-        [Loc.T("Logo"), Loc.T("Mode colour"), Loc.T("CPU temperature")];
+        [Loc.T("Logo"), Loc.T("Mode colour"), Loc.T("CPU + GPU temperatures")];
+
+    public static readonly int[] TrayRefreshOptions = [1, 2, 3, 4, 5];
+    public static string[] TrayRefreshLabels => Array.ConvertAll(TrayRefreshOptions, seconds => seconds == 1 ? Loc.T("1 second") : Loc.F("{0} seconds", seconds));
+    public static int TrayRefreshSeconds => Nearest(SettingsManager.Get("TrayRefreshSeconds", 3), TrayRefreshOptions);
 
     public static string OsdPosition
     {

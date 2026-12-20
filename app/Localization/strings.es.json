@@ -231,7 +231,7 @@
   "CPU power limits and battery": "Límites de energía de CPU y batería",
   "CPU power limits and processor boost": "Límites de energía de CPU y boost del procesador",
   "CPU power limits require an Intel or supported AMD CPU.": "Los límites de energía de CPU requieren un Intel o una CPU AMD compatible.",
-  "CPU temperature": "Temperatura de CPU",
+  "CPU + GPU temperatures": "Temperaturas de CPU y GPU",
   "CPU tuning": "Ajuste de CPU",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "EDITOR DE CURVA",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "La copia de servicios de Acer no tiene entradas de servicio válidas.",
   "The Acer service backup is empty.": "La copia de servicios de Acer está vacía.",
   "The Acer service backup is unreadable; refusing to change services.": "La copia de servicios de Acer no se puede leer; se rechaza cambiar servicios.",
-  "The CPU temperature style reads the sensor every ten seconds.": "El estilo de temperatura de CPU lee el sensor cada diez segundos.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Muestra la temperatura de la CPU y, mientras la GPU esté despierta, la temperatura de la GPU en un segundo icono.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "No se pudieron leer la familia y el modelo de la CPU, así que sus mensajes SMU son desconocidos.",
   "The DTS controller did not answer.": "El controlador DTS no respondió.",
   "The EFI system partition does not have enough free space.": "La partición del sistema EFI no tiene suficiente espacio libre.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "DESACTIVADO",
   "ENABLED": "ACTIVADO",
   "Next scene": "Siguiente escena",
-  "Steps to the next saved scene and applies it.": "Pasa a la siguiente escena guardada y la aplica."
+  "Steps to the next saved scene and applies it.": "Pasa a la siguiente escena guardada y la aplica.",
+  "Temperature refresh": "Actualización de temperatura",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

@@ -231,7 +231,7 @@
   "CPU power limits and battery": "CPU-Leistungslimits und Akku",
   "CPU power limits and processor boost": "CPU-Leistungslimits und Prozessor-Boost",
   "CPU power limits require an Intel or supported AMD CPU.": "CPU-Leistungslimits erfordern eine Intel- oder unterstützte AMD-CPU.",
-  "CPU temperature": "CPU-Temperatur",
+  "CPU + GPU temperatures": "CPU- und GPU-Temperaturen",
   "CPU tuning": "CPU-Tuning",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "KURVENEDITOR",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "Die Acer-Dienstsicherung enthält keine gültigen Diensteinträge.",
   "The Acer service backup is empty.": "Die Acer-Dienstsicherung ist leer.",
   "The Acer service backup is unreadable; refusing to change services.": "Die Acer-Dienstsicherung ist nicht lesbar; Änderung der Dienste abgelehnt.",
-  "The CPU temperature style reads the sensor every ten seconds.": "Der CPU-Temperaturstil liest den Sensor alle zehn Sekunden.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Zeigt die CPU-Temperatur und, während die GPU wach ist, die GPU-Temperatur in einem zweiten Symbol.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "Familie und Modell der CPU konnten nicht gelesen werden, daher sind ihre SMU-Nachrichten unbekannt.",
   "The DTS controller did not answer.": "Der DTS-Controller hat nicht geantwortet.",
   "The EFI system partition does not have enough free space.": "Die EFI-Systempartition hat nicht genügend freien Speicher.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "DEAKTIVIERT",
   "ENABLED": "AKTIVIERT",
   "Next scene": "Nächste Szene",
-  "Steps to the next saved scene and applies it.": "Wechselt zur nächsten gespeicherten Szene und wendet sie an."
+  "Steps to the next saved scene and applies it.": "Wechselt zur nächsten gespeicherten Szene und wendet sie an.",
+  "Temperature refresh": "Temperatur-Aktualisierung",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

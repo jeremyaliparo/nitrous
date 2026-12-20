@@ -231,7 +231,7 @@
   "CPU power limits and battery": "Limites de energia CPU e bateria",
   "CPU power limits and processor boost": "Limites de energia CPU e boost do processador",
   "CPU power limits require an Intel or supported AMD CPU.": "Os limites de energia da CPU requerem uma CPU Intel ou AMD suportada.",
-  "CPU temperature": "Temperatura CPU",
+  "CPU + GPU temperatures": "Temperaturas de CPU e GPU",
   "CPU tuning": "Ajuste CPU",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "EDITOR DE CURVA",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "A cópia de segurança dos serviços Acer não tem entradas de serviço válidas.",
   "The Acer service backup is empty.": "A cópia de segurança dos serviços Acer está vazia.",
   "The Acer service backup is unreadable; refusing to change services.": "A cópia de segurança dos serviços Acer é ilegível; a alteração dos serviços foi recusada.",
-  "The CPU temperature style reads the sensor every ten seconds.": "O estilo de temperatura da CPU lê o sensor a cada dez segundos.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Mostra a temperatura da CPU e, enquanto a GPU estiver acordada, a temperatura da GPU num segundo ícone.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "Não foi possível ler a família e o modelo da CPU, pelo que as suas mensagens SMU são desconhecidas.",
   "The DTS controller did not answer.": "O controlador DTS não respondeu.",
   "The EFI system partition does not have enough free space.": "A partição de sistema EFI não tem espaço livre suficiente.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "DESATIVADO",
   "ENABLED": "ATIVADO",
   "Next scene": "Próxima cena",
-  "Steps to the next saved scene and applies it.": "Avança para a próxima cena salva e aplica-a."
+  "Steps to the next saved scene and applies it.": "Avança para a próxima cena salva e aplica-a.",
+  "Temperature refresh": "Atualização da temperatura",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

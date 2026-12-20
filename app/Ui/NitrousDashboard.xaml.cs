@@ -1312,6 +1312,8 @@ public sealed partial class NitrousDashboard : Window
                 Math.Max(0, Array.IndexOf(UiPreferences.OsdSizes, UiPreferences.OsdSizePercent));
             TrayIconBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(UiPreferences.TrayIconStyles, UiPreferences.TrayIconStyle));
+            TrayRefreshBox.ItemsSource = UiPreferences.TrayRefreshLabels;
+            TrayRefreshBox.SelectedIndex = Math.Max(0, Array.IndexOf(UiPreferences.TrayRefreshOptions, UiPreferences.TrayRefreshSeconds));
 
             MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.DesignLabels;
             MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.LayoutLabels;
@@ -1550,6 +1552,15 @@ public sealed partial class NitrousDashboard : Window
 
         SettingsManager.Save("TrayIconStyle",
             UiPreferences.TrayIconStyles[Math.Min(TrayIconBox.SelectedIndex, UiPreferences.TrayIconStyles.Length - 1)]);
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void TrayRefresh_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_dashboardOptionsLoading || TrayRefreshBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("TrayRefreshSeconds",
+            UiPreferences.TrayRefreshOptions[Math.Min(TrayRefreshBox.SelectedIndex, UiPreferences.TrayRefreshOptions.Length - 1)]);
         AppearanceChangeSignal.Notify();
     }
 

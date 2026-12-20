@@ -231,7 +231,7 @@
   "CPU power limits and battery": "Лимиты мощности CPU и батарея",
   "CPU power limits and processor boost": "Лимиты мощности CPU и Boost процессора",
   "CPU power limits require an Intel or supported AMD CPU.": "Лимиты мощности CPU требуют Intel или поддерживаемый AMD CPU.",
-  "CPU temperature": "Температура CPU",
+  "CPU + GPU temperatures": "Температуры CPU и GPU",
   "CPU tuning": "Настройка CPU",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "РЕДАКТОР КРИВОЙ",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "В резервной копии служб Acer нет действительных записей служб.",
   "The Acer service backup is empty.": "Резервная копия служб Acer пуста.",
   "The Acer service backup is unreadable; refusing to change services.": "Резервная копия служб Acer нечитаема; изменение служб отменено.",
-  "The CPU temperature style reads the sensor every ten seconds.": "Стиль температуры CPU читает датчик каждые десять секунд.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Показывает температуру CPU, а при бодрствующем GPU — температуру GPU вторым значком.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "Не удалось прочитать семейство и модель CPU, поэтому его сообщения SMU неизвестны.",
   "The DTS controller did not answer.": "Контроллер DTS не ответил.",
   "The EFI system partition does not have enough free space.": "На системном разделе EFI недостаточно свободного места.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "ОТКЛЮЧЕН",
   "ENABLED": "ВКЛЮЧЕН",
   "Next scene": "Следующая сцена",
-  "Steps to the next saved scene and applies it.": "Переключает на следующую сохранённую сцену и применяет её."
+  "Steps to the next saved scene and applies it.": "Переключает на следующую сохранённую сцену и применяет её.",
+  "Temperature refresh": "Обновление температур",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

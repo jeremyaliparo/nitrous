@@ -552,6 +552,7 @@ public sealed partial class SetupPage : UserControl
             .Select(seconds => seconds == 1 ? Loc.T("1 second") : Loc.F("{0} seconds", seconds)).ToList();
         OsdSizeBox.ItemsSource = UiPreferences.OsdSizes.Select(percent => $"{percent}%").ToList();
         TrayIconBox.ItemsSource = UiPreferences.TrayIconLabels.Select(Loc.T).ToList();
+        TrayRefreshBox.ItemsSource = UiPreferences.TrayRefreshLabels;
 
         MonitorDesignBox.ItemsSource = MonitorOverlayPreferences.Designs.Select(Loc.T).ToList();
         MonitorLayoutBox.ItemsSource = MonitorOverlayPreferences.Layouts.Select(Loc.T).ToList();
@@ -586,6 +587,8 @@ public sealed partial class SetupPage : UserControl
             Array.IndexOf(UiPreferences.OsdSizes, UiPreferences.OsdSizePercent));
         TrayIconBox.SelectedIndex = Math.Max(0,
             Array.IndexOf(UiPreferences.TrayIconStyles, UiPreferences.TrayIconStyle));
+        TrayRefreshBox.SelectedIndex = Math.Max(0,
+            Array.IndexOf(UiPreferences.TrayRefreshOptions, UiPreferences.TrayRefreshSeconds));
 
         TogMonitorOverlay.IsChecked = MonitorOverlayPreferences.Enabled;
         MonitorDesignBox.SelectedIndex = Math.Clamp((int)MonitorOverlayPreferences.Design, 0,
@@ -675,6 +678,15 @@ public sealed partial class SetupPage : UserControl
             UiPreferences.TrayIconStyles[Math.Min(TrayIconBox.SelectedIndex, UiPreferences.TrayIconStyles.Length - 1)]);
 
         // The tray redraws its icon from this; no need to wait for its poll.
+        AppearanceChangeSignal.Notify();
+    }
+
+    private void TrayRefresh_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || TrayRefreshBox.SelectedIndex < 0) return;
+
+        SettingsManager.Save("TrayRefreshSeconds",
+            UiPreferences.TrayRefreshOptions[Math.Min(TrayRefreshBox.SelectedIndex, UiPreferences.TrayRefreshOptions.Length - 1)]);
         AppearanceChangeSignal.Notify();
     }
 

@@ -231,7 +231,7 @@
   "CPU power limits and battery": "Ліміти потужності CPU й батарея",
   "CPU power limits and processor boost": "Ліміти потужності CPU й буст процесора",
   "CPU power limits require an Intel or supported AMD CPU.": "Ліміти потужності CPU потребують Intel або підтримуваного AMD CPU.",
-  "CPU temperature": "Температура CPU",
+  "CPU + GPU temperatures": "Температури CPU та GPU",
   "CPU tuning": "Тюнінг CPU",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "РЕДАКТОР КРИВОЇ",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "Резервна копія служб Acer не містить чинних записів служб.",
   "The Acer service backup is empty.": "Резервна копія служб Acer порожня.",
   "The Acer service backup is unreadable; refusing to change services.": "Резервна копія служб Acer нечитабельна; змінювати служби відмовлено.",
-  "The CPU temperature style reads the sensor every ten seconds.": "Стиль температури CPU читає датчик кожні десять секунд.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Показує температуру CPU, а коли GPU не спить — температуру GPU другим значком.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "Не вдалося прочитати сімейство й модель CPU, тож його повідомлення SMU невідомі.",
   "The DTS controller did not answer.": "Контролер DTS не відповів.",
   "The EFI system partition does not have enough free space.": "На системному розділі EFI недостатньо вільного місця.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "ВИКЛЮЧЕНО",
   "ENABLED": "УВІМКНЕНО",
   "Next scene": "Наступна сцена",
-  "Steps to the next saved scene and applies it.": "Переходить до наступної збереженої сцени та застосовує її."
+  "Steps to the next saved scene and applies it.": "Переходить до наступної збереженої сцени та застосовує її.",
+  "Temperature refresh": "Оновлення температур",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

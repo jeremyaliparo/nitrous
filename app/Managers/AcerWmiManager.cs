@@ -39,6 +39,7 @@ public static class AcerWmiManager
     private static bool? _hardwareSupported;
     private static bool _telemetryFailureLogged;
     private static bool _cpuTempFailureLogged;
+    private static bool _gpuTempFailureLogged;
     private static bool _batteryFailureLogged;
 
     private static Mutex? OpenWmiMutex()
@@ -1307,6 +1308,46 @@ public static class AcerWmiManager
                     {
                         Logger.Warn("WMI: CPU temperature read failed; will retry on the next poll.", ex);
                         _cpuTempFailureLogged = true;
+                    }
+                }
+            }
+
+            return 0;
+        }, fallback: 0);
+    }
+
+    /// <summary>Reads only the GPU temperature sensor.</summary>
+    public static int GetGpuTemperature()
+    {
+        return TryWithWmiLock(() =>
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                try
+                {
+                    var instance = GetGamingInstanceLocked();
+                    if (instance == null) return 0;
+
+                    int? gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperaturePrimary, AcerWmiProtocol.ByteMask);
+                    if (gpuTemp is null or 0)
+                        gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackA, AcerWmiProtocol.ByteMask);
+                    if (gpuTemp is null or 0)
+                        gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackB, AcerWmiProtocol.ByteMask);
+                    if (gpuTemp == null)
+                        throw new InvalidOperationException("Acer GPU temperature read failed.");
+
+                    _gpuTempFailureLogged = false;
+                    return gpuTemp.Value;
+                }
+                catch (Exception ex)
+                {
+                    InvalidateGamingLocked();
+                    if (attempt == 0) continue;
+
+                    if (!_gpuTempFailureLogged)
+                    {
+                        Logger.Warn("WMI: GPU temperature read failed; will retry on the next poll.", ex);
+                        _gpuTempFailureLogged = true;
                     }
                 }
             }

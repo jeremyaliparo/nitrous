@@ -231,7 +231,7 @@
   "CPU power limits and battery": "CPU güç sınırları ve pil",
   "CPU power limits and processor boost": "CPU güç sınırları ve işlemci boost",
   "CPU power limits require an Intel or supported AMD CPU.": "CPU güç sınırları Intel veya desteklenen bir AMD CPU gerektirir.",
-  "CPU temperature": "CPU sıcaklığı",
+  "CPU + GPU temperatures": "CPU ve GPU sıcaklıkları",
   "CPU tuning": "CPU ayarı",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "EĞRİ DÜZENLEYİCİ",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "Acer hizmet yedeğinde geçerli hizmet girdisi yok.",
   "The Acer service backup is empty.": "Acer hizmet yedeği boş.",
   "The Acer service backup is unreadable; refusing to change services.": "Acer hizmet yedeği okunamıyor; hizmetlerin değiştirilmesi reddedildi.",
-  "The CPU temperature style reads the sensor every ten seconds.": "CPU sıcaklığı stili sensörü her on saniyede okur.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "CPU sıcaklığını ve GPU uyanıkken ikinci bir simgede GPU sıcaklığını gösterir.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "CPU'nun ailesi ve modeli okunamadı, bu yüzden SMU iletileri bilinmiyor.",
   "The DTS controller did not answer.": "DTS denetleyicisi yanıt vermedi.",
   "The EFI system partition does not have enough free space.": "EFI sistem bölümünde yeterli boş alan yok.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "KAPALI",
   "ENABLED": "AÇIK",
   "Next scene": "Sonraki sahne",
-  "Steps to the next saved scene and applies it.": "Kaydedilen sonraki sahneye geçer ve uygular."
+  "Steps to the next saved scene and applies it.": "Kaydedilen sonraki sahneye geçer ve uygular.",
+  "Temperature refresh": "Sıcaklık yenileme",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

@@ -231,7 +231,7 @@
   "CPU power limits and battery": "CPU power limits and battery",
   "CPU power limits and processor boost": "CPU power limits and processor boost",
   "CPU power limits require an Intel or supported AMD CPU.": "CPU power limits require an Intel or supported AMD CPU.",
-  "CPU temperature": "CPU temperature",
+  "CPU + GPU temperatures": "CPU + GPU temperatures",
   "CPU tuning": "CPU tuning",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "CURVE EDITOR",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "The Acer service backup has no valid service entries.",
   "The Acer service backup is empty.": "The Acer service backup is empty.",
   "The Acer service backup is unreadable; refusing to change services.": "The Acer service backup is unreadable; refusing to change services.",
-  "The CPU temperature style reads the sensor every ten seconds.": "The CPU temperature style reads the sensor every ten seconds.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "The CPU's family and model could not be read, so its SMU messages are unknown.",
   "The DTS controller did not answer.": "The DTS controller did not answer.",
   "The EFI system partition does not have enough free space.": "The EFI system partition does not have enough free space.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "DISABLED",
   "ENABLED": "ENABLED",
   "Next scene": "Next scene",
-  "Steps to the next saved scene and applies it.": "Steps to the next saved scene and applies it."
+  "Steps to the next saved scene and applies it.": "Steps to the next saved scene and applies it.",
+  "Temperature refresh": "Temperature refresh",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

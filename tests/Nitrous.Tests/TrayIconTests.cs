@@ -39,6 +39,7 @@ public sealed class TrayIconTests
 
     [Theory]
     [InlineData(179, 136, 255, 18, 18, 20)]
+    [InlineData(0, 229, 255, 18, 18, 20)]
     [InlineData(224, 30, 55, 255, 255, 255)]
     [InlineData(255, 255, 255, 18, 18, 20)]
     [InlineData(0, 0, 0, 255, 255, 255)]
@@ -77,5 +78,11 @@ public sealed class TrayIconTests
         using var circle = TrayIconRenderer.Create("48", fill, ink);
         using (var bitmap = circle.ToBitmap())
             Assert.Equal(0, bitmap.GetPixel(2, 2).A);
+    }
+
+    [Fact]
+    public void TrayRefreshOptions_AreOneToFiveSeconds()
+    {
+        Assert.Equal([1, 2, 3, 4, 5], UiPreferences.TrayRefreshOptions);
     }
 }

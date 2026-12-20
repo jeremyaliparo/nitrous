@@ -20,6 +20,7 @@ namespace Nitrous.Ui;
 public sealed class TrayApplication : ApplicationContext
 {
     private readonly NotifyIcon trayIcon;
+    private readonly NotifyIcon gpuTrayIcon;
     private readonly NitroKeyHook _nitroHook;
     private readonly NvidiaGpuManager _gpuManager = new();
     private bool? _wasOnAcPower;
@@ -83,7 +84,10 @@ public sealed class TrayApplication : ApplicationContext
 
     private readonly Icon _appIcon;
     private Icon? _generatedIcon;
+    private Icon? _generatedGpuIcon;
     private string _trayIconKey = "";
+    private string _gpuTrayIconKey = "";
+    private static readonly Color TrayGpuColor = Color.FromArgb(0, 229, 255);
     private int _recentCpuTemp;
     private long _recentCpuTempTick;
     private const long TrayCpuTempCacheMs = 3000;
@@ -233,6 +237,8 @@ public sealed class TrayApplication : ApplicationContext
 
         trayIcon = new NotifyIcon { Icon = _appIcon, Visible = true, Text = "Nitrous" };
         trayIcon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowDashboard(); };
+        gpuTrayIcon = new NotifyIcon { Icon = _appIcon, Visible = false, Text = "Nitrous" };
+        gpuTrayIcon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowDashboard(); };
 
         BuildContextMenu();
         RefreshTrayIcon();
@@ -242,9 +248,9 @@ public sealed class TrayApplication : ApplicationContext
             _ = Task.Run(() =>
             {
                 if (_shuttingDown) return;
-                var temp = ReadTrayCpuTempOffUi();
-                if (temp > 0 && !_shuttingDown)
-                    RunOnUi(() => RefreshTrayIcon(temp));
+                var (cpuTemp, gpuTemp) = ReadTrayTemperaturesOffUi();
+                if ((cpuTemp > 0 || gpuTemp > 0) && !_shuttingDown)
+                    RunOnUi(() => RefreshTrayIcon(cpuTemp, gpuTemp));
             });
         }
 
@@ -413,26 +419,37 @@ public sealed class TrayApplication : ApplicationContext
         Volatile.Write(ref _recentCpuTempTick, Environment.TickCount64);
     }
 
-    private int ReadCachedCpuTemp()
+    private int ReadCachedCpuTemp(long maxAgeMs = TrayCpuTempCacheMs)
     {
         var cached = Volatile.Read(ref _recentCpuTemp);
         if (cached <= 0) return 0;
 
         var age = Environment.TickCount64 - Volatile.Read(ref _recentCpuTempTick);
-        return age >= 0 && age <= TrayCpuTempCacheMs ? cached : 0;
+        return age >= 0 && age <= maxAgeMs ? cached : 0;
     }
 
-    private int ReadTrayCpuTempOffUi()
+    private (int CpuTemp, int GpuTemp) ReadTrayTemperaturesOffUi()
     {
         if (!string.Equals(UiPreferences.TrayIconStyle, "temperature", StringComparison.Ordinal))
-            return 0;
+            return (0, 0);
 
-        var cached = ReadCachedCpuTemp();
-        if (cached > 0) return cached;
+        // Leave a margin so the tray's own previous sample is not treated as fresh.
+        var cacheMs = Math.Min(TrayCpuTempCacheMs, Math.Max(0, UiPreferences.TrayRefreshSeconds * 1000L - 500));
 
-        var temp = AcerWmiManager.GetCpuTemperature();
-        RecordCpuTemp(temp);
-        return temp;
+        var cpuTemp = ReadCachedCpuTemp(cacheMs);
+        if (cpuTemp <= 0)
+        {
+            cpuTemp = AcerWmiManager.GetCpuTemperature();
+            RecordCpuTemp(cpuTemp);
+        }
+
+        var gpuTemp = 0;
+        if (!GpuPowerState.IsAsleep)
+        {
+            gpuTemp = AcerWmiManager.GetGpuTemperature();
+        }
+
+        return (cpuTemp, gpuTemp);
     }
 
     /// <summary>
@@ -441,7 +458,7 @@ public sealed class TrayApplication : ApplicationContext
     /// Temperature reads are supplied from a background thread so the WinForms UI thread never
     /// blocks on WMI.
     /// </summary>
-    private void RefreshTrayIcon(int? cpuTemp = null)
+    private void RefreshTrayIcon(int? cpuTemp = null, int? gpuTemp = null)
     {
         if (_shuttingDown || trayIcon == null) return;
 
@@ -496,6 +513,33 @@ public sealed class TrayApplication : ApplicationContext
         }
 
         trayIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
+
+        var gpuTemperature = gpuTemp ?? 0;
+        if (string.Equals(style, "temperature", StringComparison.Ordinal) && gpuTemperature > 0)
+        {
+            var gpuKey = $"gpu-temperature|{TemperatureDisplay.Convert(gpuTemperature)}";
+            if (!string.Equals(gpuKey, _gpuTrayIconKey, StringComparison.Ordinal))
+            {
+                _gpuTrayIconKey = gpuKey;
+                var gpuIcon = TrayIconRenderer.Create(
+                    $"{TemperatureDisplay.Convert(gpuTemperature)}", TrayGpuColor,
+                    ModeColors.InkFor(TrayGpuColor), square: true);
+
+                // Assign before disposing: the old icon is still on screen until the new one is set.
+                var previousGpu = _generatedGpuIcon;
+                _generatedGpuIcon = gpuIcon;
+                gpuTrayIcon.Icon = gpuIcon;
+                previousGpu?.Dispose();
+            }
+
+            var gpuTooltip = Loc.F("Nitrous \u00b7 GPU {0}", TemperatureDisplay.Short(gpuTemperature));
+            gpuTrayIcon.Text = gpuTooltip.Length > 63 ? gpuTooltip[..63] : gpuTooltip;
+            gpuTrayIcon.Visible = true;
+        }
+        else
+        {
+            gpuTrayIcon.Visible = false;
+        }
     }
 
     private static Color AccentColor() => ThemeManager.ResolveTrayAccent();
@@ -3208,7 +3252,7 @@ public sealed class TrayApplication : ApplicationContext
         });
 
         // Tray-visible appearance choices (icon style, colours, accent) wake the icon at once;
-        // the ten-second poll below remains the fallback if no signal arrives.
+        // the refresh and overlay reconcile loops below remain the fallback if no signal arrives.
         Task.Run(() =>
         {
             var handles = new WaitHandle[] { _appearanceChanged, _engineCts.Token.WaitHandle };
@@ -3218,10 +3262,10 @@ public sealed class TrayApplication : ApplicationContext
                 while (!_engineCts.Token.IsCancellationRequested)
                 {
                     if (WaitHandle.WaitAny(handles) != 0) break;
-                    var cpuTemp = ReadTrayCpuTempOffUi();
+                    var (cpuTemp, gpuTemp) = ReadTrayTemperaturesOffUi();
                     RunOnUi(() =>
                     {
-                        RefreshTrayIcon(cpuTemp);
+                        RefreshTrayIcon(cpuTemp, gpuTemp);
                         ReconcileMonitorOverlay();
                     });
                 }
@@ -3383,7 +3427,32 @@ public sealed class TrayApplication : ApplicationContext
         });
 
         // Tray icon and tooltip. The choice is written by the dashboard, so it is re-read on a
-        // slow timer; only the temperature style touches WMI, and only while it is selected.
+        // timer; only the temperature style touches WMI, and only while it is selected.
+        Task.Run(async () =>
+        {
+            try
+            {
+                while (!_engineCts.Token.IsCancellationRequested)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(UiPreferences.TrayRefreshSeconds), _engineCts.Token);
+                    if (_shuttingDown) break;
+
+                    try
+                    {
+                        var (cpuTemp, gpuTemp) = ReadTrayTemperaturesOffUi();
+                        RunOnUi(() => RefreshTrayIcon(cpuTemp, gpuTemp));
+                    }
+                    catch (OperationCanceledException) { break; }
+                    catch (Exception ex)
+                    {
+                        Logger.Warn("Tray icon: refresh failed.", ex);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+
+        // Overlay reconcile fallback when no appearance signal arrives.
         Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
@@ -3396,17 +3465,12 @@ public sealed class TrayApplication : ApplicationContext
 
                     try
                     {
-                        var cpuTemp = ReadTrayCpuTempOffUi();
-                        RunOnUi(() =>
-                        {
-                            RefreshTrayIcon(cpuTemp);
-                            ReconcileMonitorOverlay();
-                        });
+                        RunOnUi(ReconcileMonitorOverlay);
                     }
                     catch (OperationCanceledException) { break; }
                     catch (Exception ex)
                     {
-                        Logger.Warn("Tray icon: refresh failed.", ex);
+                        Logger.Warn("Overlay: reconcile failed.", ex);
                     }
                 }
             }
@@ -3642,6 +3706,9 @@ public sealed class TrayApplication : ApplicationContext
         trayIcon.Visible = false;
         SafeDispose(trayIcon, "tray icon");
         SafeDispose(_generatedIcon, "generated tray icon");
+        gpuTrayIcon.Visible = false;
+        SafeDispose(gpuTrayIcon, "gpu tray icon");
+        SafeDispose(_generatedGpuIcon, "generated gpu tray icon");
 
         lock (_dashboardGate)
         {

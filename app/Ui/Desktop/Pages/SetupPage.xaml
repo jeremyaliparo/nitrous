@@ -1086,6 +1086,12 @@
 											<ComboBox x:Name="TrayIconBox" Width="170" HorizontalAlignment="Right"
 											          Style="{StaticResource DarkComboBox}" SelectionChanged="TrayIcon_Changed"/>
 										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="{loc:Tr S0665}" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}"/>
+											<ComboBox x:Name="TrayRefreshBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="TrayRefresh_Changed"/>
+										</Grid>
 
 										<Grid Margin="0,10,0,0">
 											<TextBlock Text="{loc:Tr S0239}" FontSize="10" VerticalAlignment="Center"

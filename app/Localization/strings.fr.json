@@ -231,7 +231,7 @@
   "CPU power limits and battery": "Limites de puissance CPU et batterie",
   "CPU power limits and processor boost": "Limites de puissance CPU et boost du processeur",
   "CPU power limits require an Intel or supported AMD CPU.": "Les limites de puissance CPU nécessitent un CPU Intel ou un CPU AMD pris en charge.",
-  "CPU temperature": "Température CPU",
+  "CPU + GPU temperatures": "Températures CPU et GPU",
   "CPU tuning": "Réglage CPU",
   "CPU {0}": "CPU {0}",
   "CURVE EDITOR": "ÉDITEUR DE COURBE",
@@ -1002,7 +1002,7 @@
   "The Acer service backup has no valid service entries.": "La sauvegarde des services Acer ne contient aucune entrée de service valide.",
   "The Acer service backup is empty.": "La sauvegarde des services Acer est vide.",
   "The Acer service backup is unreadable; refusing to change services.": "La sauvegarde des services Acer est illisible ; refus de modifier les services.",
-  "The CPU temperature style reads the sensor every ten seconds.": "Le style de température CPU lit le capteur toutes les dix secondes.",
+  "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.": "Affiche la température du CPU et, lorsque le GPU est éveillé, la température du GPU dans une seconde icône.",
   "The CPU's family and model could not be read, so its SMU messages are unknown.": "La famille et le modèle du CPU n'ont pas pu être lus, ses messages SMU sont donc inconnus.",
   "The DTS controller did not answer.": "Le contrôleur DTS n'a pas répondu.",
   "The EFI system partition does not have enough free space.": "La partition système EFI ne dispose pas de suffisamment d'espace libre.",
@@ -1307,5 +1307,7 @@
   "DISABLED": "DÉSACTIVÉ",
   "ENABLED": "ACTIVÉ",
   "Next scene": "Scène suivante",
-  "Steps to the next saved scene and applies it.": "Passe à la scène enregistrée suivante et l'applique."
+  "Steps to the next saved scene and applies it.": "Passe à la scène enregistrée suivante et l'applique.",
+  "Temperature refresh": "Actualisation des températures",
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
 }

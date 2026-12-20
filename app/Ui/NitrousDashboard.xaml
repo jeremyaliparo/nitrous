@@ -2191,6 +2191,14 @@
 												<ComboBoxItem Content="{loc:Tr S0238}"/>
 											</ComboBox>
 										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="{loc:Tr S0665}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center"/>
+											<ComboBox Grid.Column="1" x:Name="TrayRefreshBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="TrayRefresh_Changed"/>
+										</Grid>
 										<Grid Margin="0,12,0,0">
 											<Grid.ColumnDefinitions>
 												<ColumnDefinition Width="*"/>

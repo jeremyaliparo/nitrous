@@ -241,10 +241,10 @@ internal static class XamlKeys
         ["S0232"] = "4 seconds",
         ["S0233"] = "Toast size",
         ["S0234"] = "Tray icon",
-        ["S0235"] = "The CPU temperature style reads the sensor every ten seconds.",
+        ["S0235"] = "Shows CPU temperature, and GPU temperature in a second icon while the GPU is awake.",
         ["S0236"] = "Logo",
         ["S0237"] = "Mode colour",
-        ["S0238"] = "CPU temperature",
+        ["S0238"] = "CPU + GPU temperatures",
         ["S0239"] = "Toast and tray colours",
         ["S0240"] = "The colour each mode shows in the power-profile toast and the tray icon. The keyboard flash itself is fixed by the controller.",
         ["S0241"] = "RESET",
@@ -671,6 +671,7 @@ internal static class XamlKeys
         ["S0662"] = "Prevents the Windows key from opening the Start menu.",
         ["S0663"] = "Next scene",
         ["S0664"] = "Steps to the next saved scene and applies it.",
+        ["S0665"] = "Temperature refresh",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);
