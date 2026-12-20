@@ -195,8 +195,7 @@ internal static class ThemeManager
         ThemePalette.ClampLuminance(Resolve(choice),
             ThemePalette.Display(light).AccentMin, ThemePalette.Display(light).AccentMax);
 
-    /// <summary>The active mode's accent, for the tray process that does not run the theme installer.</summary>
-    public static System.Drawing.Color ResolveTrayAccent()
+    private static (System.Drawing.Color Accent, bool Light) ReadTrayTheme()
     {
         var isDesktop = DashboardModes.IsDesktop;
         var scope = isDesktop ? "Desktop" : string.Empty;
@@ -205,7 +204,17 @@ internal static class ThemeManager
         var key = TrayAccentChoiceKey(isDesktop, light);
         var choice = SettingsManager.Get(key, light ? LightDefaultChoice : DefaultChoice);
         var accent = ResolveAccent(choice, light);
-        return System.Drawing.Color.FromArgb(accent.A, accent.R, accent.G, accent.B);
+        return (System.Drawing.Color.FromArgb(accent.A, accent.R, accent.G, accent.B), light);
+    }
+
+    /// <summary>The active mode's accent, for the tray process that does not run the theme installer.</summary>
+    public static System.Drawing.Color ResolveTrayAccent() => ReadTrayTheme().Accent;
+
+    /// <summary>The active GPU telemetry accent, matching the overlay palette for light/dark mode.</summary>
+    internal static System.Drawing.Color ResolveTrayGpuAccent()
+    {
+        var theme = ReadTrayTheme();
+        return MonitorOverlayPreferences.ResolveGpuAccent(theme.Accent, theme.Light);
     }
 
     private static bool _eventsHooked;

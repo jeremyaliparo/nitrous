@@ -553,7 +553,7 @@ internal static class MonitorOverlayPreferences
         Math.Clamp(c.G - delta, 0, 255),
         Math.Clamp(c.B - delta, 0, 255));
 
-    private static Color ResolveGpuAccent(Color accent, bool isLight)
+    internal static Color ResolveGpuAccent(Color accent, bool isLight)
     {
         var cyan = isLight ? Color.FromArgb(255, 8, 145, 178) : Color.FromArgb(255, 47, 212, 230);
         if (HueDistance(accent, cyan) >= 40.0)

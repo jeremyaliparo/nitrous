@@ -87,7 +87,6 @@ public sealed class TrayApplication : ApplicationContext
     private Icon? _generatedGpuIcon;
     private string _trayIconKey = "";
     private string _gpuTrayIconKey = "";
-    private static readonly Color TrayGpuColor = Color.FromArgb(0, 229, 255);
     private int _recentCpuTemp;
     private long _recentCpuTempTick;
     private const long TrayCpuTempCacheMs = 3000;
@@ -454,7 +453,7 @@ public sealed class TrayApplication : ApplicationContext
 
     /// <summary>
     /// Rebuilds the tray icon from the Theme choice: the app logo, the active mode's initial, or
-    /// the CPU temperature. The dashboard writes the preference; this reads it on a slow timer.
+    /// the CPU and GPU temperatures. The dashboard writes the preference; this reads it on a slow timer.
     /// Temperature reads are supplied from a background thread so the WinForms UI thread never
     /// blocks on WMI.
     /// </summary>
@@ -517,13 +516,14 @@ public sealed class TrayApplication : ApplicationContext
         var gpuTemperature = gpuTemp ?? 0;
         if (string.Equals(style, "temperature", StringComparison.Ordinal) && gpuTemperature > 0)
         {
-            var gpuKey = $"gpu-temperature|{TemperatureDisplay.Convert(gpuTemperature)}";
+            var gpuColor = ThemeManager.ResolveTrayGpuAccent();
+            var gpuKey = $"gpu-temperature|{TemperatureDisplay.Convert(gpuTemperature)}|{gpuColor.ToArgb()}";
             if (!string.Equals(gpuKey, _gpuTrayIconKey, StringComparison.Ordinal))
             {
                 _gpuTrayIconKey = gpuKey;
                 var gpuIcon = TrayIconRenderer.Create(
-                    $"{TemperatureDisplay.Convert(gpuTemperature)}", TrayGpuColor,
-                    ModeColors.InkFor(TrayGpuColor), square: true);
+                    $"{TemperatureDisplay.Convert(gpuTemperature)}", gpuColor,
+                    ModeColors.InkFor(gpuColor), square: true);
 
                 // Assign before disposing: the old icon is still on screen until the new one is set.
                 var previousGpu = _generatedGpuIcon;

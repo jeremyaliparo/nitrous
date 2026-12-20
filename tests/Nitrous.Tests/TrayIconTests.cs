@@ -43,12 +43,26 @@ public sealed class TrayIconTests
     [InlineData(224, 30, 55, 255, 255, 255)]
     [InlineData(255, 255, 255, 18, 18, 20)]
     [InlineData(0, 0, 0, 255, 255, 255)]
+    [InlineData(8, 145, 178, 18, 18, 20)]
     public void InkFor_PicksDarkOrWhite(
         int r, int g, int b, int expectedR, int expectedG, int expectedB)
     {
         Assert.Equal(
             Color.FromArgb(expectedR, expectedG, expectedB).ToArgb(),
             ModeColors.InkFor(Color.FromArgb(r, g, b)).ToArgb());
+    }
+
+    [Theory]
+    [InlineData(false, 179, 136, 255, 47, 212, 230)]
+    [InlineData(true, 130, 88, 220, 8, 145, 178)]
+    [InlineData(false, 47, 212, 230, 255, 176, 32)]
+    [InlineData(true, 8, 145, 178, 194, 110, 0)]
+    public void GpuAccent_FollowsThemeAndStaysDistinctFromAccent(
+        bool light, int ar, int ag, int ab, int er, int eg, int eb)
+    {
+        Assert.Equal(
+            Color.FromArgb(er, eg, eb).ToArgb(),
+            MonitorOverlayPreferences.ResolveGpuAccent(Color.FromArgb(ar, ag, ab), light).ToArgb());
     }
 
     [Theory]
