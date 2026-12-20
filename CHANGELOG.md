@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.25.1
+
+### Fixed
+
+- **Firmware that refuses power mode writes keeps Quiet/Balanced/Performance as configuration baselines.** On firmware whose supported-profiles query answers status `0x1` (the Nitro AN515-45 and bitmap-less AN515-55), Nitrous no longer sends refused `0x0B` writes, retries, post-boot re-sends or hardware mode side effects; selecting a mode still saves and applies its Nitrous settings (scenes, app profiles and per-mode tuning), and both dashboards explain that the firmware exposes no Acer power modes. Turbo and Eco stay absent, and models where the mode register works are unchanged.
+
 ## 0.25.0 - 2026-12-20
 
 ### Added
