@@ -1309,5 +1309,6 @@
   "Next scene": "Sonraki sahne",
   "Steps to the next saved scene and applies it.": "Kaydedilen sonraki sahneye geçer ve uygular.",
   "Temperature refresh": "Sıcaklık yenileme",
-  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}",
+  "This firmware does not expose Acer power modes; these modes change Nitrous settings only.": "Bu yazılım Acer güç modlarını sunmaz; bu modlar yalnızca Nitrous ayarlarını değiştirir."
 }

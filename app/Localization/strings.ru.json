@@ -1309,5 +1309,6 @@
   "Next scene": "Следующая сцена",
   "Steps to the next saved scene and applies it.": "Переключает на следующую сохранённую сцену и применяет её.",
   "Temperature refresh": "Обновление температур",
-  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}",
+  "This firmware does not expose Acer power modes; these modes change Nitrous settings only.": "Эта прошивка не предоставляет режимы питания Acer; эти режимы меняют только настройки Nitrous."
 }

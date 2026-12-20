@@ -674,6 +674,9 @@
 									</UniformGrid>
 								</StackPanel>
 
+								<TextBlock Text="{Binding PowerModeConfigurationNotice}" Foreground="{DynamicResource TextDimBrush}" FontSize="9"
+								           TextWrapping="Wrap" Margin="0,6,0,4"
+								           Visibility="{Binding PowerModesConfigurationOnly, Converter={StaticResource BoolToVis}}"/>
 								<Border Height="1" Margin="0,8,0,6" Background="{DynamicResource LineBrush}"/>
 
 								<Grid>

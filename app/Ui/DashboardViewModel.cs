@@ -1520,6 +1520,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private bool _isEcoSupported;
     public bool IsEcoSupported { get => _isEcoSupported; set => SetProperty(ref _isEcoSupported, value); }
 
+    /// <summary>True when the firmware refuses Acer mode writes and modes only switch Nitrous settings.</summary>
+    private bool _powerModesConfigurationOnly;
+    public bool PowerModesConfigurationOnly { get => _powerModesConfigurationOnly; set => SetProperty(ref _powerModesConfigurationOnly, value); }
+    public string PowerModeConfigurationNotice => Loc.T("This firmware does not expose Acer power modes; these modes change Nitrous settings only.");
+
     // What the current power source allows. The pills follow these, not just firmware support.
     private bool _isEcoModeAllowed;
     public bool IsEcoModeAllowed { get => _isEcoModeAllowed; set => SetProperty(ref _isEcoModeAllowed, value); }
@@ -1810,6 +1815,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             var isTurbo = AcerWmiManager.IsTurboModeSupported();
             var isEco = AcerWmiManager.IsEcoModeSupported();
+            var configurationOnly = AcerCapabilitiesProvider.Current.PowerModesConfigurationOnly;
             var nvidia = NvidiaTools.Find();
             var isTaskEnabled = StartupManager.CheckStartupTask();
             var gpuAsleep = GpuPowerState.IsAsleep;
@@ -1824,6 +1830,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 IsTurboSupported = isTurbo;
                 SettingsManager.Save("TurboModeSupported", isTurbo ? 1 : 0);
                 IsEcoSupported = isEco;
+                PowerModesConfigurationOnly = configurationOnly;
 
                 RefreshPowerAvailability(
                     System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==

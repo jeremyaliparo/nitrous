@@ -1309,5 +1309,6 @@
   "Next scene": "Siguiente escena",
   "Steps to the next saved scene and applies it.": "Pasa a la siguiente escena guardada y la aplica.",
   "Temperature refresh": "Actualización de temperatura",
-  "Nitrous · GPU {0}": "Nitrous · GPU {0}"
+  "Nitrous · GPU {0}": "Nitrous · GPU {0}",
+  "This firmware does not expose Acer power modes; these modes change Nitrous settings only.": "Este firmware no expone los modos de energía de Acer; estos modos solo cambian la configuración de Nitrous."
 }
