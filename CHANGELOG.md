@@ -12,7 +12,7 @@ published from the matching section of this file.
 
 ### Fixed
 
-- **The tray temperature icon is readable and follows the active theme.** It now uses a larger square tile with 21 px digits (17 px for longer values), resolves the light-theme and desktop accent choices instead of only the dark accent, and picks dark or white digit ink by contrast so dark accents stay legible.
+- **The tray temperature icon is readable and follows the active theme.** It now uses a larger square tile with 21 px digits (17 px for longer values), resolves the light-theme and desktop accent choices instead of only the dark accent, and picks dark or white digit ink by contrast so dark accents stay legible. The GPU tile follows the active mode's light or dark cyan and falls back to amber when the chosen accent is close to cyan.
 - **The WHISPER badge no longer appears in Balanced, Performance or Turbo.** Both dashboards now show the label only in Quiet or Eco while Nitrous' WhisperMode request is active, ignoring a stale `WhisperActive` flag left over from an earlier Quiet/Eco session.
 - **A skipped Whisper Mode release catches up when the dGPU wakes.** If leaving Quiet or Eco could not send the NVAPI release because the dGPU was asleep, the tray sends it on the first awake tick outside Quiet/Eco without waking the GPU.
 - **Turning CPU tuning off on battery no longer writes the AMD AC stock table.** The restore uses the active battery ceiling when one is recorded and otherwise leaves the SMU table alone.
