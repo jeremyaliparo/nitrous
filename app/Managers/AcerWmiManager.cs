@@ -279,6 +279,16 @@ public static class AcerWmiManager
         return Task.Run(() =>
         {
             var capabilities = AcerCapabilitiesProvider.Current;
+            if (capabilities.PowerModesConfigurationOnly)
+            {
+                // Firmware answered status 0x1 to the supported-profiles query: the mode register
+                // is not implemented, so the selection is only a Nitrous settings baseline.
+                Logger.Info(
+                    $"Power mode {profile} selected as a configuration baseline: the firmware has " +
+                    "no Acer power-mode register, so no WMI mode write was sent.");
+                return true;
+            }
+
             var applied = false;
 
             if (capabilities.PowerModeChannel == PowerModeChannel.EcHid &&

@@ -42,7 +42,8 @@ internal sealed record AcerWmiSurface(
     bool ActionClassPresent,
     IReadOnlyList<string> GamingMethods,
     IReadOnlyList<PowerProfile> SupportedProfiles,
-    AcerActionFunction ActionFunction)
+    AcerActionFunction ActionFunction,
+    bool ModeRegisterUnsupported = false)
 {
     public static AcerWmiSurface Empty { get; } = new(
         false, false, Array.Empty<string>(), Array.Empty<PowerProfile>(), AcerActionFunction.Unknown);
@@ -72,6 +73,14 @@ internal sealed record AcerCapabilities(
 
     /// <summary>True when Nitrous can actually change the operating mode here.</summary>
     public bool CanSetPowerMode => PowerModeChannel is PowerModeChannel.EcHid or PowerModeChannel.Wmi;
+
+    /// <summary>
+    /// The WMI baseline profiles are configuration-only: the firmware's supported-profiles query
+    /// answers status 0x1 (unsupported), so Nitrous keeps Quiet/Balanced/Performance as settings
+    /// baselines but must not send 0x0B mode writes or claim the hardware mode changed.
+    /// </summary>
+    public bool PowerModesConfigurationOnly =>
+        PowerModeChannel == PowerModeChannel.Wmi && Wmi.ModeRegisterUnsupported;
 
     /// <summary>
     /// Whether the channel Nitrous would use can select Turbo. This is what the UI shows, so it
@@ -155,6 +164,7 @@ internal sealed record AcerCapabilities(
               $"oc {ec.OverclockProfiles?.ToString() ?? "?"} limit {ec.ModeLimit?.ToString() ?? "?"} " +
               $"usbC {ec.UsbCAdapter?.ToString() ?? "?"}; "
             : "") +
+        (PowerModesConfigurationOnly ? "power modes configuration-only; " : "") +
         $"wmi modes [{string.Join(", ", Wmi.SupportedProfiles)}]; " +
         $"apge action {Wmi.ActionFunction}; " +
         Smbios.Describe();
@@ -280,6 +290,7 @@ internal static class AcerCapabilitiesProvider
         var methods = new List<string>();
         var profiles = new List<PowerProfile>();
         var action = AcerActionFunction.Unknown;
+        var modeRegisterUnsupported = false;
 
         try
         {
@@ -295,23 +306,30 @@ internal static class AcerCapabilitiesProvider
 
         if (gamingPresent)
         {
-            profiles.AddRange(ReadSupportedProfiles());
+            var (listed, supportedRaw) = ReadSupportedProfiles();
+            var hasModeGetSetMethods =
+                methods.Contains(AcerWmiProtocol.SetGamingMiscSetting) &&
+                methods.Contains(AcerWmiProtocol.GetGamingMiscSetting);
+            var resolved = ResolveBaselineProfiles(listed, supportedRaw, hasModeGetSetMethods);
+            profiles.AddRange(resolved.Profiles);
+            modeRegisterUnsupported = resolved.ConfigurationOnly;
 
             // Older gaming firmware (AN515-55, gaming interface 2.77) does not implement the
             // supported-profiles query and answers raw 1, so the mask is empty. Acer's own
-            // NitroSense then offers Quiet/Balanced/Performance and writes the mode with the same
-            // SetGamingMiscSetting payload Nitrous uses, so assume that baseline rather than none.
-            if (profiles.Count == 0 &&
-                methods.Contains(AcerWmiProtocol.SetGamingMiscSetting) &&
-                methods.Contains(AcerWmiProtocol.GetGamingMiscSetting))
+            // NitroSense then offers Quiet/Balanced/Performance so assume that baseline rather than
+            // none; when the reply's status byte is 1 the firmware has no mode register and the
+            // baseline is configuration-only.
+            if (listed.Count == 0 && profiles.Count > 0)
             {
-                profiles.AddRange(new[]
-                {
-                    PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance
-                });
                 Logger.Info(
                     "Capabilities: the firmware does not list operating modes; assuming the Nitro " +
                     "baseline (Quiet/Balanced/Performance).");
+                if (modeRegisterUnsupported)
+                {
+                    Logger.Info(
+                        "Capabilities: the firmware answered status 0x1 to the supported-profiles " +
+                        "query; modes are configuration baselines only, no WMI mode writes sent.");
+                }
             }
         }
 
@@ -326,10 +344,29 @@ internal static class AcerCapabilitiesProvider
             actionPresent = false;
         }
 
-        return new AcerWmiSurface(gamingPresent, actionPresent, methods, profiles, action);
+        return new AcerWmiSurface(
+            gamingPresent, actionPresent, methods, profiles, action, modeRegisterUnsupported);
     }
 
-    private static IReadOnlyList<PowerProfile> ReadSupportedProfiles()
+    /// <summary>
+    /// Pure classifier for the supported-profiles reply: listed modes stay as reported; an empty
+    /// bitmap with Get/SetGamingMiscSetting falls back to the Nitro baseline, configuration-only
+    /// when the raw reply's low status byte is 1 (unsupported).
+    /// </summary>
+    internal static (IReadOnlyList<PowerProfile> Profiles, bool ConfigurationOnly) ResolveBaselineProfiles(
+        IReadOnlyList<PowerProfile> probed, ulong? supportedProfilesRaw, bool hasModeGetSetMethods)
+    {
+        if (probed.Count > 0) return (probed, false);
+        if (!hasModeGetSetMethods) return (Array.Empty<PowerProfile>(), false);
+
+        var configurationOnly = supportedProfilesRaw is { } raw && (raw & 0xFF) == 0x01;
+        return (new[]
+        {
+            PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance
+        }, configurationOnly);
+    }
+
+    private static (IReadOnlyList<PowerProfile> Profiles, ulong? Raw) ReadSupportedProfiles()
     {
         try
         {
@@ -348,12 +385,14 @@ internal static class AcerCapabilitiesProvider
                         AcerWmiProtocol.GetGamingMiscSetting, inParams, null);
 
                     var raw = outParams?.Properties["gmOutput"]?.Value;
-                    if (raw == null) return Array.Empty<PowerProfile>();
+                    if (raw == null) return (Array.Empty<PowerProfile>(), null);
 
-                    var mask = (int)((Convert.ToUInt64(raw, CultureInfo.InvariantCulture) >> 8) & 0xFF);
-                    return Enum.GetValues<PowerProfile>()
+                    var value = Convert.ToUInt64(raw, CultureInfo.InvariantCulture);
+                    var mask = (int)((value >> 8) & 0xFF);
+                    var listed = Enum.GetValues<PowerProfile>()
                         .Where(profile => (mask & (1 << (int)profile)) != 0)
                         .ToArray();
+                    return (listed, value);
                 }
             }
         }
@@ -362,7 +401,7 @@ internal static class AcerCapabilitiesProvider
             Logger.Warn("Capabilities: could not read the supported power profiles.", ex);
         }
 
-        return Array.Empty<PowerProfile>();
+        return (Array.Empty<PowerProfile>(), null);
     }
 
     private static AcerActionFunction ReadActionFunction()

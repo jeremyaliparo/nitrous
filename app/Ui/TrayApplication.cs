@@ -987,6 +987,14 @@ public sealed class TrayApplication : ApplicationContext
     {
         try
         {
+            if (AcerCapabilitiesProvider.Current.PowerModesConfigurationOnly)
+            {
+                Logger.Info(
+                    "Power: skipping the post-boot mode re-send; power modes are configuration " +
+                    "baselines only on this firmware.");
+                return;
+            }
+
             var started = DateTime.UtcNow;
             var delays = booted
                 ? new[] { TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(95), TimeSpan.FromSeconds(180) }

@@ -84,6 +84,61 @@ public sealed class AuditRegressionTests
         Assert.True(AcerWmiManager.ModeWriteAccepted(0x0108));
     }
 
+    [Fact]
+    public void AcerCapabilities_ResolveBaselineProfiles_Status1IsConfigurationOnly()
+    {
+        var result = AcerCapabilitiesProvider.ResolveBaselineProfiles(
+            Array.Empty<PowerProfile>(), 1, hasModeGetSetMethods: true);
+        Assert.Equal(
+            new[] { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance },
+            result.Profiles);
+        Assert.True(result.ConfigurationOnly);
+    }
+
+    [Fact]
+    public void AcerCapabilities_ResolveBaselineProfiles_ListedProfilesAreUnchanged()
+    {
+        var listed = new[]
+        {
+            PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance, PowerProfile.Eco
+        };
+        var result = AcerCapabilitiesProvider.ResolveBaselineProfiles(
+            listed, 0x5300, hasModeGetSetMethods: true);
+        Assert.Equal(listed, result.Profiles);
+        Assert.False(result.ConfigurationOnly);
+    }
+
+    [Fact]
+    public void AcerCapabilities_ResolveBaselineProfiles_NoAnswerUsesBaseline()
+    {
+        var result = AcerCapabilitiesProvider.ResolveBaselineProfiles(
+            Array.Empty<PowerProfile>(), null, hasModeGetSetMethods: true);
+        Assert.Equal(
+            new[] { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance },
+            result.Profiles);
+        Assert.False(result.ConfigurationOnly);
+    }
+
+    [Fact]
+    public void AcerCapabilities_ResolveBaselineProfiles_Status0UsesBaseline()
+    {
+        var result = AcerCapabilitiesProvider.ResolveBaselineProfiles(
+            Array.Empty<PowerProfile>(), 0, hasModeGetSetMethods: true);
+        Assert.Equal(
+            new[] { PowerProfile.Quiet, PowerProfile.Balanced, PowerProfile.Performance },
+            result.Profiles);
+        Assert.False(result.ConfigurationOnly);
+    }
+
+    [Fact]
+    public void AcerCapabilities_ResolveBaselineProfiles_MissingMethodsIsEmpty()
+    {
+        var result = AcerCapabilitiesProvider.ResolveBaselineProfiles(
+            Array.Empty<PowerProfile>(), 1, hasModeGetSetMethods: false);
+        Assert.Empty(result.Profiles);
+        Assert.False(result.ConfigurationOnly);
+    }
+
     [Theory]
     [InlineData(true, 4, 10.0, 115.0, true)]    // 100 W USB-C PD brick
     [InlineData(true, 1, 10.0, 115.0, false)]   // barrel adapter, normal status

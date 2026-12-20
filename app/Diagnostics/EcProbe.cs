@@ -76,7 +76,7 @@ public static class EcProbe
         {
             // Bumped whenever a section or field is added: reports are compared across models, and
             // a reader has to know which shape it is looking at.
-            ["probeVersion"] = 14,
+            ["probeVersion"] = 15,
             ["capturedAt"] = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture),
             ["readOnly"] = true,
             ["note"] = "Read-only Acer EC/firmware fingerprint. No Set* method is called by this probe."
@@ -143,6 +143,7 @@ public static class EcProbe
             result["biosVersion"] = capabilities.BiosVersion;
             result["powerModeChannel"] = capabilities.PowerModeChannel.ToString();
             result["canSetPowerMode"] = capabilities.CanSetPowerMode;
+            result["powerModesConfigurationOnly"] = capabilities.PowerModesConfigurationOnly;
             result["wmiGamingClassPresent"] = capabilities.Wmi.GamingClassPresent;
             result["wmiActionClassPresent"] = capabilities.Wmi.ActionClassPresent;
             result["wmiGamingMethods"] = capabilities.Wmi.GamingMethods.ToArray();
@@ -1239,6 +1240,7 @@ public static class EcProbe
             sb.AppendLine("Capabilities");
             sb.AppendLine($"  channel          : {capabilities.GetValueOrDefault("powerModeChannel")} " +
                           $"(can set power mode: {capabilities.GetValueOrDefault("canSetPowerMode")})");
+            sb.AppendLine($"  configuration only: {capabilities.GetValueOrDefault("powerModesConfigurationOnly")}");
             sb.AppendLine($"  model profile    : {capabilities.GetValueOrDefault("modelProfile")}");
             sb.AppendLine($"  smbios gaming    : {capabilities.GetValueOrDefault("smbiosGamingVersion")}");
             sb.AppendLine($"  wmi modes        : " +
