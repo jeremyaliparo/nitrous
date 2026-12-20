@@ -56,7 +56,8 @@ internal static class ModeColors
                         (0.7152 * Channel(fill.G)) +
                         (0.0722 * Channel(fill.B));
 
-        return luminance > 0.45 ? Color.FromArgb(18, 18, 20) : Color.White;
+        // 0.18 is the luminance where dark ink (#121214) and white have equal contrast.
+        return luminance > 0.18 ? Color.FromArgb(18, 18, 20) : Color.White;
     }
 
     private static string Key(PowerProfile profile) => $"OsdColour_{profile}";

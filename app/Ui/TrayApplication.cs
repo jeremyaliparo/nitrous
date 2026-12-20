@@ -13,6 +13,7 @@ using Nitrous.Helpers;
 using Nitrous.Hooks;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Theme;
 
 namespace Nitrous.Ui;
 
@@ -451,7 +452,6 @@ public sealed class TrayApplication : ApplicationContext
         var icon = _appIcon;
         var key = "logo";
         var tooltip = "Nitrous";
-        var ink = Color.FromArgb(18, 18, 20);
 
         if (string.Equals(style, "mode", StringComparison.Ordinal))
         {
@@ -467,12 +467,13 @@ public sealed class TrayApplication : ApplicationContext
             if (temperature > 0)
             {
                 var accent = AccentColor();
+                var ink = ModeColors.InkFor(accent);
                 key = $"temperature|{TemperatureDisplay.Convert(temperature)}|{accent.ToArgb()}";
                 tooltip = Loc.F("Nitrous \u00b7 CPU {0}", TemperatureDisplay.Short(temperature));
                 if (!string.Equals(key, _trayIconKey, StringComparison.Ordinal))
                 {
                     icon = TrayIconRenderer.Create(
-                        $"{TemperatureDisplay.Convert(temperature)}", accent, ink);
+                        $"{TemperatureDisplay.Convert(temperature)}", accent, ink, square: true);
                 }
             }
             else
@@ -497,19 +498,7 @@ public sealed class TrayApplication : ApplicationContext
         trayIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
     }
 
-    private static Color AccentColor()
-    {
-        var prefix = DashboardModes.IsDesktop ? "Desktop" : string.Empty;
-        var saved = SettingsManager.Get(prefix + "AccentChoice", "");
-        if (string.IsNullOrWhiteSpace(saved))
-            saved = SettingsManager.Get("AccentChoice", "");
-        if (saved.Length == 7 && saved[0] == '#')
-        {
-            try { return ColorTranslator.FromHtml(saved); } catch { }
-        }
-
-        return Color.FromArgb(179, 136, 255);
-    }
+    private static Color AccentColor() => ThemeManager.ResolveTrayAccent();
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);

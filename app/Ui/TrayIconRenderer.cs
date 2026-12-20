@@ -12,7 +12,11 @@ namespace Nitrous.Ui;
 /// </summary>
 internal static class TrayIconRenderer
 {
-    public static Icon Create(string glyph, Color fill, Color glyphColor)
+    internal static float GlyphPixelSize(string glyph, bool square) => square
+        ? (glyph.Length <= 2 ? 21f : 17f)
+        : (glyph.Length > 1 ? 14f : 17f);
+
+    public static Icon Create(string glyph, Color fill, Color glyphColor, bool square = false)
     {
         const int size = 32;
 
@@ -24,14 +28,18 @@ internal static class TrayIconRenderer
             graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
 
             using var background = new SolidBrush(fill);
-            graphics.FillEllipse(background, 1, 1, size - 2, size - 2);
+            if (square)
+                graphics.FillRectangle(background, 1, 1, size - 2, size - 2);
+            else
+                graphics.FillEllipse(background, 1, 1, size - 2, size - 2);
 
-            using var font = new Font("Segoe UI", glyph.Length > 1 ? 14f : 17f,
+            using var font = new Font("Segoe UI", GlyphPixelSize(glyph, square),
                 FontStyle.Bold, GraphicsUnit.Pixel);
             using var format = new StringFormat
             {
                 Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center
+                LineAlignment = StringAlignment.Center,
+                FormatFlags = StringFormatFlags.NoWrap
             };
             using var text = new SolidBrush(glyphColor);
             graphics.DrawString(glyph, font, text, new RectangleF(0, 0, size, size), format);

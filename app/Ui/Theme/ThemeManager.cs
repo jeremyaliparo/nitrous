@@ -188,6 +188,26 @@ internal static class ThemeManager
     public static Color DisplayAccent(string choice) =>
         ThemePalette.ClampLuminance(Resolve(choice), _display.AccentMin, _display.AccentMax);
 
+    internal static string TrayAccentChoiceKey(bool isDesktop, bool light) =>
+        (isDesktop ? "Desktop" : string.Empty) + (light ? LightPrefix : string.Empty) + ChoiceKey;
+
+    internal static Color ResolveAccent(string choice, bool light) =>
+        ThemePalette.ClampLuminance(Resolve(choice),
+            ThemePalette.Display(light).AccentMin, ThemePalette.Display(light).AccentMax);
+
+    /// <summary>The active mode's accent, for the tray process that does not run the theme installer.</summary>
+    public static System.Drawing.Color ResolveTrayAccent()
+    {
+        var isDesktop = DashboardModes.IsDesktop;
+        var scope = isDesktop ? "Desktop" : string.Empty;
+        var mode = ReadMode(SettingsManager.Get(scope + ModeKey, nameof(AppTheme.Dark)));
+        var light = ResolveLight(mode);
+        var key = TrayAccentChoiceKey(isDesktop, light);
+        var choice = SettingsManager.Get(key, light ? LightDefaultChoice : DefaultChoice);
+        var accent = ResolveAccent(choice, light);
+        return System.Drawing.Color.FromArgb(accent.A, accent.R, accent.G, accent.B);
+    }
+
     private static bool _eventsHooked;
 
     /// <summary>Loads the saved choices and installs the palette. Safe to call twice.</summary>
