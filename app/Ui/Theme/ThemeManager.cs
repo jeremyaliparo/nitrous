@@ -210,11 +210,21 @@ internal static class ThemeManager
     /// <summary>The active mode's accent, for the tray process that does not run the theme installer.</summary>
     public static System.Drawing.Color ResolveTrayAccent() => ReadTrayTheme().Accent;
 
-    /// <summary>The active GPU telemetry accent, matching the overlay palette for light/dark mode.</summary>
+    /// <summary>The active GPU telemetry accent, clamped to the active mode's accent luminance range.</summary>
     internal static System.Drawing.Color ResolveTrayGpuAccent()
     {
         var theme = ReadTrayTheme();
-        return MonitorOverlayPreferences.ResolveGpuAccent(theme.Accent, theme.Light);
+        return ResolveTrayGpuAccent(theme.Light, theme.Accent);
+    }
+
+    internal static System.Drawing.Color ResolveTrayGpuAccent(bool light, System.Drawing.Color accent)
+    {
+        var gpu = MonitorOverlayPreferences.ResolveGpuAccent(accent, light);
+        var display = ThemePalette.Display(light);
+        var clamped = ThemePalette.ClampLuminance(
+            Color.FromArgb(gpu.A, gpu.R, gpu.G, gpu.B),
+            display.AccentMin, display.AccentMax);
+        return System.Drawing.Color.FromArgb(clamped.A, clamped.R, clamped.G, clamped.B);
     }
 
     private static bool _eventsHooked;

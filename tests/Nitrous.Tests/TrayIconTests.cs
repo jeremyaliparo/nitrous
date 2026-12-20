@@ -66,6 +66,27 @@ public sealed class TrayIconTests
     }
 
     [Theory]
+    [InlineData(130, 88, 220)]
+    [InlineData(8, 145, 178)]
+    [InlineData(47, 212, 230)]
+    public void ResolveTrayGpuAccent_LightModeUsesWhiteInk(int r, int g, int b)
+    {
+        var gpu = ThemeManager.ResolveTrayGpuAccent(light: true, Color.FromArgb(r, g, b));
+        Assert.Equal(Color.White.ToArgb(), ModeColors.InkFor(gpu).ToArgb());
+    }
+
+    [Fact]
+    public void ResolveTrayGpuAccent_DarkModeKeepsRawOverlayColours()
+    {
+        Assert.Equal(
+            Color.FromArgb(47, 212, 230).ToArgb(),
+            ThemeManager.ResolveTrayGpuAccent(false, Color.FromArgb(179, 136, 255)).ToArgb());
+        Assert.Equal(
+            Color.FromArgb(255, 176, 32).ToArgb(),
+            ThemeManager.ResolveTrayGpuAccent(false, Color.FromArgb(47, 212, 230)).ToArgb());
+    }
+
+    [Theory]
     [InlineData("4", false, 17f)]
     [InlineData("48", false, 14f)]
     [InlineData("100", false, 14f)]
