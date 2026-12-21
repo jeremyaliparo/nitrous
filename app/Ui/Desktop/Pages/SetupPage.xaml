@@ -1039,6 +1039,11 @@
 											<CheckBox Content="{loc:Tr S0213}" Tag="ram" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
 											<CheckBox Content="{loc:Tr S0488}" Tag="battery" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
 											<CheckBox Content="{loc:Tr S0563}" Tag="power_mode" Style="{StaticResource SharpCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="{loc:Tr S0666}" Tag="fps" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="{loc:Tr S0667}" Tag="frame_time" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="{loc:Tr S0668}" Tag="average_fps" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="{loc:Tr S0669}" Tag="low_fps_1" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+											<CheckBox Content="{loc:Tr S0670}" Tag="low_fps_01" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
 										</UniformGrid>
 									</StackPanel>
 								</controls:ChamferedBorder>
