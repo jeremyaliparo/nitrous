@@ -25,8 +25,8 @@ internal sealed class FrameRateMonitor
     private static readonly Guid D3d9 = new("783ACA0A-790E-4D7F-8451-AA850511C6B9");
     private const ulong GraphicsEvents = 0x8000000000000002;
     private const string SessionName = "Nitrous-FrameRate";
-    internal const int RefreshIntervalMs = 250;
-    private const int FlushIntervalMs = 200;
+    internal const int RefreshIntervalMs = 500;
+    private const int FlushIntervalMs = RefreshIntervalMs;
     private static readonly string OwnExecutableName = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "Nitrous";
     private const int MaxChains = 8;
     private const int MaxPending = 128;
@@ -158,7 +158,7 @@ internal sealed class FrameRateMonitor
                     }
                 }
             };
-            Logger.Info("Overlay FPS: monitoring DirectX presentation events (250 ms refresh).");
+            Logger.Info("Overlay FPS: monitoring DirectX presentation events (500 ms refresh).");
             // ETW's normal real-time buffer flush can take around a second for sparse streams.
             // Flush only while an eligible foreground target exists. Keep this off UI/hardware
             // sampling threads; no GPU provider or driver query is involved.

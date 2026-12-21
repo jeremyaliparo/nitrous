@@ -8,7 +8,7 @@ validated. No extra program or GPU hardware query is used.
 
 Current FPS and frame time use approximately half a second of presentation intervals,
 with a minimum of three intervals spanning at least 50 ms. The frame-only overlay
-refresh is 250 ms; ETW buffers are explicitly flushed every 200 ms while tracking
+refresh is 500 ms; ETW buffers are explicitly flushed every 500 ms while tracking
 an eligible foreground process. Hardware metrics retain the configured refresh rate.
 Average and low FPS use up to 30 seconds (bounded to 32768 intervals per chain).
 1%/0.1% lows are the FPS equivalent of the mean of the slowest 1%/0.1% of intervals;
