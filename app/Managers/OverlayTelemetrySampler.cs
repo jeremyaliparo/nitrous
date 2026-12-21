@@ -28,7 +28,8 @@ internal readonly record struct OverlayTelemetrySnapshot(
     int BatteryPercent,
     bool BatteryOnline,
     bool HasBattery,
-    PowerProfile Profile);
+    PowerProfile Profile,
+    FrameRateSnapshot FrameRate = default);
 
 /// <summary>
 /// Selective hardware telemetry sampler for the tray overlay.
@@ -43,6 +44,10 @@ internal sealed class OverlayTelemetrySampler
     private ulong _cpuKernel;
     private ulong _cpuUser;
     private bool _cpuClockOpened;
+    private readonly FrameRateMonitor _frames = new();
+
+    // The tray reconciles this under its overlay gate, independently of in-flight samples.
+    public void SetFrameMetricsEnabled(bool enabled) => _frames.SetEnabled(enabled);
 
     public async Task<OverlayTelemetrySnapshot> SampleAsync(
         MonitorMetric mask,
@@ -161,11 +166,13 @@ internal sealed class OverlayTelemetrySampler
             batteryPercent,
             batteryOnline,
             hasBattery,
-            activeProfile);
+            activeProfile,
+            (mask & MonitorMetric.FrameMetrics) != 0 ? _frames.Read(mask) : default);
     }
 
     public void Reset()
     {
+        _frames.SetEnabled(false);
         lock (_stateGate)
         {
             _haveCpuSample = false;

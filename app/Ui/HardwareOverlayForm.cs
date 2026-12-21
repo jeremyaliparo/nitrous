@@ -241,7 +241,8 @@ internal sealed class HardwareOverlayForm : Form
             BatteryPercent: 88,
             BatteryOnline: true,
             HasBattery: true,
-            Profile: PowerProfile.Performance);
+            Profile: PowerProfile.Performance,
+            FrameRate: new FrameRateSnapshot(144, 6.94, 138, 102, 78));
 
         var effectiveScale = scale * (sizePercent / 100f);
         var palette = MonitorOverlayPreferences.ResolveThemePalette(themeMode, opacityPercent);
@@ -396,6 +397,23 @@ internal sealed class HardwareOverlayForm : Form
                 s.HasBattery ? s.BatteryPercent : -1));
         }
 
+        if ((mask & MonitorMetric.FrameMetrics) != 0)
+        {
+            var frame = s.FrameRate;
+            var group = Loc.T("FRAMES");
+            var accent = palette.Success.ToArgb();
+            if ((mask & MonitorMetric.Fps) != 0)
+                AddFrameEntry(entries, group, "FPS", frame.Fps, "0", " FPS", palette, accent);
+            if ((mask & MonitorMetric.FrameTime) != 0)
+                AddFrameEntry(entries, group, "FRAME TIME", frame.FrameTimeMs, "0.0", " ms", palette, accent);
+            if ((mask & MonitorMetric.AverageFps) != 0)
+                AddFrameEntry(entries, group, "AVG FPS", frame.AverageFps, "0", " FPS", palette, accent);
+            if ((mask & MonitorMetric.LowFps1) != 0)
+                AddFrameEntry(entries, group, "1% LOW FPS", frame.LowFps1, "0", " FPS", palette, accent);
+            if ((mask & MonitorMetric.LowFps01) != 0)
+                AddFrameEntry(entries, group, "0.1% LOW FPS", frame.LowFps01, "0", " FPS", palette, accent);
+        }
+
         if ((mask & MonitorMetric.PowerMode) != 0)
         {
             var shortMode = s.Profile switch
@@ -417,6 +435,14 @@ internal sealed class HardwareOverlayForm : Form
 
     private static Color LoadColor(int percent, in OverlayPalette palette) =>
         percent >= 95 ? palette.Danger : percent >= 80 ? palette.Warn : palette.TextPrimary;
+
+    private static void AddFrameEntry(List<MetricEntry> entries, string group, string label,
+        double value, string format, string suffix, OverlayPalette palette, int accent)
+    {
+        var available = double.IsFinite(value) && value > 0;
+        entries.Add(new MetricEntry(group, Loc.T(label), available ? value.ToString(format) + suffix : "--",
+            (available ? palette.TextPrimary : palette.TextMuted).ToArgb(), accent, -1));
+    }
 
     private static Color AdjustModeColor(Color modeColor, bool isLight)
     {

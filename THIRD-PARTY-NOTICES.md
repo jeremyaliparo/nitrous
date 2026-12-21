@@ -22,6 +22,16 @@ served alongside, the published build and this site, under their own terms.
 Copyright © .NET Foundation and Contributors. Full text:
 [licences/MIT-dotnet.txt](licences/MIT-dotnet.txt).
 
+## Microsoft.Diagnostics.Tracing.TraceEvent 4.0.2 — MIT
+
+Copyright (c) .NET Foundation and Contributors. Used to collect Windows ETW graphics presentation
+events in-process when FPS metrics are selected. Source: <https://github.com/microsoft/perfview>.
+Full text: [licences/MIT-TraceEvent.txt](licences/MIT-TraceEvent.txt).
+
+The DirectX ETW provider IDs and payload field names were verified against Intel's
+[PresentMon](https://github.com/GameTechDev/PresentMon/tree/main/PresentData/ETW) MIT-licensed project.
+No PresentMon executable or service is included.
+
 ## PawnIO modules — IntelMSR, IntelMCHBAR, RyzenSMU — LGPL-2.1-or-later
 
 - `assets/pawnio/IntelMSR.bin` is the **IntelMSR** module from

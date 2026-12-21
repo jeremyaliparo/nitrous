@@ -25,7 +25,13 @@ internal enum MonitorMetric
     GpuFan = 1 << 9,
     Ram = 1 << 10,
     Battery = 1 << 11,
-    PowerMode = 1 << 12
+    PowerMode = 1 << 12,
+    Fps = 1 << 13,
+    FrameTime = 1 << 14,
+    AverageFps = 1 << 15,
+    LowFps1 = 1 << 16,
+    LowFps01 = 1 << 17,
+    FrameMetrics = Fps | FrameTime | AverageFps | LowFps1 | LowFps01
 }
 
 internal enum OverlayDesign
@@ -128,7 +134,12 @@ internal static class MonitorOverlayPreferences
         (MonitorMetric.GpuFan, "gpu_fan", "GPU FAN", "GPU"),
         (MonitorMetric.Ram, "ram", "RAM", "SYS"),
         (MonitorMetric.Battery, "battery", "BATTERY", "SYS"),
-        (MonitorMetric.PowerMode, "power_mode", "POWER MODE", "SYS")
+        (MonitorMetric.PowerMode, "power_mode", "POWER MODE", "SYS"),
+        (MonitorMetric.Fps, "fps", "FPS", "FRAMES"),
+        (MonitorMetric.FrameTime, "frame_time", "FRAME TIME", "FRAMES"),
+        (MonitorMetric.AverageFps, "average_fps", "AVG FPS", "FRAMES"),
+        (MonitorMetric.LowFps1, "low_fps_1", "1% LOW FPS", "FRAMES"),
+        (MonitorMetric.LowFps01, "low_fps_01", "0.1% LOW FPS", "FRAMES")
     ];
 
     private static readonly (string Name, string Hex)[] NamedAccents =

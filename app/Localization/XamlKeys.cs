@@ -672,6 +672,12 @@ internal static class XamlKeys
         ["S0663"] = "Next scene",
         ["S0664"] = "Steps to the next saved scene and applies it.",
         ["S0665"] = "Temperature refresh",
+        ["S0666"] = "FPS",
+        ["S0667"] = "FRAME TIME",
+        ["S0668"] = "AVG FPS",
+        ["S0669"] = "1% LOW FPS",
+        ["S0670"] = "0.1% LOW FPS",
+        ["S0671"] = "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

@@ -3077,6 +3077,7 @@ public sealed class TrayApplication : ApplicationContext
             _overlayConfig = config;
             _hasOverlayConfig = true;
             _overlayDeepGpu = deepGpu;
+            _overlaySampler.SetFrameMetricsEnabled((config.Metrics & MonitorMetric.FrameMetrics) != 0);
 
             if (_overlayCts is null || _overlayCts.IsCancellationRequested || _overlayIntervalMs != config.IntervalMs)
             {
