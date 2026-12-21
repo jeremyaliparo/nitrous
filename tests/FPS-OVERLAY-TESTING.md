@@ -6,11 +6,15 @@ foreground window's process and the most active observed swap chain within that 
 Vulkan/OpenGL, separate renderer processes and generated/displayed FPS are not yet
 validated. No extra program or GPU hardware query is used.
 
-Current FPS and frame time use approximately one second of presentation intervals.
+Current FPS and frame time use approximately half a second of presentation intervals,
+with a minimum of three intervals spanning at least 50 ms. The frame-only overlay
+refresh is 250 ms; ETW buffers are explicitly flushed every 200 ms while tracking
+an eligible foreground process. Hardware metrics retain the configured refresh rate.
 Average and low FPS use up to 30 seconds (bounded to 32768 intervals per chain).
 1%/0.1% lows are the FPS equivalent of the mean of the slowest 1%/0.1% of intervals;
 they require 100/1000 samples respectively. Missing data and stale streams show
-a dash. Focus changes reset the history.
+a dash. Focus changes reset the history; Nitrous tray/dashboard and common Windows
+shell processes are excluded, including renamed builds of the running executable.
 
 ## Windows test checklist
 
@@ -18,7 +22,9 @@ a dash. Focus changes reset the history.
   power-mode controls should still work. No new FPS metrics should be selected.
 - Enable only FPS in each design and layout. On a borderless DirectX 11 and DirectX
   12 game, compare against the game's internal counter at capped 30/60/120 FPS.
-  Allow for a brief ETW buffering delay. Repeat with uncapped FPS.
+  Allow for a brief ETW buffering delay and startup warm-up. Repeat with uncapped FPS.
+  Switch between 30 and 60 FPS caps in-game and compare response versus the game counter.
+  Open the Nitrous dashboard: frame metrics should show dashes while hardware remains live.
 - Enable the additional four options; check frame time, average and lows after
   sufficient samples. Verify the dash with an unsupported or non-rendering app.
 - Alt-tab between two games and the desktop, pause, close and relaunch games,

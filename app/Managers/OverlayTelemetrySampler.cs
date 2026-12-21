@@ -49,6 +49,8 @@ internal sealed class OverlayTelemetrySampler
     // The tray reconciles this under its overlay gate, independently of in-flight samples.
     public void SetFrameMetricsEnabled(bool enabled) => _frames.SetEnabled(enabled);
 
+    public FrameRateSnapshot ReadFrameMetrics(MonitorMetric mask) => _frames.Read(mask);
+
     public async Task<OverlayTelemetrySnapshot> SampleAsync(
         MonitorMetric mask,
         NvidiaGpuManager gpuManager,
@@ -166,8 +168,7 @@ internal sealed class OverlayTelemetrySampler
             batteryPercent,
             batteryOnline,
             hasBattery,
-            activeProfile,
-            (mask & MonitorMetric.FrameMetrics) != 0 ? _frames.Read(mask) : default);
+            activeProfile);
     }
 
     public void Reset()

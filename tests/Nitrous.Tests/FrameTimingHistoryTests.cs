@@ -26,8 +26,13 @@ public sealed class FrameTimingHistoryTests
         history.Add(0, 0);
         Assert.Equal(default(FrameRateSnapshot), history.Read(0, true, true));
         history.Add(20, 20);
-        Assert.Equal(50d, history.Read(20, true, true).Fps, 5);
-        Assert.Equal(0d, history.Read(20, true, true).LowFps1);
+        Assert.Equal(default(FrameRateSnapshot), history.Read(20, true, true));
+        history.Add(40, 40);
+        Assert.Equal(default(FrameRateSnapshot), history.Read(40, true, true));
+        history.Add(60, 60);
+        Assert.Equal(50d, history.Read(60, true, true).Fps, 5);
+        Assert.Equal(0d, history.Read(60, true, true).LowFps1);
+        Assert.Equal(default(FrameRateSnapshot), history.Read(1300, true, true));
         Assert.Equal(default(FrameRateSnapshot), history.Read(3000, true, true));
         history.Add(4000, 4000);
         Assert.Equal(default(FrameRateSnapshot), history.Read(4000, true, true));
@@ -48,6 +53,33 @@ public sealed class FrameTimingHistoryTests
         history.Add(t, (long)t);
         Assert.Equal(10d, history.Read((long)t, true, true).LowFps1, 5);
         Assert.Equal(0d, history.Read((long)t, true, true).LowFps01);
+    }
+
+    [Fact]
+    public void CurrentRateRespondsToChangeWithinHalfSecondWithoutChangingHistory()
+    {
+        var history = new FrameTimingHistory();
+        for (int i = 0; i <= 100; i++) history.Add(i * 20, i * 20);
+        Assert.Equal(50d, history.Read(2000, false, false).Fps, 5);
+        for (int i = 1; i <= 50; i++) history.Add(2000 + i * 10, 2000 + i * 10);
+        var result = history.Read(2500, false, false);
+        Assert.Equal(100d, result.Fps, 5);
+        Assert.Equal(60d, result.AverageFps, 5);
+        Assert.Equal(50, history.RecentFrameCount(2500));
+        Assert.Equal(0, history.RecentFrameCount(3800));
+    }
+
+    [Theory]
+    [InlineData("Nitrous", "custom-build", true)]
+    [InlineData("NITROUS-0.25.2-test.3", "custom-build", true)]
+    [InlineData("custom-build", "custom-build", true)]
+    [InlineData("explorer", "custom-build", true)]
+    [InlineData("dwm", "custom-build", true)]
+    [InlineData("Game.exe", "custom-build", false)]
+    [InlineData(null, "custom-build", true)]
+    public void ExcludesNitrousDashboardAndShellButNotGames(string? name, string ownName, bool excluded)
+    {
+        Assert.Equal(excluded, FrameRateMonitor.IsExcludedProcess(name, ownName));
     }
 
     [Fact]

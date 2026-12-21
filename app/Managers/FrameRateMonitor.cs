@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,6 +25,9 @@ internal sealed class FrameRateMonitor
     private static readonly Guid D3d9 = new("783ACA0A-790E-4D7F-8451-AA850511C6B9");
     private const ulong GraphicsEvents = 0x8000000000000002;
     private const string SessionName = "Nitrous-FrameRate";
+    internal const int RefreshIntervalMs = 250;
+    private const int FlushIntervalMs = 200;
+    private static readonly string OwnExecutableName = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "Nitrous";
     private const int MaxChains = 8;
     private const int MaxPending = 128;
 
@@ -59,31 +64,33 @@ internal sealed class FrameRateMonitor
     {
         var capture = _capture;
         if (capture is null) return default;
-        var pid = ForegroundPid();
+        var foregroundPid = ForegroundPid();
         lock (capture.Gate)
         {
-            if (capture.Pid != pid)
+            if (capture.ObservedPid != foregroundPid)
             {
-                capture.Pid = pid;
+                capture.ObservedPid = foregroundPid;
+                var target = IsEligiblePid(foregroundPid) ? foregroundPid : 0;
+                Volatile.Write(ref capture.Pid, target);
                 capture.TargetSince = DateTime.UtcNow;
                 capture.Pending.Clear();
                 capture.Chains.Clear();
                 return default;
             }
-            if (pid == 0 || capture.Cancel.IsCancellationRequested) return default;
+            if (capture.Pid == 0 || capture.Cancel.IsCancellationRequested) return default;
 
             var now = Environment.TickCount64;
             FrameTimingHistory? best = null;
-            double bestRate = 0;
-            // Select a single active swap chain by its recent rate rather than adding the
-            // game, UI, video and other chains together. This is a heuristic, not display tracking.
+            int bestCount = 0;
+            // Prefer a sustained active swap chain over a short burst from a secondary chain.
+            // Do not sum game, UI, video and other streams together.
             foreach (var history in capture.Chains.Values)
             {
-                var rate = history.Read(now, false, false).Fps;
-                if (rate > bestRate)
+                var count = history.RecentFrameCount(now);
+                if (count > bestCount)
                 {
                     best = history;
-                    bestRate = rate;
+                    bestCount = count;
                 }
             }
             return best?.Read(now, (mask & MonitorMetric.LowFps1) != 0,
@@ -95,7 +102,8 @@ internal sealed class FrameRateMonitor
     {
         public readonly CancellationTokenSource Cancel = new();
         public readonly object Gate = new();
-        public int Pid = ForegroundPid();
+        public int ObservedPid = -1;
+        public int Pid;
         public DateTime TargetSince = DateTime.UtcNow;
         public readonly Dictionary<int, PendingPresent> Pending = new();
         public readonly Dictionary<(Guid Provider, ulong SwapChain), FrameTimingHistory> Chains = new();
@@ -150,8 +158,18 @@ internal sealed class FrameRateMonitor
                     }
                 }
             };
-            Logger.Info("Overlay FPS: monitoring DirectX presentation events.");
-            source.Process();
+            Logger.Info("Overlay FPS: monitoring DirectX presentation events (250 ms refresh).");
+            // ETW's normal real-time buffer flush can take around a second for sparse streams.
+            // Flush only while an eligible foreground target exists. Keep this off UI/hardware
+            // sampling threads; no GPU provider or driver query is involved.
+            using var flushCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var flush = Task.Run(() => FlushLoopAsync(session, capture, flushCts.Token));
+            try { source.Process(); }
+            finally
+            {
+                flushCts.Cancel();
+                flush.GetAwaiter().GetResult();
+            }
         }
         catch (Exception ex)
         {
@@ -165,6 +183,25 @@ internal sealed class FrameRateMonitor
                 capture.Pending.Clear();
                 capture.Chains.Clear();
             }
+        }
+    }
+
+    private static async Task FlushLoopAsync(TraceEventSession session, Capture capture, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(FlushIntervalMs));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+            {
+                if (Volatile.Read(ref capture.Pid) == 0) continue;
+                session.Flush();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested)
+                Logger.Warn("Overlay FPS: fast ETW flush unavailable; using normal ETW buffering.", ex);
         }
     }
 
@@ -240,6 +277,33 @@ internal sealed class FrameRateMonitor
         if (window == IntPtr.Zero || window == GetShellWindow()) return 0;
         GetWindowThreadProcessId(window, out uint pid);
         return pid == Environment.ProcessId ? 0 : (int)pid;
+    }
+
+    private static bool IsEligiblePid(int pid)
+    {
+        if (pid <= 0 || pid == Environment.ProcessId) return false;
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !IsExcludedProcess(process.ProcessName, OwnExecutableName);
+        }
+        catch
+        {
+            // The window may have closed while we looked up its PID.
+            return false;
+        }
+    }
+
+    internal static bool IsExcludedProcess(string? processName, string ownExecutableName)
+    {
+        if (string.IsNullOrWhiteSpace(processName)) return true;
+        // Dashboard and tray are separate instances of the same executable, including
+        // arbitrary renamed builds. Other Nitrous versions are also excluded.
+        if (processName.Equals(ownExecutableName, StringComparison.OrdinalIgnoreCase) ||
+            processName.Equals("Nitrous", StringComparison.OrdinalIgnoreCase) ||
+            processName.StartsWith("Nitrous-", StringComparison.OrdinalIgnoreCase)) return true;
+        return processName.ToLowerInvariant() is "explorer" or "dwm" or "shellexperiencehost" or
+            "startmenuexperiencehost" or "searchhost" or "textinputhost" or "lockapp";
     }
 
     [DllImport("user32.dll")]

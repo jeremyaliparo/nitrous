@@ -13,8 +13,11 @@ internal readonly record struct FrameRateSnapshot(
 internal sealed class FrameTimingHistory
 {
     internal const double HistoryMs = 30000;
-    internal const double CurrentMs = 1000;
-    internal const double StaleMs = 2500;
+    internal const double CurrentMs = 500;
+    internal const double StaleMs = 1200;
+    internal const double GapResetMs = 2500;
+    private const int MinimumIntervals = 3;
+    private const double MinimumSpanMs = 50;
     internal const int Capacity = 32768;
     private readonly Queue<(double End, double Interval)> _intervals = new();
     private double _last = double.NaN;
@@ -28,7 +31,7 @@ internal sealed class FrameTimingHistory
         {
             var delta = timestamp - _last;
             if (delta <= 0) return; // Duplicate or out-of-order event.
-            if (delta > StaleMs)
+            if (delta > GapResetMs)
                 _intervals.Clear(); // Do not mix stats across an idle/focus gap.
             else
             {
@@ -42,9 +45,23 @@ internal sealed class FrameTimingHistory
             _intervals.Dequeue();
     }
 
+    public int RecentFrameCount(long now)
+    {
+        if (_intervals.Count < MinimumIntervals || now - LastArrival > StaleMs) return 0;
+        int count = 0;
+        double span = 0;
+        foreach (var (end, interval) in _intervals)
+        {
+            if (_last - end >= CurrentMs) continue;
+            count++;
+            span += interval;
+        }
+        return count >= MinimumIntervals && span >= MinimumSpanMs ? count : 0;
+    }
+
     public FrameRateSnapshot Read(long now, bool low1, bool low01)
     {
-        if (_intervals.Count == 0 || now - LastArrival > StaleMs) return default;
+        if (_intervals.Count < MinimumIntervals || now - LastArrival > StaleMs) return default;
         double total = 0, currentTotal = 0;
         int currentCount = 0;
         foreach (var (end, interval) in _intervals)
@@ -56,7 +73,7 @@ internal sealed class FrameTimingHistory
                 currentCount++;
             }
         }
-        if (currentCount == 0 || currentTotal <= 0 || total <= 0) return default;
+        if (currentCount < MinimumIntervals || currentTotal < MinimumSpanMs || total <= 0) return default;
         double one = 0, pointOne = 0;
         bool haveOne = low1 && _intervals.Count >= 100;
         bool havePointOne = low01 && _intervals.Count >= 1000;

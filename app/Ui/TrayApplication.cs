@@ -3067,19 +3067,23 @@ public sealed class TrayApplication : ApplicationContext
 
         CancellationToken token;
         var shouldSampleNow = false;
-        OverlayTelemetrySnapshot cachedSnapshot = default;
         var hasCachedSnapshot = false;
 
         lock (_overlayGate)
         {
             if (_shuttingDown) return;
 
+            var hadFrameMetrics = _hasOverlayConfig && (_overlayConfig.Metrics & MonitorMetric.FrameMetrics) != 0;
+            var frameMetrics = (config.Metrics & MonitorMetric.FrameMetrics) != 0;
             _overlayConfig = config;
             _hasOverlayConfig = true;
             _overlayDeepGpu = deepGpu;
-            _overlaySampler.SetFrameMetricsEnabled((config.Metrics & MonitorMetric.FrameMetrics) != 0);
+            if (hadFrameMetrics != frameMetrics)
+                _lastOverlaySnapshot = _lastOverlaySnapshot with { FrameRate = default };
+            _overlaySampler.SetFrameMetricsEnabled(frameMetrics);
 
-            if (_overlayCts is null || _overlayCts.IsCancellationRequested || _overlayIntervalMs != config.IntervalMs)
+            if (_overlayCts is null || _overlayCts.IsCancellationRequested || _overlayIntervalMs != config.IntervalMs ||
+                hadFrameMetrics != frameMetrics)
             {
                 try { _overlayCts?.Cancel(); } catch { }
                 _overlayCts?.Dispose();
@@ -3088,12 +3092,13 @@ public sealed class TrayApplication : ApplicationContext
                 _lastOverlayMetrics = config.Metrics;
                 token = _overlayCts.Token;
                 _ = Task.Run(() => RunMonitorOverlayLoopAsync(config.IntervalMs, token), token);
+                if (frameMetrics)
+                    _ = Task.Run(() => RunFrameOverlayLoopAsync(token), token);
             }
             else
             {
                 token = _overlayCts.Token;
                 hasCachedSnapshot = _hasOverlaySnapshot;
-                cachedSnapshot = _lastOverlaySnapshot;
 
                 if (_lastOverlayMetrics != config.Metrics)
                 {
@@ -3108,7 +3113,7 @@ public sealed class TrayApplication : ApplicationContext
             RunOnUi(() =>
             {
                 _monitorOverlay?.RefreshStyle();
-                UpdateMonitorOverlayOnUi(cachedSnapshot, config);
+                UpdateMonitorOverlayOnUi();
             });
         }
 
@@ -3126,6 +3131,7 @@ public sealed class TrayApplication : ApplicationContext
             _overlayIntervalMs = 0;
             _hasOverlayConfig = false;
             _hasOverlaySnapshot = false;
+            _lastOverlaySnapshot = default;
             _overlaySampler.Reset();
         }
     }
@@ -3177,11 +3183,14 @@ public sealed class TrayApplication : ApplicationContext
 
             lock (_overlayGate)
             {
-                _lastOverlaySnapshot = snapshot;
+                if (token.IsCancellationRequested || !_hasOverlayConfig) return;
+                // The fast frame loop owns the frame values. A slower hardware poll must not
+                // overwrite them with old values or force hardware providers to poll faster.
+                _lastOverlaySnapshot = snapshot with { FrameRate = _lastOverlaySnapshot.FrameRate };
                 _hasOverlaySnapshot = true;
             }
 
-            RunOnUi(() => UpdateMonitorOverlayOnUi(snapshot, config));
+            RunOnUi(UpdateMonitorOverlayOnUi);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -3194,11 +3203,53 @@ public sealed class TrayApplication : ApplicationContext
         }
     }
 
-    private void UpdateMonitorOverlayOnUi(OverlayTelemetrySnapshot snapshot, MonitorOverlayConfig config)
+    private async Task RunFrameOverlayLoopAsync(CancellationToken token)
     {
-        if (_shuttingDown || !config.Enabled)
-            return;
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(FrameRateMonitor.RefreshIntervalMs));
+        try
+        {
+            do
+            {
+                if (token.IsCancellationRequested || _shuttingDown) return;
+                MonitorMetric metrics;
+                lock (_overlayGate)
+                {
+                    if (!_hasOverlayConfig || token.IsCancellationRequested) return;
+                    metrics = _overlayConfig.Metrics;
+                }
+                if ((metrics & MonitorMetric.FrameMetrics) == 0) return;
 
+                var frame = _overlaySampler.ReadFrameMetrics(metrics);
+                bool redraw;
+                lock (_overlayGate)
+                {
+                    if (token.IsCancellationRequested || !_hasOverlayConfig ||
+                        (_overlayConfig.Metrics & MonitorMetric.FrameMetrics) == 0) return;
+                    redraw = _hasOverlaySnapshot && frame != _lastOverlaySnapshot.FrameRate;
+                    _lastOverlaySnapshot = _lastOverlaySnapshot with { FrameRate = frame };
+                }
+                if (redraw) RunOnUi(UpdateMonitorOverlayOnUi);
+            }
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Logger.Warn("Overlay FPS: frame refresh failed.", ex);
+        }
+    }
+
+    private void UpdateMonitorOverlayOnUi()
+    {
+        OverlayTelemetrySnapshot snapshot;
+        MonitorOverlayConfig config;
+        lock (_overlayGate)
+        {
+            if (_shuttingDown || !_hasOverlayConfig || !_hasOverlaySnapshot) return;
+            snapshot = _lastOverlaySnapshot;
+            config = _overlayConfig;
+        }
+        if (!config.Enabled) return;
         _monitorOverlay ??= new HardwareOverlayForm();
         _monitorOverlay.UpdateTelemetry(in snapshot, in config);
     }
