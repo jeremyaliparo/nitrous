@@ -32,7 +32,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
 		<PackageReference Include="System.Management" Version="10.0.10" />
 		<PackageReference Include="NvAPIWrapper.Net" Version="0.8.1.101" />
 	</ItemGroup>

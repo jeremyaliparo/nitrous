@@ -15,9 +15,9 @@ public sealed class OverlayMetricSettingsTests
         Assert.NotNull(stream);
         var doc = XDocument.Load(stream!);
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-        var grid = Assert.Single(doc.Descendants().Where(element =>
+        var grid = Assert.Single(doc.Descendants(), element =>
             element.Name.LocalName == "UniformGrid" &&
-            (string?)element.Attribute(xaml + "Name") == "MonitorMetricsGrid"));
+            (string?)element.Attribute(xaml + "Name") == "MonitorMetricsGrid");
         var boxes = grid.Elements().Where(element => element.Name.LocalName == "CheckBox").ToArray();
         var expected = MonitorOverlayPreferences.MetricDefinitions.Select(def => def.Id).ToArray();
         var actual = boxes.Select(box => (string?)box.Attribute("Tag")).ToArray();
