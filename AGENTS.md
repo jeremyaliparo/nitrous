@@ -84,13 +84,19 @@ product — so it stays on this machine and never appears in the repository or t
 
 Two indexes, different jobs - do not use either for the other's work.
 
-- **Source, symbols, call chains:** `codebase-memory-mcp` (`search_graph`, `trace_path`,
-  `get_code_snippet`). Use grep instead when the question is a literal - log lines, registry
-  values, XAML indentation, message text.
-- **Notes, plans, changelogs, PDFs:** `xerj_search` with an explicit `index:`
+- **Source, symbols, call chains:** `codebase-memory-mcp` first and by default (`search_graph`,
+  `trace_path`, `get_code_snippet`, `search_code(pattern=...)`). Query the graph for every symbol,
+  structure or code-literal question; do not grep/glob `.cs`/`.xaml` source, even for log strings,
+  registry values or message text — `search_code` covers those. `grep`/`glob` are only for non-code
+  files (logs, reports, notes, root changelog/README) or when the graph genuinely cannot answer
+  (unindexed or git-ignored files, graph failing) — and say why you fell back. The graph project
+  is the flattened absolute path
+  `D-Users-Jeremy-Software-Engineering-personal-nitrous` (confirm via `list_projects`).
+- **Notes, plans, PDFs, and `docs/` pages:** `xerj_search` with an explicit `index:`
   (`investigations-docs` for the investigations repo, `nitrous-docs` for this repo's `docs/`).
-  Free text without `index:` fails as `no-index-under-prefix`, and `xerj_def` takes `symbol`,
-  not `name`.
+  Root files like `CHANGELOG.md` are outside xerj — read or grep them directly. Free text
+  without `index:` fails as `no-index-under-prefix`, and `xerj_def` takes `symbol`, not `name`.
+  Re-index with the `xerj` CLI when docs change (`XERJ_API_KEY` from `C:\Users\Jeremy\data\admin.key`).
 - xerj indexes documents only. It deliberately does not index the Nitrous source, so a missing
   hit there means nothing about whether a symbol exists.
 

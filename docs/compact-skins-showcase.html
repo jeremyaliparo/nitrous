@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nitrous Compact Skins — Interactive Showcase</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .font-ui { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+    .font-editorial { font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+    .font-bp { font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif; }
+    .font-num { font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .tabnum { font-variant-numeric: tabular-nums; }
+
+    /* Subtle transitions only on user interaction — never an idle render loop */
+    .nitrous-frame {
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 180ms ease, border-color 180ms ease, height 220ms cubic-bezier(.22,1,.36,1), width 220ms cubic-bezier(.22,1,.36,1);
+    }
+
+    .nitrous-scroll {
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(128,128,140,0.35) transparent;
+    }
+    .nitrous-scroll::-webkit-scrollbar { width: 4px; }
+    .nitrous-scroll::-webkit-scrollbar-track { background: transparent; }
+    .nitrous-scroll::-webkit-scrollbar-thumb { background: rgba(128,128,140,0.35); border-radius: 4px; }
+
+    /* Chamfered panel wrapper for Blueprint (outer = border edge, inner = surface fill) */
+    .bp-chamfer-outer {
+      padding: 1px;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+    .bp-chamfer-inner {
+      clip-path: polygon(0 0, calc(100% - 7.5px) 0, 100% 7.5px, 100% 100%, 7.5px 100%, 0 calc(100% - 7.5px));
+    }
+    .bp-chamfer-sm {
+      padding: 1px;
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+    }
+    .bp-chamfer-sm-in {
+      clip-path: polygon(0 0, calc(100% - 4.5px) 0, 100% 4.5px, 100% 100%, 4.5px 100%, 0 calc(100% - 4.5px));
+    }
+
+    /* Range input reset for clean custom sliders */
+    .ns-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      width: 100%;
+    }
+    .ns-range:focus { outline: none; }
+    .ns-range::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 999px;
+      background: transparent;
+    }
+    .ns-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      margin-top: -4px;
+      background: var(--ns-thumb, #fff);
+      border: 1.5px solid var(--ns-accent, #B388FF);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    }
+
+    /* Blueprint square slider thumb */
+    .ns-range-bp::-webkit-slider-thumb {
+      border-radius: 0;
+      width: 9px;
+      height: 13px;
+      margin-top: -4.5px;
+      border: 1px solid var(--ns-accent, #B388FF);
+    }
+
+    /* Invisible full-height fader overlay for Chrono */
+    .ns-fader-input {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: ew-resize;
+      margin: 0;
+    }
+
+    /* Responsive scaling container for narrow side panes (<410px) */
+    .frame-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+      padding: 4px 0 8px 0;
+    }
+
+    /* Subtle hover highlight for clickable mock controls */
+    .mk-btn { cursor: pointer; transition: opacity 140ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease; }
+    .mk-btn:active { transform: scale(0.98); }
+
+    /* Compact Setup tab strip scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-[1440px] mx-auto space-y-5 min-w-0">
+
+    <!-- Page Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--content)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            Proposal · Nitrous 0.25.0-test.2
+          </span>
+          <span class="text-xs text-[var(--muted-foreground)]">Compact Mode Skin System</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+          Reimagined Compact Mode Skins
+        </h1>
+        <p class="text-sm text-[var(--muted-foreground)] max-w-2xl">
+          Five distinct, ground-up visual directions compared live against the current Classic card. Click controls inside any frame — power modes, fans, tabs, spans, refresh rate, and Blade's mini-bar chevron are all interactive.
+        </p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0 bg-[var(--card)] border border-[var(--card-border)] p-1 rounded-lg self-start sm:self-auto">
+        <button id="btnViewGallery" class="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors" onclick="setState({view:'gallery'})">Gallery</button>
+        <button id="btnViewFocus" class="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors" onclick="setState({view:'focus'})">Focus</button>
+      </div>
+    </header>
+
+    <!-- Sticky Global Control Bar -->
+    <section class="sticky top-2 z-30 bg-[var(--card)] border border-[var(--card-border)] rounded-xl px-3.5 py-2.5 shadow-sm flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs">
+      <!-- Mode -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--muted-foreground)]">Theme</span>
+        <div class="inline-flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--content)]">
+          <button id="btnModeDark" class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer" onclick="setState({mode:'dark'})">Dark</button>
+          <button id="btnModeLight" class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer" onclick="setState({mode:'light'})">Light</button>
+        </div>
+      </div>
+
+      <!-- 7 Nitrous Accent Swatches -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--muted-foreground)]">Accent</span>
+        <div id="accentBar" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <!-- Active Page -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--muted-foreground)]">Page</span>
+        <div id="pageBar" class="inline-flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--content)] overflow-x-auto max-w-full"></div>
+      </div>
+
+      <!-- Hardware State Toggles -->
+      <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <button id="btnDgpu" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-medium cursor-pointer transition-colors" onclick="setState({dgpuAsleep:!state.dgpuAsleep})">
+          dGPU: Awake
+        </button>
+        <button id="btnBladeMini" class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-medium cursor-pointer transition-colors" onclick="setState({bladeMini:!state.bladeMini})">
+          Blade: Full
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Render Root (Gallery or Focus) -->
+    <main id="appRoot" class="min-w-0"></main>
+
+    <!-- Legend Footer -->
+    <footer class="pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span>All mockups mirror real Nitrous tokens: <code class="font-num text-[var(--foreground)]">ThemePalette.Choices</code>, <code class="font-num text-[var(--foreground)]">ModeColors</code>, auto <code class="font-num text-[var(--foreground)]">SeriesGpu</code> hue-gap, and <code class="font-num text-[var(--foreground)]">0.25.0-test.2</code> version string.</span>
+      <span>Sample telemetry: The Nitro AN16S-61 · RTX 5060 Laptop (Blackwell) · NE160QDM-NYL</span>
+    </footer>
+  </div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Data & State (grounded in Nitrous source files)
+// ---------------------------------------------------------------------------
+const ACCENTS = [
+  { id: 'violet', name: 'Violet', dark: '#B388FF', light: '#6D42C7', inkDark: '#0A0B0E', inkLight: '#FFFFFF' },
+  { id: 'blue',   name: 'Blue',   dark: '#5B9DFF', light: '#2362C7', inkDark: '#0A0B0E', inkLight: '#FFFFFF' },
+  { id: 'cyan',   name: 'Cyan',   dark: '#2FD4E6', light: '#0A7A88', inkDark: '#0A0B0E', inkLight: '#FFFFFF' },
+  { id: 'green',  name: 'Green',  dark: '#34C759', light: '#187D34', inkDark: '#0A0B0E', inkLight: '#FFFFFF' },
+  { id: 'amber',  name: 'Amber',  dark: '#FFB020', light: '#9A5B00', inkDark: '#0A0B0E', inkLight: '#FFFFFF' },
+  { id: 'orange', name: 'Orange', dark: '#FF8A3D', light: '#B04E0D', inkDark: '#0A0B0E', inkLight: '#FFFFFF' },
+  { id: 'pink',   name: 'Pink',   dark: '#FF6FB5', light: '#B82E72', inkDark: '#0A0B0E', inkLight: '#FFFFFF' }
+];
+
+const MODE_COLORS = {
+  Eco:         { dark: '#4CAF50', light: '#1E7F34', hex: '0x03', short: 'Eco' },
+  Quiet:       { dark: '#E2E8F0', light: '#64748B', hex: '0x00', short: 'Quiet' },
+  Balanced:    { dark: '#FF9F0A', light: '#B46500', hex: '0x01', short: 'Bal' },
+  Performance: { dark: '#E01E37', light: '#B42318', hex: '0x04', short: 'Perf' },
+  Turbo:       { dark: '#B388FF', light: '#6D42C7', hex: '0x05', short: 'Turbo' }
+};
+
+const TELEMETRY = {
+  Quiet:       { cpuTemp: 41, cpuLoad: 3,  cpuRpm: 1420, gpuTemp: 39, gpuLoad: 0,  gpuRpm: 1400, gpuW: 2.8,  coreClk: 180,  memClk: 405,  vram: 0.3, pl1: 20, pl2: 55 },
+  Balanced:    { cpuTemp: 48, cpuLoad: 11, cpuRpm: 1890, gpuTemp: 44, gpuLoad: 4,  gpuRpm: 1860, gpuW: 4.0,  coreClk: 210,  memClk: 405,  vram: 0.5, pl1: 29, pl2: 95 },
+  Performance: { cpuTemp: 54, cpuLoad: 18, cpuRpm: 2240, gpuTemp: 47, gpuLoad: 9,  gpuRpm: 2190, gpuW: 14.5, coreClk: 780,  memClk: 5001, vram: 1.4, pl1: 45, pl2: 115 },
+  Turbo:       { cpuTemp: 68, cpuLoad: 52, cpuRpm: 3920, gpuTemp: 61, gpuLoad: 78, gpuRpm: 4080, gpuW: 68.0, coreClk: 2130, memClk: 8001, vram: 5.2, pl1: 75, pl2: 135 }
+};
+
+const SPAN_SERIES = {
+  '2m':  { cpu: [47,49,53,51,50,52,55,58,54,53,55,54], gpu: [44,44,45,45,46,45,47,48,47,46,47,47] },
+  '5m':  { cpu: [43,45,44,50,58,64,57,52,49,53,55,54], gpu: [41,42,42,44,48,52,49,46,45,46,47,47] },
+  '15m': { cpu: [42,44,48,62,67,61,55,49,46,51,56,54], gpu: [40,41,43,53,58,55,49,45,43,45,48,47] }
+};
+
+const PAGES = [
+  { id: 'dash',    label: 'Dash' },
+  { id: 'silicon', label: 'Silicon' },
+  { id: 'light',   label: 'Light' },
+  { id: 'scenes',  label: 'Scenes' },
+  { id: 'setup',   label: 'Setup' }
+];
+
+const SKINS = [
+  {
+    id: 'atelier',
+    name: 'Atelier',
+    tagline: 'Swiss editorial minimalism on an open hairline canvas.',
+    tier: 'Tier B',
+    badge: 'Recommended',
+    size: '375 × 660',
+    summary: 'Removes the repeated 70px hero banner, pairs oversized typographic temps with a borderless area plot, and groups Display + Audio into one hairline list — every control fits without scrolling.',
+    note: 'Pure hairline contrast & tabular numerals. Zero blur or transparency tricks required on WPF.',
+    spec: {
+      language: 'Editorial / Linear-inspired. Open tonal canvas (#0B0B0D dark / #F6F6F3 warm stone light) separated by crisp 1px hairlines rather than heavy nested card borders.',
+      wins: [
+        'Reclaims 78px of vertical space by folding model, version (0.25.0-test.2), and a calm AC status dot into a 42px hairline header.',
+        'All four core sections (Thermals, Power, Fans, Display/Audio) fit above the fold on 660px height.',
+        'Fans collapse cleanly to a single summary row when Auto/Max is active, revealing dual sliders only on Custom.'
+      ],
+      controls: 'Plain WPF Borders, Path icons, custom ToggleButton/Slider templates, SparklineControl (filled area variant), TrackedTextBlock eyebrows.',
+      wpf: 'Fastest rasterization of all 5 skins — flat brushes and 1px hairlines, zero Effect shaders, zero idle animations.',
+      safety: 'Calm emerald AC indicator keeps DangerBrush exclusively for real thermal alerts. Setup replaces the 8.5px 6-tab bar with a readable scrollable pill rail.'
+    }
+  },
+  {
+    id: 'blueprint',
+    name: 'Blueprint',
+    tagline: 'Desktop v2 twin — precision instrument panel with chamfers.',
+    tier: 'Tier B',
+    badge: 'Recommended',
+    size: '375 × 660',
+    summary: 'Unifies Compact with DesktopDashboard: chamfered panels, dual RadialArcGauges, 5-block SegmentedMeters, Bahnschrift + Cascadia Mono, and a 2×2 Power matrix immune to long-locale truncation.',
+    note: 'Directly reuses existing Desktop v2 custom controls (ChamferedBorder, RadialArcGauge, SegmentedMeter).',
+    spec: {
+      language: 'Industrial CAD / avionics instrument. Uses Nitrous’s exact v2 palette tokens (#111319 dark / #EFF1F6 light), faint gridline background, gradient titlebar, and 8px chamfered corners.',
+      wins: [
+        'Visual continuity between Compact and Desktop modes — users see the same Nitrous identity everywhere.',
+        '2×2 Power Matrix displays firmware hex codes (0x00–0x05) and prevents label clipping in German, Russian, and Ukrainian locales.',
+        'Compact RadialArcGauges make CPU vs. GPU load & temp scannable from peripheral vision.'
+      ],
+      controls: 'Directly reuses ChamferedBorder, RadialArcGauge, SegmentedMeter, SparklineControl, TrackedTextBlock, and Controls.xaml/Desktop.xaml.',
+      wpf: 'Already proven performant on WPF integrated GPUs inside DesktopDashboard. Zero BlurEffect or Acrylic dependency.',
+      safety: 'CornerStyles.Square/Soft cleanly map to ChamferCutSize (0/6/10px). Full version suffix stays visible in the brand strip.'
+    }
+  },
+  {
+    id: 'obsidian',
+    name: 'Obsidian',
+    tagline: 'Layered Bento tiles with specular rims and floating pill dock.',
+    tier: 'Tier B / C',
+    badge: null,
+    size: '375 × 660',
+    summary: 'Arranges live rings, micro-sparklines, Fans, Scene, Display, and Audio into a balanced 2-column Bento grid over a subtle accent aura, anchored by a floating capsule navigation dock.',
+    note: 'Simulated specular glass works on AllowsTransparency=True; true Windows 11 Acrylic backdrop needs AllowsTransparency=False (Tier C).',
+    spec: {
+      language: 'Modern spatial Bento. Deep obsidian ground (#09090C / #ECEFF4) with soft accent-tinted ambient light, 16px rounded translucent cards, and 1px inset top specular highlights.',
+      wins: [
+        'Highest visual polish & glanceability: CPU and GPU tiles carry embedded load rings AND micro-sparklines.',
+        'Dedicated Scene quick-jump tile puts active profile switching one tap away alongside Fans.',
+        'Floating pill dock expands the active tab with icon + label, keeping inactive tabs calm and uncluttered.'
+      ],
+      controls: 'Rounded Border with LinearGradientBrush sheen, SVG-equivalent Path rings, SparklineControl, animated discrete tab pill transitions.',
+      wpf: 'Simulated glass runs cleanly under AllowsTransparency=True (Tier B). Real DWM Acrylic/Mica blur would require a separate AllowsTransparency=False window (Tier C).',
+      safety: 'Ambient glow is clamped to ~12% opacity dark / ~8% light so contrast always clears WCAG readability across all 7 accents.'
+    }
+  },
+  {
+    id: 'chrono',
+    name: 'Chrono',
+    tagline: 'Sculptural concentric thermal dial with tactile studio faders.',
+    tier: 'Tier B',
+    badge: null,
+    size: '375 × 660',
+    summary: 'Turns Compact into a luxury hi-fi hardware instrument: a centerpiece dual-ring dial (outer CPU, inner GPU) with 36 precision tick marks, a milled power rocker, and wide draggable fan bar-faders.',
+    note: 'Single iconic hero dial replaces duplicated temp tiles + boxed chart chrome for calm visual drama.',
+    spec: {
+      language: 'Hi-fi DAC / Porsche instrument cluster. Warm matte charcoal (#0E0E10) or brushed porcelain (#F3F2EF) with subtle radial lighting, fine tick indices, and machined pill controls.',
+      wins: [
+        'Unmistakable visual signature — looks like bespoke hardware software rather than a generic utility.',
+        'Concentric dual arcs compare CPU and GPU thermal headroom at a single glance; inner ring gracefully dims on D3 sleep.',
+        'Studio bar-faders unify live RPM telemetry (Auto/Max) and direct drag control (Custom) into the same tactile surface.'
+      ],
+      controls: 'Parameterized dual-arc RadialArcGauge variant, milled RadioButton rocker style, custom wide Slider fader template.',
+      wpf: 'Static tick geometry is frozen once on load; only two arc stroke lengths update on the 2s telemetry tick — negligible CPU/GPU cost.',
+      safety: 'Power mode pill and version suffix sit clearly inside the dial’s open lower notch. Bottom dock uses minimal icons with a crisp 4px active dot.'
+    }
+  },
+  {
+    id: 'blade',
+    name: 'Blade',
+    tagline: 'True 320px zero-scroll utility strip with collapsible mini-bar.',
+    tier: 'Tier B / C',
+    badge: null,
+    size: '320 × 456 / 112',
+    summary: 'Reimagines Compact as a featherweight companion strip: CPU | live dual sparkline | GPU on one row, tight 32px controls, quick chips, and a header chevron that folds the window into a 320×112 floating bar.',
+    note: 'Click the chevron inside the Blade header (or the toolbar toggle) to preview the 320×112 collapsed mini-bar.',
+    spec: {
+      language: 'Utility micro-companion. Narrow 320px footprint, dense but breathable alignment, zero scrolling required on Dash, designed to dock comfortably beside a game or IDE.',
+      wins: [
+        'Solves the complaint that Compact at 375×660 still feels tall and needs scrolling on laptop screens.',
+        'Inline dual micro-sparkline sits directly between CPU and GPU readouts — maximum info per pixel.',
+        'Collapses to a 112px edge pill for one-click power switching and live temps while staying out of the way.'
+      ],
+      controls: 'Compact unified telemetry bar, inline SparklineControl, slim toggle chips, discrete height animation on collapse/expand (or separate mini window in Tier C).',
+      wpf: 'Zero-scroll Dash cuts visual tree depth noticeably. Smooth height collapse runs for 200ms and stops cleanly (matches UiMotion.cs rules).',
+      safety: 'Icon-only 40px rail carries localized tooltips + AutomationIds so screen readers and UIA scripts continue working identically.'
+    }
+  },
+  {
+    id: 'classic',
+    name: 'Classic',
+    tagline: 'Current Nitrous 0.25.0 Compact dashboard baseline.',
+    tier: 'Current',
+    badge: null,
+    size: '375 × 660',
+    summary: 'Faithful reference of today’s NitrousDashboard.xaml: repeated 70px hero banner, red AC POWER pill, flat nested cards, hardcoded 288×50 plot, clipped Sound section, and 8.5px 6-tab Setup bar.',
+    note: 'Retained as the default/legacy option so existing users who prefer the original card never lose it.',
+    spec: {
+      language: 'Original flat dark-grey card stack (#121214 / #1C1C1F). Kept intact in the skin picker as the baseline comparison.',
+      wins: [
+        'Zero learning curve for existing testers and screenshots.',
+        'Already supports Dark/Light, CornerStyle, WindowOpacity, and Show/Hide Dash cards.'
+      ],
+      controls: 'Existing app/Ui/NitrousDashboard.xaml (3,367 lines) with ActionButtonStyle, ModernToggleStyle, and SetupCardStyle.',
+      wpf: 'Baseline performance; keeping it as the "Classic" entry lets Tier B skins ship incrementally without breaking current XAML.',
+      safety: 'Highlights exact pain points solved by the new skins: hero banner bloat, DangerBrush AC pill, clipped Sound card, and 8.5px Setup tabs.'
+    }
+  }
+];
+
+const state = {
+  view: 'gallery',
+  activeSkin: 'atelier',
+  mode: 'dark',
+  accent: 'violet',
+  page: 'dash',
+  power: 'Performance',
+  fans: 'Auto',
+  cpuFan: 62,
+  gpuFan: 58,
+  unified: false,
+  span: '2m',
+  dgpuAsleep: false,
+  refresh: '180 Hz',
+  overdrive: true,
+  bladeMini: false,
+  siliconTab: 'gpu',
+  lightTab: 'global',
+  lightEffect: 'Neon',
+  lightBrightness: 100,
+  lightSpeed: 4,
+  screenSync: false,
+  soundSync: false,
+  activeScene: 'Gaming occasion'
+};
+
+function setState(patch) {
+  Object.assign(state, patch);
+  render();
+}
+
+function cycleRefresh() {
+  const opts = ['60 Hz', '144 Hz', '180 Hz'];
+  const next = opts[(opts.indexOf(state.refresh) + 1) % opts.length];
+  setState({ refresh: next });
+}
+
+function getAccent() {
+  const a = ACCENTS.find(x => x.id === state.accent) || ACCENTS[0];
+  const isLight = state.mode === 'light';
+  const color = isLight ? a.light : a.dark;
+  const ink = isLight ? a.inkLight : a.inkDark;
+  // SeriesGpu hue-gap rule from ThemePalette.cs
+  const gpuSeries = a.id === 'cyan'
+    ? (isLight ? '#6D42C7' : '#B388FF')
+    : (isLight ? '#008B9E' : '#00E5FF');
+  return { ...a, color, ink, gpuSeries, soft: hexAlpha(color, isLight ? 0.14 : 0.16), wash: hexAlpha(color, isLight ? 0.10 : 0.13), glow: hexAlpha(color, isLight ? 0.20 : 0.28), gpuSoft: hexAlpha(gpuSeries, 0.16) };
+}
+
+function hexAlpha(hex, alpha) {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function getTel() {
+  const base = TELEMETRY[state.power] || TELEMETRY.Performance;
+  const cpuRpm = state.fans === 'Max' ? 4850 : state.fans === 'Custom' ? Math.round(1400 + state.cpuFan * 36) : base.cpuRpm;
+  const gpuRpm = state.fans === 'Max' ? 4920 : state.fans === 'Custom' ? Math.round(1400 + (state.unified ? state.cpuFan : state.gpuFan) * 36) : base.gpuRpm;
+  const series = SPAN_SERIES[state.span];
+  const tempShift = state.power === 'Quiet' ? -10 : state.power === 'Balanced' ? -4 : state.power === 'Turbo' ? 12 : 0;
+  const cpuData = series.cpu.map(v => Math.max(34, Math.min(94, v + tempShift)));
+  const gpuData = series.gpu.map(v => Math.max(32, Math.min(89, v + Math.round(tempShift * 0.9))));
+  return {
+    ...base,
+    cpuRpm,
+    gpuRpm,
+    cpuData,
+    gpuData,
+    gpuDisplayTemp: state.dgpuAsleep ? '—' : `${base.gpuTemp}°`,
+    gpuDisplayLoad: state.dgpuAsleep ? 'D3' : `${base.gpuLoad}%`,
+    gpuWDisplay: state.dgpuAsleep ? '0.0 W' : `${base.gpuW.toFixed(1)} W`,
+    cpuFanPct: state.cpuFan,
+    gpuFanPct: state.unified ? state.cpuFan : state.gpuFan
+  };
+}
+
+function fmtRpm(n) { return n.toLocaleString('en-US'); }
+
+function modeDotColor(name) {
+  const m = MODE_COLORS[name] || MODE_COLORS.Performance;
+  return state.mode === 'light' ? m.light : m.dark;
+}
+
+function updateFanSlider(which, val) {
+  const num = Number(val);
+  if (which === 'cpu') {
+    state.cpuFan = num;
+    if (state.unified) state.gpuFan = num;
+  } else {
+    state.gpuFan = num;
+    if (state.unified) state.cpuFan = num;
+  }
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// Crisp Inline SVG Icons
+// ---------------------------------------------------------------------------
+const ICO = {
+  logo: (s = 16, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none">
+    <path d="M5 19V5h3.2l7.6 10V5H19v14h-3.2L8.2 9v10H5z" fill="url(#nitroGrad)"/>
+    <defs><linearGradient id="nitroGrad" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5B9DFF"/><stop offset="0.5" stop-color="#B388FF"/><stop offset="1" stop-color="#FF6FB5"/>
+    </linearGradient></defs></svg>`,
+  logoMono: (s = 14, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none">
+    <path d="M5 19V5h3.2l7.6 10V5H19v14h-3.2L8.2 9v10H5z" fill="${col}"/></svg>`,
+  fan: (s = 11, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}">
+    <path d="M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm0-9c2.5 0 4.5 2 4.5 4.2 0 2.1-1.3 3.3-2.9 3.9 2.3.2 4.4-1.3 5.4-1.3 2 0 3 1.7 3 3.2 0 2.5-2 4.5-4.2 4.5-2.1 0-3.3-1.3-3.9-2.9-.2 2.3 1.3 4.4 1.3 5.4 0 2-1.7 3-3.2 3-2.5 0-4.5-2-4.5-4.2 0-2.1 1.3-3.3 2.9-3.9-2.3-.2-4.4 1.3-5.4 1.3-2 0-3-1.7-3-3.2 0-2.5 2-4.5 4.2-4.5 2.1 0 3.3 1.3 3.9 2.9.2-2.3-1.3-4.4-1.3-5.4C8.8 3 10.5 2 12 2z"/></svg>`,
+  bolt: (s = 11, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>`,
+  plug: (s = 10, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M16 7V3h-2v4h-4V3H8v4C8 10 9.79 11.4 11 11.83V16h2v-4.17C14.21 11.4 16 10 16 7zM10 18h4v4h-4v-4z"/></svg>`,
+  coffee: (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M2 21h18v-2H2v2zm18-13h-2V5h2v3zm0-5H4v10a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2h2V3h-2zm-2 10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5h12v8z"/></svg>`,
+  pin: (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2V22h1.6v-6H18v-2l-2-2z"/></svg>`,
+  close: (s = 11, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" stroke="${col}" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  chevUp: (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>`,
+  chevDown: (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`,
+  chevRight: (s = 11, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>`,
+  moon: (s = 11, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+  // Power mode icons
+  Quiet:       (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M20.5 3.5c-3.3-.1-6.7 1.1-9.1 3.5l1.6 1.5-3.2.3c-.8.8-1.5 1.7-2 2.6l2.4.8-3.3 1.2c-.2.7-.2 1.4-.1 2L3.5 18.7a1.13 1.13 0 0 0 1.6 1.6L8.4 17c5.4.2 10.4-4.5 12.1-13.5z"/></svg>`,
+  Balanced:    (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M3.8 19.2A10 10 0 1 1 20.2 19.2a1.2 1.2 0 0 1-2-1.3 7.6 7.6 0 1 0-12.4 0 1.2 1.2 0 0 1-2 1.3zM12 7.8l2.16 5.9a2.3 2.3 0 1 1-4.32 0L12 7.8z"/></svg>`,
+  Performance: (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M14.4 2L4 13.2h7L9.6 22 20 10.8h-7z"/></svg>`,
+  Turbo:       (s = 12, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M12.6 2c2.6 3.6 6.9 7 6.9 12.4 0 4.4-3.3 7.6-7.5 7.6S4.5 18.8 4.5 14.6c0-3 1.4-5.4 3-7.2-.1 1.8.6 3.1 1.7 3.6-.2-3.2 1.2-6.5 3.4-9z"/></svg>`,
+  // Nav icons
+  dash:    (s = 15, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>`,
+  silicon: (s = 15, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M9 2v2H7a2 2 0 0 0-2 2v2H3v2h2v4H3v2h2v2a2 2 0 0 0 2 2h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-4h2V8h-2V6a2 2 0 0 0-2-2h-2V2h-2v2h-2V2H9zm-2 4h10v12H7V6zm2 2v8h6V8H9z"/></svg>`,
+  light:   (s = 15, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M22 5H2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM4 8h2v2H4V8zm3 0h2v2H7V8zm3 0h2v2h-2V8zm3 0h2v2h-2V8zm3 0h2v2h-2V8zm3 0h1v2h-1V8zM4 11h3v2H4v-2zm4 0h2v2H8v-2zm3 0h2v2h-2v-2zm3 0h2v2h-2v-2zm3 0h3v2h-3v-2zM5 15h14v2H5v-2z"/></svg>`,
+  scenes:  (s = 15, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M12 2l9 6-9 6-9-6 9-6zm0 14.5l7.5-5L21 13l-9 6-9-6 1.5-1.5 7.5 5z"/></svg>`,
+  setup:   (s = 15, col = 'currentColor') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${col}"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm7.43-2.52c.04-.33.07-.65.07-.98s-.03-.66-.07-1l2.11-1.63a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7 7 0 0 0-1.69-.98l-.37-2.65a.5.5 0 0 0-.5-.42h-4a.5.5 0 0 0-.5.42l-.37 2.65a7 7 0 0 0-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.4 1.06.74 1.69.99l.37 2.65a.5.5 0 0 0 .5.42h4a.5.5 0 0 0 .5-.42l.37-2.65c.63-.25 1.17-.59 1.69-.99l2.49 1a.5.5 0 0 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65z"/></svg>`
+};
+
+// ---------------------------------------------------------------------------
+// SVG Chart / Gauge / Meter Builders
+// ---------------------------------------------------------------------------
+function buildPath(data, w, h, pad = 4, minV = 30, maxV = 90) {
+  const stepX = w / (data.length - 1);
+  const pts = data.map((v, i) => {
+    const x = i * stepX;
+    const norm = Math.max(0, Math.min(1, (v - minV) / (maxV - minV)));
+    const y = h - pad - norm * (h - pad * 2);
+    return [x, y];
+  });
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const cx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  }
+  return { line: d, area: `${d} L ${w} ${h} L 0 ${h} Z`, last: pts[pts.length - 1] };
+}
+
+function sparkSvg({ id, cpuData, gpuData, w, h, cpuCol, gpuCol, fillAlpha = 0.22, grid = false, stroke = 1.8, dashed = false, asleep = false, gridCol = 'rgba(255,255,255,0.08)' }) {
+  const all = asleep ? cpuData : cpuData.concat(gpuData);
+  const minV = Math.floor((Math.min(...all) - 4) / 5) * 5;
+  const maxV = Math.ceil((Math.max(...all) + 5) / 5) * 5;
+  const c = buildPath(cpuData, w, h, 4, minV, maxV);
+  const g = buildPath(gpuData, w, h, 4, minV, maxV);
+  const uid = `sg_${id}_${w}_${h}`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block;overflow:visible">
+    <defs>
+      <linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${cpuCol}" stop-opacity="${fillAlpha}"/>
+        <stop offset="100%" stop-color="${cpuCol}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    ${grid ? `<line x1="0" y1="${(h*0.25).toFixed(1)}" x2="${w}" y2="${(h*0.25).toFixed(1)}" stroke="${gridCol}" stroke-width="1"/>
+              <line x1="0" y1="${(h*0.55).toFixed(1)}" x2="${w}" y2="${(h*0.55).toFixed(1)}" stroke="${gridCol}" stroke-width="1" stroke-dasharray="2 3"/>
+              <line x1="0" y1="${(h*0.88).toFixed(1)}" x2="${w}" y2="${(h*0.88).toFixed(1)}" stroke="${gridCol}" stroke-width="1"/>` : ''}
+    ${fillAlpha > 0 ? `<path d="${c.area}" fill="url(#${uid})"/>` : ''}
+    ${asleep ? '' : `<path d="${g.line}" fill="none" stroke="${gpuCol}" stroke-width="${Math.max(1.2, stroke - 0.3)}" stroke-linecap="round" ${dashed ? 'stroke-dasharray="3 2"' : ''} opacity="0.9"/>`}
+    <path d="${c.line}" fill="none" stroke="${cpuCol}" stroke-width="${stroke}" stroke-linecap="round"/>
+    <circle cx="${c.last[0].toFixed(1)}" cy="${c.last[1].toFixed(1)}" r="2.6" fill="${cpuCol}"/>
+    ${asleep ? '' : `<circle cx="${g.last[0].toFixed(1)}" cy="${g.last[1].toFixed(1)}" r="2.2" fill="${gpuCol}"/>`}
+  </svg>`;
+}
+
+function singleMiniSpark(data, w, h, col, id) {
+  const minV = Math.min(...data) - 3;
+  const maxV = Math.max(...data) + 3;
+  const p = buildPath(data, w, h, 2, minV, maxV);
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block">
+    <defs><linearGradient id="ms_${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${col}" stop-opacity="0.28"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${p.area}" fill="url(#ms_${id})"/>
+    <path d="${p.line}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function arcGaugeSvg({ value, max = 100, size = 86, stroke = 6, color, track, centerHtml, sweep = 240 }) {
+  const r = (size - stroke) / 2;
+  const cx = size / 2, cy = size / 2;
+  const startAngle = 90 + (360 - sweep) / 2;
+  const endAngle = startAngle + sweep;
+  const valAngle = startAngle + sweep * Math.max(0, Math.min(1, value / max));
+  const polar = (a) => {
+    const rad = (a * Math.PI) / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  };
+  const arc = (a1, a2) => {
+    const [x1, y1] = polar(a1);
+    const [x2, y2] = polar(a2);
+    const large = (a2 - a1) > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
+  return `<div style="position:relative;width:${size}px;height:${size}px;margin:0 auto">
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <path d="${arc(startAngle, endAngle)}" fill="none" stroke="${track}" stroke-width="${stroke}" stroke-linecap="butt"/>
+      ${value > 0 ? `<path d="${arc(startAngle, valAngle)}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="butt"/>` : ''}
+    </svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:2px">${centerHtml}</div>
+  </div>`;
+}
+
+function segmentedMeter(rpm, maxRpm, activeCol, trackCol, count = 5) {
+  const lit = Math.max(0, Math.min(count, Math.round((rpm / maxRpm) * count)));
+  let blocks = '';
+  for (let i = 0; i < count; i++) {
+    const x = i * 11 + 2;
+    blocks += `<polygon points="${x},8 ${x+8},8 ${x+10},1 ${x+2},1" fill="${i < lit ? activeCol : trackCol}"/>`;
+  }
+  return `<svg width="${count * 11 + 3}" height="9" viewBox="0 0 ${count * 11 + 3} 9" style="display:block">${blocks}</svg>`;
+}
+
+function chronoDialSvg({ cpuTemp, gpuTemp, cpuLoad, gpuLoad, accentCol, gpuCol, trackCol, textPri, textMut, asleep, power, modeCol }) {
+  const size = 196, cx = 98, cy = 98;
+  const sweep = 250;
+  const start = 90 + (360 - sweep) / 2;
+  const end = start + sweep;
+  const polar = (r, a) => {
+    const rad = (a * Math.PI) / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  };
+  const arc = (r, a1, a2) => {
+    const [x1, y1] = polar(r, a1);
+    const [x2, y2] = polar(r, a2);
+    const large = (a2 - a1) > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
+  const cpuPct = Math.max(0.04, Math.min(1, (cpuTemp - 28) / 70));
+  const gpuPct = asleep ? 0 : Math.max(0.04, Math.min(1, (gpuTemp - 28) / 70));
+
+  let ticks = '';
+  for (let i = 0; i <= 36; i++) {
+    const a = start + (sweep * i) / 36;
+    const major = i % 6 === 0;
+    const [x1, y1] = polar(90, a);
+    const [x2, y2] = polar(major ? 82 : 85.5, a);
+    ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major ? textMut : trackCol}" stroke-width="${major ? 1.4 : 0.9}" opacity="${major ? 0.85 : 0.7}"/>`;
+  }
+
+  return `<div style="position:relative;width:${size}px;height:186px;margin:0 auto">
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block">
+      ${ticks}
+      <path d="${arc(74, start, end)}" fill="none" stroke="${trackCol}" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="${arc(74, start, start + sweep * cpuPct)}" fill="none" stroke="${accentCol}" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="${arc(62, start, end)}" fill="none" stroke="${trackCol}" stroke-width="4.5" stroke-linecap="round" opacity="${asleep ? 0.35 : 0.9}"/>
+      ${asleep ? '' : `<path d="${arc(62, start, start + sweep * gpuPct)}" fill="none" stroke="${gpuCol}" stroke-width="4.5" stroke-linecap="round"/>`}
+    </svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:14px">
+      <span class="font-num" style="font-size:40px;font-weight:500;line-height:1;letter-spacing:-0.04em;color:${textPri}">${cpuTemp}<span style="font-size:18px;opacity:0.55;vertical-align:top">°</span></span>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:10px;color:${textMut}">
+        <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:5px;height:5px;border-radius:99px;background:${accentCol}"></span>CPU ${cpuLoad}%</span>
+        <span style="opacity:0.35">|</span>
+        <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:5px;height:5px;border-radius:99px;background:${asleep ? textMut : gpuCol}"></span>${asleep ? 'D3 Sleep' : `GPU ${gpuTemp}°`}</span>
+      </div>
+    </div>
+    <div style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:3px 10px;border-radius:999px;background:${hexAlpha(modeCol, 0.14)};border:1px solid ${hexAlpha(modeCol, 0.42)};font-size:9px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:${textPri}">
+      <span style="display:inline-block;width:5px;height:5px;border-radius:99px;background:${modeCol};margin-right:5px;vertical-align:1px"></span>${power} · 0.25.0-test.2
+    </div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Palette Resolver per Skin
+// ---------------------------------------------------------------------------
+function getPalette(skinId) {
+  const L = state.mode === 'light';
+  const a = getAccent();
+  if (skinId === 'atelier') return L ? {
+    bg: '#F6F6F3', header: '#F6F6F3', surface: '#FFFFFF', recess: '#EAEAE4', nav: '#F6F6F3',
+    line: 'rgba(20,20,24,0.09)', line2: 'rgba(20,20,24,0.16)', text: '#161618', text2: '#4A4A52', mut: '#787882', dim: '#9C9CA6',
+    ok: '#187D34', danger: '#B42318', warn: '#9A5B00', a
+  } : {
+    bg: '#0B0B0D', header: '#0B0B0D', surface: '#121216', recess: '#16161B', nav: '#0B0B0D',
+    line: 'rgba(255,255,255,0.08)', line2: 'rgba(255,255,255,0.16)', text: '#F3F3F5', text2: '#B8B8C2', mut: '#7E808C', dim: '#52545E',
+    ok: '#34C759', danger: '#FF453A', warn: '#F59E0B', a
+  };
+  if (skinId === 'blueprint') return L ? {
+    bg: '#EFF1F6', header: '#F5F7FA', surface: '#FFFFFF', recess: '#E5E9F1', nav: '#E7EAF0',
+    line: '#CFD5E2', line2: '#B3BDCE', text: '#14171F', text2: '#3B4252', mut: '#646D82', dim: '#8A92A6',
+    ok: '#1B7F3A', danger: '#B42318', warn: '#9A5B00', grid: 'rgba(20,26,40,0.045)', a
+  } : {
+    bg: '#111319', header: '#0B0D12', surface: '#171A23', recess: '#0D0F15', nav: '#0B0D12',
+    line: '#252936', line2: '#353C4E', text: '#F2F4F8', text2: '#C8C8D0', mut: '#8A90A2', dim: '#5A6072',
+    ok: '#10B981', danger: '#FF1E32', warn: '#F59E0B', grid: 'rgba(255,255,255,0.032)', a
+  };
+  if (skinId === 'obsidian') return L ? {
+    bg: '#ECEFF4', header: 'rgba(255,255,255,0.55)', surface: 'rgba(255,255,255,0.72)', recess: 'rgba(15,23,42,0.06)', nav: 'rgba(255,255,255,0.82)',
+    line: 'rgba(15,23,42,0.09)', spec: 'rgba(255,255,255,0.95)', text: '#111827', text2: '#374151', mut: '#6B7280', dim: '#9CA3AF',
+    ok: '#15803D', danger: '#DC2626', warn: '#B45309', a
+  } : {
+    bg: '#09090C', header: 'rgba(9,9,12,0.65)', surface: 'rgba(255,255,255,0.045)', recess: 'rgba(255,255,255,0.06)', nav: 'rgba(18,18,24,0.82)',
+    line: 'rgba(255,255,255,0.09)', spec: 'rgba(255,255,255,0.14)', text: '#F5F5F7', text2: '#C7C7D1', mut: '#8B8D98', dim: '#565864',
+    ok: '#30D158', danger: '#FF453A', warn: '#FFD60A', a
+  };
+  if (skinId === 'chrono') return L ? {
+    bg: '#F3F2EF', header: '#EBE9E4', surface: '#FFFFFF', recess: '#E4E2DC', nav: '#EBE9E4',
+    line: 'rgba(24,22,18,0.10)', line2: 'rgba(24,22,18,0.18)', text: '#1A1916', text2: '#48453E', mut: '#78746A', dim: '#A29E94',
+    ok: '#1B7F3A', danger: '#B42318', warn: '#9A5B00', a
+  } : {
+    bg: '#0E0E10', header: '#09090A', surface: '#17171A', recess: '#111113', nav: '#0A0A0C',
+    line: 'rgba(255,255,255,0.08)', line2: 'rgba(255,255,255,0.14)', text: '#F4F3F0', text2: '#C4C2BC', mut: '#85837C', dim: '#52504A',
+    ok: '#32D74B', danger: '#FF453A', warn: '#FF9F0A', a
+  };
+  if (skinId === 'blade') return L ? {
+    bg: '#F3F4F6', header: '#E9ECF1', surface: '#FFFFFF', recess: '#E3E6EC', nav: '#E9ECF1',
+    line: 'rgba(15,23,42,0.10)', text: '#111827', text2: '#374151', mut: '#64748B', dim: '#94A3B8',
+    ok: '#15803D', danger: '#DC2626', warn: '#B45309', a
+  } : {
+    bg: '#0F1014', header: '#0A0B0E', surface: '#181A20', recess: '#121318', nav: '#0A0B0E',
+    line: 'rgba(255,255,255,0.085)', text: '#F2F4F8', text2: '#C4C8D4', mut: '#82889B', dim: '#535869',
+    ok: '#34C759', danger: '#FF453A', warn: '#F59E0B', a
+  };
+  // classic
+  return L ? {
+    bg: '#F2F2F5', header: '#F2F2F5', surface: '#FFFFFF', recess: '#EAEAF0', nav: '#FFFFFF',
+    line: '#D8D8E0', line2: '#C1C5D1', text: '#16161A', text2: '#3C3C45', mut: '#6E6E78', dim: '#8A8A94',
+    ok: '#1B7F3A', danger: '#B42318', warn: '#9A5B00', a
+  } : {
+    bg: '#121214', header: '#121214', surface: '#1C1C1F', recess: '#26262A', nav: '#1C1C1F',
+    line: '#2A2A30', line2: '#3C3C45', text: '#F2F4F8', text2: '#C8C8D0', mut: '#8A90A2', dim: '#5A6072',
+    ok: '#10B981', danger: '#FF1E32', warn: '#F59E0B', a
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Shared Mini-Toggle Helper
+// ---------------------------------------------------------------------------
+function toggleHtml(on, p, onclickJs, squared = false) {
+  const rad = squared ? '2px' : '999px';
+  const thumbRad = squared ? '1px' : '999px';
+  const bg = on ? p.a.color : p.recess;
+  const bdr = on ? p.a.color : (p.line2 || p.line);
+  const knob = on ? (squared ? p.a.ink : '#FFFFFF') : p.mut;
+  return `<button class="mk-btn" onclick="${onclickJs}" style="position:relative;width:32px;height:18px;border-radius:${rad};background:${bg};border:1px solid ${bdr};flex-shrink:0;padding:0">
+    <span style="position:absolute;top:2px;left:${on ? '16px' : '2px'};width:12px;height:12px;border-radius:${thumbRad};background:${knob};transition:left 140ms ease"></span>
+  </button>`;
+}
+
+// ---------------------------------------------------------------------------
+// Secondary Pages (Silicon, Light, Scenes, Setup) adapted to each skin
+// ---------------------------------------------------------------------------
+function renderSecondaryPage(skinId, p, t) {
+  const isBp = skinId === 'blueprint';
+  const isBlade = skinId === 'blade';
+  const isClassic = skinId === 'classic';
+  const pad = isBlade ? '10px 12px' : '12px 14px';
+  const rad = isBp ? '0' : skinId === 'obsidian' ? '14px' : skinId === 'blade' ? '8px' : '10px';
+  const wrap = (inner, extra = '') => isBp
+    ? `<div class="bp-chamfer-outer" style="background:${p.line};${extra}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:${pad}">${inner}</div></div>`
+    : `<div style="background:${p.surface};border:1px solid ${p.line};border-radius:${rad};padding:${pad};${skinId==='obsidian'?`box-shadow:inset 0 1px 0 ${p.spec};`:''}${extra}">${inner}</div>`;
+  const lbl = (txt) => `<span class="${isBp?'font-bp':''}" style="font-size:${isBp?'9.5px':'10px'};font-weight:700;letter-spacing:${isBp?'0.16em':'0.09em'};text-transform:uppercase;color:${p.mut}">${txt}</span>`;
+  const numCls = isBp ? 'font-num' : 'tabnum';
+
+  if (state.page === 'silicon') {
+    const isGpu = state.siliconTab === 'gpu';
+    return `<div style="display:flex;flex-direction:column;gap:10px;padding:${isBlade?'10px 12px':'12px 16px'}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:${isBp?'0':'8px'};background:${p.recess};border:1px solid ${p.line}">
+        <button class="mk-btn" onclick="setState({siliconTab:'cpu'})" style="padding:5px;border-radius:${isBp?'0':'6px'};font-size:11px;font-weight:600;border:${!isGpu?`1px solid ${p.a.color}`:'1px solid transparent'};background:${!isGpu?p.a.soft:'transparent'};color:${!isGpu?p.a.color:p.mut}">Processor</button>
+        <button class="mk-btn" onclick="setState({siliconTab:'gpu'})" style="padding:5px;border-radius:${isBp?'0':'6px'};font-size:11px;font-weight:600;border:${isGpu?`1px solid ${p.a.color}`:'1px solid transparent'};background:${isGpu?p.a.soft:'transparent'};color:${isGpu?p.a.color:p.mut}">Graphics</button>
+      </div>
+      ${isGpu ? wrap(`
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <div style="min-width:0">
+            <div style="font-size:${isBlade?'12px':'13px'};font-weight:700;color:${p.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">NVIDIA RTX 5060 Laptop</div>
+            <div style="font-size:10px;color:${p.mut}">${state.dgpuAsleep ? 'D3 · Asleep (never woken)' : 'P8 · Awake · Blackwell'}</div>
+          </div>
+          <span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:${isBp?'0':'99px'};background:${state.dgpuAsleep?p.recess:p.a.soft};color:${state.dgpuAsleep?p.mut:p.a.color};border:1px solid ${state.dgpuAsleep?p.line:hexAlpha(p.a.color,0.4)}">${state.dgpuAsleep?'D3':'8 GB'}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0;border-top:1px solid ${p.line};border-bottom:1px solid ${p.line}">
+          <div><div style="font-size:9px;color:${p.dim};letter-spacing:0.06em;text-transform:uppercase">Core Clock</div><div class="${numCls}" style="font-size:${isBlade?'15px':'18px'};font-weight:700;color:${p.text}">${state.dgpuAsleep?'—':`${t.coreClk} MHz`}</div></div>
+          <div><div style="font-size:9px;color:${p.dim};letter-spacing:0.06em;text-transform:uppercase">Power Draw</div><div class="${numCls}" style="font-size:${isBlade?'15px':'18px'};font-weight:700;color:${state.dgpuAsleep?p.mut:p.a.color}">${t.gpuWDisplay}</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px">
+          ${[['Load', state.dgpuAsleep?'—':`${t.gpuLoad}%`, state.dgpuAsleep?0:t.gpuLoad],
+             ['VRAM', state.dgpuAsleep?'—':`${t.vram} / 8G`, state.dgpuAsleep?0:(t.vram/8)*100],
+             ['Temp', state.dgpuAsleep?'—':`${t.gpuTemp}°/87°`, state.dgpuAsleep?0:(t.gpuTemp/87)*100]].map(([k,v,pct])=>`
+            <div>
+              <div style="font-size:9px;color:${p.mut}">${k}</div>
+              <div class="${numCls}" style="font-size:11px;font-weight:700;color:${p.text};margin:1px 0 3px">${v}</div>
+              <div style="height:3px;border-radius:${isBp?'0':'99px'};background:${p.recess};overflow:hidden"><div style="height:100%;width:${pct}%;background:${p.a.color}"></div></div>
+            </div>`).join('')}
+        </div>
+      `) + wrap(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          ${lbl('GPU Tuning')}
+          ${toggleHtml(!state.dgpuAsleep, p, `setState({dgpuAsleep:!state.dgpuAsleep})`, isBp)}
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:${p.text2};margin-bottom:4px"><span>Core Offset (0..300)</span><span class="${numCls}" style="color:${p.a.color};font-weight:600">+0 MHz</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:${p.text2}"><span>Memory Offset (0..1000)</span><span class="${numCls}" style="color:${p.a.color};font-weight:600">+0 MHz</span></div>
+      `) : wrap(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">${lbl('Power Limits')} <span style="font-size:10px;color:${p.a.color};font-weight:600">${state.power}</span></div>
+        <div style="font-size:10px;color:${p.mut};margin-bottom:10px">Intel Core Ultra · Per-mode MCHBAR + MSR 0x610 caps</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:${p.text};margin-bottom:3px"><span>Sustained (PL1)</span><span class="${numCls}" style="color:${p.a.color};font-weight:700">${t.pl1} W</span></div>
+        <div style="height:4px;border-radius:${isBp?'0':'99px'};background:${p.recess};margin-bottom:10px"><div style="height:100%;width:${Math.round(t.pl1/100*100)}%;background:${p.a.color};border-radius:inherit"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:${p.text};margin-bottom:3px"><span>Burst (PL2)</span><span class="${numCls}" style="color:${p.a.color};font-weight:700">${t.pl2} W</span></div>
+        <div style="height:4px;border-radius:${isBp?'0':'99px'};background:${p.recess}"><div style="height:100%;width:${Math.round(t.pl2/160*100)}%;background:${p.a.color};border-radius:inherit"></div></div>
+      `)}
+    </div>`;
+  }
+
+  if (state.page === 'light') {
+    const isGlobal = state.lightTab === 'global';
+    return `<div style="display:flex;flex-direction:column;gap:10px;padding:${isBlade?'10px 12px':'12px 16px'}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:${isBp?'0':'8px'};background:${p.recess};border:1px solid ${p.line}">
+        <button class="mk-btn" onclick="setState({lightTab:'global'})" style="padding:5px;border-radius:${isBp?'0':'6px'};font-size:11px;font-weight:600;border:${isGlobal?`1px solid ${p.a.color}`:'1px solid transparent'};background:${isGlobal?p.a.soft:'transparent'};color:${isGlobal?p.a.color:p.mut}">Global</button>
+        <button class="mk-btn" onclick="setState({lightTab:'area'})" style="padding:5px;border-radius:${isBp?'0':'6px'};font-size:11px;font-weight:600;border:${!isGlobal?`1px solid ${p.a.color}`:'1px solid transparent'};background:${!isGlobal?p.a.soft:'transparent'};color:${!isGlobal?p.a.color:p.mut}">Area · 4-Zone</button>
+      </div>
+      ${wrap(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:11.5px;color:${p.text2}">Effect</span>
+          <button class="mk-btn" onclick="const e=['Neon','Static','Breathing','Wave','Ripple'];setState({lightEffect:e[(e.indexOf(state.lightEffect)+1)%e.length]})" style="padding:3px 10px;border-radius:${isBp?'0':'6px'};background:${p.recess};border:1px solid ${p.line};font-size:11px;color:${p.text};font-weight:600">${state.lightEffect} ▾</button>
+        </div>
+        ${!isGlobal ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px">
+          ${['#5B9DFF','#B388FF','#2FD4E6','#FF6FB5'].map((c,i)=>`<div style="height:24px;border-radius:${isBp?'0':'6px'};background:${c};display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#0B0B0D">Z${i+1}</div>`).join('')}
+        </div>` : ''}
+        <div style="margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px"><span style="color:${p.text2}">Brightness</span><span class="${numCls}" style="color:${p.a.color};font-weight:700">${state.lightBrightness}%</span></div>
+          <div style="position:relative;height:14px;display:flex;align-items:center">
+            <div style="position:absolute;left:0;right:0;height:4px;border-radius:${isBp?'0':'99px'};background:${p.recess}"><div style="height:100%;width:${state.lightBrightness}%;background:${p.a.color};border-radius:inherit"></div></div>
+            <input class="ns-range ${isBp?'ns-range-bp':''}" style="--ns-accent:${p.a.color};--ns-thumb:${p.text};position:relative" type="range" min="0" max="100" value="${state.lightBrightness}" oninput="setState({lightBrightness:Number(this.value)})"/>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px"><span style="color:${p.text2}">Speed</span><span class="${numCls}" style="color:${p.a.color};font-weight:700">${state.lightSpeed}</span></div>
+          <div style="position:relative;height:14px;display:flex;align-items:center">
+            <div style="position:absolute;left:0;right:0;height:4px;border-radius:${isBp?'0':'99px'};background:${p.recess}"><div style="height:100%;width:${(state.lightSpeed/9)*100}%;background:${p.a.color};border-radius:inherit"></div></div>
+            <input class="ns-range ${isBp?'ns-range-bp':''}" style="--ns-accent:${p.a.color};--ns-thumb:${p.text};position:relative" type="range" min="1" max="9" value="${state.lightSpeed}" oninput="setState({lightSpeed:Number(this.value)})"/>
+          </div>
+        </div>
+      `)}
+      ${wrap(`
+        <div style="margin-bottom:8px">${lbl('Software Sync')}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid ${p.line}">
+          <div><div style="font-size:11.5px;font-weight:600;color:${p.text}">Screen sync</div><div style="font-size:9.5px;color:${p.mut}">Matches display colour</div></div>
+          ${toggleHtml(state.screenSync, p, `setState({screenSync:!state.screenSync})`, isBp)}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px">
+          <div><div style="font-size:11.5px;font-weight:600;color:${p.text}">Sound sync</div><div style="font-size:9.5px;color:${p.mut}">Pulses with audio</div></div>
+          ${toggleHtml(state.soundSync, p, `setState({soundSync:!state.soundSync})`, isBp)}
+        </div>
+      `)}
+    </div>`;
+  }
+
+  if (state.page === 'scenes') {
+    const scenes = [
+      { name: 'Battery', desc: 'Eco · Auto fans · CPU Efficient · 60 Hz' },
+      { name: 'Daily', desc: 'Balanced · Auto fans · 180 Hz · Auto DTS' },
+      { name: 'Gaming occasion', desc: 'Performance · Max fans · OD On · DTS Game' }
+    ];
+    return `<div style="display:flex;flex-direction:column;gap:9px;padding:${isBlade?'10px 12px':'12px 16px'}">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        ${lbl('Scenes')}
+        <button class="mk-btn" style="padding:2px 9px;border-radius:${isBp?'0':'6px'};border:1px solid ${p.line};background:${p.recess};font-size:9.5px;font-weight:700;color:${p.text2}">+ NEW</button>
+      </div>
+      ${scenes.map(sc => {
+        const active = state.activeScene === sc.name;
+        return isBp
+          ? `<div class="bp-chamfer-outer" style="background:${active?p.a.color:p.line}"><div class="bp-chamfer-inner" style="background:${active?p.a.wash:p.surface};padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="min-width:0;border-left:2px solid ${active?p.a.color:p.mut};padding-left:8px">
+                <div style="font-size:11.5px;font-weight:700;color:${p.text};text-transform:uppercase">${sc.name}</div>
+                <div style="font-size:9.5px;color:${p.mut};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sc.desc}</div>
+              </div>
+              <button class="mk-btn" onclick="setState({activeScene:'${sc.name}'})" style="padding:3px 8px;border:1px solid ${active?p.a.color:p.line};background:${active?p.a.soft:p.recess};font-size:9px;font-weight:700;color:${active?p.a.color:p.text2}">${active?'ACTIVE':'APPLY'}</button>
+            </div></div>`
+          : `<div style="background:${active?p.a.wash:p.surface};border:1px solid ${active?p.a.color:p.line};border-radius:${rad};padding:11px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:99px;background:${active?p.a.color:p.dim}"></span><span style="font-size:12px;font-weight:700;color:${p.text}">${sc.name}</span></div>
+                <div style="font-size:10px;color:${p.mut};margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sc.desc}</div>
+              </div>
+              <button class="mk-btn" onclick="setState({activeScene:'${sc.name}'})" style="padding:4px 9px;border-radius:${isBp?'0':'6px'};border:1px solid ${active?p.a.color:p.line};background:${active?p.a.soft:p.recess};font-size:9.5px;font-weight:700;color:${active?p.a.color:p.text2};flex-shrink:0">${active?'Active':'Apply'}</button>
+            </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // Setup page — contrasts readable scrollable tabs vs Classic's cramped 8.5px 6-tab bar!
+  const tabHtml = isClassic
+    ? `<div style="display:grid;grid-template-columns:repeat(6,1fr);background:${p.recess};border:1px solid ${p.line};border-radius:8px;padding:2px;height:30px;align-items:center">
+        ${['Power','System','KB','Sound','Theme','About'].map((n,i)=>`<div style="text-align:center;font-size:8.5px;font-weight:600;color:${i===4?p.a.color:p.mut};background:${i===4?p.a.wash:'transparent'};border:${i===4?`1px solid ${p.a.color}`:'1px solid transparent'};border-radius:5px;padding:4px 0">${n}</div>`).join('')}
+      </div>`
+    : `<div class="no-scrollbar" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px">
+        ${['Power','System','Keyboard','Sound','Theme','About'].map((n,i)=>`<span style="flex-shrink:0;padding:4px 10px;border-radius:${isBp?'0':'999px'};font-size:10.5px;font-weight:600;background:${i===4?p.a.soft:p.recess};border:1px solid ${i===4?p.a.color:p.line};color:${i===4?p.a.color:p.mut}">${n}</span>`).join('')}
+      </div>`;
+
+  return `<div style="display:flex;flex-direction:column;gap:9px;padding:${isBlade?'10px 12px':'12px 16px'}">
+    ${tabHtml}
+    ${wrap(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:11.5px;font-weight:600;color:${p.text}">Dashboard mode</span>
+        <span style="font-size:10.5px;padding:2px 8px;border-radius:${isBp?'0':'6px'};background:${p.recess};border:1px solid ${p.line};color:${p.text2}">Compact ▾</span>
+      </div>
+      <div style="margin:6px 0 7px">${lbl('Compact Skin')}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px">
+        ${SKINS.map(s => {
+          const sel = state.activeSkin === s.id || (state.view === 'gallery' && skinId === s.id);
+          return `<button class="mk-btn" onclick="setState({activeSkin:'${s.id}',view:'focus'})" style="text-align:left;padding:5px;border-radius:${isBp?'0':'7px'};border:1px solid ${sel?p.a.color:p.line};background:${sel?p.a.wash:p.recess}">
+            <div style="height:18px;border-radius:${isBp?'0':'3px'};margin-bottom:4px;background:${miniThumbBg(s.id, p.a.color)}"></div>
+            <div style="font-size:9px;font-weight:700;color:${sel?p.a.color:p.text2};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.name}</div>
+          </button>`;
+        }).join('')}
+      </div>
+    `)}
+    ${wrap(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:11px;color:${p.text2}">Mode</span>
+        <button class="mk-btn" onclick="setState({mode:state.mode==='dark'?'light':'dark'})" style="padding:2px 9px;border-radius:${isBp?'0':'6px'};background:${p.recess};border:1px solid ${p.line};font-size:10.5px;color:${p.text};text-transform:capitalize">${state.mode} ▾</button>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        ${ACCENTS.map(ac => {
+          const c = state.mode === 'light' ? ac.light : ac.dark;
+          const act = state.accent === ac.id;
+          return `<button class="mk-btn" onclick="setState({accent:'${ac.id}'})" title="${ac.name}" style="width:19px;height:19px;border-radius:${isBp?'0':'5px'};background:${c};border:${act?`2px solid ${p.text}`:'1px solid rgba(255,255,255,0.2)'}"></button>`;
+        }).join('')}
+      </div>
+    `)}
+  </div>`;
+}
+
+function miniThumbBg(id, accent) {
+  if (id === 'atelier') return `linear-gradient(180deg, #0B0B0D 0%, #0B0B0D 52%, ${hexAlpha(accent,0.4)} 53%, #141418 100%)`;
+  if (id === 'blueprint') return `linear-gradient(135deg, #0B0D12 0%, #171A23 55%, ${hexAlpha(accent,0.65)} 100%)`;
+  if (id === 'obsidian') return `radial-gradient(circle at 30% 10%, ${hexAlpha(accent,0.55)}, #09090C 75%)`;
+  if (id === 'chrono') return `radial-gradient(circle at 50% 50%, #0E0E10 38%, ${accent} 42%, #1C1C20 56%)`;
+  if (id === 'blade') return `linear-gradient(90deg, ${accent} 0%, ${accent} 22%, #181A20 23%, #181A20 100%)`;
+  return `linear-gradient(180deg, #1C1C1F 0%, #1C1C1F 38%, #FF1E32 39%, #121214 48%)`;
+}
+
+// ---------------------------------------------------------------------------
+// Skin 1: ATELIER (375×660) — Swiss Editorial Minimalist
+// ---------------------------------------------------------------------------
+function renderAtelier(p, t) {
+  const nav = `<div style="height:50px;background:${p.nav};border-top:1px solid ${p.line};display:grid;grid-template-columns:repeat(5,1fr);flex-shrink:0">
+    ${PAGES.map(pg => {
+      const act = state.page === pg.id;
+      return `<button class="mk-btn" onclick="setState({page:'${pg.id}'})" style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:transparent;border:0;color:${act?p.text:p.mut}">
+        ${act ? `<span style="position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:22px;height:2px;background:${p.a.color};border-radius:1px"></span>` : ''}
+        ${ICO[pg.id](14, act ? p.a.color : p.mut)}
+        <span style="font-size:9px;font-weight:${act?600:500};letter-spacing:0.02em">${pg.label}</span>
+      </button>`;
+    }).join('')}
+  </div>`;
+
+  const header = `<div style="height:42px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid ${p.line};background:${p.header};flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:7px;min-width:0">
+      ${ICO.logo(15)}
+      <span style="font-size:12px;font-weight:600;color:${p.text};letter-spacing:-0.01em">AN16S-61</span>
+      <span class="font-num" style="font-size:9px;color:${p.mut};padding:1px 5px;border-radius:4px;background:${p.recess}">0.25.0-test.2</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:600;color:${p.text2};padding:2px 6px;border-radius:99px;background:${p.recess}">
+        <span style="width:5px;height:5px;border-radius:99px;background:${p.ok}"></span>AC
+      </span>
+      <span style="color:${p.mut};display:flex;gap:7px">${ICO.coffee(11,p.mut)}${ICO.pin(11,p.a.color)}${ICO.close(10,p.mut)}</span>
+    </div>
+  </div>`;
+
+  const body = state.page !== 'dash' ? renderSecondaryPage('atelier', p, t) : `
+    <div style="padding:14px 18px 10px">
+      <!-- Hero Typographic Thermal Pair -->
+      <div style="display:grid;grid-template-columns:1fr 1px 1fr;gap:0;align-items:stretch;padding-bottom:14px;border-bottom:1px solid ${p.line}">
+        <div style="padding-right:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:9.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:${p.mut}">CPU</span>
+            <span class="font-num" style="font-size:10px;color:${p.text2}">${t.cpuLoad}%</span>
+          </div>
+          <div class="font-num" style="font-size:38px;font-weight:300;line-height:1.08;letter-spacing:-0.04em;color:${p.text};margin:3px 0 6px">${t.cpuTemp}<span style="font-size:18px;color:${p.mut};vertical-align:top;margin-left:1px">°</span><span style="font-size:11px;color:${p.dim};margin-left:1px">C</span></div>
+          <div style="height:2px;background:${p.recess};border-radius:99px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${t.cpuLoad}%;background:${p.a.color}"></div></div>
+          <div style="display:flex;align-items:center;gap:4px;font-size:10px;color:${p.mut}">${ICO.fan(10,p.mut)}<span class="font-num">${fmtRpm(t.cpuRpm)} rpm</span></div>
+        </div>
+        <div style="background:${p.line}"></div>
+        <div style="padding-left:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:9.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:${p.mut}">GPU</span>
+            <span class="font-num" style="font-size:10px;color:${state.dgpuAsleep?p.dim:p.text2}">${t.gpuDisplayLoad}</span>
+          </div>
+          <div class="font-num" style="font-size:38px;font-weight:300;line-height:1.08;letter-spacing:-0.04em;color:${state.dgpuAsleep?p.dim:p.text};margin:3px 0 6px">${state.dgpuAsleep ? '—' : `${t.gpuTemp}<span style="font-size:18px;color:${p.mut};vertical-align:top;margin-left:1px">°</span><span style="font-size:11px;color:${p.dim};margin-left:1px">C</span>`}</div>
+          <div style="height:2px;background:${p.recess};border-radius:99px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${state.dgpuAsleep?0:t.gpuLoad}%;background:${p.a.gpuSeries}"></div></div>
+          <div style="display:flex;align-items:center;gap:4px;font-size:10px;color:${p.mut}">${state.dgpuAsleep ? `${ICO.moon(10,p.mut)}<span>Asleep · D3</span>` : `${ICO.fan(10,p.mut)}<span class="font-num">${fmtRpm(t.gpuRpm)} rpm</span>`}</div>
+        </div>
+      </div>
+
+      <!-- Borderless Area Sparkline -->
+      <div style="padding:12px 0 10px;border-bottom:1px solid ${p.line}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="display:flex;align-items:center;gap:10px;font-size:9.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${p.mut}">
+            <span>Thermals</span>
+            <span style="display:inline-flex;align-items:center;gap:3px;font-weight:500;text-transform:none;letter-spacing:0"><span style="width:6px;height:2px;background:${p.a.color}"></span>CPU</span>
+            <span style="display:inline-flex;align-items:center;gap:3px;font-weight:500;text-transform:none;letter-spacing:0;opacity:${state.dgpuAsleep?0.35:1}"><span style="width:6px;height:2px;background:${p.a.gpuSeries}"></span>GPU</span>
+          </div>
+          <div style="display:flex;gap:8px">
+            ${['2m','5m','15m'].map(sp => `<button class="mk-btn" onclick="setState({span:'${sp}'})" style="font-size:10px;font-weight:${state.span===sp?700:500};color:${state.span===sp?p.text:p.mut};border:0;border-bottom:${state.span===sp?`1.5px solid ${p.a.color}`:'1.5px solid transparent'};background:transparent;padding:0 1px 2px">${sp}</button>`).join('')}
+          </div>
+        </div>
+        ${sparkSvg({ id:'at', cpuData:t.cpuData, gpuData:t.gpuData, w:339, h:72, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0.18, stroke:1.7, asleep:state.dgpuAsleep })}
+      </div>
+
+      <!-- Power Rail -->
+      <div style="padding:12px 0;border-bottom:1px solid ${p.line}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:9.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:${p.mut}">Power</span>
+          <button class="mk-btn" onclick="setState({page:'scenes'})" style="font-size:10px;font-weight:600;color:${p.a.color};background:transparent;border:0">${state.activeScene} ›</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;border-radius:9px;background:${p.recess}">
+          ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+            const act = state.power === m;
+            return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="position:relative;height:34px;border-radius:7px;border:0;background:${act?p.surface:'transparent'};box-shadow:${act?'0 1px 4px rgba(0,0,0,0.28)':'none'};display:flex;align-items:center;justify-content:center;gap:5px;color:${act?p.text:p.mut};font-size:10.5px;font-weight:${act?600:500}">
+              ${act ? `<span style="position:absolute;top:0;left:22%;right:22%;height:2px;background:${p.a.color};border-radius:0 0 2px 2px"></span>` : ''}
+              <span style="width:5px;height:5px;border-radius:99px;background:${modeDotColor(m)};opacity:${act?1:0.5}"></span>
+              <span>${MODE_COLORS[m].short}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Fans (Collapses cleanly on Auto/Max, expands on Custom) -->
+      <div style="padding:12px 0;border-bottom:1px solid ${p.line}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${state.fans==='Custom'?'10px':'6px'}">
+          <span style="font-size:9.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:${p.mut}">Fans</span>
+          <div style="display:flex;gap:3px;padding:2px;border-radius:7px;background:${p.recess}">
+            ${['Auto','Max','Custom'].map(f => `<button class="mk-btn" onclick="setState({fans:'${f}'})" style="padding:2px 9px;border-radius:5px;border:0;font-size:10px;font-weight:${state.fans===f?600:500};background:${state.fans===f?p.surface:'transparent'};color:${state.fans===f?p.text:p.mut}">${f}</button>`).join('')}
+          </div>
+        </div>
+        ${state.fans === 'Custom' ? `
+          <div style="display:flex;flex-direction:column;gap:7px">
+            ${[['cpu','CPU',t.cpuFanPct],['gpu','GPU',t.gpuFanPct]].map(([k,n,v])=>`
+              <div style="display:grid;grid-template-columns:30px 1fr 34px;align-items:center;gap:8px">
+                <span style="font-size:10px;color:${p.mut};font-weight:600">${n}</span>
+                <div style="position:relative;height:14px;display:flex;align-items:center">
+                  <div style="position:absolute;left:0;right:0;height:3px;border-radius:99px;background:${p.recess}"><div style="height:100%;width:${v}%;background:${p.a.color};border-radius:inherit"></div></div>
+                  <input class="ns-range" style="--ns-accent:${p.a.color};--ns-thumb:${p.text};position:relative" type="range" min="1" max="100" value="${v}" oninput="updateFanSlider('${k}',this.value)"/>
+                </div>
+                <span class="font-num" style="font-size:10px;color:${p.text};text-align:right">${v}%</span>
+              </div>`).join('')}
+          </div>
+        ` : `<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:${p.text2}">
+          <span class="font-num">${fmtRpm(t.cpuRpm)} / ${fmtRpm(t.gpuRpm)} RPM</span>
+          <span style="font-size:10px;color:${p.mut}">Curve →</span>
+        </div>`}
+      </div>
+
+      <!-- Unified Display & Audio List (no clipped cards!) -->
+      <div style="padding-top:4px">
+        <button class="mk-btn" onclick="cycleRefresh()" style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:9px 0;border:0;border-bottom:1px solid ${p.line};background:transparent;font-size:11.5px">
+          <span style="color:${p.text2}">Refresh rate</span>
+          <span class="font-num" style="color:${p.text};font-weight:600;display:inline-flex;align-items:center;gap:4px">${state.refresh} ${ICO.chevRight(10,p.mut)}</span>
+        </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid ${p.line};font-size:11.5px">
+          <span style="color:${p.text2}">LCD Overdrive</span>
+          ${toggleHtml(state.overdrive, p, `setState({overdrive:!state.overdrive})`)}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:11.5px">
+          <span style="color:${p.text2}">TrueHarmony</span>
+          <span style="color:${p.mut};font-size:11px;display:inline-flex;align-items:center;gap:4px">Automatic ${ICO.chevRight(10,p.mut)}</span>
+        </div>
+      </div>
+    </div>`;
+
+  return `<div class="nitrous-frame font-editorial" style="width:375px;height:660px;border-radius:16px;background:${p.bg};border:1px solid ${p.line2};box-shadow:0 24px 60px rgba(0,0,0,0.42);display:flex;flex-direction:column">
+    ${header}
+    <div class="nitrous-scroll" style="flex:1">${body}</div>
+    ${nav}
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Skin 2: BLUEPRINT (375×660) — Desktop v2 Twin
+// ---------------------------------------------------------------------------
+function renderBlueprint(p, t) {
+  const nav = `<div style="height:52px;background:${p.nav};border-top:1px solid ${p.line};display:grid;grid-template-columns:repeat(5,1fr);flex-shrink:0">
+    ${PAGES.map(pg => {
+      const act = state.page === pg.id;
+      return `<button class="mk-btn" onclick="setState({page:'${pg.id}'})" style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:${act?p.a.soft:'transparent'};border:0;color:${act?p.a.color:p.mut}">
+        ${act ? `<span style="position:absolute;top:-1px;left:0;right:0;height:2px;background:${p.a.color}"></span>` : ''}
+        ${ICO[pg.id](14, act ? p.a.color : p.mut)}
+        <span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase">${pg.label}</span>
+      </button>`;
+    }).join('')}
+  </div>`;
+
+  const header = `<div style="position:relative;height:44px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg, ${p.header}, ${p.bg});flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:7px;min-width:0">
+      <div style="width:22px;height:22px;background:linear-gradient(135deg,${p.a.color},rgba(0,0,0,0.75));display:flex;align-items:center;justify-content:center;clip-path:polygon(0 0,calc(100% - 4px) 0,100% 4px,100% 100%,4px 100%,0 calc(100% - 4px))">${ICO.logoMono(12,'#FFFFFF')}</div>
+      <div style="min-width:0">
+        <div style="display:flex;align-items:baseline;gap:5px">
+          <span class="font-bp" style="font-size:12px;font-weight:700;letter-spacing:0.18em;color:${p.text}">NITROUS</span>
+          <span class="font-num" style="font-size:8.5px;color:${p.mut}">0.25.0-test.2</span>
+        </div>
+        <div style="font-size:8.5px;color:${p.dim};letter-spacing:0.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">AN16S-61 · ${state.activeScene}</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <div class="bp-chamfer-sm" style="background:${p.ok}"><div class="bp-chamfer-sm-in" style="background:${hexAlpha(p.ok,0.14)};padding:2px 7px;display:flex;align-items:center;gap:4px">
+        ${ICO.plug(8,p.ok)}<span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.12em;color:${p.ok}">AC</span>
+      </div></div>
+      <span style="display:flex;gap:6px;color:${p.mut}">${ICO.coffee(11,p.mut)}${ICO.pin(11,p.a.color)}${ICO.close(10,p.mut)}</span>
+    </div>
+    <div style="position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,${p.a.color},transparent 75%)"></div>
+  </div>`;
+
+  const body = state.page !== 'dash' ? renderSecondaryPage('blueprint', p, t) : `
+    <div style="padding:10px 12px 10px;display:flex;flex-direction:column;gap:9px">
+      <!-- Dual RadialArcGauge Cards -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="bp-chamfer-outer" style="background:${p.line}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:8px 10px 9px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+            <span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.16em;color:${p.mut};border-left:2px solid ${p.a.color};padding-left:5px">CPU</span>
+            <span class="font-num" style="font-size:8.5px;color:${p.text2};padding:1px 4px;border:1px solid ${p.line};background:${p.recess}">${t.cpuLoad}%</span>
+          </div>
+          ${arcGaugeSvg({ value: t.cpuTemp, max: 100, size: 78, stroke: 5.5, color: p.a.color, track: p.recess,
+            centerHtml: `<span class="font-num" style="font-size:21px;font-weight:700;line-height:1;color:${p.text}">${t.cpuTemp}<span style="font-size:10px;color:${p.mut}">°</span></span><span class="font-bp" style="font-size:7px;letter-spacing:0.14em;color:${p.dim};margin-top:2px">PACKAGE</span>` })}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+            <span class="font-num" style="font-size:8.5px;color:${p.mut}">${t.cpuRpm} RPM</span>
+            ${segmentedMeter(t.cpuRpm, 5000, p.a.color, p.recess, 4)}
+          </div>
+        </div></div>
+
+        <div class="bp-chamfer-outer" style="background:${p.line}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:8px 10px 9px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+            <span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.16em;color:${p.mut};border-left:2px solid ${p.a.gpuSeries};padding-left:5px">GPU</span>
+            <span class="font-num" style="font-size:8.5px;color:${state.dgpuAsleep?p.dim:p.text2};padding:1px 4px;border:1px solid ${p.line};background:${p.recess}">${t.gpuDisplayLoad}</span>
+          </div>
+          ${arcGaugeSvg({ value: state.dgpuAsleep ? 0 : t.gpuTemp, max: 100, size: 78, stroke: 5.5, color: p.a.gpuSeries, track: p.recess,
+            centerHtml: state.dgpuAsleep
+              ? `<span class="font-num" style="font-size:16px;font-weight:700;color:${p.dim}">D3</span><span class="font-bp" style="font-size:7px;letter-spacing:0.14em;color:${p.dim};margin-top:2px">ASLEEP</span>`
+              : `<span class="font-num" style="font-size:21px;font-weight:700;line-height:1;color:${p.text}">${t.gpuTemp}<span style="font-size:10px;color:${p.mut}">°</span></span><span class="font-bp" style="font-size:7px;letter-spacing:0.14em;color:${p.dim};margin-top:2px">${t.gpuWDisplay}</span>` })}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+            <span class="font-num" style="font-size:8.5px;color:${p.mut}">${t.gpuRpm} RPM</span>
+            ${segmentedMeter(t.gpuRpm, 5000, p.a.gpuSeries, p.recess, 4)}
+          </div>
+        </div></div>
+      </div>
+
+      <!-- Chamfered Thermal History -->
+      <div class="bp-chamfer-outer" style="background:${p.line}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+          <span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.16em;color:${p.mut};border-left:2px solid ${p.a.color};padding-left:5px">THERMAL HISTORY</span>
+          <div style="display:flex;gap:3px">
+            ${['2m','5m','15m'].map(sp => `<button class="mk-btn font-num" onclick="setState({span:'${sp}'})" style="font-size:8.5px;padding:1px 5px;border:1px solid ${state.span===sp?p.a.color:p.line};background:${state.span===sp?p.a.soft:'transparent'};color:${state.span===sp?p.a.color:p.dim}">${sp}</button>`).join('')}
+          </div>
+        </div>
+        ${sparkSvg({ id:'bp', cpuData:t.cpuData, gpuData:t.gpuData, w:326, h:54, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0.12, grid:true, gridCol:p.line, stroke:1.7, asleep:state.dgpuAsleep })}
+        <div style="display:flex;justify-content:space-between;font-size:8px;color:${p.dim};margin-top:2px" class="font-num">
+          <span>-${state.span}</span><span>now</span>
+        </div>
+      </div></div>
+
+      <!-- 2×2 Power Profile Matrix (locale-proof!) -->
+      <div class="bp-chamfer-outer" style="background:${p.line}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.16em;color:${p.mut};border-left:2px solid ${p.a.color};padding-left:5px">POWER PROFILE</span>
+          <span class="font-bp" style="font-size:8px;letter-spacing:0.1em;color:${p.a.color}">${state.activeScene.toUpperCase()}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+            const act = state.power === m;
+            return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="position:relative;text-align:left;padding:6px 8px 6px 10px;border:1px solid ${act?p.a.color:p.line};background:${act?p.a.soft:p.recess};overflow:hidden">
+              <span style="position:absolute;left:0;top:0;bottom:0;width:2.5px;background:${modeDotColor(m)}"></span>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span class="font-bp" style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;color:${act?p.text:p.text2}">${m}</span>
+                <span class="font-num" style="font-size:8px;color:${act?p.a.color:p.dim}">${MODE_COLORS[m].hex}</span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div></div>
+
+      <!-- Airflow Panel -->
+      <div class="bp-chamfer-outer" style="background:${p.line}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+          <span class="font-bp" style="font-size:8.5px;font-weight:700;letter-spacing:0.16em;color:${p.mut};border-left:2px solid ${p.a.color};padding-left:5px">AIRFLOW</span>
+          <div style="display:flex;gap:3px">
+            ${['Auto','Max','Custom'].map(f => `<button class="mk-btn font-bp" onclick="setState({fans:'${f}'})" style="font-size:8.5px;font-weight:700;letter-spacing:0.08em;padding:1px 6px;border:1px solid ${state.fans===f?p.a.color:p.line};background:${state.fans===f?p.a.soft:'transparent'};color:${state.fans===f?p.a.color:p.mut}">${f.toUpperCase()}</button>`).join('')}
+          </div>
+        </div>
+        ${state.fans === 'Custom' ? `
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${[['cpu','CPU',t.cpuFanPct],['gpu','GPU',t.gpuFanPct]].map(([k,n,v])=>`
+              <div style="display:grid;grid-template-columns:28px 1fr 32px;align-items:center;gap:8px">
+                <span class="font-bp" style="font-size:9px;color:${p.mut};font-weight:700">${n}</span>
+                <div style="position:relative;height:14px;display:flex;align-items:center">
+                  <div style="position:absolute;left:0;right:0;height:4px;background:${p.recess}"><div style="height:100%;width:${v}%;background:${p.a.color}"></div></div>
+                  <input class="ns-range ns-range-bp" style="--ns-accent:${p.a.color};--ns-thumb:${p.text};position:relative" type="range" min="1" max="100" value="${v}" oninput="updateFanSlider('${k}',this.value)"/>
+                </div>
+                <span class="font-num" style="font-size:9.5px;color:${p.a.color};text-align:right">${v}%</span>
+              </div>`).join('')}
+          </div>
+        ` : `<div style="display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="font-bp" style="font-size:9px;color:${p.mut};width:28px">CPU</span><span class="font-num" style="font-size:10px;color:${p.text}">${t.cpuRpm} RPM</span>${segmentedMeter(t.cpuRpm,5000,p.a.color,p.recess,6)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="font-bp" style="font-size:9px;color:${p.mut};width:28px">GPU</span><span class="font-num" style="font-size:10px;color:${p.text}">${t.gpuRpm} RPM</span>${segmentedMeter(t.gpuRpm,5000,p.a.gpuSeries,p.recess,6)}</div>
+        </div>`}
+      </div></div>
+
+      <!-- Display & Audio Strip -->
+      <div class="bp-chamfer-outer" style="background:${p.line}"><div class="bp-chamfer-inner" style="background:${p.surface};padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <button class="mk-btn font-num" onclick="cycleRefresh()" style="background:${p.recess};border:1px solid ${p.line};padding:3px 7px;color:${p.text};font-size:9.5px">${state.refresh}</button>
+        <div style="display:flex;align-items:center;gap:5px"><span class="font-bp" style="font-size:9px;letter-spacing:0.1em;color:${p.mut}">OD</span>${toggleHtml(state.overdrive,p,`setState({overdrive:!state.overdrive})`,true)}</div>
+        <span class="font-bp" style="font-size:9px;letter-spacing:0.08em;color:${p.mut}">DTS <span style="color:${p.text2}">AUTO</span></span>
+      </div></div>
+    </div>`;
+
+  const gridBg = `background-image:linear-gradient(${p.grid} 1px,transparent 1px),linear-gradient(90deg,${p.grid} 1px,transparent 1px);background-size:16px 16px;`;
+  return `<div class="nitrous-frame font-ui" style="width:375px;height:660px;border-radius:10px;background-color:${p.bg};${gridBg}border:1px solid ${p.line2};box-shadow:0 24px 60px rgba(0,0,0,0.48);display:flex;flex-direction:column">
+    ${header}
+    <div class="nitrous-scroll" style="flex:1">${body}</div>
+    ${nav}
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Skin 3: OBSIDIAN (375×660) — Layered Bento & Floating Pill Dock
+// ---------------------------------------------------------------------------
+function renderObsidian(p, t) {
+  const glass = (extra = '') => `background:${p.surface};border:1px solid ${p.line};border-radius:15px;box-shadow:inset 0 1px 0 ${p.spec};${extra}`;
+
+  const header = `<div style="height:42px;padding:0 15px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:7px">
+      ${ICO.logo(15)}
+      <span style="font-size:12px;font-weight:700;color:${p.text};letter-spacing:-0.01em">AN16S-61</span>
+      <span class="font-num" style="font-size:8.5px;color:${p.mut};padding:1.5px 6px;border-radius:99px;background:${p.recess};border:1px solid ${p.line}">0.25.0-test.2</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px">
+      <span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;color:${p.ok};padding:2px 7px;border-radius:99px;background:${hexAlpha(p.ok,0.12)};border:1px solid ${hexAlpha(p.ok,0.28)}">${ICO.bolt(8,p.ok)}AC</span>
+      <span style="width:22px;height:22px;border-radius:99px;background:${p.recess};display:flex;align-items:center;justify-content:center">${ICO.pin(10,p.a.color)}</span>
+      <span style="width:22px;height:22px;border-radius:99px;background:${p.recess};display:flex;align-items:center;justify-content:center">${ICO.close(9,p.mut)}</span>
+    </div>
+  </div>`;
+
+  const floatingDock = `<div style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:10;padding:4px;border-radius:999px;background:${p.nav};border:1px solid ${p.line};box-shadow:0 12px 30px rgba(0,0,0,0.42), inset 0 1px 0 ${p.spec};backdrop-filter:blur(14px);display:flex;align-items:center;gap:2px">
+    ${PAGES.map(pg => {
+      const act = state.page === pg.id;
+      return `<button class="mk-btn" onclick="setState({page:'${pg.id}'})" style="height:34px;padding:${act?'0 12px':'0 10px'};border-radius:999px;border:0;background:${act?p.a.soft:'transparent'};color:${act?p.a.color:p.mut};display:flex;align-items:center;gap:5px">
+        ${ICO[pg.id](14, act ? p.a.color : p.mut)}
+        ${act ? `<span style="font-size:10.5px;font-weight:700;white-space:nowrap">${pg.label}</span>` : ''}
+      </button>`;
+    }).join('')}
+  </div>`;
+
+  const body = state.page !== 'dash' ? `<div style="padding-bottom:62px">${renderSecondaryPage('obsidian', p, t)}</div>` : `
+    <div style="padding:4px 13px 68px;display:flex;flex-direction:column;gap:9px;position:relative;z-index:1">
+      <!-- Row 1: Bento CPU & GPU Tiles with embedded ring + micro-spark -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+        <div style="${glass('padding:11px 11px 6px;overflow:hidden')}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div style="font-size:9.5px;font-weight:600;color:${p.mut}">CPU</div>
+              <div class="font-num" style="font-size:25px;font-weight:700;line-height:1.1;color:${p.text};margin-top:2px">${t.cpuTemp}°</div>
+              <div style="font-size:9.5px;color:${p.mut};margin-top:2px;display:flex;align-items:center;gap:3px">${ICO.fan(9,p.mut)}<span class="font-num">${fmtRpm(t.cpuRpm)}</span></div>
+            </div>
+            ${arcGaugeSvg({ value: t.cpuLoad, max: 100, size: 38, stroke: 3.5, sweep: 300, color: p.a.color, track: p.recess,
+              centerHtml: `<span class="font-num" style="font-size:8.5px;font-weight:700;color:${p.text2}">${t.cpuLoad}%</span>` })}
+          </div>
+          <div style="margin:6px -11px -6px">${singleMiniSpark(t.cpuData, 160, 26, p.a.color, 'ob_cpu')}</div>
+        </div>
+
+        <div style="${glass('padding:11px 11px 6px;overflow:hidden')}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div style="font-size:9.5px;font-weight:600;color:${p.mut}">GPU</div>
+              <div class="font-num" style="font-size:25px;font-weight:700;line-height:1.1;color:${state.dgpuAsleep?p.dim:p.text};margin-top:2px">${t.gpuDisplayTemp}</div>
+              <div style="font-size:9.5px;color:${p.mut};margin-top:2px;display:flex;align-items:center;gap:3px">${state.dgpuAsleep?`${ICO.moon(9,p.mut)}<span>D3 Sleep</span>`:`${ICO.fan(9,p.mut)}<span class="font-num">${fmtRpm(t.gpuRpm)}</span>`}</div>
+            </div>
+            ${arcGaugeSvg({ value: state.dgpuAsleep ? 0 : t.gpuLoad, max: 100, size: 38, stroke: 3.5, sweep: 300, color: p.a.gpuSeries, track: p.recess,
+              centerHtml: `<span class="font-num" style="font-size:8.5px;font-weight:700;color:${state.dgpuAsleep?p.dim:p.text2}">${t.gpuDisplayLoad}</span>` })}
+          </div>
+          <div style="margin:6px -11px -6px;opacity:${state.dgpuAsleep?0.2:1}">${singleMiniSpark(t.gpuData, 160, 26, p.a.gpuSeries, 'ob_gpu')}</div>
+        </div>
+      </div>
+
+      <!-- Row 2: Plush Solid-Fill Power Pill Strip -->
+      <div style="${glass('padding:5px;border-radius:14px')}">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">
+          ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+            const act = state.power === m;
+            return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="height:36px;border-radius:10px;border:0;background:${act?p.a.color:'transparent'};box-shadow:${act?`0 4px 16px ${p.a.glow}`:'none'};color:${act?p.a.ink:p.mut};display:flex;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:${act?700:600}">
+              ${ICO[m](11, act ? p.a.ink : p.mut)}
+              <span>${MODE_COLORS[m].short}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Row 3: Fans & Scene Bento Pair -->
+      <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:9px">
+        <div style="${glass('padding:10px 12px')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:10px;font-weight:600;color:${p.mut}">Fans</span>
+            <span style="width:6px;height:6px;border-radius:99px;background:${state.fans==='Auto'?p.ok:p.a.color}"></span>
+          </div>
+          <div style="display:flex;gap:3px;padding:2px;border-radius:9px;background:${p.recess}">
+            ${['Auto','Max','Custom'].map(f => `<button class="mk-btn" onclick="setState({fans:'${f}'})" style="flex:1;padding:4px 0;border-radius:7px;border:0;font-size:9.5px;font-weight:600;background:${state.fans===f?p.a.soft:'transparent'};color:${state.fans===f?p.a.color:p.mut}">${f}</button>`).join('')}
+          </div>
+          <div class="font-num" style="font-size:9.5px;color:${p.mut};margin-top:6px">${fmtRpm(t.cpuRpm)} / ${fmtRpm(t.gpuRpm)} RPM</div>
+        </div>
+
+        <button class="mk-btn" onclick="setState({page:'scenes'})" style="${glass('padding:10px 12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
+            <span style="font-size:10px;font-weight:600;color:${p.mut}">Scene</span>
+            ${ICO.scenes(12,p.a.color)}
+          </div>
+          <div>
+            <div style="font-size:11.5px;font-weight:700;color:${p.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${state.activeScene}</div>
+            <div style="font-size:9.5px;color:${p.a.color};margin-top:1px">Active · Tap ›</div>
+          </div>
+        </button>
+      </div>
+
+      ${state.fans === 'Custom' ? `<div style="${glass('padding:9px 12px;display:flex;flex-direction:column;gap:6px')}">
+        ${[['cpu','CPU',t.cpuFanPct],['gpu','GPU',t.gpuFanPct]].map(([k,n,v])=>`
+          <div style="display:grid;grid-template-columns:28px 1fr 32px;align-items:center;gap:8px">
+            <span style="font-size:9.5px;font-weight:600;color:${p.mut}">${n}</span>
+            <div style="position:relative;height:14px;display:flex;align-items:center">
+              <div style="position:absolute;left:0;right:0;height:4px;border-radius:99px;background:${p.recess}"><div style="height:100%;width:${v}%;background:${p.a.color};border-radius:inherit"></div></div>
+              <input class="ns-range" style="--ns-accent:${p.a.color};--ns-thumb:#fff;position:relative" type="range" min="1" max="100" value="${v}" oninput="updateFanSlider('${k}',this.value)"/>
+            </div>
+            <span class="font-num" style="font-size:9.5px;color:${p.text};text-align:right">${v}%</span>
+          </div>`).join('')}
+      </div>` : ''}
+
+      <!-- Row 4: Display & Audio Bento Pair -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+        <div style="${glass('padding:10px 12px')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+            <span style="font-size:10px;font-weight:600;color:${p.mut}">Display</span>
+            ${toggleHtml(state.overdrive,p,`setState({overdrive:!state.overdrive})`)}
+          </div>
+          <button class="mk-btn" onclick="cycleRefresh()" style="border:0;background:transparent;padding:0;text-align:left">
+            <div class="font-num" style="font-size:15px;font-weight:700;color:${p.text}">${state.refresh}</div>
+            <div style="font-size:9.5px;color:${p.mut}">Overdrive ${state.overdrive?'On':'Off'}</div>
+          </button>
+        </div>
+
+        <div style="${glass('padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between')}">
+          <span style="font-size:10px;font-weight:600;color:${p.mut}">Audio</span>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:${p.text}">TrueHarmony</div>
+            <div style="font-size:9.5px;color:${p.mut}">Automatic · DTS APO4</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 5: Dual-Curve Thermal Bento Card -->
+      <div style="${glass('padding:10px 12px')}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+          <span style="font-size:10px;font-weight:600;color:${p.mut}">Thermal Trend</span>
+          <div style="display:flex;gap:3px">
+            ${['2m','5m','15m'].map(sp => `<button class="mk-btn" onclick="setState({span:'${sp}'})" style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;border:0;background:${state.span===sp?p.a.soft:'transparent'};color:${state.span===sp?p.a.color:p.mut}">${sp}</button>`).join('')}
+          </div>
+        </div>
+        ${sparkSvg({ id:'ob', cpuData:t.cpuData, gpuData:t.gpuData, w:325, h:60, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0.20, stroke:1.8, asleep:state.dgpuAsleep })}
+      </div>
+    </div>`;
+
+  const aura = state.mode === 'light'
+    ? `radial-gradient(ellipse 90% 42% at 50% -5%, ${hexAlpha(p.a.color, 0.14)}, transparent 72%)`
+    : `radial-gradient(ellipse 90% 42% at 50% -5%, ${hexAlpha(p.a.color, 0.22)}, transparent 72%)`;
+
+  return `<div class="nitrous-frame font-ui" style="width:375px;height:660px;border-radius:20px;background-color:${p.bg};background-image:${aura};border:1px solid ${p.line};box-shadow:0 26px 64px rgba(0,0,0,0.48);display:flex;flex-direction:column">
+    ${header}
+    <div class="nitrous-scroll" style="flex:1">${body}</div>
+    ${floatingDock}
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Skin 4: CHRONO (375×660) — Sculptural Hero Dial & Studio Faders
+// ---------------------------------------------------------------------------
+function renderChrono(p, t) {
+  const header = `<div style="height:38px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;background:${p.header};border-bottom:1px solid ${p.line};flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:6px">
+      ${ICO.logoMono(13, p.a.color)}
+      <span style="font-size:11px;font-weight:600;letter-spacing:0.04em;color:${p.text}">The Nitro AN16S-61</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;color:${p.mut}">
+      <span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;color:${p.ok}">${ICO.bolt(9,p.ok)}AC</span>
+      ${ICO.pin(11,p.a.color)}${ICO.close(10,p.mut)}
+    </div>
+  </div>`;
+
+  const nav = `<div style="height:48px;background:${p.nav};border-top:1px solid ${p.line};display:grid;grid-template-columns:repeat(5,1fr);flex-shrink:0">
+    ${PAGES.map(pg => {
+      const act = state.page === pg.id;
+      return `<button class="mk-btn" onclick="setState({page:'${pg.id}'})" title="${pg.label}" style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:transparent;border:0;color:${act?p.text:p.mut}">
+        ${ICO[pg.id](15, act ? p.text : p.mut)}
+        <span style="width:4px;height:4px;border-radius:99px;background:${act?p.a.color:'transparent'};box-shadow:${act?`0 0 8px ${p.a.color}`:'none'}"></span>
+      </button>`;
+    }).join('')}
+  </div>`;
+
+  const body = state.page !== 'dash' ? renderSecondaryPage('chrono', p, t) : `
+    <div style="padding:12px 16px 8px;display:flex;flex-direction:column;gap:12px">
+      <!-- Centerpiece Concentric Thermal Dial -->
+      <div style="padding:10px 0 8px;border-radius:16px;background:radial-gradient(circle at 50% 42%, ${hexAlpha(p.a.color, state.mode==='light'?0.07:0.10)}, transparent 68%)">
+        ${chronoDialSvg({
+          cpuTemp: t.cpuTemp, gpuTemp: t.gpuTemp, cpuLoad: t.cpuLoad, gpuLoad: t.gpuLoad,
+          accentCol: p.a.color, gpuCol: p.a.gpuSeries, trackCol: p.recess,
+          textPri: p.text, textMut: p.mut, asleep: state.dgpuAsleep, power: state.power, modeCol: modeDotColor(state.power)
+        })}
+      </div>
+
+      <!-- Milled Rocker Power Selector -->
+      <div style="background:${p.recess};border:1px solid ${p.line};border-radius:11px;padding:3px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px">
+        ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+          const act = state.power === m;
+          return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="height:36px;border-radius:8px;border:${act?`1px solid ${p.line2}`:'1px solid transparent'};background:${act?p.surface:'transparent'};box-shadow:${act?'0 2px 6px rgba(0,0,0,0.28)':'none'};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px">
+            <span style="width:12px;height:2px;border-radius:99px;background:${act?modeDotColor(m):p.dim};opacity:${act?1:0.45}"></span>
+            <span style="font-size:10px;font-weight:${act?700:500};color:${act?p.text:p.mut}">${MODE_COLORS[m].short}</span>
+          </button>`;
+        }).join('')}
+      </div>
+
+      <!-- Wide Studio Fan Bar-Faders -->
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:12px;padding:10px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:9.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${p.mut}">Airflow Faders</span>
+          <div style="display:flex;gap:3px">
+            ${['Auto','Max','Custom'].map(f => `<button class="mk-btn" onclick="setState({fans:'${f}'})" style="padding:2px 8px;border-radius:99px;border:1px solid ${state.fans===f?p.a.color:'transparent'};background:${state.fans===f?p.a.soft:'transparent'};font-size:9.5px;font-weight:600;color:${state.fans===f?p.a.color:p.mut}">${f}</button>`).join('')}
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          ${[['cpu','CPU FAN',t.cpuRpm, state.fans==='Custom'?t.cpuFanPct:Math.min(100,Math.round(t.cpuRpm/50)), p.a.color],
+             ['gpu','GPU FAN',t.gpuRpm, state.fans==='Custom'?t.gpuFanPct:Math.min(100,Math.round(t.gpuRpm/50)), p.a.gpuSeries]].map(([k,n,rpm,pct,col])=>`
+            <div style="position:relative;height:28px;border-radius:8px;background:${p.recess};border:1px solid ${p.line};overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 10px">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:${hexAlpha(col,0.20)};border-right:2px solid ${col};transition:width 140ms ease"></div>
+              <span style="position:relative;font-size:9.5px;font-weight:700;letter-spacing:0.08em;color:${p.text2};z-index:1">${n}</span>
+              <span class="font-num" style="position:relative;font-size:10.5px;font-weight:600;color:${p.text};z-index:1">${state.fans==='Custom'?`${pct}% · `:''}${fmtRpm(rpm)} RPM</span>
+              ${state.fans==='Custom' ? `<input class="ns-fader-input" type="range" min="1" max="100" value="${pct}" oninput="updateFanSlider('${k}',this.value)"/>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- Compact Thermal Ribbon -->
+      <div style="padding:2px 2px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span style="font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${p.mut}">Thermal Ribbon</span>
+          <div style="display:flex;gap:6px">
+            ${['2m','5m','15m'].map(sp => `<button class="mk-btn font-num" onclick="setState({span:'${sp}'})" style="font-size:9px;font-weight:${state.span===sp?700:500};color:${state.span===sp?p.a.color:p.dim};border:0;background:transparent">${sp}</button>`).join('')}
+          </div>
+        </div>
+        ${sparkSvg({ id:'ch', cpuData:t.cpuData, gpuData:t.gpuData, w:339, h:46, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0.14, stroke:1.7, asleep:state.dgpuAsleep })}
+      </div>
+
+      <!-- Sleek 1-Line Hardware Strip -->
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:${p.surface};border:1px solid ${p.line};font-size:10.5px">
+        <button class="mk-btn" onclick="cycleRefresh()" style="border:0;background:transparent;color:${p.text};font-weight:600;padding:0"><span class="font-num">${state.refresh}</span></button>
+        <span style="opacity:0.25">|</span>
+        <button class="mk-btn" onclick="setState({overdrive:!state.overdrive})" style="border:0;background:transparent;color:${state.overdrive?p.a.color:p.mut};font-weight:600;padding:0">OD ${state.overdrive?'ON':'OFF'}</button>
+        <span style="opacity:0.25">|</span>
+        <span style="color:${p.mut}">DTS <strong style="color:${p.text2}">Auto</strong></span>
+      </div>
+    </div>`;
+
+  return `<div class="nitrous-frame font-ui" style="width:375px;height:660px;border-radius:18px;background:${p.bg};border:1px solid ${p.line2};box-shadow:0 24px 60px rgba(0,0,0,0.48);display:flex;flex-direction:column">
+    ${header}
+    <div class="nitrous-scroll" style="flex:1">${body}</div>
+    ${nav}
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Skin 5: BLADE (320×456 expanded / 320×112 mini-bar) — Micro-Companion
+// ---------------------------------------------------------------------------
+function renderBlade(p, t) {
+  if (state.bladeMini) {
+    return `<div class="nitrous-frame font-ui" style="width:320px;height:112px;border-radius:14px;background:${p.bg};border:1px solid ${p.line};box-shadow:0 18px 46px rgba(0,0,0,0.45);display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:6px">
+          ${ICO.logo(13)}
+          <span class="font-num" style="font-size:11.5px;font-weight:700;color:${p.text}">CPU ${t.cpuTemp}°</span>
+          <span style="color:${p.dim}">·</span>
+          <span class="font-num" style="font-size:11.5px;font-weight:700;color:${state.dgpuAsleep?p.dim:p.a.gpuSeries}">${state.dgpuAsleep?'D3 Sleep':`GPU ${t.gpuTemp}°`}</span>
+          <span style="color:${p.dim}">·</span>
+          <span class="font-num" style="font-size:10px;color:${p.mut}">${(t.cpuRpm/1000).toFixed(1)}k</span>
+        </div>
+        <button class="mk-btn" onclick="setState({bladeMini:false})" title="Expand Blade" style="width:22px;height:22px;border-radius:6px;border:1px solid ${p.line};background:${p.recess};display:flex;align-items:center;justify-content:center">${ICO.chevDown(12,p.text2)}</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">
+        ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+          const act = state.power === m;
+          return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="height:30px;border-radius:7px;border:1px solid ${act?p.a.color:p.line};background:${act?p.a.soft:p.surface};color:${act?p.a.color:p.mut};display:flex;align-items:center;justify-content:center;gap:4px;font-size:9.5px;font-weight:700">
+            ${ICO[m](10, act?p.a.color:p.mut)}<span>${MODE_COLORS[m].short}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:8.5px;color:${p.dim}">
+        <span>AN16S-61 · 0.25.0-test.2</span>
+        <span style="color:${p.ok}">● AC · ${state.activeScene}</span>
+      </div>
+    </div>`;
+  }
+
+  const header = `<div style="height:34px;padding:0 11px;display:flex;align-items:center;justify-content:space-between;background:${p.header};border-bottom:1px solid ${p.line};flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:6px;min-width:0">
+      ${ICO.logo(13)}
+      <span style="font-size:11px;font-weight:700;color:${p.text}">AN16S-61</span>
+      <span class="font-num" style="font-size:8.5px;color:${p.mut}">0.25.0-test.2</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+      <span style="width:6px;height:6px;border-radius:99px;background:${p.ok}" title="AC Power"></span>
+      <button class="mk-btn" onclick="setState({bladeMini:true})" title="Collapse to mini-bar" style="width:20px;height:20px;border-radius:5px;border:1px solid ${p.line};background:${p.recess};display:flex;align-items:center;justify-content:center">${ICO.chevUp(11,p.text2)}</button>
+      <span style="color:${p.a.color}">${ICO.pin(10,p.a.color)}</span>
+      <span style="color:${p.mut}">${ICO.close(9,p.mut)}</span>
+    </div>
+  </div>`;
+
+  const nav = `<div style="height:40px;background:${p.nav};border-top:1px solid ${p.line};display:grid;grid-template-columns:repeat(5,1fr);flex-shrink:0">
+    ${PAGES.map(pg => {
+      const act = state.page === pg.id;
+      return `<button class="mk-btn" onclick="setState({page:'${pg.id}'})" title="${pg.label}" style="position:relative;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:${act?p.a.color:p.mut}">
+        ${act ? `<span style="position:absolute;top:-1px;left:25%;right:25%;height:2px;background:${p.a.color}"></span>` : ''}
+        ${ICO[pg.id](14, act ? p.a.color : p.mut)}
+      </button>`;
+    }).join('')}
+  </div>`;
+
+  const body = state.page !== 'dash' ? renderSecondaryPage('blade', p, t) : `
+    <div style="padding:11px 12px;display:flex;flex-direction:column;gap:10px">
+      <!-- Unified Single-Row Telemetry Strip: CPU | live spark | GPU -->
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:10px;padding:10px 10px 8px">
+        <div style="display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:8px">
+          <div>
+            <div style="font-size:8.5px;font-weight:700;color:${p.mut};letter-spacing:0.08em">CPU ${t.cpuLoad}%</div>
+            <div class="font-num" style="font-size:22px;font-weight:700;line-height:1.1;color:${p.text}">${t.cpuTemp}°</div>
+          </div>
+          <div style="height:30px;padding:0 2px">${sparkSvg({ id:'bl_in', cpuData:t.cpuData, gpuData:t.gpuData, w:120, h:30, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0.15, stroke:1.5, asleep:state.dgpuAsleep })}</div>
+          <div style="text-align:right">
+            <div style="font-size:8.5px;font-weight:700;color:${p.mut};letter-spacing:0.08em">${state.dgpuAsleep?'D3':'GPU '+t.gpuLoad+'%'}</div>
+            <div class="font-num" style="font-size:22px;font-weight:700;line-height:1.1;color:${state.dgpuAsleep?p.dim:p.text}">${t.gpuDisplayTemp}</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid ${p.line};margin-top:7px;padding-top:6px;font-size:9.5px;color:${p.mut}">
+          <span class="font-num" style="display:inline-flex;align-items:center;gap:3px">${ICO.fan(9,p.mut)}${fmtRpm(t.cpuRpm)} / ${fmtRpm(t.gpuRpm)}</span>
+          <button class="mk-btn" onclick="setState({page:'scenes'})" style="border:0;background:transparent;color:${p.a.color};font-size:9.5px;font-weight:600;padding:0">${state.activeScene}</button>
+        </div>
+      </div>
+
+      <!-- Compact 32px Power Strip -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">
+        ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+          const act = state.power === m;
+          return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="height:32px;border-radius:8px;border:1px solid ${act?p.a.color:p.line};background:${act?p.a.soft:p.surface};color:${act?p.a.color:p.mut};display:flex;align-items:center;justify-content:center;gap:4px;font-size:9.5px;font-weight:700">
+            ${ICO[m](10,act?p.a.color:p.mut)}<span>${MODE_COLORS[m].short}</span>
+          </button>`;
+        }).join('')}
+      </div>
+
+      <!-- Compact Fan Strip -->
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:10px;padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:9.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${p.mut}">Fans</span>
+          <div style="display:flex;gap:3px">
+            ${['Auto','Max','Custom'].map(f => `<button class="mk-btn" onclick="setState({fans:'${f}'})" style="padding:2px 8px;border-radius:6px;border:1px solid ${state.fans===f?p.a.color:'transparent'};background:${state.fans===f?p.a.soft:p.recess};font-size:9.5px;font-weight:600;color:${state.fans===f?p.a.color:p.mut}">${f}</button>`).join('')}
+          </div>
+        </div>
+        ${state.fans === 'Custom' ? `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          ${[['cpu','CPU',t.cpuFanPct],['gpu','GPU',t.gpuFanPct]].map(([k,n,v])=>`
+            <div style="display:grid;grid-template-columns:26px 1fr 30px;align-items:center;gap:6px">
+              <span style="font-size:9px;color:${p.mut};font-weight:700">${n}</span>
+              <div style="position:relative;height:12px;display:flex;align-items:center">
+                <div style="position:absolute;left:0;right:0;height:3px;border-radius:99px;background:${p.recess}"><div style="height:100%;width:${v}%;background:${p.a.color};border-radius:inherit"></div></div>
+                <input class="ns-range" style="--ns-accent:${p.a.color};--ns-thumb:${p.text};position:relative" type="range" min="1" max="100" value="${v}" oninput="updateFanSlider('${k}',this.value)"/>
+              </div>
+              <span class="font-num" style="font-size:9px;color:${p.text};text-align:right">${v}%</span>
+            </div>`).join('')}
+        </div>` : ''}
+      </div>
+
+      <!-- Compact 2m/5m/15m Thermal Strip -->
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:10px;padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span style="font-size:9px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${p.mut}">History</span>
+          <div style="display:flex;gap:3px">
+            ${['2m','5m','15m'].map(sp => `<button class="mk-btn font-num" onclick="setState({span:'${sp}'})" style="font-size:8.5px;padding:1px 5px;border-radius:4px;border:0;background:${state.span===sp?p.a.soft:'transparent'};color:${state.span===sp?p.a.color:p.dim};font-weight:700">${sp}</button>`).join('')}
+          </div>
+        </div>
+        ${sparkSvg({ id:'bl', cpuData:t.cpuData, gpuData:t.gpuData, w:276, h:50, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0.15, stroke:1.6, asleep:state.dgpuAsleep })}
+      </div>
+
+      <!-- Quick-Chip Row -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px">
+        <button class="mk-btn font-num" onclick="cycleRefresh()" style="padding:7px 4px;border-radius:8px;border:1px solid ${p.line};background:${p.surface};color:${p.text};font-size:10px;font-weight:700">${state.refresh}</button>
+        <button class="mk-btn" onclick="setState({overdrive:!state.overdrive})" style="padding:7px 4px;border-radius:8px;border:1px solid ${state.overdrive?p.a.color:p.line};background:${state.overdrive?p.a.soft:p.surface};color:${state.overdrive?p.a.color:p.mut};font-size:10px;font-weight:700">OD ${state.overdrive?'On':'Off'}</button>
+        <button class="mk-btn" style="padding:7px 4px;border-radius:8px;border:1px solid ${p.line};background:${p.surface};color:${p.text2};font-size:10px;font-weight:600">DTS Auto</button>
+      </div>
+    </div>`;
+
+  return `<div class="nitrous-frame font-ui" style="width:320px;height:456px;border-radius:14px;background:${p.bg};border:1px solid ${p.line};box-shadow:0 22px 54px rgba(0,0,0,0.46);display:flex;flex-direction:column">
+    ${header}
+    <div class="nitrous-scroll" style="flex:1">${body}</div>
+    ${nav}
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Skin 6: CLASSIC (375×660) — Faithful current NitrousDashboard.xaml baseline
+// ---------------------------------------------------------------------------
+function renderClassic(p, t) {
+  const header = `<div style="height:50px;padding:0 16px 0 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid ${p.line};background:${p.header};flex-shrink:0">
+    <span style="font-size:12.5px;font-weight:700;color:${p.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">The Nitro AN16S-61</span>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <span style="display:inline-flex;align-items:center;gap:4px;font-size:8.5px;font-weight:700;color:${p.danger};padding:3px 7px;border-radius:6px;border:1px solid ${p.danger};background:${hexAlpha(p.danger,0.14)}">${ICO.plug(9,p.danger)}AC POWER</span>
+      <span style="color:${p.mut}">${ICO.coffee(11,p.mut)}</span>
+      <span style="padding:3px;border-radius:5px;background:${p.a.wash}">${ICO.pin(11,p.a.color)}</span>
+      <span style="color:${p.mut}">${ICO.close(10,p.mut)}</span>
+    </div>
+  </div>`;
+
+  const nav = `<div style="flex-shrink:0">
+    <div style="height:54px;background:${p.nav};border-top:1px solid ${p.line};display:grid;grid-template-columns:repeat(5,1fr)">
+      ${PAGES.map(pg => {
+        const act = state.page === pg.id;
+        return `<button class="mk-btn" onclick="setState({page:'${pg.id}'})" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:transparent;border:0;color:${act?p.a.color:p.mut}">
+          ${ICO[pg.id](14, act ? p.a.color : p.mut)}
+          <span style="font-size:9px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase">${pg.label}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <div style="height:8px;background:${p.bg};display:flex;align-items:center;justify-content:center"><div style="width:32px;height:3px;border-radius:2px;background:${p.mut};opacity:0.55"></div></div>
+  </div>`;
+
+  const heroBanner = `<div style="background:${p.surface};border:1px solid ${p.line};border-radius:12px;padding:12px;display:flex;align-items:center;gap:12px;margin-bottom:12px">
+    <div style="width:42px;height:42px;border-radius:10px;background:${p.recess};border:1px solid ${p.line};display:flex;align-items:center;justify-content:center;flex-shrink:0">${ICO.logo(24)}</div>
+    <div>
+      <div style="font-size:13.5px;font-weight:700;color:${p.text}">Nitrous 0.25.0-test.2</div>
+      <div style="font-size:10.5px;color:${p.mut};margin-top:1px">Pure hardware control for Acer Nitro laptops.</div>
+    </div>
+  </div>`;
+
+  const body = state.page !== 'dash'
+    ? `<div style="padding:10px 18px 0">${heroBanner}</div><div style="margin-top:-10px">${renderSecondaryPage('classic', p, t)}</div>`
+    : `<div style="padding:10px 20px 12px">
+      ${heroBanner}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+        <div style="background:${p.surface};border:1px solid ${p.line};border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:10px;color:${p.mut};font-weight:700">CPU <span style="font-weight:600">${t.cpuLoad}%</span></div>
+            <div style="font-size:9.5px;color:${p.text2};margin-top:2px">${t.cpuRpm} RPM</div>
+          </div>
+          <div style="font-size:17px;font-weight:700;color:${p.text}">${t.cpuTemp} °C</div>
+        </div>
+        <div style="background:${p.surface};border:1px solid ${p.line};border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:10px;color:${p.mut};font-weight:700">GPU <span style="font-weight:600">${t.gpuDisplayLoad}</span></div>
+            <div style="font-size:9.5px;color:${p.text2};margin-top:2px">${t.gpuRpm} RPM</div>
+          </div>
+          <div style="font-size:17px;font-weight:700;color:${p.text}">${state.dgpuAsleep?'—':`${t.gpuTemp} °C`}</div>
+        </div>
+      </div>
+
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:10px;padding:10px 12px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span style="font-size:9.5px;font-weight:700;color:${p.mut}">TEMPERATURE</span>
+          <div style="display:flex;gap:5px">
+            ${['2m','5m','15m'].map(sp => `<button class="mk-btn" onclick="setState({span:'${sp}'})" style="font-size:8.5px;padding:1px 5px;border-radius:4px;border:0;background:${state.span===sp?p.a.soft:'transparent'};color:${state.span===sp?p.a.color:p.dim};font-weight:600">${sp}</button>`).join('')}
+          </div>
+        </div>
+        ${sparkSvg({ id:'cl', cpuData:t.cpuData, gpuData:t.gpuData, w:288, h:48, cpuCol:p.a.color, gpuCol:p.a.gpuSeries, fillAlpha:0, grid:true, gridCol:p.line, stroke:1.5, asleep:state.dgpuAsleep })}
+        <div style="font-size:8.5px;color:${p.text2};margin-top:4px">CPU ${t.cpuTemp}–${Math.max(...t.cpuData)}° · avg ${t.cpuTemp}°</div>
+        <div style="font-size:8.5px;color:${p.dim}">Fans ${t.cpuRpm}/${t.gpuRpm} RPM · Load ${t.cpuLoad}/${t.gpuLoad}%</div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;margin-bottom:6px">
+        <span style="color:${p.mut}">POWER</span><span style="color:${p.a.color}">${state.activeScene}</span>
+      </div>
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:8px;padding:3px;display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+        ${['Quiet','Balanced','Performance','Turbo'].map(m => {
+          const act = state.power === m;
+          return `<button class="mk-btn" onclick="setState({power:'${m}'})" style="height:32px;border-radius:6px;border:${act?`1px solid ${p.a.color}`:'1px solid transparent'};background:${act?p.a.wash:'transparent'};color:${act?p.a.color:p.text};font-size:10px;font-weight:600">${MODE_COLORS[m].short}</button>`;
+        }).join('')}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;margin-bottom:6px">
+        <span style="color:${p.mut}">DISPLAY</span><span style="color:${p.dim};font-weight:500">NE160QDM-NYL @ ${state.refresh}</span>
+      </div>
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:8px;padding:10px 12px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid ${p.line};font-size:10.5px">
+          <span style="color:${p.text2}">Refresh</span>
+          <button class="mk-btn" onclick="cycleRefresh()" style="padding:3px 10px;border-radius:6px;border:1px solid ${p.line};background:${p.recess};color:${p.text};font-size:10px">${state.refresh} ▾</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;font-size:10.5px">
+          <span style="color:${p.text2}">LCD Overdrive</span>
+          ${toggleHtml(state.overdrive,p,`setState({overdrive:!state.overdrive})`)}
+        </div>
+      </div>
+
+      <!-- Intentionally clipped peek matching docs/assets/dashboard.png -->
+      <div style="font-size:9.5px;font-weight:700;color:${p.mut};margin-bottom:6px">SOUND</div>
+      <div style="background:${p.surface};border:1px solid ${p.line};border-radius:8px;padding:10px 12px;font-size:10.5px;color:${p.text2}">
+        TrueHarmony <span style="float:right;color:${p.mut}">Automatic ▾</span>
+      </div>
+    </div>`;
+
+  return `<div class="nitrous-frame font-ui" style="width:375px;height:660px;border-radius:16px;background:${p.bg};border:1px solid ${p.line};box-shadow:0 24px 60px rgba(0,0,0,0.42);display:flex;flex-direction:column">
+    ${header}
+    <div class="nitrous-scroll" style="flex:1">${body}</div>
+    ${nav}
+  </div>`;
+}
+
+function renderSkinFrame(skinId) {
+  const p = getPalette(skinId);
+  const t = getTel();
+  switch (skinId) {
+    case 'atelier':   return renderAtelier(p, t);
+    case 'blueprint': return renderBlueprint(p, t);
+    case 'obsidian':  return renderObsidian(p, t);
+    case 'chrono':    return renderChrono(p, t);
+    case 'blade':     return renderBlade(p, t);
+    default:          return renderClassic(p, t);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Global Controls & Page Rendering
+// ---------------------------------------------------------------------------
+function renderChrome() {
+  const gBtn = document.getElementById('btnViewGallery');
+  const fBtn = document.getElementById('btnViewFocus');
+  const activeCls = 'bg-[var(--primary)] text-[var(--primary-foreground)]';
+  const idleCls = 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+  gBtn.className = `px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${state.view==='gallery'?activeCls:idleCls}`;
+  fBtn.className = `px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${state.view==='focus'?activeCls:idleCls}`;
+
+  const dBtn = document.getElementById('btnModeDark');
+  const lBtn = document.getElementById('btnModeLight');
+  dBtn.className = `px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${state.mode==='dark'?activeCls:idleCls}`;
+  lBtn.className = `px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${state.mode==='light'?activeCls:idleCls}`;
+
+  document.getElementById('accentBar').innerHTML = ACCENTS.map(a => {
+    const col = state.mode === 'light' ? a.light : a.dark;
+    const sel = state.accent === a.id;
+    return `<button onclick="setState({accent:'${a.id}'})" title="${a.name} (${col})" aria-label="${a.name}" class="cursor-pointer rounded-full transition-transform hover:scale-110" style="width:18px;height:18px;background:${col};outline:${sel?'2px solid var(--foreground)':'none'};outline-offset:2px"></button>`;
+  }).join('');
+
+  document.getElementById('pageBar').innerHTML = PAGES.map(pg => {
+    const sel = state.page === pg.id;
+    return `<button onclick="setState({page:'${pg.id}'})" class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer whitespace-nowrap ${sel?activeCls:idleCls}">${pg.label}</button>`;
+  }).join('');
+
+  const dgpu = document.getElementById('btnDgpu');
+  dgpu.textContent = state.dgpuAsleep ? 'dGPU: Asleep (D3)' : 'dGPU: Awake';
+  dgpu.className = `px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${state.dgpuAsleep ? 'border-[var(--primary)] bg-[var(--content)] text-[var(--foreground)]' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+
+  const bm = document.getElementById('btnBladeMini');
+  bm.textContent = state.bladeMini ? 'Blade: 112px Mini' : 'Blade: Full';
+  bm.className = `px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${state.bladeMini ? 'border-[var(--primary)] bg-[var(--content)] text-[var(--foreground)]' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+}
+
+function renderGallery() {
+  return `<div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-6">
+    ${SKINS.map(s => `
+      <article class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 flex flex-col gap-3 min-w-0">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold text-[var(--foreground)]">${s.name}</h2>
+              ${s.badge ? `<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">${s.badge}</span>` : ''}
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--content)] text-[var(--muted-foreground)] border border-[var(--border)]">${s.tier}</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${s.tagline}</p>
+          </div>
+          <button onclick="setState({activeSkin:'${s.id}',view:'focus'})" class="shrink-0 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] text-xs font-medium text-[var(--foreground)] cursor-pointer transition-colors">
+            Inspect
+          </button>
+        </div>
+        <div class="frame-stage rounded-xl bg-[var(--content)] border border-[var(--border)] py-5">
+          ${renderSkinFrame(s.id)}
+        </div>
+        <div class="space-y-1 text-xs">
+          <p class="text-[var(--foreground)]">${s.summary}</p>
+          <p class="text-[var(--muted-foreground)]">${s.note}</p>
+        </div>
+      </article>
+    `).join('')}
+  </div>`;
+}
+
+function renderFocus() {
+  const s = SKINS.find(x => x.id === state.activeSkin) || SKINS[0];
+  return `<div class="space-y-5">
+    <!-- 6-skin pill switcher -->
+    <div class="flex flex-wrap items-center gap-2">
+      ${SKINS.map(sk => {
+        const act = sk.id === s.id;
+        return `<button onclick="setState({activeSkin:'${sk.id}'})" class="px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--card-border)] hover:border-[var(--primary)]'}">
+          ${sk.name}${sk.badge ? ' ★' : ''}
+        </button>`;
+      }).join('')}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-6 items-start">
+      <!-- Left: Interactive Frame + helper toggles -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>${s.name} · <span class="font-num text-[var(--foreground)]">${s.id==='blade'&&state.bladeMini?'320 × 112':s.size}</span></span>
+          <span class="capitalize">${state.mode} · ${getAccent().name}</span>
+        </div>
+        <div class="frame-stage rounded-xl bg-[var(--content)] border border-[var(--border)] py-6">
+          ${renderSkinFrame(s.id)}
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+          <span class="text-[var(--muted-foreground)]">Power:</span>
+          ${['Quiet','Balanced','Performance','Turbo'].map(m => `<button onclick="setState({power:'${m}'})" class="px-2 py-1 rounded-md border text-xs cursor-pointer ${state.power===m?'border-[var(--primary)] bg-[var(--content)] text-[var(--foreground)] font-medium':'border-[var(--border)] text-[var(--muted-foreground)]'}">${MODE_COLORS[m].short}</button>`).join('')}
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
+          <span class="text-[var(--muted-foreground)]">Fans:</span>
+          ${['Auto','Max','Custom'].map(f => `<button onclick="setState({fans:'${f}'})" class="px-2 py-1 rounded-md border text-xs cursor-pointer ${state.fans===f?'border-[var(--primary)] bg-[var(--content)] text-[var(--foreground)] font-medium':'border-[var(--border)] text-[var(--muted-foreground)]'}">${f}</button>`).join('')}
+          ${s.id === 'blade' ? `<button onclick="setState({bladeMini:!state.bladeMini})" class="ml-2 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">${state.bladeMini?'Expand':'Collapse'}</button>` : ''}
+        </div>
+      </div>
+
+      <!-- Right: Design Spec Panel -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 space-y-5 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-xl font-semibold text-[var(--foreground)]">${s.name}</h2>
+              ${s.badge ? `<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">${s.badge}</span>` : ''}
+            </div>
+            <p class="text-sm text-[var(--muted-foreground)] mt-1">${s.tagline}</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] font-medium">${s.tier}</span>
+        </div>
+
+        <div class="space-y-4 text-sm">
+          <section>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1.5">Visual Language</h3>
+            <p class="text-[var(--foreground)] leading-relaxed">${s.spec.language}</p>
+          </section>
+
+          <section>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1.5">Key Layout Wins</h3>
+            <ul class="space-y-1.5 text-[var(--foreground)] list-disc pl-5">
+              ${s.spec.wins.map(w => `<li>${w}</li>`).join('')}
+            </ul>
+          </section>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1">Reused Nitrous Controls</h3>
+              <p class="text-xs text-[var(--foreground)] leading-relaxed">${s.spec.controls}</p>
+            </div>
+            <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1">WPF & Performance Notes</h3>
+              <p class="text-xs text-[var(--foreground)] leading-relaxed">${s.spec.wpf}</p>
+            </div>
+          </div>
+
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1">Localization & Capability Safety</h3>
+            <p class="text-xs text-[var(--foreground)] leading-relaxed">${s.spec.safety}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  renderChrome();
+  document.getElementById('appRoot').innerHTML = state.view === 'gallery' ? renderGallery() : renderFocus();
+}
+
+render();
+</script>
+</body>
+</html>
