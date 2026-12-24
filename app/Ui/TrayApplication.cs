@@ -1877,6 +1877,9 @@ public sealed class TrayApplication : ApplicationContext
     /// <summary>Reading processor boost costs a power-scheme query, so it is compared less often.</summary>
     private DateTime _lastSceneBoostSyncUtc = DateTime.MinValue;
 
+    /// <summary>An empty active id only means deleted once the startup/base/scene apply has finished writing it back; during the boot Auto-Switch apply it is still in flight.</summary>
+    internal static bool ShouldEndDeletedScene(bool startupApplyDone, bool baseApplying, bool sceneApplying, string? activeId) => startupApplyDone && !baseApplying && !sceneApplying && string.IsNullOrEmpty(activeId);
+
     /// <summary>
     /// Follows the scene the dashboards ask for. One setting is polled twice a second instead of
     /// adding another cross-process event: it is a registry read and the response has to feel like a
@@ -1917,7 +1920,8 @@ public sealed class TrayApplication : ApplicationContext
                         // A scene deleted while it was active never gets an end; its overlay would
                         // otherwise keep the mode's own tuning replaced. End* clears the owner, so
                         // this fires once and not on every tick.
-                        if (SceneStore.ActiveId.Length == 0)
+                        // During the boot Auto-Switch apply ActiveScene is not written yet, so an empty id there is not a deletion.
+                        if (ShouldEndDeletedScene(_startupApplyDone, _baseApplying, _sceneApplying, SceneStore.ActiveId))
                         {
                             if (SceneTuningOverlay.CpuOwner is SceneTuningOverlay.OwnerScene or SceneTuningOverlay.OwnerAuto)
                                 await RestoreSceneCpuAsync("active scene deleted");

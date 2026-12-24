@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Nitrous.Managers;
+using Nitrous.Ui;
 using Xunit;
 
 namespace Nitrous.Tests;
@@ -38,6 +39,38 @@ public sealed class TraySceneCycleTests
     public void LastActive_WrapsToFirst()
     {
         Assert.Equal("a", SceneStore.NextSceneId(Scenes(), "c"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void DeletedScene_OnlyAfterStartupAndNoApply(string? activeId)
+    {
+        Assert.True(TrayApplication.ShouldEndDeletedScene(true, false, false, activeId));
+    }
+
+    [Fact]
+    public void DeletedScene_NotBeforeStartupApplyDone()
+    {
+        Assert.False(TrayApplication.ShouldEndDeletedScene(false, false, false, ""));
+    }
+
+    [Fact]
+    public void DeletedScene_NotWhileBaseApplying()
+    {
+        Assert.False(TrayApplication.ShouldEndDeletedScene(true, true, false, ""));
+    }
+
+    [Fact]
+    public void DeletedScene_NotWhileSceneApplying()
+    {
+        Assert.False(TrayApplication.ShouldEndDeletedScene(true, false, true, ""));
+    }
+
+    [Fact]
+    public void DeletedScene_NotWhenSceneActive()
+    {
+        Assert.False(TrayApplication.ShouldEndDeletedScene(true, false, false, "scene-id"));
     }
 
     [Fact]
