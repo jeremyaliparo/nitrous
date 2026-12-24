@@ -25,6 +25,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 {
     private readonly ActionDebouncer _fanDebouncer = new();
     private readonly NvidiaGpuManager _gpuManager = new();
+    private readonly CpuPowerSampler _cpuPowerSampler = new();
     private CancellationTokenSource? _pollingCts;
     private volatile bool _telemetryEnabled = true;
     private volatile bool _gpuTelemetryActive;
@@ -299,6 +300,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         get => _cpuClockText;
         set => SetProperty(ref _cpuClockText, value);
     }
+
+    private string _cpuPowerText = Loc.T("-- W");
+    public string CpuPowerText { get => _cpuPowerText; set => SetProperty(ref _cpuPowerText, value); }
 
     private string _cpuClockNotice = "";
     public string CpuClockNotice => _cpuClockNotice;
@@ -2252,6 +2256,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private void ClearCpuClockUI()
     {
         CpuClockText = Loc.T("-- GHz");
+        CpuPowerText = Loc.T("-- W");
+        _cpuPowerSampler.Reset();
         CpuClockLineGeometry = Geometry.Empty;
         CpuClockAreaGeometry = Geometry.Empty;
         CpuClockSamples = Array.Empty<CpuClockPoint>();
@@ -2293,6 +2299,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var wasEnabled = _telemetryEnabled;
         _telemetryEnabled = enabled;
         if (enabled) _telemetryErrorLogged = false;
+        if (!enabled) _cpuPowerSampler.Reset();
         if (enabled && !wasEnabled) RefreshHistoryFromTray();
     }
 
@@ -2345,7 +2352,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// The effective clock is sampled only while the SILICON page is on screen, so the Processor plot
     /// keeps what it already recorded and a closed page adds nothing.
     /// </summary>
-    public void SetCpuTelemetryActive(bool active) => _cpuTelemetryActive = active;
+    public void SetCpuTelemetryActive(bool active)
+    {
+        _cpuTelemetryActive = active;
+        if (!active) _cpuPowerSampler.Reset();
+    }
 
     public void StopTelemetryPolling()
     {
@@ -2936,7 +2947,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// </summary>
     private void AppendHistory(int cpuTemp, int gpuTemp, int cpuRpm, int gpuRpm,
         int? cpuUsage, int? gpuUsage, int gpuClock, double gpuPower, double gpuPowerLimit,
-        int cpuClock)
+        int cpuClock, double cpuPower)
     {
         if (cpuTemp <= 0 && gpuTemp <= 0) return;
 
@@ -2953,7 +2964,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 Math.Max(0, gpuClock),
                 Math.Max(0, gpuPower),
                 Math.Max(0, gpuPowerLimit),
-                Math.Max(0, cpuClock)));
+                Math.Max(0, cpuClock),
+                Math.Max(0, cpuPower)));
 
             if (_history.Count > HistoryCapacity) _history.RemoveAt(0);
         }
@@ -3452,8 +3464,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                         gpuAsleep = gpuAsleep || _gpuManager.IsGpuSleeping;
                         var cpuUsage = ReadCpuUsage();
                         var cpuClock = 0;
-                        if (DeepCpuTelemetry && _cpuTelemetryActive && CpuClock.TryRead(out var cpuMhz))
-                            cpuClock = (int)Math.Round(cpuMhz);
+                        double cpuPower = 0;
+                        if (DeepCpuTelemetry && _cpuTelemetryActive)
+                        {
+                            if (CpuClock.TryRead(out var cpuMhz))
+                                cpuClock = (int)Math.Round(cpuMhz);
+                            if (_cpuPowerSampler.TrySample(out var watts))
+                                cpuPower = watts;
+                        }
+                        else
+                        {
+                            _cpuPowerSampler.Reset();
+                        }
                         _telemetryErrorLogged = false;
 
                         // The EC reports 0 for the dGPU on some models, and while it sits in a low
@@ -3488,7 +3510,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             smi is { HasData: true } ? smi.CurrentCoreClock : 0,
                             smi is { HasData: true } ? smi.PowerDrawW : 0,
                             smi is { HasData: true } ? smi.EnforcedPowerLimitW : 0,
-                            cpuClock);
+                            cpuClock, cpuPower);
 
                         if (smi != null && !smi.HasData && DeepGpuTelemetry)
                         {
@@ -3530,6 +3552,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             CpuRpmText = telemetry.CpuRpm > 0 ? Loc.F("{0} RPM", telemetry.CpuRpm) : Loc.T("-- RPM");
                             CpuUsageText = cpuUsage is { } usage ? Loc.F("{0}%", usage) : Loc.T("--%");
                             CpuClockText = cpuClock > 0 ? Loc.F("{0:0.00} GHz", cpuClock / 1000.0) : Loc.T("-- GHz");
+                            CpuPowerText = cpuPower > 0 ? Loc.F("{0:0.0} W", cpuPower) : Loc.T("-- W");
                             CpuTempColor = telemetry.CpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
                             CpuArcPercent = Math.Clamp(telemetry.CpuTemp, 0, 100);
                             CpuTempValueText = telemetry.CpuTemp > 0

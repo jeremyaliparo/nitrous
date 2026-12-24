@@ -120,9 +120,10 @@ public sealed class TelemetryHistoryCollectorTests
             cpuClockMhz: 4100, gpuClockMhz: 1900, gpuPowerW: 55.5,
             gpuPowerLimitW: 80, cpuRpm: 2500, gpuRpm: 2600);
 
-        var ok = TelemetryHistoryCollector.TryMap(snapshot, at, out var sample);
+        var ok = TelemetryHistoryCollector.TryMap(snapshot, at, out var sample, cpuPower: 45.5);
 
         Assert.True(ok);
+        Assert.Equal(45.5, sample.CpuPower);
         Assert.Equal(at, sample.At);
         Assert.Equal(61, sample.Cpu);
         Assert.Equal(72, sample.Gpu);
@@ -144,9 +145,10 @@ public sealed class TelemetryHistoryCollectorTests
             cpuClockMhz: -100, gpuClockMhz: -200, gpuPowerW: -3.5,
             gpuPowerLimitW: -10, cpuRpm: -1, gpuRpm: -2);
 
-        var ok = TelemetryHistoryCollector.TryMap(snapshot, DateTime.Now, out var sample);
+        var ok = TelemetryHistoryCollector.TryMap(snapshot, DateTime.Now, out var sample, cpuPower: -7.5);
 
         Assert.True(ok);
+        Assert.Equal(0, sample.CpuPower);
         Assert.Equal(58, sample.Cpu);
         Assert.Equal(70, sample.Gpu);
         Assert.Equal(0, sample.CpuRpm);
@@ -157,6 +159,22 @@ public sealed class TelemetryHistoryCollectorTests
         Assert.Equal(0, sample.CpuClock);
         Assert.Equal(0, sample.GpuPower);
         Assert.Equal(0, sample.GpuPowerLimit);
+    }
+
+    [Theory]
+    [InlineData(33.25, 33.25)]
+    [InlineData(0, 0)]
+    [InlineData(-1, 0)]
+    public void TryMapMapsCpuPowerClampedToZero(double cpuPower, double expected)
+    {
+        // 3-arg callers (default) keep CpuPower at 0; covered by the omitted-arg call below.
+        var ok = TelemetryHistoryCollector.TryMap(MakeSnapshot(), DateTime.Now, out var sample, cpuPower);
+        Assert.True(ok);
+        Assert.Equal(expected, sample.CpuPower);
+
+        var okDefault = TelemetryHistoryCollector.TryMap(MakeSnapshot(), DateTime.Now, out var defaultSample);
+        Assert.True(okDefault);
+        Assert.Equal(0, defaultSample.CpuPower);
     }
 
     [Fact]
@@ -198,7 +216,8 @@ public sealed class TelemetryHistoryCollectorTests
             gpu,
             pipeName: pipeName,
             pollInterval: TimeSpan.FromMilliseconds(25),
-            sampleOverride: (mask, profile, ct) => Task.FromResult(Next(mask, profile, ct)));
+            sampleOverride: (mask, profile, ct) => Task.FromResult(Next(mask, profile, ct)),
+            cpuPowerOverride: () => 37.5);
 
         collector.Start(CancellationToken.None);
         collector.Start(CancellationToken.None); // idempotent while running
@@ -221,6 +240,7 @@ public sealed class TelemetryHistoryCollectorTests
             Assert.Equal(55, fetched[0].Cpu);
             Assert.Equal(65, fetched[0].Gpu);
             Assert.Equal(80, fetched[0].GpuPowerLimit);
+            Assert.All(fetched, s => Assert.Equal(37.5, s.CpuPower));
             for (int i = 1; i < fetched.Length; i++)
                 Assert.Equal(fetched[i - 1].Cpu + 1, fetched[i].Cpu);
 
@@ -234,6 +254,7 @@ public sealed class TelemetryHistoryCollectorTests
             Assert.Contains(after, merged);
             Assert.Single(merged, s => s.At == fetched[0].At);
             Assert.Equal(fetched[0], merged.Single(s => s.At == fetched[0].At));
+            Assert.Equal(37.5, merged.Single(s => s.At == fetched[0].At).CpuPower);
             Assert.DoesNotContain(merged, s => s.Cpu == 888);
             for (int i = 1; i < merged.Count; i++)
                 Assert.True(merged[i].At >= merged[i - 1].At, $"Merged samples not chronological at {i}.");

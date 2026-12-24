@@ -6,7 +6,7 @@ namespace Nitrous.Managers;
 
 internal readonly record struct HistorySample(
     DateTime At, int Cpu, int Gpu, int CpuRpm, int GpuRpm, int CpuUsage, int GpuUsage,
-    int GpuClock, double GpuPower, double GpuPowerLimit, int CpuClock);
+    int GpuClock, double GpuPower, double GpuPowerLimit, int CpuClock, double CpuPower = 0);
 
 internal static class TelemetryHistory
 {

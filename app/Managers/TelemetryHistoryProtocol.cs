@@ -14,7 +14,7 @@ internal static class TelemetryHistoryProtocol
     public const int MaxSamples = TelemetryHistory.Capacity;
 
     private const int Magic = 0x5348544E; // "NTHS"
-    private const int Version = 1;
+    private const int Version = 2;
 
     public static string DefaultPipeName =>
         "Nitrous.TelemetryHistory." + Process.GetCurrentProcess().SessionId;
@@ -43,6 +43,7 @@ internal static class TelemetryHistoryProtocol
             writer.Write(s.GpuPower);
             writer.Write(s.GpuPowerLimit);
             writer.Write(s.CpuClock);
+            writer.Write(s.CpuPower);
         }
         writer.Flush();
     }
@@ -81,7 +82,8 @@ internal static class TelemetryHistoryProtocol
                     reader.ReadInt32(),
                     reader.ReadDouble(),
                     reader.ReadDouble(),
-                    reader.ReadInt32());
+                    reader.ReadInt32(),
+                    reader.ReadDouble());
             }
             return result;
         }

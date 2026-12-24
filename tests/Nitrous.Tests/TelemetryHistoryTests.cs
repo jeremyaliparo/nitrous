@@ -12,7 +12,8 @@ public sealed class TelemetryHistoryTests
 
     private static HistorySample Sample(int seconds, int marker = 0) =>
         new(Base.AddSeconds(seconds), 50 + marker, 60 + marker, 2000 + marker, 2100 + marker,
-            10 + marker, 20 + marker, 1800 + marker, 42.5 + marker, 100.0 + marker, 4000 + marker);
+            10 + marker, 20 + marker, 1800 + marker, 42.5 + marker, 100.0 + marker, 4000 + marker,
+            17.25 + marker);
 
     private static List<HistorySample> Samples(params int[] seconds) =>
         seconds.Select(s => Sample(s)).ToList();
@@ -160,9 +161,21 @@ public sealed class TelemetryHistoryTests
     [Fact]
     public void ProtocolRejectsWrongVersion()
     {
-        var bytes = WriteToBytes(Samples(0, 2));
-        Array.Copy(BitConverter.GetBytes(999), 0, bytes, 4, 4);
-        Assert.Throws<InvalidDataException>(() => TelemetryHistoryProtocol.Read(new MemoryStream(bytes)));
+        // Version 1 (the pre-CpuPower layout) and any other non-2 version must be rejected.
+        foreach (var wrong in new[] { 1, 999 })
+        {
+            var bytes = WriteToBytes(Samples(0, 2));
+            Array.Copy(BitConverter.GetBytes(wrong), 0, bytes, 4, 4);
+            Assert.Throws<InvalidDataException>(() => TelemetryHistoryProtocol.Read(new MemoryStream(bytes)));
+        }
+    }
+
+    [Fact]
+    public void HistorySampleCpuPowerDefaultsToZero()
+    {
+        var sample = new HistorySample(Base, 50, 60, 2000, 2100, 10, 20, 1800, 42.5, 100.0, 4000);
+        Assert.Equal(0, sample.CpuPower);
+        Assert.Equal(0, default(HistorySample).CpuPower);
     }
 
     [Fact]

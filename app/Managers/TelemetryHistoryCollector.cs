@@ -21,9 +21,11 @@ internal sealed class TelemetryHistoryCollector : IDisposable
     private readonly string _pipeName;
     private readonly TimeSpan _pollInterval;
     private readonly Func<MonitorMetric, PowerProfile, CancellationToken, Task<OverlayTelemetrySnapshot>>? _sampleOverride;
+    private readonly Func<double>? _cpuPowerOverride;
 
     private readonly TelemetryHistoryRing _ring = new();
     private readonly OverlayTelemetrySampler _sampler = new();
+    private readonly CpuPowerSampler _cpuPowerSampler = new();
 
     private readonly object _gate = new();
     private CancellationTokenSource? _cts;
@@ -37,7 +39,8 @@ internal sealed class TelemetryHistoryCollector : IDisposable
         Func<PowerProfile>? activeProfile = null,
         string? pipeName = null,
         TimeSpan? pollInterval = null,
-        Func<MonitorMetric, PowerProfile, CancellationToken, Task<OverlayTelemetrySnapshot>>? sampleOverride = null)
+        Func<MonitorMetric, PowerProfile, CancellationToken, Task<OverlayTelemetrySnapshot>>? sampleOverride = null,
+        Func<double>? cpuPowerOverride = null)
     {
         ArgumentNullException.ThrowIfNull(gpuManager);
         _gpuManager = gpuManager;
@@ -47,6 +50,7 @@ internal sealed class TelemetryHistoryCollector : IDisposable
         if (_pollInterval <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(pollInterval), "Poll interval must be positive.");
         _sampleOverride = sampleOverride;
+        _cpuPowerOverride = cpuPowerOverride;
     }
 
     internal static MonitorMetric BuildMask(bool deepGpuEnabled, bool deepCpuEnabled)
@@ -61,7 +65,7 @@ internal sealed class TelemetryHistoryCollector : IDisposable
         return mask;
     }
 
-    internal static bool TryMap(OverlayTelemetrySnapshot snapshot, DateTime at, out HistorySample sample)
+    internal static bool TryMap(OverlayTelemetrySnapshot snapshot, DateTime at, out HistorySample sample, double cpuPower = 0)
     {
         // Mirrors DashboardViewModel.AppendHistory: no temperatures, no sample.
         if (snapshot.CpuTemp <= 0 && snapshot.GpuTemp <= 0)
@@ -81,7 +85,8 @@ internal sealed class TelemetryHistoryCollector : IDisposable
             Math.Max(0, snapshot.GpuClockMhz),
             Math.Max(0, snapshot.GpuPowerW),
             Math.Max(0, snapshot.GpuPowerLimitW),
-            Math.Max(0, snapshot.CpuClockMhz));
+            Math.Max(0, snapshot.CpuClockMhz),
+            Math.Max(0, cpuPower));
         return true;
     }
 
@@ -147,6 +152,7 @@ internal sealed class TelemetryHistoryCollector : IDisposable
         _ring.Clear();
 
         try { _sampler.Reset(); } catch { }
+        try { _cpuPowerSampler.Reset(); } catch { }
 
         ScheduleCtsDisposal(cts, sampling, server);
     }
@@ -254,7 +260,13 @@ internal sealed class TelemetryHistoryCollector : IDisposable
                         ? await _sampleOverride(mask, _activeProfile(), token).ConfigureAwait(false)
                         : await _sampler.SampleAsync(mask, _gpuManager, _activeProfile(), token, deepGpuOverride: deepGpu).ConfigureAwait(false);
 
-                    if (TryMap(snapshot, DateTime.Now, out var sample))
+                    double cpuPower = 0;
+                    if (deepCpu)
+                        cpuPower = _cpuPowerOverride is not null ? _cpuPowerOverride() : (_sampleOverride is null && _cpuPowerSampler.TrySample(out var watts) ? Math.Max(0, watts) : 0);
+                    else
+                        _cpuPowerSampler.Reset();
+
+                    if (TryMap(snapshot, DateTime.Now, out var sample, cpuPower))
                         _ring.Add(sample);
 
                     failureLogged = false;
