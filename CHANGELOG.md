@@ -9,6 +9,10 @@ published from the matching section of this file.
 
 - **Native DirectX FPS metrics in the hardware overlay.** The overlay can now show live FPS, frame time, average FPS and 1% / 0.1% low FPS for the foreground application, opt-in per metric in **Setup > Theme** on both dashboards. Frame presentation is read directly from the Windows DXGI and D3D9 ETW providers in the tray process with no PresentMon, RTSS, external service or game injection; the metrics refresh every 500 ms independently of hardware telemetry, show a dash when no eligible foreground app or enough samples exist, and all existing overlay metrics and defaults stay unchanged. Vulkan/OpenGL, separate renderer processes and generated/displayed frames are not measured.
 
+### Fixed
+
+- **Power-mode changes no longer override the Fn-key backlight level on brightness-only keyboards.** On single-colour models without a lighting controller (e.g. the ANV15-52 EC HID backlight path), Nitrous no longer re-applies the saved backlight preset at tray startup or after a power-mode write, post-boot re-send or scene switch, so a level set with the Fn keys stays in place while lighting sync is off. Stopping sound sync still restores the chosen level, explicit **Backlight brightness** changes still write it, and RGB lighting-controller models are unchanged.
+
 ## 0.25.1 - 2026-12-20
 
 ### Fixed
