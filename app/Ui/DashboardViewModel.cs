@@ -40,7 +40,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     // Temperature history: one timestamped sample per poll, kept for the largest window (15 min at
     // 2 s). The 2/5/15 minute views are slices of the same data, so switching never drops samples.
-    private const int HistoryCapacity = 450;
+    private const int HistoryCapacity = TelemetryHistory.Capacity;
     private const double ChartWidth = 288;
     private const double ChartHeight = 50;
 
@@ -61,6 +61,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     private readonly object _historyGate = new();
     private readonly List<HistorySample> _history = new(HistoryCapacity);
+    private int _historyRefreshBusy;
 
     private int _chartSpanMinutes = 2;
     private bool _showCpuChart = true;
@@ -68,10 +69,6 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     /// <summary>One visible sample in chart pixels; the hover readout uses it without rebuilding anything.</summary>
     public readonly record struct ChartSample(double X, double CpuY, double GpuY, DateTime At, int Cpu, int Gpu);
-
-    private readonly record struct HistorySample(
-        DateTime At, int Cpu, int Gpu, int CpuRpm, int GpuRpm, int CpuUsage, int GpuUsage,
-        int GpuClock, double GpuPower, double GpuPowerLimit, int CpuClock);
 
     private Geometry _cpuHistoryGeometry = Geometry.Empty;
     public Geometry CpuHistoryGeometry
@@ -1794,6 +1791,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         _deepGpuTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
         if (!_deepGpuTelemetry) ClearDeepTelemetryUI();
 
+        _trayTelemetryHistory = SettingsManager.Get("TrayTelemetryHistory", 0) == 1;
+
         _deepCpuTelemetry = SettingsManager.Get("DeepCpuTelemetry", 1) == 1;
         if (!_deepCpuTelemetry) ClearCpuClockUI();
 
@@ -1970,6 +1969,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         _ = LoadBoostModesAsync();
         _ = RefreshAcerServicesAsync();
         StartTelemetryPolling();
+        RefreshHistoryFromTray();
     }
 
     // --- FAN PROPERTIES & LOGIC ---
@@ -2192,6 +2192,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool _trayTelemetryHistory;
+    public bool TrayTelemetryHistory
+    {
+        get => _trayTelemetryHistory;
+        set
+        {
+            if (!SetProperty(ref _trayTelemetryHistory, value)) return;
+
+            SettingsManager.Save("TrayTelemetryHistory", value ? 1 : 0);
+        }
+    }
+
     private void ClearDeepTelemetryUI()
     {
         GpuNameText = Loc.T("NVIDIA GPU (NO DATA)");
@@ -2278,8 +2290,42 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// <summary>Pause WMI/NVML polling while the dashboard is hidden or minimized.</summary>
     public void SetTelemetryEnabled(bool enabled)
     {
+        var wasEnabled = _telemetryEnabled;
         _telemetryEnabled = enabled;
         if (enabled) _telemetryErrorLogged = false;
+        if (enabled && !wasEnabled) RefreshHistoryFromTray();
+    }
+
+    public void RefreshHistoryFromTray() => _ = RefreshHistoryFromTrayAsync();
+
+    internal async Task RefreshHistoryFromTrayAsync()
+    {
+        if (!TrayTelemetryHistory) return;
+        if (Interlocked.Exchange(ref _historyRefreshBusy, 1) == 1) return;
+        try
+        {
+            var snapshot = await TelemetryHistoryClient.TryFetchAsync().ConfigureAwait(false);
+            if (snapshot is null || snapshot.Length == 0) return;
+            lock (_historyGate)
+            {
+                var merged = TelemetryHistory.Merge(_history, snapshot);
+                _history.Clear();
+                _history.AddRange(merged);
+            }
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher is not null)
+                _ = dispatcher.InvokeAsync(UpdateHistoryChart, System.Windows.Threading.DispatcherPriority.Background);
+            else
+                UpdateHistoryChart();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Telemetry history: tray snapshot refresh failed.", ex);
+        }
+        finally
+        {
+            Volatile.Write(ref _historyRefreshBusy, 0);
+        }
     }
 
     /// <summary>

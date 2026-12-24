@@ -29,6 +29,9 @@ public sealed class TrayApplication : ApplicationContext
     private readonly SemaphoreSlim _powerGate = new(1, 1);
 
     private readonly CancellationTokenSource _engineCts = new();
+    private readonly object _telemetryHistoryGate = new();
+    private TelemetryHistoryCollector? _telemetryHistory;
+    private bool _telemetryHistoryStartFailureLogged;
     private int _lastAppliedCpuSpeed = -1;
     private int _lastAppliedGpuSpeed = -1;
     private readonly FanRampState _cpuRamp = new();
@@ -3345,6 +3348,7 @@ public sealed class TrayApplication : ApplicationContext
                 {
                     try
                     {
+                        SyncTelemetryHistory();
                         // The dashboard is a separate process. Pick up hotkey edits without
                         // requiring a restart of the background engine.
                         // The dashboard writes the preference; this thread holds the request. Only a
@@ -3720,12 +3724,59 @@ public sealed class TrayApplication : ApplicationContext
                         $"{pin.Level * 100:0}% ({reason}).");
         }
     }
+    private void SyncTelemetryHistory()
+    {
+        try
+        {
+            var wanted = SettingsManager.Get("TrayTelemetryHistory", 0) == 1;
+            lock (_telemetryHistoryGate)
+            {
+                if (wanted && _telemetryHistory is null)
+                {
+                    var collector = new TelemetryHistoryCollector(
+                        _gpuManager,
+                        () => GetActivePowerProfile(SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online));
+                    collector.Start(_engineCts.Token);
+                    _telemetryHistory = collector;
+                    _telemetryHistoryStartFailureLogged = false;
+                    Logger.Info("Telemetry history: tray collection enabled.");
+                }
+                else if (!wanted && _telemetryHistory is not null)
+                {
+                    var collector = _telemetryHistory;
+                    _telemetryHistory = null;
+                    collector.Dispose();
+                    _telemetryHistoryStartFailureLogged = false;
+                    Logger.Info("Telemetry history: tray collection disabled.");
+                }
+                else
+                {
+                    _telemetryHistoryStartFailureLogged = false;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_telemetryHistoryStartFailureLogged)
+            {
+                _telemetryHistoryStartFailureLogged = true;
+                try { Logger.Warn("Telemetry history: tray collection failed to sync.", ex); } catch { }
+            }
+        }
+    }
+
     private void CleanupResources(bool killUiProcesses)
     {
         if (Interlocked.Exchange(ref _cleanupStarted, 1) != 0) return;
 
         _shuttingDown = true;
         _engineCts.Cancel();
+        lock (_telemetryHistoryGate)
+        {
+            var collector = _telemetryHistory;
+            _telemetryHistory = null;
+            SafeDispose(collector, "telemetry history");
+        }
         SafeDispose(_microphoneWatcher, "microphone watcher");
         _microphoneWatcher = null;
         LightingSync.Stop();

@@ -1317,5 +1317,7 @@
   "1% LOW FPS": "1% НИЗЬКИЙ FPS",
   "0.1% LOW FPS": "0,1% НИЗЬКИЙ FPS",
   "FRAMES": "КАДРИ",
-  "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.": "FPS подання DirectX активної програми. Середнє та низькі значення використовують до 30 секунд часу кадрів. Риска означає відсутність або недостатність даних."
+  "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.": "FPS подання DirectX активної програми. Середнє та низькі значення використовують до 30 секунд часу кадрів. Риска означає відсутність або недостатність даних.",
+  "Tray telemetry history": "Історія телеметрії в треї",
+  "Keeps the last 15 minutes of graph history while the dashboard is closed. Samples every 2 s in the tray and never wakes a sleeping dGPU.": "Зберігає останні 15 хвилин історії графіків, поки панель закрита. Опитує датчики кожні 2 с у треї й ніколи не будить сплячий dGPU."
 }

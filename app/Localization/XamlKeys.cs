@@ -678,6 +678,8 @@ internal static class XamlKeys
         ["S0669"] = "1% LOW FPS",
         ["S0670"] = "0.1% LOW FPS",
         ["S0671"] = "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.",
+        ["S0672"] = "Tray telemetry history",
+        ["S0673"] = "Keeps the last 15 minutes of graph history while the dashboard is closed. Samples every 2 s in the tray and never wakes a sleeping dGPU.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

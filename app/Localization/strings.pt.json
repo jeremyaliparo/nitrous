@@ -1317,5 +1317,7 @@
   "1% LOW FPS": "FPS BAIXO 1%",
   "0.1% LOW FPS": "FPS BAIXO 0,1%",
   "FRAMES": "QUADROS",
-  "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.": "FPS de apresentação DirectX do aplicativo ativo. A média e os valores baixos usam até 30 segundos de tempos de quadro. Um traço indica dados ausentes ou insuficientes."
+  "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.": "FPS de apresentação DirectX do aplicativo ativo. A média e os valores baixos usam até 30 segundos de tempos de quadro. Um traço indica dados ausentes ou insuficientes.",
+  "Tray telemetry history": "Histórico de telemetria na bandeja",
+  "Keeps the last 15 minutes of graph history while the dashboard is closed. Samples every 2 s in the tray and never wakes a sleeping dGPU.": "Mantém os últimos 15 minutos do histórico dos gráficos enquanto o painel está fechado. Amostra a cada 2 s na bandeja e nunca desperta a dGPU adormecida."
 }

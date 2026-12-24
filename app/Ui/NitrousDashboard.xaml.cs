@@ -3161,6 +3161,7 @@ public sealed partial class NitrousDashboard : Window
         // The clock plot lives on the Processor tab, and only that tab samples it.
         var processorTab = _activeNavIndex == 1 && SiliconProcessorTab?.IsChecked == true;
         vm.SetCpuTelemetryActive(visible && processorTab);
+        vm.RefreshHistoryFromTray();
     }
 
     /// <summary>The SILICON page holds CPU and GPU tuning; the two tabs pick which one is on screen.</summary>

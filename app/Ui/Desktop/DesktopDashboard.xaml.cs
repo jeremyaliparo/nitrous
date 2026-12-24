@@ -643,6 +643,7 @@ public sealed partial class DesktopDashboard : Window
     {        var live = IsVisible && WindowState != WindowState.Minimized;
         Vm?.SetGpuTelemetryActive(live && _page is 0 or 1);
         Vm?.SetCpuTelemetryActive(live && _page == 1);
+        Vm?.RefreshHistoryFromTray();
     }
 
     // --- status bar and dashboard rows -------------------------------------------------------
