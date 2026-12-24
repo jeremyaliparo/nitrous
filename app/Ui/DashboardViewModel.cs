@@ -271,13 +271,20 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private int _cpuChartSpanMinutes = 2;
 
     /// <summary>One visible clock sample; the hover readout finds it without rebuilding anything.</summary>
-    public readonly record struct CpuClockPoint(double X, double Y, DateTime At, int Mhz, int Usage, int Temp);
+    public readonly record struct CpuClockPoint(double X, double Y, DateTime At, int Mhz, int Usage, int Temp, double Watts);
 
     private Geometry _cpuClockLineGeometry = Geometry.Empty;
     public Geometry CpuClockLineGeometry
     {
         get => _cpuClockLineGeometry;
         set => SetProperty(ref _cpuClockLineGeometry, value);
+    }
+
+    private Geometry _cpuPowerLineGeometry = Geometry.Empty;
+    public Geometry CpuPowerLineGeometry
+    {
+        get => _cpuPowerLineGeometry;
+        set => SetProperty(ref _cpuPowerLineGeometry, value);
     }
 
     private Geometry _cpuClockAreaGeometry = Geometry.Empty;
@@ -2259,6 +2266,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         CpuPowerText = Loc.T("-- W");
         _cpuPowerSampler.Reset();
         CpuClockLineGeometry = Geometry.Empty;
+        CpuPowerLineGeometry = Geometry.Empty;
         CpuClockAreaGeometry = Geometry.Empty;
         CpuClockSamples = Array.Empty<CpuClockPoint>();
         SetCpuClockNotice(Loc.T("Deep CPU telemetry is off. Turn it on in Setup > System."));
@@ -3143,7 +3151,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             foreach (var sample in _history)
             {
-                if (sample.CpuClock <= 0) continue;
+                if (sample.CpuClock <= 0 && sample.CpuPower <= 0) continue;
 
                 if (sample.At < begin)
                 {
@@ -3160,6 +3168,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         foreach (var sample in samples) peak = Math.Max(peak, sample.CpuClock);
         var yMax = Math.Ceiling(peak * 1.05 / 250.0) * 250.0;
 
+        var powerPeak = 0.0;
+        foreach (var sample in samples) powerPeak = Math.Max(powerPeak, sample.CpuPower);
+        var powerYMax = Math.Max(20.0, Math.Ceiling(powerPeak * 1.15 / 10.0) * 10.0);
+
         List<HistorySample> drawn = samples;
         if (lead.Count > 0)
         {
@@ -3172,13 +3184,19 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             drawn, begin, span, yMax, area: false, _cpuChartWidth, _cpuChartHeight);
         CpuClockAreaGeometry = BuildClockGeometry(
             drawn, begin, span, yMax, area: true, _cpuChartWidth, _cpuChartHeight);
+        CpuPowerLineGeometry = BuildSeriesGeometry(
+            drawn, begin, span, area: false, _cpuChartWidth, _cpuChartHeight,
+            sample => sample.CpuPower > 0 ? PowerY(sample.CpuPower, powerYMax, _cpuChartHeight) : null);
 
         var points = new List<CpuClockPoint>(samples.Count);
         foreach (var sample in samples)
+        {
+            if (sample.CpuClock <= 0) continue;
             points.Add(new CpuClockPoint(
                 ChartX(sample.At, begin, span, _cpuChartWidth),
                 ClockY(sample.CpuClock, yMax, _cpuChartHeight),
-                sample.At, sample.CpuClock, sample.CpuUsage, sample.Cpu));
+                sample.At, sample.CpuClock, sample.CpuUsage, sample.Cpu, sample.CpuPower));
+        }
         CpuClockSamples = points;
 
         var half = _cpuChartSpanMinutes / 2.0;

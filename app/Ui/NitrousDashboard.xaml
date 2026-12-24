@@ -2427,7 +2427,10 @@
 												<TextBlock Text="{Binding CpuUsageText}" Foreground="{DynamicResource AccentBrush}" FontSize="9" FontWeight="Bold"/>
 											</Border>
 										</Grid>
-										<TextBlock Text="{Binding CpuClockText}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" FontWeight="Bold" Margin="0,6,0,0"/>
+										<StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+											<TextBlock Text="{Binding CpuClockText}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" FontWeight="Bold"/>
+											<TextBlock Text="{Binding CpuPowerText}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SeriesGpuBrush}" VerticalAlignment="Bottom" Margin="10,0,0,3"/>
+										</StackPanel>
 										<StackPanel Orientation="Horizontal" Margin="0,1,0,0">
 											<TextBlock Text="{loc:Tr S0275}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
 											<TextBlock Text="{Binding CpuTempText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9.5" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -2451,6 +2454,7 @@
 										      MouseMove="CpuClockPlot_MouseMove" MouseLeave="CpuClockPlot_MouseLeave">
 											<Path Data="{Binding CpuClockAreaGeometry}" Fill="{DynamicResource AccentBrush}" Opacity="0.10" IsHitTestVisible="False"/>
 											<Path Data="{Binding CpuClockLineGeometry}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
+											<Path Data="{Binding CpuPowerLineGeometry}" Stroke="{DynamicResource SeriesGpuBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False"/>
 											<Canvas IsHitTestVisible="False">
 												<Line x:Name="CpuClockHoverLine" Y1="0" Y2="50" Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1" StrokeDashArray="2 2" Visibility="Collapsed"/>
 												<Ellipse x:Name="CpuClockHoverDot" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>

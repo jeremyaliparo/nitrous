@@ -194,6 +194,7 @@
 											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
 												<TextBlock Text="{Binding CpuClockText}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
 												           FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0"/>
+												<TextBlock Text="{Binding CpuPowerText}" FontSize="13" FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource SeriesGpuBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
 												<RadioButton Content="{loc:Tr S0015}" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
 												             IsChecked="{Binding CpuChartSpan2, Mode=TwoWay}" Margin="0"/>
 												<RadioButton Content="{loc:Tr S0017}" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
@@ -222,6 +223,11 @@
 											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
 												<Path.RenderTransform>
 													<TranslateTransform x:Name="CpuClockScroll"/>
+												</Path.RenderTransform>
+											</Path>
+											<Path x:Name="CpuPowerLine" Data="{Binding CpuPowerLineGeometry}" Stroke="{DynamicResource SeriesGpuBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
+												<Path.RenderTransform>
+													<TranslateTransform x:Name="CpuPowerScroll"/>
 												</Path.RenderTransform>
 											</Path>
 											<Canvas IsHitTestVisible="False">

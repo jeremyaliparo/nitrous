@@ -342,6 +342,7 @@ public sealed partial class SiliconPage : UserControl
             ? Loc.F("-{0} s", seconds)
             : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
         var text = Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, nearest.Mhz / 1000.0, nearest.Usage);
+        if (nearest.Watts > 0) text = Loc.F("{0} \u00b7 {1:0.0} W", text, nearest.Watts);
         if (nearest.Temp > 0) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(nearest.Temp));
         CpuClockHoverText.Text = text;
 
@@ -383,6 +384,7 @@ public sealed partial class SiliconPage : UserControl
         var step = UiMotion.Step(CpuClockPlot.ActualWidth, interval, vm.CpuChartSpanMinutes);
         UiMotion.SlideIn(CpuClockScroll, step);
         UiMotion.SlideIn(CpuClockAreaScroll, step);
+        UiMotion.SlideIn(CpuPowerScroll, step);
     }
 
     /// <summary>Fills the page's one-shot values: PawnIO state and the live chart size.</summary>

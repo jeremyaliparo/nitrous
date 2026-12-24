@@ -641,6 +641,7 @@ public sealed partial class NitrousDashboard : Window
         var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
         var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
         var text = Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, sample.Mhz / 1000.0, sample.Usage);
+        if (sample.Watts > 0) text = Loc.F("{0} \u00b7 {1:0.0} W", text, sample.Watts);
         if (sample.Temp > 0) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(sample.Temp));
         CpuClockHoverText.Text = text;
 
