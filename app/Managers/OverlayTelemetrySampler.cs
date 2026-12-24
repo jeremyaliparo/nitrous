@@ -29,7 +29,8 @@ internal readonly record struct OverlayTelemetrySnapshot(
     bool BatteryOnline,
     bool HasBattery,
     PowerProfile Profile,
-    FrameRateSnapshot FrameRate = default);
+    FrameRateSnapshot FrameRate = default,
+    double GpuPowerLimitW = 0);
 
 /// <summary>
 /// Selective hardware telemetry sampler for the tray overlay.
@@ -123,6 +124,7 @@ internal sealed class OverlayTelemetrySampler
         var gpuLoad = -1;
         var gpuClockMhz = 0;
         var gpuPowerW = 0.0;
+        var gpuPowerLimitW = 0.0;
         var gpuVramUsedMb = 0;
         var gpuVramTotalMb = 0;
         var gpuAsleep = false;
@@ -143,6 +145,7 @@ internal sealed class OverlayTelemetrySampler
                     gpuLoad = smi.GpuLoad;
                     gpuClockMhz = smi.CurrentCoreClock;
                     gpuPowerW = smi.PowerDrawW;
+                    gpuPowerLimitW = smi.EnforcedPowerLimitW;
                     gpuVramUsedMb = smi.VramUsedMb;
                     gpuVramTotalMb = smi.VramTotalMb;
                 }
@@ -168,7 +171,8 @@ internal sealed class OverlayTelemetrySampler
             batteryPercent,
             batteryOnline,
             hasBattery,
-            activeProfile);
+            activeProfile,
+            GpuPowerLimitW: gpuPowerLimitW);
     }
 
     public void Reset()
