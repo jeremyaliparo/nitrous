@@ -67,19 +67,18 @@ public sealed partial class DesktopDashboard : Window
     private bool? _coolBoostOn;
 
     private int _hoverSampleIndex = -1;
-    private int _opacity = 100;
-    private bool _opacityPending;
+    private int _opacity;
 
     public DesktopDashboard()
     {
         InitializeComponent();
 
-        // A translucent window has to be layered, and a layered window is rendered in software -
-        // which is what made the cards crawl while scrolling. So the window is only layered when
-        // the user has actually asked for opacity; AllowsTransparency is fixed at creation, hence
-        // "takes effect when the dashboard reopens" on the slider.
         _opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
-        AllowsTransparency = _opacity < 100;
+
+        // With zero glass, WindowChrome installs a rectangular HWND region. A thin glass
+        // margin lets DWM shape the window while the WPF background still fills it.
+        if (SupportsNativeCorners && System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { } chrome)
+            chrome.GlassFrameThickness = new Thickness(0, 0, 0, 1);
 
         // A model with no lighting controller gets no LIGHT tab, exactly as on the compact card:
         // a page that can only say it cannot do anything invites a click that never works.
@@ -187,7 +186,7 @@ public sealed partial class DesktopDashboard : Window
         TitleVersionText.Text = UpdateManager.CurrentVersion;
 
         // Testers' scrolling reports hinge on this: tier 2 is hardware, 0 is the software rasteriser.
-        Logger.Info($"Render: tier {System.Windows.Media.RenderCapability.Tier >> 16}, layered {AllowsTransparency}, opacity {_opacity}%.");
+        Logger.Info($"Render: tier {System.Windows.Media.RenderCapability.Tier >> 16}, requested opacity {_opacity}%.");
         ApplyDesktopScale(SettingsProfile.Get("UiScale", 100));
         ApplyScrollbars(SettingsProfile.Get("ShowScrollbars", 1) == 1);
         ApplyCardVisibility();
@@ -210,8 +209,12 @@ public sealed partial class DesktopDashboard : Window
             : WindowState.Normal;
 
         StateChanged += (_, _) => { UpdateChrome(); OnWindowStateChanged(); };
+        // Snap and unsnap can change the bounds while WindowState stays Normal.
+        SizeChanged += (_, _) =>
+        {
+            if (_opacity < 100 && WindowState == WindowState.Normal) ApplyWindowOpacity(_opacity);
+        };
         UpdateChrome();
-        ApplyWindowOpacity(Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100));
 
         _display.Sync();
         SyncOverdrive();
@@ -255,7 +258,71 @@ public sealed partial class DesktopDashboard : Window
     {
         base.OnSourceInitialized(e);
         (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WindowMessage);
+        ApplyWindowOpacity(_opacity);
+        ApplyWindowCorners(CornerStyles.Current);
+
+        if (!SupportsNativeCorners) return;
+
+        // The glass frame can expose DWM's default white fill before WPF presents a resized frame.
+        // Keep immersive rendering enabled and let the Nitrous palette supply the caption color.
+        var hwnd = new WindowInteropHelper(this).Handle;
+        SetDwmFrameAttribute(hwnd, DwmwaUseImmersiveDarkMode, 1);
+        ApplyWindowCaptionColor();
+        ThemeManager.Changed += ApplyWindowCaptionColor;
     }
+
+    private static bool SupportsNativeCorners => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
+    internal void ApplyWindowCorners(CornerStyle style)
+    {
+        if (!SupportsNativeCorners) return;
+
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        var preference = style switch
+        {
+            CornerStyle.Square => DwmWindowCornerPreference.DoNotRound,
+            CornerStyle.Soft => DwmWindowCornerPreference.RoundSmall,
+            _ => DwmWindowCornerPreference.Round
+        };
+
+        SetDwmFrameAttribute(hwnd, DwmwaWindowCornerPreference, (int)preference);
+    }
+
+    private void ApplyWindowCaptionColor()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || TryFindResource("Bg1Brush") is not SolidColorBrush background) return;
+
+        var color = background.Color;
+        var colorRef = color.R | (color.G << 8) | (color.B << 16);
+        SetDwmFrameAttribute(hwnd, DwmwaCaptionColor, colorRef);
+    }
+
+    private static void SetDwmFrameAttribute(IntPtr hwnd, int attribute, int value)
+    {
+        if (!SupportsNativeCorners || hwnd == IntPtr.Zero) return;
+
+        var result = DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+        if (result != 0)
+            Logger.Warn($"Dashboard: could not set DWM frame attribute {attribute} (HRESULT 0x{result:X8}).");
+    }
+
+    private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaCaptionColor = 35;
+
+    private enum DwmWindowCornerPreference
+    {
+        DoNotRound = 1,
+        Round = 2,
+        RoundSmall = 3
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd, int attribute, ref int value, int size);
 
     private const int WmGetMinMaxInfo = 0x0024;
     private const int MonitorDefaultToNearest = 2;
@@ -328,6 +395,7 @@ public sealed partial class DesktopDashboard : Window
         _tick.Stop();
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        ThemeManager.Changed -= ApplyWindowCaptionColor;
 
         // The restored bounds, not the maximised ones: a maximised window's size is the screen's,
         // and saving it would make the next restore open at screen size. RestoreBounds is empty
@@ -1045,31 +1113,114 @@ public sealed partial class DesktopDashboard : Window
         Root.LayoutTransform = new ScaleTransform(scale, scale);
     }
 
-    /// <summary>
-    /// The window is layered (AllowsTransparency), which is the only way Windows will fade a
-    /// top-level window: Window.Opacity is silently dropped without it.
-    /// </summary>
     internal void ApplyWindowOpacity(int percent)
     {
-        _opacity = percent;
+        _opacity = Math.Clamp(percent, 90, 100);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
 
-        // Window.Opacity is only honoured by a layered window, and this one is layered only when
-        // the saved opacity asked for it at creation.
-        if (!AllowsTransparency)
+        try
         {
-            Opacity = 1.0;
+            SetWindowOpacity(hwnd, _opacity);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            Logger.Warn("Dashboard: window opacity is unavailable.", ex);
+        }
+    }
+
+    private const int GwlExStyle = -20;
+    private const int WsExLayered = 0x00080000;
+    private const uint LwaAlpha = 0x00000002;
+    private const uint WmStyleChanging = 0x007C;
+    private const uint WmNcDestroy = 0x0082;
+    private const uint RdwInvalidateFrame = 0x0401;
+
+    private delegate IntPtr WindowSubclassProc(
+        IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, UIntPtr id, UIntPtr data);
+
+    private static readonly WindowSubclassProc OpacitySubclass = OpacityWindowMessage;
+
+    private static void SetWindowOpacity(IntPtr hwnd, int percent)
+    {
+        var style = GetWindowLong(hwnd, GwlExStyle);
+        if (style == 0 && Marshal.GetLastWin32Error() != 0) return;
+
+        var layered = (style & WsExLayered) != 0;
+        if (percent == 100)
+        {
+            if (layered) ClearWindowOpacity(hwnd, style);
             return;
         }
 
-        // One visual update per frame: every slider tick re-composites the whole layered window.
-        if (_opacityPending) return;
-        _opacityPending = true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, new Action(() =>
+        if (!layered)
         {
-            _opacityPending = false;
-            Opacity = Math.Clamp(_opacity, 50, 100) / 100.0;
-        }));
+            if (!SetWindowSubclass(hwnd, OpacitySubclass, UIntPtr.Zero, UIntPtr.Zero))
+            {
+                Logger.Warn("Dashboard: could not install the window opacity subclass.");
+                return;
+            }
+
+            if (SetWindowLong(hwnd, GwlExStyle, style | WsExLayered) == 0 && Marshal.GetLastWin32Error() != 0)
+            {
+                RemoveWindowSubclass(hwnd, OpacitySubclass, UIntPtr.Zero);
+                Logger.Warn("Dashboard: could not enable the layered window style.");
+                return;
+            }
+        }
+
+        var alpha = (byte)Math.Round(percent * 255 / 100.0);
+        if (SetLayeredWindowAttributes(hwnd, 0, alpha, LwaAlpha)) return;
+
+        var error = Marshal.GetLastWin32Error();
+        ClearWindowOpacity(hwnd, style);
+        Logger.Warn($"Dashboard: could not set window opacity (error {error}).");
     }
+
+    private static void ClearWindowOpacity(IntPtr hwnd, int style)
+    {
+        RemoveWindowSubclass(hwnd, OpacitySubclass, UIntPtr.Zero);
+        SetWindowLong(hwnd, GwlExStyle, style & ~WsExLayered);
+        RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, RdwInvalidateFrame);
+    }
+
+    private static IntPtr OpacityWindowMessage(
+        IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, UIntPtr id, UIntPtr data)
+    {
+        if (message == WmNcDestroy) RemoveWindowSubclass(hwnd, OpacitySubclass, id);
+
+        var result = DefSubclassProc(hwnd, message, wParam, lParam);
+        if (message == WmStyleChanging && unchecked((int)wParam.ToInt64()) == GwlExStyle)
+        {
+            // WPF clears WS_EX_LAYERED when AllowsTransparency is off. Preserve it after WPF
+            // processes this message so Windows can blend the whole HWND without per-pixel alpha.
+            var styleNew = Marshal.ReadInt32(lParam, sizeof(int));
+            Marshal.WriteInt32(lParam, sizeof(int), styleNew | WsExLayered);
+        }
+
+        return result;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+    private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint colorKey, byte alpha, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(IntPtr hwnd, IntPtr updateRect, IntPtr updateRegion, uint flags);
+
+    [DllImport("comctl32.dll")]
+    private static extern bool SetWindowSubclass(IntPtr hwnd, WindowSubclassProc callback, UIntPtr id, UIntPtr data);
+
+    [DllImport("comctl32.dll")]
+    private static extern bool RemoveWindowSubclass(IntPtr hwnd, WindowSubclassProc callback, UIntPtr id);
+
+    [DllImport("comctl32.dll")]
+    private static extern IntPtr DefSubclassProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
     internal void ApplyCardVisibility()
     {

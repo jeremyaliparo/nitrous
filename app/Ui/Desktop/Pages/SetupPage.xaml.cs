@@ -379,7 +379,6 @@ public sealed partial class SetupPage : UserControl
             var opacity = Math.Clamp(SettingsProfile.Get("WindowOpacity", 100), 90, 100);
             ThemeOpacitySlider.Value = opacity;
             ThemeOpacityText.Text = $"{opacity}%";
-            UpdateOpacityHint();
 
             TogCardTemperature.IsChecked = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
             TogCardPower.IsChecked = SettingsProfile.Get("ShowPowerCard", 1) == 1;
@@ -922,7 +921,9 @@ public sealed partial class SetupPage : UserControl
     {
         if (_themeLoading || ThemeCornersBox.SelectedIndex < 0) return;
 
-        CornerStyles.Save((CornerStyle)Math.Clamp(ThemeCornersBox.SelectedIndex, 0, 2));
+        var style = (CornerStyle)Math.Clamp(ThemeCornersBox.SelectedIndex, 0, 2);
+        CornerStyles.Save(style);
+        Shell?.ApplyWindowCorners(style);
 
         // The palette carries ChamferCutSize, so it has to be rebuilt for the new corners to show.
         ThemeManager.Set(Application.Current, ThemeManager.Choice);
@@ -970,20 +971,8 @@ public sealed partial class SetupPage : UserControl
         var percent = (int)Math.Round(e.NewValue);
         ThemeOpacityText.Text = $"{percent}%";
 
-        // Written now so the next launch can decide whether to create a layered window.
         SettingsProfile.Save("WindowOpacity", percent);
         Shell?.ApplyWindowOpacity(percent);
-        UpdateOpacityHint();
-    }
-
-    /// <summary>A layered window cannot become opaque again, so the hint says when it applies.</summary>
-    private void UpdateOpacityHint()
-    {
-        if (ThemeOpacityHint is null) return;
-
-        ThemeOpacityHint.Visibility = Shell?.AllowsTransparency == true
-            ? Visibility.Collapsed
-            : Visibility.Visible;
     }
 
     private void ThemeCards_Changed(object sender, RoutedEventArgs e)
