@@ -14,6 +14,7 @@ published from the matching section of this file.
 ### Fixed
 
 - **Power-mode changes no longer override the Fn-key backlight level on brightness-only keyboards.** On single-colour models without a lighting controller (e.g. the ANV15-52 EC HID backlight path), Nitrous no longer re-applies the saved backlight preset at tray startup or after a power-mode write, post-boot re-send or scene switch, so a level set with the Fn keys stays in place while lighting sync is off. Stopping sound sync still restores the chosen level, explicit **Backlight brightness** changes still write it, and RGB lighting-controller models are unchanged.
+- **Auto-Switch scenes keep their CPU limits and GPU tuning across a restart.** The tray's scene watcher no longer mistakes the startup Auto-Switch apply for a deleted scene, which used to restore the power mode's default AMD PPT/EDC/TDC (and GPU values) and save them back into the scene; a scene already reset by an earlier build needs its values entered once.
 
 ## 0.25.1 - 2026-12-20
 
