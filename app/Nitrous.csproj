@@ -45,9 +45,12 @@
 		<!-- The Nitro toast's angular N mark, derived from the supplied boot logo. -->
 		<EmbeddedResource Include="..\assets\osd-nitro-n.png" Link="assets\osd-nitro-n.png"
 		                  LogicalName="Nitrous.assets.osd-nitro-n.png" />
-		<!-- PawnIO modules for MSR/MCHBAR/SMU reads and lower-only caps; LGPL-2.1, licence in assets/pawnio/COPYING. -->
+		<!-- PawnIO modules for MSR/MCHBAR/SMU reads and lower-only caps (incl. AMDFamily17 for AMD MSR);
+		     LGPL-2.1, licence in assets/pawnio/COPYING. -->
 		<EmbeddedResource Include="..\assets\pawnio\IntelMSR.bin" Link="assets\pawnio\IntelMSR.bin"
 		                  LogicalName="Nitrous.assets.pawnio.IntelMSR.bin" />
+		<EmbeddedResource Include="..\assets\pawnio\AMDFamily17.bin" Link="assets\pawnio\AMDFamily17.bin"
+		                  LogicalName="Nitrous.assets.pawnio.AMDFamily17.bin" />
 		<EmbeddedResource Include="..\assets\pawnio\IntelMCHBAR.bin" Link="assets\pawnio\IntelMCHBAR.bin"
 		                  LogicalName="Nitrous.assets.pawnio.IntelMCHBAR.bin" />
 		<EmbeddedResource Include="..\assets\pawnio\RyzenSMU.bin" Link="assets\pawnio\RyzenSMU.bin"

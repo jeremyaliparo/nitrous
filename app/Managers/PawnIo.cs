@@ -14,7 +14,7 @@ namespace Nitrous.Managers;
 ///
 /// Nitrous talks to the driver only through its device IOCTL interface, which PawnIO's licence
 /// exception explicitly allows for independent programs; it never links PawnIO code. The modules it
-/// loads - IntelMSR, IntelMCHBAR, and RyzenSMU from PawnIO.Modules - are LGPL-2.1 and shipped
+/// loads - IntelMSR, IntelMCHBAR, RyzenSMU, and AMDFamily17 from PawnIO.Modules - are LGPL-2.1 and shipped
 /// unmodified, with their licence in <c>assets/pawnio/COPYING</c>.
 ///
 /// One device handle holds one loaded module, so each module gets its own handle and they are opened
@@ -33,6 +33,7 @@ internal static class PawnIo
 
     private static readonly object Gate = new();
     private static readonly Channel Msr = new("Nitrous.assets.pawnio.IntelMSR.bin", "IntelMSR");
+    private static readonly Channel AmdMsr = new("Nitrous.assets.pawnio.AMDFamily17.bin", "AMDFamily17");
     private static readonly Channel Mchbar = new("Nitrous.assets.pawnio.IntelMCHBAR.bin", "IntelMCHBAR");
     private static readonly Channel RyzenSmu = new("Nitrous.assets.pawnio.RyzenSMU.bin", "RyzenSMU");
 
@@ -87,9 +88,21 @@ internal static class PawnIo
         }
     }
 
-    /// <summary>MSR_PKG_POWER_LIMIT and anything else the IntelMSR module allows.</summary>
-    public static ulong? ReadMsr(uint register) =>
-        HasIntelCpu ? Execute(Msr, "ioctl_read_msr", 1, register) : null;
+    /// <summary>
+    /// Reads an MSR through the vendor's module (IntelMSR on Intel, AMDFamily17 on AMD);
+    /// both expose the same <c>ioctl_read_msr</c> function. Null when PawnIO is not installed
+    /// or the vendor is unknown.
+    /// </summary>
+    public static ulong? ReadMsr(uint register)
+    {
+        var channel = CpuVendor.Kind switch
+        {
+            CpuVendorKind.Intel => Msr,
+            CpuVendorKind.Amd => AmdMsr,
+            _ => null
+        };
+        return channel is null ? null : Execute(channel, "ioctl_read_msr", 1, register);
+    }
 
     /// <summary>Writes an MSR. Only <see cref="CpuPowerCap"/> calls this.</summary>
     public static bool WriteMsr(uint register, ulong value) =>
@@ -129,6 +142,7 @@ internal static class PawnIo
         lock (Gate)
         {
             Msr.Close();
+            AmdMsr.Close();
             Mchbar.Close();
             RyzenSmu.Close();
         }
@@ -138,7 +152,8 @@ internal static class PawnIo
     {
         lock (Gate)
         {
-            if (!IsInstalled || !HasIntelCpu) return null;
+            // Vendor gating lives in the callers (ReadMsr picks the channel; WriteMsr/ReadMchbar are Intel-only).
+            if (!IsInstalled) return null;
             var cells = ExecuteCells(channel, function, outputCells, closeOnAllErrors: true, arguments);
             if (cells is null) return null;
             return outputCells == 0 ? 0 : cells.Length > 0 ? cells[0] : null;
