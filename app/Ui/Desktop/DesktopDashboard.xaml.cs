@@ -265,8 +265,6 @@ public sealed partial class DesktopDashboard : Window
 
         // The glass frame can expose DWM's default white fill before WPF presents a resized frame.
         // Keep immersive rendering enabled and let the Nitrous palette supply the caption color.
-        var hwnd = new WindowInteropHelper(this).Handle;
-        SetDwmFrameAttribute(hwnd, DwmwaUseImmersiveDarkMode, 1);
         ApplyWindowCaptionColor();
         ThemeManager.Changed += ApplyWindowCaptionColor;
     }
@@ -293,7 +291,12 @@ public sealed partial class DesktopDashboard : Window
     private void ApplyWindowCaptionColor()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero || TryFindResource("Bg1Brush") is not SolidColorBrush background) return;
+        if (hwnd == IntPtr.Zero) return;
+
+        // The DWM frame follows the active theme, so this runs before the brush lookup.
+        SetDwmFrameAttribute(hwnd, DwmwaUseImmersiveDarkMode, ThemeManager.IsLight ? 0 : 1);
+
+        if (TryFindResource("Bg1Brush") is not SolidColorBrush background) return;
 
         var color = background.Color;
         var colorRef = color.R | (color.G << 8) | (color.B << 16);
