@@ -337,11 +337,13 @@ public static class AcerWmiManager
 
             // The firmware lights the keyboard when the mode changes, even when the saved state is
             // off (reported on an ANV16-41, BIOS V1.04), and on models with a controller the
-            // acknowledgement flash leaves its colour behind. Re-apply the saved lighting once that
-            // has settled. Detached: a mode change must not wait two seconds for cosmetics.
+            // acknowledgement flash leaves its colour behind. Controller models re-apply the saved
+            // preset to undo that flash once it has settled; brightness-only backlights are left to
+            // the Fn keys. Detached: a mode change must not wait two seconds for cosmetics.
             _ = Task.Run(async () =>
             {
                 await Task.Delay(2000).ConfigureAwait(false);
+                if (!LightingSync.CanReapplySavedPreset) return;
                 Logger.Info($"Lighting: re-applying the saved preset after the mode change to {profile}.");
                 LightingSync.ReapplySavedPreset();
             });

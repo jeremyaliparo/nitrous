@@ -155,13 +155,23 @@ internal static class LightingSync
             : "Lighting sync: suspended for Area.");
     }
 
+    internal static bool ShouldReapplySavedPreset(bool hasLightingController, bool workerRunning) =>
+        hasLightingController && !workerRunning;
+
+    internal static bool CanReapplySavedPreset =>
+        ShouldReapplySavedPreset(KeyboardLighting.IsAvailable(), _running);
+
     /// <summary>
     /// Re-applies the saved preset immediately, for a hotkey outside the dashboard. Skipped while a
-    /// sync session owns the LEDs, since the worker is writing them every frame anyway.
+    /// sync session owns the LEDs, since the worker is writing them every frame anyway. Also skipped
+    /// on brightness-only backlights (single-colour, no lighting controller): that level belongs to
+    /// the Fn keys, so the automatic re-apply at startup and after a power-mode change must not
+    /// write the saved <c>KbBrightLevel</c> over manual Fn-key changes. Controller models keep
+    /// re-applying their saved preset. Explicit restore when sync stops is unchanged.
     /// </summary>
     public static void ReapplySavedPreset()
     {
-        if (_running) return;
+        if (!CanReapplySavedPreset) return;
         RestoreSavedPreset();
     }
 
