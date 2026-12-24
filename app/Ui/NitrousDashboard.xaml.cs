@@ -17,6 +17,7 @@ using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Charts;
 using Nitrous.Ui.Theme;
 
 using Color = System.Windows.Media.Color;
@@ -64,6 +65,10 @@ public sealed partial class NitrousDashboard : Window
     public NitrousDashboard()
     {
         InitializeComponent();
+
+        TemperatureSmoothPlot.HoverFrameTick += (_, _) => RefreshTemperatureHover(forceText: false);
+        GpuPowerSmoothPlot.HoverFrameTick += (_, _) => RefreshGpuPowerHover(forceText: false);
+        CpuClockSmoothPlot.HoverFrameTick += (_, _) => RefreshCpuClockHover(forceText: false);
 
         _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
             CpuPowerLimitsCard,
@@ -420,75 +425,64 @@ public sealed partial class NitrousDashboard : Window
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
 
-    private int _hoverSampleIndex = -1;
+    private double _temperatureHoverX = double.NaN;
 
     /// <summary>
-    /// Nearest sample under the pointer. The overlay only moves when the sample changes, so a mouse
-    /// sweep costs one binary search per sample column instead of a rebuild.
+    /// Live monotone-cubic hover readout. Dots glide on every animated frame while the text
+    /// throttles to 100 ms when the pointer rests (Argus ReadoutClock).
     /// </summary>
     private void TemperaturePlot_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (DataContext is DashboardViewModel vm)
-            UpdateTemperatureHover(vm, e.GetPosition(TemperaturePlot).X);
+        _temperatureHoverX = e.GetPosition(TemperaturePlot).X;
+        TemperatureSmoothPlot.IsHoverActive = true;
+        RefreshTemperatureHover(forceText: true);
     }
 
-    private void UpdateTemperatureHover(DashboardViewModel vm, double x)
+    private void RefreshTemperatureHover(bool forceText)
     {
-        var samples = vm.ChartSamples;
-        if (samples.Count == 0)
+        if (DataContext is not DashboardViewModel || double.IsNaN(_temperatureHoverX) ||
+            !TemperatureSmoothPlot.TryEvaluateHover(_temperatureHoverX, forceText, out var eval))
         {
-            ClearTemperatureHover();
+            TemperatureHoverLine.Visibility = Visibility.Collapsed;
+            TemperatureHoverCpuDot.Visibility = Visibility.Collapsed;
+            TemperatureHoverGpuDot.Visibility = Visibility.Collapsed;
+            TemperatureHoverChip.Visibility = Visibility.Collapsed;
             return;
         }
 
-        var low = 0;
-        var high = samples.Count - 1;
-        while (low < high)
-        {
-            var mid = (low + high) / 2;
-            if (samples[mid].X < x) low = mid + 1;
-            else high = mid;
-        }
-
-        var index = low;
-        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
-            index--;
-
-        if (index == _hoverSampleIndex) return;
-        _hoverSampleIndex = index;
-
-        var sample = samples[index];
-        var column = Math.Round(sample.X) + 0.5;
-
-        TemperatureHoverLine.X1 = column;
-        TemperatureHoverLine.X2 = column;
+        TemperatureHoverLine.X1 = eval.ColumnX;
+        TemperatureHoverLine.X2 = eval.ColumnX;
         TemperatureHoverLine.Visibility = Visibility.Visible;
 
-        var cpu = vm.ShowCpuChart && sample.Cpu > 0;
-        if (cpu)
+        if (eval.Primary.HasValue)
         {
-            Canvas.SetLeft(TemperatureHoverCpuDot, sample.X - 3);
-            Canvas.SetTop(TemperatureHoverCpuDot, sample.CpuY - 3);
+            Canvas.SetLeft(TemperatureHoverCpuDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(TemperatureHoverCpuDot, eval.Primary.ScreenY - 3.0);
         }
-        TemperatureHoverCpuDot.Visibility = cpu ? Visibility.Visible : Visibility.Collapsed;
+        TemperatureHoverCpuDot.Visibility = eval.Primary.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
-        var gpu = vm.ShowGpuChart && sample.Gpu > 0;
-        if (gpu)
+        if (eval.Secondary.HasValue)
         {
-            Canvas.SetLeft(TemperatureHoverGpuDot, sample.X - 3);
-            Canvas.SetTop(TemperatureHoverGpuDot, sample.GpuY - 3);
+            Canvas.SetLeft(TemperatureHoverGpuDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(TemperatureHoverGpuDot, eval.Secondary.ScreenY - 3.0);
         }
-        TemperatureHoverGpuDot.Visibility = gpu ? Visibility.Visible : Visibility.Collapsed;
+        TemperatureHoverGpuDot.Visibility = eval.Secondary.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
-        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
+        if (!eval.RefreshText && TemperatureHoverChip.Visibility == Visibility.Visible)
+            return;
+
+        var seconds = Math.Max(0, (int)Math.Round(eval.AgeSeconds));
         var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
 
-        var text = cpu ? Loc.F("{0} \u00b7 CPU {1}", when, TemperatureDisplay.Short((int)sample.Cpu)) : when;
-        if (gpu) text += Loc.F(" \u00b7 GPU {0}", TemperatureDisplay.Short((int)sample.Gpu));
+        var text = eval.Primary.HasValue
+            ? Loc.F("{0} \u00b7 CPU {1}", when, TemperatureDisplay.Short((int)Math.Round(eval.Primary.Value)))
+            : when;
+        if (eval.Secondary.HasValue)
+            text += Loc.F(" \u00b7 GPU {0}", TemperatureDisplay.Short((int)Math.Round(eval.Secondary.Value)));
 
         TemperatureHoverText.Text = text;
         TemperatureHoverChip.Visibility = Visibility.Visible;
-        PositionTemperatureHoverChip(column);
+        PositionTemperatureHoverChip(eval.ColumnX);
     }
 
     /// <summary>
@@ -511,7 +505,9 @@ public sealed partial class NitrousDashboard : Window
 
     private void ClearTemperatureHover()
     {
-        _hoverSampleIndex = -1;
+        _temperatureHoverX = double.NaN;
+        TemperatureSmoothPlot.IsHoverActive = false;
+        TemperatureSmoothPlot.ResetHoverThrottle();
         TemperatureHoverLine.Visibility = Visibility.Collapsed;
         TemperatureHoverCpuDot.Visibility = Visibility.Collapsed;
         TemperatureHoverGpuDot.Visibility = Visibility.Collapsed;
@@ -521,58 +517,48 @@ public sealed partial class NitrousDashboard : Window
     /// <summary>Capture-only: a capture has no mouse, so the readout is placed by fraction of width.</summary>
     internal void ShowTemperatureHoverForCapture(double fraction)
     {
-        if (DataContext is DashboardViewModel vm)
-            UpdateTemperatureHover(vm, Math.Clamp(fraction, 0, 1) * 288);
+        var width = TemperaturePlot.ActualWidth > 0 ? TemperaturePlot.ActualWidth : 288;
+        _temperatureHoverX = Math.Clamp(fraction, 0, 1) * width;
+        RefreshTemperatureHover(forceText: true);
     }
 
-    private int _gpuHoverSampleIndex = -1;
+    private double _gpuHoverX = double.NaN;
 
     private void GpuPowerPlot_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (DataContext is DashboardViewModel vm)
-            UpdateGpuPowerHover(vm, e.GetPosition(GpuPowerPlot).X);
+        _gpuHoverX = e.GetPosition(GpuPowerPlot).X;
+        GpuPowerSmoothPlot.IsHoverActive = true;
+        RefreshGpuPowerHover(forceText: true);
     }
 
-    private void UpdateGpuPowerHover(DashboardViewModel vm, double x)
+    private void RefreshGpuPowerHover(bool forceText)
     {
-        var samples = vm.GpuPowerSamples;
-        if (samples.Count == 0)
+        if (DataContext is not DashboardViewModel || double.IsNaN(_gpuHoverX) ||
+            !GpuPowerSmoothPlot.TryEvaluateHover(_gpuHoverX, forceText, out var eval) ||
+            !eval.Primary.HasValue)
         {
-            ClearGpuPowerHover();
+            GpuPowerHoverLine.Visibility = Visibility.Collapsed;
+            GpuPowerHoverDot.Visibility = Visibility.Collapsed;
+            GpuPowerHoverText.Visibility = Visibility.Collapsed;
+            GpuPowerValuePanel.Visibility = Visibility.Visible;
             return;
         }
 
-        var low = 0;
-        var high = samples.Count - 1;
-        while (low < high)
-        {
-            var mid = (low + high) / 2;
-            if (samples[mid].X < x) low = mid + 1;
-            else high = mid;
-        }
-
-        var index = low;
-        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
-            index--;
-
-        if (index == _gpuHoverSampleIndex) return;
-        _gpuHoverSampleIndex = index;
-
-        var sample = samples[index];
-        var column = Math.Round(sample.X) + 0.5;
-
-        GpuPowerHoverLine.X1 = column;
-        GpuPowerHoverLine.X2 = column;
+        GpuPowerHoverLine.X1 = eval.ColumnX;
+        GpuPowerHoverLine.X2 = eval.ColumnX;
         GpuPowerHoverLine.Visibility = Visibility.Visible;
 
-        Canvas.SetLeft(GpuPowerHoverDot, sample.X - 3);
-        Canvas.SetTop(GpuPowerHoverDot, sample.Y - 3);
+        Canvas.SetLeft(GpuPowerHoverDot, eval.ColumnX - 3.5);
+        Canvas.SetTop(GpuPowerHoverDot, eval.Primary.ScreenY - 3.0);
         GpuPowerHoverDot.Visibility = Visibility.Visible;
 
-        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
+        if (!eval.RefreshText && GpuPowerHoverText.Visibility == Visibility.Visible)
+            return;
+
+        var seconds = Math.Max(0, (int)Math.Round(eval.AgeSeconds));
         var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
 
-        GpuPowerHoverText.Text = Loc.F("{0} \u00b7 {1:0.0} W", when, sample.Watts);
+        GpuPowerHoverText.Text = Loc.F("{0} \u00b7 {1:0.0} W", when, eval.Primary.Value);
         GpuPowerHoverText.Visibility = Visibility.Visible;
         GpuPowerValuePanel.Visibility = Visibility.Collapsed;
     }
@@ -582,7 +568,9 @@ public sealed partial class NitrousDashboard : Window
 
     private void ClearGpuPowerHover()
     {
-        _gpuHoverSampleIndex = -1;
+        _gpuHoverX = double.NaN;
+        GpuPowerSmoothPlot.IsHoverActive = false;
+        GpuPowerSmoothPlot.ResetHoverThrottle();
         GpuPowerHoverLine.Visibility = Visibility.Collapsed;
         GpuPowerHoverDot.Visibility = Visibility.Collapsed;
         GpuPowerHoverText.Visibility = Visibility.Collapsed;
@@ -591,67 +579,94 @@ public sealed partial class NitrousDashboard : Window
 
     // --- processor clock chart ----------------------------------------------------------------
 
-    private int _cpuHoverSampleIndex = -1;
+    private double _cpuHoverX = double.NaN;
 
     private void CpuClockPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
         (DataContext as DashboardViewModel)?.SetCpuChartSize(e.NewSize.Width, e.NewSize.Height);
 
     private void CpuClockPlot_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (DataContext is DashboardViewModel vm)
-            UpdateCpuClockHover(vm, e.GetPosition(CpuClockPlot).X);
+        _cpuHoverX = e.GetPosition(CpuClockPlot).X;
+        CpuClockSmoothPlot.IsHoverActive = true;
+        RefreshCpuClockHover(forceText: true);
     }
 
-    private void UpdateCpuClockHover(DashboardViewModel vm, double x)
+    private void RefreshCpuClockHover(bool forceText)
     {
-        var samples = vm.CpuClockSamples;
-        if (samples.Count == 0)
+        if (DataContext is not DashboardViewModel vm || double.IsNaN(_cpuHoverX) ||
+            !CpuClockSmoothPlot.TryEvaluateHover(_cpuHoverX, forceText, out var eval))
         {
-            ClearCpuClockHover();
+            CpuClockHoverLine.Visibility = Visibility.Collapsed;
+            CpuClockHoverDot.Visibility = Visibility.Collapsed;
+            CpuPowerHoverDot.Visibility = Visibility.Collapsed;
+            CpuClockHoverChip.Visibility = Visibility.Collapsed;
             return;
         }
 
-        var low = 0;
-        var high = samples.Count - 1;
-        while (low < high)
-        {
-            var mid = (low + high) / 2;
-            if (samples[mid].X < x) low = mid + 1;
-            else high = mid;
-        }
-
-        var index = low;
-        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
-            index--;
-
-        if (index == _cpuHoverSampleIndex) return;
-        _cpuHoverSampleIndex = index;
-
-        var sample = samples[index];
-        var column = Math.Round(sample.X) + 0.5;
-
-        CpuClockHoverLine.X1 = column;
-        CpuClockHoverLine.X2 = column;
+        CpuClockHoverLine.X1 = eval.ColumnX;
+        CpuClockHoverLine.X2 = eval.ColumnX;
         CpuClockHoverLine.Visibility = Visibility.Visible;
 
-        Canvas.SetLeft(CpuClockHoverDot, sample.X - 3);
-        Canvas.SetTop(CpuClockHoverDot, sample.Y - 3);
-        CpuClockHoverDot.Visibility = Visibility.Visible;
+        if (eval.Primary.HasValue)
+        {
+            Canvas.SetLeft(CpuClockHoverDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(CpuClockHoverDot, eval.Primary.ScreenY - 3.0);
+        }
+        CpuClockHoverDot.Visibility = eval.Primary.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
-        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
+        if (eval.Secondary.HasValue)
+        {
+            Canvas.SetLeft(CpuPowerHoverDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(CpuPowerHoverDot, eval.Secondary.ScreenY - 3.0);
+        }
+        CpuPowerHoverDot.Visibility = eval.Secondary.HasValue ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!eval.RefreshText && CpuClockHoverChip.Visibility == Visibility.Visible)
+            return;
+
+        var seconds = Math.Max(0, (int)Math.Round(eval.AgeSeconds));
         var when = seconds < 60 ? Loc.F("-{0} s", seconds) : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
-        var text = Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, sample.Mhz / 1000.0, sample.Usage);
-        if (sample.Watts > 0) text = Loc.F("{0} \u00b7 {1:0.0} W", text, sample.Watts);
-        if (sample.Temp > 0) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(sample.Temp));
+
+        var nearest = FindNearestCpuSample(vm.CpuClockSamples, eval.TimeMs);
+        var mhz = eval.Primary.HasValue ? eval.Primary.Value : (nearest?.Mhz ?? 0);
+        var watts = eval.Secondary.HasValue ? eval.Secondary.Value : (nearest?.Watts ?? 0);
+
+        var text = nearest is { } s
+            ? Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, mhz / 1000.0, s.Usage)
+            : Loc.F("{0} \u00b7 {1:0.00} GHz", when, mhz / 1000.0);
+        if (watts > 0) text = Loc.F("{0} \u00b7 {1:0.0} W", text, watts);
+        if (nearest is { Temp: > 0 } withTemp) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(withTemp.Temp));
         CpuClockHoverText.Text = text;
 
         CpuClockHoverChip.Visibility = Visibility.Visible;
         CpuClockHoverChip.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = CpuClockHoverChip.DesiredSize;
         var width = CpuClockPlot.ActualWidth > 0 ? CpuClockPlot.ActualWidth : 288;
-        var left = column < width / 2 ? width - size.Width - 2 : 2;
+        var left = eval.ColumnX < width / 2 ? width - size.Width - 2 : 2;
         Canvas.SetLeft(CpuClockHoverChip, Math.Max(0, left));
         Canvas.SetTop(CpuClockHoverChip, 0);
+    }
+
+    private static DashboardViewModel.CpuClockPoint? FindNearestCpuSample(
+        IReadOnlyList<DashboardViewModel.CpuClockPoint> samples, double timeMs)
+    {
+        if (samples.Count == 0) return null;
+
+        var lo = 0;
+        var hi = samples.Count - 1;
+        while (lo < hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            if (ChartPlotSnapshot.ToChartMs(samples[mid].At) < timeMs) lo = mid + 1;
+            else hi = mid;
+        }
+
+        if (lo > 0 &&
+            Math.Abs(ChartPlotSnapshot.ToChartMs(samples[lo - 1].At) - timeMs) <
+            Math.Abs(ChartPlotSnapshot.ToChartMs(samples[lo].At) - timeMs))
+            lo--;
+
+        return samples[lo];
     }
 
     private void CpuClockPlot_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
@@ -659,17 +674,21 @@ public sealed partial class NitrousDashboard : Window
 
     private void ClearCpuClockHover()
     {
-        _cpuHoverSampleIndex = -1;
+        _cpuHoverX = double.NaN;
+        CpuClockSmoothPlot.IsHoverActive = false;
+        CpuClockSmoothPlot.ResetHoverThrottle();
         CpuClockHoverLine.Visibility = Visibility.Collapsed;
         CpuClockHoverDot.Visibility = Visibility.Collapsed;
+        CpuPowerHoverDot.Visibility = Visibility.Collapsed;
         CpuClockHoverChip.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Capture-only: place the power readout by fraction of the plot width.</summary>
     internal void ShowGpuPowerHoverForCapture(double fraction)
     {
-        if (DataContext is DashboardViewModel vm)
-            UpdateGpuPowerHover(vm, Math.Clamp(fraction, 0, 1) * 288);
+        var width = GpuPowerPlot.ActualWidth > 0 ? GpuPowerPlot.ActualWidth : 288;
+        _gpuHoverX = Math.Clamp(fraction, 0, 1) * width;
+        RefreshGpuPowerHover(forceText: true);
     }
 
     /// <summary>Capture-only: render the sleeping state the hardware cannot be asked to enter.</summary>
@@ -1293,6 +1312,9 @@ public sealed partial class NitrousDashboard : Window
         {
             CornerStyleBox.SelectedIndex = (int)CornerStyles.Current;
             TemperatureUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
+            ChartAnimationBox.ItemsSource = UiPreferences.ChartAnimationLabels;
+            ChartAnimationBox.SelectedIndex = Math.Max(0,
+                Array.IndexOf(UiPreferences.ChartAnimationModes, ChartMotionSettings.SavedMode));
             LanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -1505,6 +1527,13 @@ public sealed partial class NitrousDashboard : Window
         SettingsManager.Save("TemperatureUnit", unit);
         (DataContext as DashboardViewModel)?.RefreshTemperatureLabels();
         AppearanceChangeSignal.Notify();
+    }
+
+    private void ChartAnimation_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_dashboardOptionsLoading || ChartAnimationBox.SelectedIndex < 0) return;
+
+        ChartMotionSettings.Save(UiPreferences.ChartAnimationModes[ChartAnimationBox.SelectedIndex]);
     }
 
     private void Language_Changed(object sender, SelectionChangedEventArgs e)

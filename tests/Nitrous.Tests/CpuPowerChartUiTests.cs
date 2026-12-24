@@ -21,11 +21,16 @@ public sealed class CpuPowerChartUiTests
     [Theory]
     [InlineData("Nitrous.Tests.NitrousDashboard.xaml")]
     [InlineData("Nitrous.Tests.DesktopSiliconPage.xaml")]
-    public void CpuPowerLineAndTextAppearExactlyOnce(string resource)
+    public void CpuPowerPlotAndTextAppearExactlyOnce(string resource)
     {
         var doc = Load(resource);
-        Assert.Equal(1, CountBindings(doc, "CpuPowerLineGeometry"));
+        Assert.Equal(1, CountBindings(doc, "CpuClockPlotData"));
         Assert.Equal(1, CountBindings(doc, "CpuPowerText"));
+
+        var plot = Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "SmoothTimePlot" &&
+            ((string?)e.Attribute("Data") ?? "").Contains("Binding CpuClockPlotData"));
+        Assert.Contains("SeriesGpuBrush", (string?)plot.Attribute("SecondaryBrush") ?? "");
     }
 
     [Theory]

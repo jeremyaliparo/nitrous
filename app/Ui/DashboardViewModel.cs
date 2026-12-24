@@ -15,6 +15,7 @@ using Nitrous.Helpers;
 using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Mvvm;
+using Nitrous.Ui.Charts;
 using Nitrous.Ui.Theme;
 
 using MessageBox = System.Windows.MessageBox;
@@ -64,12 +65,37 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private readonly List<HistorySample> _history = new(HistoryCapacity);
     private int _historyRefreshBusy;
 
-    private int _chartSpanMinutes = 2;
+    private int _chartSpanMinutes = 1;
     private bool _showCpuChart = true;
     private bool _showGpuChart = true;
 
     /// <summary>One visible sample in chart pixels; the hover readout uses it without rebuilding anything.</summary>
     public readonly record struct ChartSample(double X, double CpuY, double GpuY, DateTime At, int Cpu, int Gpu);
+
+    private const ulong ThermalPlotContentKey = 1UL;
+    private const ulong GpuPowerPlotContentKey = 2UL;
+    private const ulong CpuClockPlotContentKey = 3UL;
+
+    private ChartPlotSnapshot? _thermalPlotData;
+    public ChartPlotSnapshot? ThermalPlotData
+    {
+        get => _thermalPlotData;
+        set => SetProperty(ref _thermalPlotData, value);
+    }
+
+    private ChartPlotSnapshot? _gpuPowerPlotData;
+    public ChartPlotSnapshot? GpuPowerPlotData
+    {
+        get => _gpuPowerPlotData;
+        set => SetProperty(ref _gpuPowerPlotData, value);
+    }
+
+    private ChartPlotSnapshot? _cpuClockPlotData;
+    public ChartPlotSnapshot? CpuClockPlotData
+    {
+        get => _cpuClockPlotData;
+        set => SetProperty(ref _cpuClockPlotData, value);
+    }
 
     private Geometry _cpuHistoryGeometry = Geometry.Empty;
     public Geometry CpuHistoryGeometry
@@ -113,14 +139,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _chartAxisBottom, value);
     }
 
-    private string _chartTimeLeft = Loc.T("-2m");
+    private string _chartTimeLeft = Loc.T("-1m");
     public string ChartTimeLeft
     {
         get => _chartTimeLeft;
         set => SetProperty(ref _chartTimeLeft, value);
     }
 
-    private string _chartTimeMid = Loc.T("-1m");
+    private string _chartTimeMid = Loc.F("-{0} s", 30);
     public string ChartTimeMid
     {
         get => _chartTimeMid;
@@ -148,26 +174,26 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _auxHistoryStatsText, value);
     }
 
-    /// <summary>2, 5 or 15 minutes, remembered across sessions; anything else falls back to 2.</summary>
+    /// <summary>1, 5 or 15 minutes, remembered across sessions; anything else falls back to 1.</summary>
     public int ChartSpanMinutes
     {
         get => _chartSpanMinutes;
         set
         {
-            if (value is not (2 or 5 or 15)) return;
+            if (value is not (1 or 5 or 15)) return;
             if (!SetProperty(ref _chartSpanMinutes, value)) return;
             SettingsManager.Save("ChartSpanMinutes", value);
-            OnPropertyChanged(nameof(ChartSpan2));
+            OnPropertyChanged(nameof(ChartSpan1));
             OnPropertyChanged(nameof(ChartSpan5));
             OnPropertyChanged(nameof(ChartSpan15));
             UpdateHistoryChart();
         }
     }
 
-    public bool ChartSpan2
+    public bool ChartSpan1
     {
-        get => _chartSpanMinutes == 2;
-        set { if (value) ChartSpanMinutes = 2; }
+        get => _chartSpanMinutes == 1;
+        set { if (value) ChartSpanMinutes = 1; }
     }
 
     public bool ChartSpan5
@@ -212,7 +238,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     // GPU page: power-draw history and the meters. Power is recorded only while the GPU page is open,
     // because that is the only time NVML is polled; a closed page is a gap, not a zero.
-    private int _gpuChartSpanMinutes = 2;
+    private int _gpuChartSpanMinutes = 1;
 
     /// <summary>One visible sample in the power plot; the hover readout binary-searches it.</summary>
     public readonly record struct GpuPowerPoint(double X, double Y, DateTime At, double Watts);
@@ -252,14 +278,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _hasGpuPowerLimit, value);
     }
 
-    private string _gpuChartTimeLeft = Loc.T("-2m");
+    private string _gpuChartTimeLeft = Loc.T("-1m");
     public string GpuChartTimeLeft
     {
         get => _gpuChartTimeLeft;
         set => SetProperty(ref _gpuChartTimeLeft, value);
     }
 
-    private string _gpuChartTimeMid = Loc.T("-1m");
+    private string _gpuChartTimeMid = Loc.F("-{0} s", 30);
     public string GpuChartTimeMid
     {
         get => _gpuChartTimeMid;
@@ -268,7 +294,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     // Processor page: the effective clock Windows reports, recorded only while the SILICON page is
     // open with Deep CPU telemetry on. A closed page is a gap, not a zero.
-    private int _cpuChartSpanMinutes = 2;
+    private int _cpuChartSpanMinutes = 1;
 
     /// <summary>One visible clock sample; the hover readout finds it without rebuilding anything.</summary>
     public readonly record struct CpuClockPoint(double X, double Y, DateTime At, int Mhz, int Usage, int Temp, double Watts);
@@ -315,14 +341,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public string CpuClockNotice => _cpuClockNotice;
     public bool HasCpuClockNotice => _cpuClockNotice.Length > 0;
 
-    private string _cpuChartTimeLeft = Loc.T("-2m");
+    private string _cpuChartTimeLeft = Loc.T("-1m");
     public string CpuChartTimeLeft
     {
         get => _cpuChartTimeLeft;
         set => SetProperty(ref _cpuChartTimeLeft, value);
     }
 
-    private string _cpuChartTimeMid = Loc.T("-1m");
+    private string _cpuChartTimeMid = Loc.F("-{0} s", 30);
     public string CpuChartTimeMid
     {
         get => _cpuChartTimeMid;
@@ -656,26 +682,26 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         GpuLimitSummaryText = string.Join(" \u00b7 ", parts);
     }
 
-    /// <summary>2, 5 or 15 minutes for the power plot, remembered; anything else falls back to 2.</summary>
+    /// <summary>1, 5 or 15 minutes for the power plot, remembered; anything else falls back to 1.</summary>
     public int GpuChartSpanMinutes
     {
         get => _gpuChartSpanMinutes;
         set
         {
-            if (value is not (2 or 5 or 15)) return;
+            if (value is not (1 or 5 or 15)) return;
             if (!SetProperty(ref _gpuChartSpanMinutes, value)) return;
             SettingsManager.Save("GpuChartSpanMinutes", value);
-            OnPropertyChanged(nameof(GpuChartSpan2));
+            OnPropertyChanged(nameof(GpuChartSpan1));
             OnPropertyChanged(nameof(GpuChartSpan5));
             OnPropertyChanged(nameof(GpuChartSpan15));
             UpdateHistoryChart();
         }
     }
 
-    public bool GpuChartSpan2
+    public bool GpuChartSpan1
     {
-        get => _gpuChartSpanMinutes == 2;
-        set { if (value) GpuChartSpanMinutes = 2; }
+        get => _gpuChartSpanMinutes == 1;
+        set { if (value) GpuChartSpanMinutes = 1; }
     }
 
     public bool GpuChartSpan5
@@ -696,20 +722,20 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         get => _cpuChartSpanMinutes;
         set
         {
-            if (value is not (2 or 5 or 15)) return;
+            if (value is not (1 or 5 or 15)) return;
             if (!SetProperty(ref _cpuChartSpanMinutes, value)) return;
             SettingsManager.Save("CpuChartSpanMinutes", value);
-            OnPropertyChanged(nameof(CpuChartSpan2));
+            OnPropertyChanged(nameof(CpuChartSpan1));
             OnPropertyChanged(nameof(CpuChartSpan5));
             OnPropertyChanged(nameof(CpuChartSpan15));
-            if (DeepCpuTelemetry) UpdateCpuClockChart(DateTime.Now);
+            if (DeepCpuTelemetry) UpdateCpuClockChart(ChartPlotSnapshot.NowHighRes());
         }
     }
 
-    public bool CpuChartSpan2
+    public bool CpuChartSpan1
     {
-        get => _cpuChartSpanMinutes == 2;
-        set { if (value) CpuChartSpanMinutes = 2; }
+        get => _cpuChartSpanMinutes == 1;
+        set { if (value) CpuChartSpanMinutes = 1; }
     }
 
     public bool CpuChartSpan5
@@ -1782,14 +1808,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         _isCurveModeEnabled = SettingsManager.Get("IsCurveModeEnabled", 0) == 1;
         _manageCpuPower = SettingsManager.Get("ManageCpuPower", 0) == 1;
 
-        var savedSpan = SettingsManager.Get("ChartSpanMinutes", 2);
-        _chartSpanMinutes = savedSpan is 2 or 5 or 15 ? savedSpan : 2;
+        var savedSpan = SettingsManager.Get("ChartSpanMinutes", 1);
+        _chartSpanMinutes = savedSpan is 1 or 5 or 15 ? savedSpan : 1;
 
-        var savedGpuSpan = SettingsManager.Get("GpuChartSpanMinutes", 2);
-        _gpuChartSpanMinutes = savedGpuSpan is 2 or 5 or 15 ? savedGpuSpan : 2;
+        var savedGpuSpan = SettingsManager.Get("GpuChartSpanMinutes", 1);
+        _gpuChartSpanMinutes = savedGpuSpan is 1 or 5 or 15 ? savedGpuSpan : 1;
 
-        var savedCpuSpan = SettingsManager.Get("CpuChartSpanMinutes", 2);
-        _cpuChartSpanMinutes = savedCpuSpan is 2 or 5 or 15 ? savedCpuSpan : 2;
+        var savedCpuSpan = SettingsManager.Get("CpuChartSpanMinutes", 1);
+        _cpuChartSpanMinutes = savedCpuSpan is 1 or 5 or 15 ? savedCpuSpan : 1;
 
         // GPU clock writes are opt-in. Default off for existing installs so an update never
         // starts writing clocks on a machine that has been tuned by another tool.
@@ -2265,6 +2291,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         CpuClockText = Loc.T("-- GHz");
         CpuPowerText = Loc.T("-- W");
         _cpuPowerSampler.Reset();
+        CpuClockPlotData = null;
         CpuClockLineGeometry = Geometry.Empty;
         CpuPowerLineGeometry = Geometry.Empty;
         CpuClockAreaGeometry = Geometry.Empty;
@@ -2962,7 +2989,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         lock (_historyGate)
         {
             _history.Add(new HistorySample(
-                DateTime.Now,
+                ChartPlotSnapshot.NowHighRes(),
                 cpuTemp,
                 Math.Max(0, gpuTemp),
                 Math.Max(0, cpuRpm),
@@ -2980,22 +3007,24 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Rebuilds the visible window: two frozen line geometries, the axis, the stats and the snapshot
-    /// the hover readout binary-searches. Runs once per poll on the UI thread; the work is bounded by
-    /// <see cref="HistoryCapacity"/> and nothing is allocated per mouse move.
+    /// Rebuilds the visible window: overscanned plot snapshots for <see cref="Controls.SmoothTimePlot"/>,
+    /// the axis, the stats and the hover metadata. Runs once per poll on the UI thread; the curve
+    /// rasterization itself runs off-thread on the CPU.
     /// </summary>
     private void UpdateHistoryChart()
     {
-        DateTime end = DateTime.Now;
+        DateTime end = ChartPlotSnapshot.NowHighRes();
         TimeSpan span = TimeSpan.FromMinutes(_chartSpanMinutes);
         DateTime begin = end - span;
+        var overscan = TimeSpan.FromMilliseconds(
+            Math.Max(span.TotalMilliseconds * ChartRasterizer.OverscanFraction, 6000.0));
+        DateTime overscanBegin = begin - overscan;
         bool showCpu = _showCpuChart;
         bool showGpu = _showGpuChart;
 
         var visible = new List<HistorySample>(_chartSpanMinutes * 30);
-        var lead = new List<HistorySample>(2);
-        Geometry cpuGeometry;
-        Geometry gpuGeometry;
+        var drawn = new List<HistorySample>(_chartSpanMinutes * 36);
+        HistorySample? leadBeforeOverscan = null;
         int yMin, yMax;
 
         lock (_historyGate)
@@ -3003,31 +3032,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             foreach (var sample in _history)
             {
                 if (sample.At >= begin)
-                {
                     visible.Add(sample);
-                    continue;
-                }
 
-                // The view slides the series right by up to one sample as each new one lands, so
-                // two samples before the window keep the left edge filled while it moves. One is
-                // not enough: the phase between `begin` and the sample grid can leave it just
-                // inside the edge.
-                lead.Add(sample);
-                if (lead.Count > 2) lead.RemoveAt(0);
+                if (sample.At >= overscanBegin)
+                    drawn.Add(sample);
+                else
+                    leadBeforeOverscan = sample;
             }
+
+            if (leadBeforeOverscan is { } lead)
+                drawn.Insert(0, lead);
 
             (yMin, yMax) = ChooseRange(visible, showCpu, showGpu);
-
-            List<HistorySample> drawn = visible;
-            if (lead.Count > 0)
-            {
-                drawn = new List<HistorySample>(lead.Count + visible.Count);
-                drawn.AddRange(lead);
-                drawn.AddRange(visible);
-            }
-
-            cpuGeometry = BuildLine(drawn, begin, span, yMin, yMax, cpu: true, _thermalWidth, _thermalHeight);
-            gpuGeometry = BuildLine(drawn, begin, span, yMin, yMax, cpu: false, _thermalWidth, _thermalHeight);
         }
 
         var samples = new List<ChartSample>(visible.Count);
@@ -3041,8 +3057,54 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 sample.At, sample.Cpu, sample.Gpu));
         }
 
-        CpuHistoryGeometry = cpuGeometry;
-        GpuHistoryGeometry = gpuGeometry;
+        var gapMs = ChartGap.TotalMilliseconds;
+        var gpuRuns = ChartCurveMath.SplitRuns(
+            drawn, static s => ChartPlotSnapshot.ToChartMs(s.At), static s => s.Gpu > 0 ? s.Gpu : null, gapMs);
+        var cpuRuns = ChartCurveMath.SplitRuns(
+            drawn, static s => ChartPlotSnapshot.ToChartMs(s.At), static s => s.Cpu > 0 ? s.Cpu : null, gapMs);
+
+        var bothShown = showCpu && showGpu;
+        var latestMs = drawn.Count > 0 ? ChartPlotSnapshot.ToChartMs(drawn[^1].At) : 0.0;
+        var oldestMs = drawn.Count > 0 ? ChartPlotSnapshot.ToChartMs(drawn[0].At) : 0.0;
+
+        ThermalPlotData = new ChartPlotSnapshot
+        {
+            ContentKey = ThermalPlotContentKey,
+            LatestSampleMs = latestMs,
+            OldestSampleMs = oldestMs,
+            WindowEndMs = ChartPlotSnapshot.ToChartMs(end),
+            SpanMs = span.TotalMilliseconds,
+            IntervalMs = 2000.0,
+            IsNewSample = true,
+            Series =
+            [
+                new ChartSeriesSnapshot
+                {
+                    ColorSlot = 1,
+                    ScaleGroup = 0,
+                    Runs = gpuRuns,
+                    Min = yMin,
+                    Max = yMax,
+                    FillOpacity = bothShown ? 0.08 : 0.20,
+                    Visible = showGpu,
+                    ContentKey = 11UL,
+                    GeometryHash = ComputeRunsHash(gpuRuns)
+                },
+                new ChartSeriesSnapshot
+                {
+                    ColorSlot = 0,
+                    ScaleGroup = 0,
+                    Runs = cpuRuns,
+                    Min = yMin,
+                    Max = yMax,
+                    FillOpacity = bothShown ? 0.14 : 0.20,
+                    Visible = showCpu,
+                    ContentKey = 10UL,
+                    GeometryHash = ComputeRunsHash(cpuRuns)
+                }
+            ]
+        };
+
         ChartSamples = samples;
         UpdateSparks(visible);
 
@@ -3050,11 +3112,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         ChartAxisMid = TemperatureDisplay.Axis((int)Math.Round((yMin + yMax) / 2.0));
         ChartAxisBottom = TemperatureDisplay.Axis(yMin);
 
-        var half = _chartSpanMinutes / 2.0;
         ChartTimeLeft = Loc.F("-{0}m", _chartSpanMinutes);
-        ChartTimeMid = half % 1 == 0
-            ? Loc.F("-{0:0}m", half)
-            : Loc.F("-{0}:{1:00}", (int)half, (int)((half % 1) * 60));
+        ChartTimeMid = FormatChartTimeMid(_chartSpanMinutes);
 
         (CpuHistoryStatsText, GpuHistoryStatsText, AuxHistoryStatsText) =
             FormatStats(visible, showCpu, showGpu);
@@ -3064,32 +3123,38 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Rebuilds the GPU page's power plot. Only runs while that page is open: power is polled there and
-    /// nowhere else, so a closed page is a gap rather than a zero. One pair of geometries per poll.
+    /// Rebuilds the GPU page's power plot snapshot. Only runs while that page is open: power is
+    /// polled there and nowhere else, so a closed page is a gap rather than a zero.
     /// </summary>
     private void UpdateGpuPowerChart(DateTime end)
     {
         TimeSpan span = TimeSpan.FromMinutes(_gpuChartSpanMinutes);
         DateTime begin = end - span;
+        var overscan = TimeSpan.FromMilliseconds(
+            Math.Max(span.TotalMilliseconds * ChartRasterizer.OverscanFraction, 6000.0));
+        DateTime overscanBegin = begin - overscan;
 
         var samples = new List<HistorySample>(_gpuChartSpanMinutes * 30);
-        var lead = new List<HistorySample>(2);
+        var drawn = new List<HistorySample>(_gpuChartSpanMinutes * 36);
+        HistorySample? leadBeforeOverscan = null;
         lock (_historyGate)
         {
             foreach (var sample in _history)
             {
                 if (sample.GpuPower <= 0) continue;
 
-                if (sample.At < begin)
-                {
-                    lead.Add(sample);
-                    if (lead.Count > 2) lead.RemoveAt(0);
-                    continue;
-                }
+                if (sample.At >= begin)
+                    samples.Add(sample);
 
-                samples.Add(sample);
+                if (sample.At >= overscanBegin)
+                    drawn.Add(sample);
+                else
+                    leadBeforeOverscan = sample;
             }
         }
+
+        if (leadBeforeOverscan is { } lead)
+            drawn.Insert(0, lead);
 
         var limit = samples.Count > 0 ? samples[^1].GpuPowerLimit : 0;
         var maxDraw = 0.0;
@@ -3106,20 +3171,39 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 sample.At,
                 sample.GpuPower));
 
-        // Same as the thermal plot: two samples before the window fill the left edge while the
-        // series slides right as each new sample lands.
-        List<HistorySample> drawn = samples;
-        if (lead.Count > 0)
-        {
-            drawn = new List<HistorySample>(lead.Count + samples.Count);
-            drawn.AddRange(lead);
-            drawn.AddRange(samples);
-        }
+        var powerRuns = ChartCurveMath.SplitRuns(
+            drawn, static s => ChartPlotSnapshot.ToChartMs(s.At), static s => s.GpuPower > 0 ? s.GpuPower : null, ChartGap.TotalMilliseconds);
+        var latestMs = drawn.Count > 0 ? ChartPlotSnapshot.ToChartMs(drawn[^1].At) : 0.0;
+        var oldestMs = drawn.Count > 0 ? ChartPlotSnapshot.ToChartMs(drawn[0].At) : 0.0;
 
-        GpuPowerLineGeometry = BuildPowerGeometry(
-            drawn, begin, span, yMax, area: false, _gpuChartWidth, _gpuChartHeight);
-        GpuPowerAreaGeometry = BuildPowerGeometry(
-            drawn, begin, span, yMax, area: true, _gpuChartWidth, _gpuChartHeight);
+        GpuPowerPlotData = new ChartPlotSnapshot
+        {
+            ContentKey = GpuPowerPlotContentKey,
+            LatestSampleMs = latestMs,
+            OldestSampleMs = oldestMs,
+            WindowEndMs = ChartPlotSnapshot.ToChartMs(end),
+            SpanMs = span.TotalMilliseconds,
+            IntervalMs = 2000.0,
+            IsNewSample = true,
+            ReferenceValue = limit > 0 ? limit : null,
+            ReferenceScaleGroup = 0,
+            Series =
+            [
+                new ChartSeriesSnapshot
+                {
+                    ColorSlot = 0,
+                    ScaleGroup = 0,
+                    Runs = powerRuns,
+                    Min = 0.0,
+                    Max = yMax,
+                    FillOpacity = 0.24,
+                    Visible = true,
+                    ContentKey = 20UL,
+                    GeometryHash = ComputeRunsHash(powerRuns)
+                }
+            ]
+        };
+
         GpuPowerSamples = points;
         HasGpuPowerLimit = limit > 0;
         // Keep the 1 px dashed line inside the plot when the limit is the top of the scale.
@@ -3127,16 +3211,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             ? Math.Clamp(PowerY(limit, yMax, _gpuChartHeight), 0.5, _gpuChartHeight - 0.5)
             : _gpuChartHeight;
 
-        var half = _gpuChartSpanMinutes / 2.0;
         GpuChartTimeLeft = Loc.F("-{0}m", _gpuChartSpanMinutes);
-        GpuChartTimeMid = half % 1 == 0
-            ? Loc.F("-{0:0}m", half)
-            : Loc.F("-{0}:{1:00}", (int)half, (int)((half % 1) * 60));
+        GpuChartTimeMid = FormatChartTimeMid(_gpuChartSpanMinutes);
     }
 
     /// <summary>
-    /// Rebuilds the Processor clock plot. Recorded only while the SILICON page is open, so time spent
-    /// elsewhere is a gap; samples with no clock start a new figure.
+    /// Rebuilds the Processor clock + package power plot snapshot. Recorded only while the SILICON
+    /// page is open, so time spent elsewhere is a gap; samples with no clock start a new figure.
     /// </summary>
     private void UpdateCpuClockChart(DateTime end)
     {
@@ -3144,25 +3225,31 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         TimeSpan span = TimeSpan.FromMinutes(_cpuChartSpanMinutes);
         DateTime begin = end - span;
+        var overscan = TimeSpan.FromMilliseconds(
+            Math.Max(span.TotalMilliseconds * ChartRasterizer.OverscanFraction, 6000.0));
+        DateTime overscanBegin = begin - overscan;
 
         var samples = new List<HistorySample>(_cpuChartSpanMinutes * 30);
-        var lead = new List<HistorySample>(2);
+        var drawn = new List<HistorySample>(_cpuChartSpanMinutes * 36);
+        HistorySample? leadBeforeOverscan = null;
         lock (_historyGate)
         {
             foreach (var sample in _history)
             {
                 if (sample.CpuClock <= 0 && sample.CpuPower <= 0) continue;
 
-                if (sample.At < begin)
-                {
-                    lead.Add(sample);
-                    if (lead.Count > 2) lead.RemoveAt(0);
-                    continue;
-                }
+                if (sample.At >= begin)
+                    samples.Add(sample);
 
-                samples.Add(sample);
+                if (sample.At >= overscanBegin)
+                    drawn.Add(sample);
+                else
+                    leadBeforeOverscan = sample;
             }
         }
+
+        if (leadBeforeOverscan is { } lead)
+            drawn.Insert(0, lead);
 
         var peak = 1000.0;
         foreach (var sample in samples) peak = Math.Max(peak, sample.CpuClock);
@@ -3172,21 +3259,52 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         foreach (var sample in samples) powerPeak = Math.Max(powerPeak, sample.CpuPower);
         var powerYMax = Math.Max(20.0, Math.Ceiling(powerPeak * 1.15 / 10.0) * 10.0);
 
-        List<HistorySample> drawn = samples;
-        if (lead.Count > 0)
-        {
-            drawn = new List<HistorySample>(lead.Count + samples.Count);
-            drawn.AddRange(lead);
-            drawn.AddRange(samples);
-        }
+        var gapMs = ChartGap.TotalMilliseconds;
+        var clockRuns = ChartCurveMath.SplitRuns(
+            drawn, static s => ChartPlotSnapshot.ToChartMs(s.At), static s => s.CpuClock > 0 ? s.CpuClock : null, gapMs);
+        var powerRuns = ChartCurveMath.SplitRuns(
+            drawn, static s => ChartPlotSnapshot.ToChartMs(s.At), static s => s.CpuPower > 0 ? s.CpuPower : null, gapMs);
 
-        CpuClockLineGeometry = BuildClockGeometry(
-            drawn, begin, span, yMax, area: false, _cpuChartWidth, _cpuChartHeight);
-        CpuClockAreaGeometry = BuildClockGeometry(
-            drawn, begin, span, yMax, area: true, _cpuChartWidth, _cpuChartHeight);
-        CpuPowerLineGeometry = BuildSeriesGeometry(
-            drawn, begin, span, area: false, _cpuChartWidth, _cpuChartHeight,
-            sample => sample.CpuPower > 0 ? PowerY(sample.CpuPower, powerYMax, _cpuChartHeight) : null);
+        var latestMs = drawn.Count > 0 ? ChartPlotSnapshot.ToChartMs(drawn[^1].At) : 0.0;
+        var oldestMs = drawn.Count > 0 ? ChartPlotSnapshot.ToChartMs(drawn[0].At) : 0.0;
+
+        CpuClockPlotData = new ChartPlotSnapshot
+        {
+            ContentKey = CpuClockPlotContentKey,
+            LatestSampleMs = latestMs,
+            OldestSampleMs = oldestMs,
+            WindowEndMs = ChartPlotSnapshot.ToChartMs(end),
+            SpanMs = span.TotalMilliseconds,
+            IntervalMs = 2000.0,
+            IsNewSample = true,
+            Series =
+            [
+                new ChartSeriesSnapshot
+                {
+                    ColorSlot = 0,
+                    ScaleGroup = 0,
+                    Runs = clockRuns,
+                    Min = 0.0,
+                    Max = yMax,
+                    FillOpacity = 0.24,
+                    Visible = true,
+                    ContentKey = 30UL,
+                    GeometryHash = ComputeRunsHash(clockRuns)
+                },
+                new ChartSeriesSnapshot
+                {
+                    ColorSlot = 1,
+                    ScaleGroup = 1,
+                    Runs = powerRuns,
+                    Min = 0.0,
+                    Max = powerYMax,
+                    FillOpacity = 0.0,
+                    Visible = true,
+                    ContentKey = 31UL,
+                    GeometryHash = ComputeRunsHash(powerRuns)
+                }
+            ]
+        };
 
         var points = new List<CpuClockPoint>(samples.Count);
         foreach (var sample in samples)
@@ -3199,100 +3317,47 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
         CpuClockSamples = points;
 
-        var half = _cpuChartSpanMinutes / 2.0;
         CpuChartTimeLeft = Loc.F("-{0}m", _cpuChartSpanMinutes);
-        CpuChartTimeMid = half % 1 == 0
+        CpuChartTimeMid = FormatChartTimeMid(_cpuChartSpanMinutes);
+    }
+
+    private static string FormatChartTimeMid(int spanMinutes)
+    {
+        var half = spanMinutes / 2.0;
+        if (half < 1.0)
+            return Loc.F("-{0} s", (int)Math.Round(half * 60.0));
+        return half % 1 == 0
             ? Loc.F("-{0:0}m", half)
             : Loc.F("-{0}:{1:00}", (int)half, (int)((half % 1) * 60));
     }
 
-    /// <summary>
-    /// The clock line, or the same line closed to the baseline for the area fill. A gap longer than
-    /// <see cref="ChartGap"/> starts a new figure, so time without a sample is a hole.
-    /// </summary>
-    private static Geometry BuildClockGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area, double width, double height) =>
-        BuildSeriesGeometry(
-            samples, begin, span, area, width, height,
-            sample => sample.CpuClock > 0 ? ClockY(sample.CpuClock, yMax, height) : null);
+    private static ulong ComputeRunsHash(ChartSamplePoint[][] runs)
+    {
+        ulong hash = (ulong)runs.Length;
+        for (var i = 0; i < runs.Length; i++)
+        {
+            var run = runs[i];
+            if (run.Length == 0) continue;
+            var first = run[0];
+            var mid = run[run.Length / 2];
+            var last = run[^1];
+            hash = ChartPlotSnapshot.CombineHash(
+                hash,
+                (ulong)run.Length,
+                (ulong)BitConverter.DoubleToInt64Bits(first.TimeMs),
+                (ulong)BitConverter.DoubleToInt64Bits(first.Value),
+                (ulong)BitConverter.DoubleToInt64Bits(mid.Value),
+                (ulong)BitConverter.DoubleToInt64Bits(last.TimeMs),
+                (ulong)BitConverter.DoubleToInt64Bits(last.Value));
+        }
+        return hash;
+    }
 
     private static double ClockY(int mhz, double yMax, double height) =>
         Math.Clamp((yMax - mhz) / yMax, 0, 1) * height;
 
     private static double PowerY(double watts, double yMax, double height = ChartHeight) =>
         Math.Clamp((yMax - watts) / yMax, 0, 1) * height;
-
-    /// <summary>
-    /// The line, or the same line closed to the baseline for the area fill. A gap longer than
-    /// <see cref="ChartGap"/> starts a new figure, so hidden time is a hole.
-    /// </summary>
-    private static Geometry BuildPowerGeometry(List<HistorySample> samples, DateTime begin,
-        TimeSpan span, double yMax, bool area, double width, double height) =>
-        BuildSeriesGeometry(
-            samples, begin, span, area, width, height,
-            sample => sample.GpuPower > 0 ? PowerY(sample.GpuPower, yMax, height) : null);
-
-    private static Geometry BuildSeriesGeometry(
-        List<HistorySample> samples,
-        DateTime begin,
-        TimeSpan span,
-        bool area,
-        double width,
-        double height,
-        Func<HistorySample, double?> ySelector)
-    {
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
-        {
-            var open = false;
-            DateTime previous = default;
-            double lastX = 0;
-
-            foreach (var sample in samples)
-            {
-                if (ySelector(sample) is not { } y) continue;
-
-                var x = ChartX(sample.At, begin, span, width);
-
-                if (open && sample.At - previous > ChartGap)
-                {
-                    if (area) context.LineTo(new System.Windows.Point(lastX, height), true, false);
-                    open = false;
-                }
-
-                var point = new System.Windows.Point(x, y);
-
-                if (!open)
-                {
-                    if (area)
-                    {
-                        context.BeginFigure(
-                            new System.Windows.Point(x, height), isFilled: true, isClosed: true);
-                        context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                    }
-                    else
-                    {
-                        context.BeginFigure(point, isFilled: false, isClosed: false);
-                    }
-
-                    open = true;
-                }
-                else
-                {
-                    context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                }
-
-                if (area) lastX = x;
-                previous = sample.At;
-            }
-
-            if (area && open)
-                context.LineTo(new System.Windows.Point(lastX, height), true, false);
-        }
-
-        geometry.Freeze();
-        return geometry;
-    }
 
     /// <summary>
     /// A shared, readable range: at least 20 degrees tall, rounded to fives, so the lines use the plot
@@ -3345,50 +3410,6 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     private static double ChartY(int value, int yMin, int yMax, double height = ChartHeight) =>
         Math.Clamp((yMax - value) / (double)(yMax - yMin), 0, 1) * height;
-
-    /// <summary>
-    /// One figure per run of samples. A gap longer than <see cref="ChartGap"/> starts a new figure, so
-    /// a window during which the dashboard was hidden is a hole rather than a straight line.
-    /// </summary>
-    private static Geometry BuildLine(List<HistorySample> samples, DateTime begin, TimeSpan span,
-        int yMin, int yMax, bool cpu, double width, double height)
-    {
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
-        {
-            var open = false;
-            DateTime previous = default;
-
-            foreach (var sample in samples)
-            {
-                var value = cpu ? sample.Cpu : sample.Gpu;
-                if (value <= 0)
-                {
-                    open = false;
-                    continue;
-                }
-
-                if (open && sample.At - previous > ChartGap) open = false;
-
-                var point = new System.Windows.Point(
-                    ChartX(sample.At, begin, span, width),
-                    ChartY(value, yMin, yMax, height));
-
-                if (open)
-                    context.LineTo(point, isStroked: true, isSmoothJoin: false);
-                else
-                {
-                    context.BeginFigure(point, isFilled: false, isClosed: false);
-                    open = true;
-                }
-
-                previous = sample.At;
-            }
-        }
-
-        geometry.Freeze();
-        return geometry;
-    }
 
     private static (string Cpu, string Gpu, string Aux) FormatStats(
         List<HistorySample> samples, bool showCpu, bool showGpu)

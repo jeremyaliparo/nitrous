@@ -21,8 +21,8 @@ internal static class XamlKeys
         ["S0012"] = "TEMPERATURE",
         ["S0013"] = "Show or hide the CPU line.",
         ["S0014"] = "Show or hide the GPU line.",
-        ["S0015"] = "2m",
-        ["S0016"] = "Show the last 2 minutes.",
+        ["S0015"] = "1m",
+        ["S0016"] = "Show the last 1 minute.",
         ["S0017"] = "5m",
         ["S0018"] = "Show the last 5 minutes.",
         ["S0019"] = "15m",
@@ -680,6 +680,8 @@ internal static class XamlKeys
         ["S0671"] = "DirectX presented FPS of the foreground application. Average and lows use up to 30 seconds of frame timing. A dash means no data or insufficient samples.",
         ["S0672"] = "Tray telemetry history",
         ["S0673"] = "Keeps the last 15 minutes of graph history while the dashboard is closed. Samples every 2 s in the tray and never wakes a sleeping dGPU.",
+        ["S0674"] = "Chart animations",
+        ["S0675"] = "How smoothly live charts glide. Smooth follows the display refresh rate, Balanced caps at 60 Hz, Power saving steps one pixel at a time, and Off updates only when a sample arrives.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

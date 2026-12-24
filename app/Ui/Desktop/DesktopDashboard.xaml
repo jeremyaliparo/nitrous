@@ -132,7 +132,10 @@
 			<!-- The blueprint's 45-degree hatch and its 26 px grid, behind every page. -->
 			<Rectangle Grid.RowSpan="3" IsHitTestVisible="False" Opacity="0.6">
 				<Rectangle.Fill>
-					<DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute">
+					<DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute"
+					              RenderOptions.CachingHint="Cache"
+					              RenderOptions.CacheInvalidationThresholdMinimum="0.5"
+					              RenderOptions.CacheInvalidationThresholdMaximum="2.0">
 						<DrawingBrush.Drawing>
 							<GeometryDrawing>
 								<GeometryDrawing.Pen>
@@ -148,7 +151,10 @@
 			</Rectangle>
 			<Rectangle Grid.RowSpan="3" IsHitTestVisible="False" Opacity="0.6">
 				<Rectangle.Fill>
-					<DrawingBrush TileMode="Tile" Viewport="0,0,26,26" ViewportUnits="Absolute">
+					<DrawingBrush TileMode="Tile" Viewport="0,0,26,26" ViewportUnits="Absolute"
+					              RenderOptions.CachingHint="Cache"
+					              RenderOptions.CacheInvalidationThresholdMinimum="0.5"
+					              RenderOptions.CacheInvalidationThresholdMaximum="2.0">
 						<DrawingBrush.Drawing>
 							<GeometryDrawing>
 								<GeometryDrawing.Pen>
@@ -735,7 +741,7 @@
 										</Button>
 										<StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
 											<RadioButton Content="{loc:Tr S0015}" GroupName="ChartSpan" Style="{StaticResource ChartSpanStyle}"
-											             IsChecked="{Binding ChartSpan2, Mode=TwoWay}" ToolTip="{loc:Tr S0016}"/>
+											             IsChecked="{Binding ChartSpan1, Mode=TwoWay}" ToolTip="{loc:Tr S0016}"/>
 											<RadioButton Content="{loc:Tr S0017}" GroupName="ChartSpan" Style="{StaticResource ChartSpanStyle}"
 											             IsChecked="{Binding ChartSpan5, Mode=TwoWay}" ToolTip="{loc:Tr S0018}"/>
 											<RadioButton Content="{loc:Tr S0019}" GroupName="ChartSpan" Style="{StaticResource ChartSpanStyle}"
@@ -771,18 +777,11 @@
 										      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" Opacity="0.55" StrokeDashArray="2 3" IsHitTestVisible="False"/>
 										<Line X1="0" X2="{Binding ActualWidth, ElementName=TemperaturePlot}" Y1="131.5" Y2="131.5"
 										      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-										<Path x:Name="GpuHistoryLine" Data="{Binding GpuHistoryGeometry}" Stroke="{DynamicResource SeriesGpuBrush}"
-										      StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False">
-											<Path.RenderTransform>
-												<TranslateTransform x:Name="GpuHistoryScroll"/>
-											</Path.RenderTransform>
-										</Path>
-										<Path x:Name="CpuHistoryLine" Data="{Binding CpuHistoryGeometry}" Stroke="{DynamicResource AccentBrush}"
-										      StrokeThickness="1.5" StrokeLineJoin="Round" IsHitTestVisible="False">
-											<Path.RenderTransform>
-												<TranslateTransform x:Name="CpuHistoryScroll"/>
-											</Path.RenderTransform>
-										</Path>
+										<controls:SmoothTimePlot x:Name="TemperatureSmoothPlot"
+										                         Data="{Binding ThermalPlotData}"
+										                         PrimaryBrush="{DynamicResource AccentBrush}"
+										                         SecondaryBrush="{DynamicResource SeriesGpuBrush}"
+										                         StrokeThickness="1.5"/>
 										<Canvas IsHitTestVisible="False">
 											<Line x:Name="TemperatureHoverLine" Y1="0"
 											      Y2="{Binding ActualHeight, ElementName=TemperaturePlot}"

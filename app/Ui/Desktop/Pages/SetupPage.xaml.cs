@@ -16,6 +16,7 @@ using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Charts;
 using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
@@ -367,6 +368,9 @@ public sealed partial class SetupPage : UserControl
 
             ThemeCornersBox.SelectedIndex = (int)CornerStyles.Current;
             ThemeUnitBox.SelectedIndex = TemperatureDisplay.UseFahrenheit ? 1 : 0;
+            ThemeChartAnimBox.ItemsSource = UiPreferences.ChartAnimationLabels;
+            ThemeChartAnimBox.SelectedIndex = Math.Max(0,
+                Array.IndexOf(UiPreferences.ChartAnimationModes, ChartMotionSettings.SavedMode));
             ThemeLanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -935,6 +939,13 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
         AppearanceChangeSignal.Notify();
+    }
+
+    private void ThemeChartAnim_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeChartAnimBox.SelectedIndex < 0) return;
+
+        ChartMotionSettings.Save(UiPreferences.ChartAnimationModes[ThemeChartAnimBox.SelectedIndex]);
     }
 
     private void ThemeLanguage_Changed(object sender, SelectionChangedEventArgs e)

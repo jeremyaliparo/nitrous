@@ -14,6 +14,7 @@ using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Charts;
 using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
@@ -40,8 +41,8 @@ public sealed partial class SiliconPage : UserControl
     {
         InitializeComponent();
 
-        // A new sample eases into the plot; the view model itself does no animation.
-        DataContextChanged += OnDataContextChanged;
+        GpuPowerSmoothPlot.HoverFrameTick += (_, _) => RefreshGpuPowerHover(forceText: false);
+        CpuClockSmoothPlot.HoverFrameTick += (_, _) => RefreshCpuClockHover(forceText: false);
 
         _cpuLimits = new CpuPowerLimitsSection(Dispatcher, new CpuPowerLimitsSection.Controls(
             CpuPowerLimitsCard,
@@ -189,99 +190,52 @@ public sealed partial class SiliconPage : UserControl
 
     // --- GPU power chart ----------------------------------------------------------------------
 
+    private double _gpuHoverX = double.NaN;
+
     private void GpuPowerPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
         Vm?.SetGpuPowerChartSize(e.NewSize.Width, e.NewSize.Height);
 
-    private DateTime _gpuSampleAt;
-
-    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (e.OldValue is DashboardViewModel old) old.PropertyChanged -= OnViewModelPropertyChanged;
-        if (e.NewValue is DashboardViewModel added) added.PropertyChanged += OnViewModelPropertyChanged;
-    }
-
-    /// <summary>
-    /// Slides the power plot the one sample distance into place when a new sample lands. Only a new
-    /// sample counts, and only while the window is being looked at: the page polls power only when
-    /// it is open, and an unwatched window keeps its old idle cost.
-    /// </summary>
-    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (Vm is not { } vm) return;
-
-        if (e.PropertyName == nameof(DashboardViewModel.CpuClockSamples))
-        {
-            SlideCpuClock(vm);
-            return;
-        }
-
-        if (e.PropertyName != nameof(DashboardViewModel.GpuPowerSamples)) return;
-
-        var samples = vm.GpuPowerSamples;
-        if (samples.Count < 2) return;
-
-        var last = samples[^1].At;
-        var previous = _gpuSampleAt;
-        _gpuSampleAt = last;
-        if (previous == default) return;
-
-        var interval = last - previous;
-        if (interval <= TimeSpan.Zero || interval > TimeSpan.FromSeconds(6)) return;
-
-        if (!IsVisible) return;
-        if (Window.GetWindow(this) is not { } host || (!host.IsActive && !host.IsMouseOver)) return;
-
-        var step = UiMotion.Step(GpuPowerPlot.ActualWidth, interval, vm.GpuChartSpanMinutes);
-        UiMotion.SlideIn(GpuPowerScroll, step);
-        UiMotion.SlideIn(GpuPowerAreaScroll, step);
-    }
-
     private void GpuPowerPlot_MouseMove(object sender, MouseEventArgs e)
     {
-        if (Vm is not { } vm) return;
+        _gpuHoverX = e.GetPosition(GpuPowerPlot).X;
+        GpuPowerSmoothPlot.IsHoverActive = true;
+        RefreshGpuPowerHover(forceText: true);
+    }
 
-        var samples = vm.GpuPowerSamples;
-        if (samples.Count == 0)
+    private void RefreshGpuPowerHover(bool forceText)
+    {
+        if (Vm is null || double.IsNaN(_gpuHoverX) ||
+            !GpuPowerSmoothPlot.TryEvaluateHover(_gpuHoverX, forceText, out var eval) ||
+            !eval.Primary.HasValue)
         {
-            ClearGpuPowerHover();
+            GpuPowerHoverLine.Visibility = Visibility.Collapsed;
+            GpuPowerHoverChip.Visibility = Visibility.Collapsed;
+            GpuPowerHoverDot.Visibility = Visibility.Collapsed;
             return;
         }
 
-        // The series is drawn under a slide, so the pointer is read in its authored space and the
-        // readout placed where the line is now.
-        var offset = GpuPowerScroll.X;
-        var x = e.GetPosition(GpuPowerPlot).X - offset;
-
-        var nearest = samples[0];
-        var best = double.MaxValue;
-        foreach (var sample in samples)
-        {
-            var distance = Math.Abs(sample.X - x);
-            if (distance >= best) continue;
-            best = distance;
-            nearest = sample;
-        }
-
-        var column = Math.Round(nearest.X + offset) + 0.5;
-        GpuPowerHoverLine.X1 = column;
-        GpuPowerHoverLine.X2 = column;
+        GpuPowerHoverLine.X1 = eval.ColumnX;
+        GpuPowerHoverLine.X2 = eval.ColumnX;
         GpuPowerHoverLine.Visibility = Visibility.Visible;
 
-        Canvas.SetLeft(GpuPowerHoverDot, nearest.X + offset - 3);
-        Canvas.SetTop(GpuPowerHoverDot, nearest.Y - 3);
+        Canvas.SetLeft(GpuPowerHoverDot, eval.ColumnX - 3.5);
+        Canvas.SetTop(GpuPowerHoverDot, eval.Primary.ScreenY - 3.0);
         GpuPowerHoverDot.Visibility = Visibility.Visible;
 
-        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - nearest.At).TotalSeconds));
+        if (!eval.RefreshText && GpuPowerHoverChip.Visibility == Visibility.Visible)
+            return;
+
+        var seconds = Math.Max(0, (int)Math.Round(eval.AgeSeconds));
         var when = seconds < 60
             ? Loc.F("-{0} s", seconds)
             : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
-        GpuPowerHoverText.Text = Loc.F("{0} \u00b7 {1:0.0} W", when, nearest.Watts);
+        GpuPowerHoverText.Text = Loc.F("{0} \u00b7 {1:0.0} W", when, eval.Primary.Value);
 
         GpuPowerHoverChip.Visibility = Visibility.Visible;
         GpuPowerHoverChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = GpuPowerHoverChip.DesiredSize;
         var width = GpuPowerPlot.ActualWidth > 0 ? GpuPowerPlot.ActualWidth : 620;
-        var left = column < width / 2 ? width - size.Width - 2 : 2;
+        var left = eval.ColumnX < width / 2 ? width - size.Width - 2 : 2;
 
         Canvas.SetLeft(GpuPowerHoverChip, Math.Max(0, left));
         Canvas.SetTop(GpuPowerHoverChip, 0);
@@ -291,6 +245,9 @@ public sealed partial class SiliconPage : UserControl
 
     private void ClearGpuPowerHover()
     {
+        _gpuHoverX = double.NaN;
+        GpuPowerSmoothPlot.IsHoverActive = false;
+        GpuPowerSmoothPlot.ResetHoverThrottle();
         GpuPowerHoverLine.Visibility = Visibility.Collapsed;
         GpuPowerHoverChip.Visibility = Visibility.Collapsed;
         GpuPowerHoverDot.Visibility = Visibility.Collapsed;
@@ -298,93 +255,110 @@ public sealed partial class SiliconPage : UserControl
 
     // --- processor clock chart ----------------------------------------------------------------
 
+    private double _cpuHoverX = double.NaN;
+
     private void CpuClockPlot_SizeChanged(object sender, SizeChangedEventArgs e) =>
         Vm?.SetCpuChartSize(e.NewSize.Width, e.NewSize.Height);
 
-    private DateTime _cpuSampleAt;
-
     private void CpuClockPlot_MouseMove(object sender, MouseEventArgs e)
     {
-        if (Vm is not { } vm) return;
+        _cpuHoverX = e.GetPosition(CpuClockPlot).X;
+        CpuClockSmoothPlot.IsHoverActive = true;
+        RefreshCpuClockHover(forceText: true);
+    }
 
-        var samples = vm.CpuClockSamples;
-        if (samples.Count == 0)
+    private void RefreshCpuClockHover(bool forceText)
+    {
+        if (Vm is not { } vm || double.IsNaN(_cpuHoverX) ||
+            !CpuClockSmoothPlot.TryEvaluateHover(_cpuHoverX, forceText, out var eval))
         {
-            ClearCpuClockHover();
+            CpuClockHoverLine.Visibility = Visibility.Collapsed;
+            CpuClockHoverChip.Visibility = Visibility.Collapsed;
+            CpuClockHoverDot.Visibility = Visibility.Collapsed;
+            CpuPowerHoverDot.Visibility = Visibility.Collapsed;
             return;
         }
 
-        // The series is drawn under a slide, so the pointer is read in its authored space.
-        var offset = CpuClockScroll.X;
-        var x = e.GetPosition(CpuClockPlot).X - offset;
-
-        var nearest = samples[0];
-        var best = double.MaxValue;
-        foreach (var sample in samples)
-        {
-            var distance = Math.Abs(sample.X - x);
-            if (distance >= best) continue;
-            best = distance;
-            nearest = sample;
-        }
-
-        var column = Math.Round(nearest.X + offset) + 0.5;
-        CpuClockHoverLine.X1 = column;
-        CpuClockHoverLine.X2 = column;
+        CpuClockHoverLine.X1 = eval.ColumnX;
+        CpuClockHoverLine.X2 = eval.ColumnX;
         CpuClockHoverLine.Visibility = Visibility.Visible;
 
-        Canvas.SetLeft(CpuClockHoverDot, nearest.X + offset - 3);
-        Canvas.SetTop(CpuClockHoverDot, nearest.Y - 3);
-        CpuClockHoverDot.Visibility = Visibility.Visible;
+        if (eval.Primary.HasValue)
+        {
+            Canvas.SetLeft(CpuClockHoverDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(CpuClockHoverDot, eval.Primary.ScreenY - 3.0);
+        }
+        CpuClockHoverDot.Visibility = eval.Primary.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
-        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - nearest.At).TotalSeconds));
+        if (eval.Secondary.HasValue)
+        {
+            Canvas.SetLeft(CpuPowerHoverDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(CpuPowerHoverDot, eval.Secondary.ScreenY - 3.0);
+        }
+        CpuPowerHoverDot.Visibility = eval.Secondary.HasValue ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!eval.RefreshText && CpuClockHoverChip.Visibility == Visibility.Visible)
+            return;
+
+        var seconds = Math.Max(0, (int)Math.Round(eval.AgeSeconds));
         var when = seconds < 60
             ? Loc.F("-{0} s", seconds)
             : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
-        var text = Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, nearest.Mhz / 1000.0, nearest.Usage);
-        if (nearest.Watts > 0) text = Loc.F("{0} \u00b7 {1:0.0} W", text, nearest.Watts);
-        if (nearest.Temp > 0) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(nearest.Temp));
+
+        var nearest = FindNearestCpuSample(vm.CpuClockSamples, eval.TimeMs);
+        var mhz = eval.Primary.HasValue ? eval.Primary.Value : (nearest?.Mhz ?? 0);
+        var watts = eval.Secondary.HasValue ? eval.Secondary.Value : (nearest?.Watts ?? 0);
+
+        var text = nearest is { } s
+            ? Loc.F("{0} \u00b7 {1:0.00} GHz \u00b7 {2}%", when, mhz / 1000.0, s.Usage)
+            : Loc.F("{0} \u00b7 {1:0.00} GHz", when, mhz / 1000.0);
+        if (watts > 0) text = Loc.F("{0} \u00b7 {1:0.0} W", text, watts);
+        if (nearest is { Temp: > 0 } withTemp) text += Loc.F(" \u00b7 {0}", TemperatureDisplay.Short(withTemp.Temp));
         CpuClockHoverText.Text = text;
 
         CpuClockHoverChip.Visibility = Visibility.Visible;
         CpuClockHoverChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = CpuClockHoverChip.DesiredSize;
         var width = CpuClockPlot.ActualWidth > 0 ? CpuClockPlot.ActualWidth : 620;
-        var left = column < width / 2 ? width - size.Width - 2 : 2;
+        var left = eval.ColumnX < width / 2 ? width - size.Width - 2 : 2;
 
         Canvas.SetLeft(CpuClockHoverChip, Math.Max(0, left));
         Canvas.SetTop(CpuClockHoverChip, 0);
+    }
+
+    private static DashboardViewModel.CpuClockPoint? FindNearestCpuSample(
+        IReadOnlyList<DashboardViewModel.CpuClockPoint> samples, double timeMs)
+    {
+        if (samples.Count == 0) return null;
+
+        var lo = 0;
+        var hi = samples.Count - 1;
+        while (lo < hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            if (ChartPlotSnapshot.ToChartMs(samples[mid].At) < timeMs) lo = mid + 1;
+            else hi = mid;
+        }
+
+        if (lo > 0 &&
+            Math.Abs(ChartPlotSnapshot.ToChartMs(samples[lo - 1].At) - timeMs) <
+            Math.Abs(ChartPlotSnapshot.ToChartMs(samples[lo].At) - timeMs))
+            lo--;
+
+        return samples[lo];
     }
 
     private void CpuClockPlot_MouseLeave(object sender, MouseEventArgs e) => ClearCpuClockHover();
 
     private void ClearCpuClockHover()
     {
+        _cpuHoverX = double.NaN;
+        CpuClockSmoothPlot.IsHoverActive = false;
+        CpuClockSmoothPlot.ResetHoverThrottle();
         CpuClockHoverLine.Visibility = Visibility.Collapsed;
         CpuClockHoverChip.Visibility = Visibility.Collapsed;
         CpuClockHoverDot.Visibility = Visibility.Collapsed;
-    }
-
-    private void SlideCpuClock(DashboardViewModel vm)
-    {
-        var samples = vm.CpuClockSamples;
-        if (samples.Count < 2) return;
-
-        var last = samples[^1].At;
-        var previous = _cpuSampleAt;
-        _cpuSampleAt = last;
-        if (previous == default) return;
-
-        var interval = last - previous;
-        if (interval <= TimeSpan.Zero || interval > TimeSpan.FromSeconds(6)) return;
-
-        if (!IsVisible) return;
-        if (Window.GetWindow(this) is not { } host || (!host.IsActive && !host.IsMouseOver)) return;
-
-        var step = UiMotion.Step(CpuClockPlot.ActualWidth, interval, vm.CpuChartSpanMinutes);
-        UiMotion.SlideIn(CpuClockScroll, step);
-        UiMotion.SlideIn(CpuClockAreaScroll, step);
-        UiMotion.SlideIn(CpuPowerScroll, step);
+        CpuPowerHoverDot.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Fills the page's one-shot values: PawnIO state and the live chart size.</summary>

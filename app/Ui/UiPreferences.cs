@@ -1,5 +1,6 @@
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Charts;
 
 namespace Nitrous.Ui;
 
@@ -51,6 +52,22 @@ internal static class UiPreferences
     public static readonly string[] TrayIconStyles = ["logo", "mode", "temperature"];
     public static string[] TrayIconLabels =>
         [Loc.T("Logo"), Loc.T("Mode colour"), Loc.T("CPU + GPU temperatures")];
+
+    public static readonly ChartMotionMode[] ChartAnimationModes =
+    [
+        ChartMotionMode.Smooth,
+        ChartMotionMode.Balanced,
+        ChartMotionMode.PowerSaving,
+        ChartMotionMode.Off
+    ];
+
+    public static string[] ChartAnimationLabels =>
+    [
+        Loc.T("Smooth"),
+        Loc.T("Balanced"),
+        Loc.T("Power saving"),
+        Loc.T("Off")
+    ];
 
     public static readonly int[] TrayRefreshOptions = [1, 2, 3, 4, 5];
     public static string[] TrayRefreshLabels => Array.ConvertAll(TrayRefreshOptions, seconds => seconds == 1 ? Loc.T("1 second") : Loc.F("{0} seconds", seconds));

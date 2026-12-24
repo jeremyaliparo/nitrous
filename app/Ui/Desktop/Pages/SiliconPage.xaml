@@ -196,7 +196,7 @@
 												           FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0"/>
 												<TextBlock Text="{Binding CpuPowerText}" FontSize="13" FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource SeriesGpuBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
 												<RadioButton Content="{loc:Tr S0015}" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
-												             IsChecked="{Binding CpuChartSpan2, Mode=TwoWay}" Margin="0"/>
+												             IsChecked="{Binding CpuChartSpan1, Mode=TwoWay}" Margin="0"/>
 												<RadioButton Content="{loc:Tr S0017}" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
 												             IsChecked="{Binding CpuChartSpan5, Mode=TwoWay}"/>
 												<RadioButton Content="{loc:Tr S0019}" GroupName="CpuSpan" Style="{StaticResource ChartSpanStyle}"
@@ -213,28 +213,18 @@
 											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" Opacity="0.55" StrokeDashArray="2 3" IsHitTestVisible="False"/>
 											<Line X1="0" X2="{Binding ActualWidth, ElementName=CpuClockPlot}" Y1="111.5" Y2="111.5"
 											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-											<Path x:Name="CpuClockArea" Data="{Binding CpuClockAreaGeometry}" Fill="{DynamicResource AccentBrush}"
-											      Opacity="0.12" Stretch="None" IsHitTestVisible="False">
-												<Path.RenderTransform>
-													<TranslateTransform x:Name="CpuClockAreaScroll"/>
-												</Path.RenderTransform>
-											</Path>
-											<Path x:Name="CpuClockLine" Data="{Binding CpuClockLineGeometry}" Stroke="{DynamicResource AccentBrush}"
-											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
-												<Path.RenderTransform>
-													<TranslateTransform x:Name="CpuClockScroll"/>
-												</Path.RenderTransform>
-											</Path>
-											<Path x:Name="CpuPowerLine" Data="{Binding CpuPowerLineGeometry}" Stroke="{DynamicResource SeriesGpuBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
-												<Path.RenderTransform>
-													<TranslateTransform x:Name="CpuPowerScroll"/>
-												</Path.RenderTransform>
-											</Path>
+											<controls:SmoothTimePlot x:Name="CpuClockSmoothPlot"
+											                         Data="{Binding CpuClockPlotData}"
+											                         PrimaryBrush="{DynamicResource AccentBrush}"
+											                         SecondaryBrush="{DynamicResource SeriesGpuBrush}"
+											                         StrokeThickness="1.5"/>
 											<Canvas IsHitTestVisible="False">
 												<Line x:Name="CpuClockHoverLine" Y1="0"
 												      Y2="{Binding ActualHeight, ElementName=CpuClockPlot}"
 												      Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1"
 												      StrokeDashArray="2 2" Visibility="Collapsed"/>
+												<Ellipse x:Name="CpuPowerHoverDot" Width="6" Height="6"
+												         Fill="{DynamicResource SeriesGpuBrush}" Visibility="Collapsed"/>
 												<Ellipse x:Name="CpuClockHoverDot" Width="6" Height="6"
 												         Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
 												<Border x:Name="CpuClockHoverChip" Visibility="Collapsed"
@@ -557,7 +547,7 @@
 												           Foreground="{DynamicResource TextDimBrush}"/>
 												<StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
 													<RadioButton Content="{loc:Tr S0015}" GroupName="GpuSpan" Style="{StaticResource ChartSpanStyle}"
-													             IsChecked="{Binding GpuChartSpan2, Mode=TwoWay}" Margin="0"/>
+													             IsChecked="{Binding GpuChartSpan1, Mode=TwoWay}" Margin="0"/>
 													<RadioButton Content="{loc:Tr S0017}" GroupName="GpuSpan" Style="{StaticResource ChartSpanStyle}"
 													             IsChecked="{Binding GpuChartSpan5, Mode=TwoWay}"/>
 													<RadioButton Content="{loc:Tr S0019}" GroupName="GpuSpan" Style="{StaticResource ChartSpanStyle}"
@@ -576,22 +566,11 @@
 											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" Opacity="0.55" StrokeDashArray="2 3" IsHitTestVisible="False"/>
 											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="111.5" Y2="111.5"
 											      Stroke="{DynamicResource LineBrush}" StrokeThickness="1" IsHitTestVisible="False"/>
-											<Path x:Name="GpuPowerArea" Data="{Binding GpuPowerAreaGeometry}" Fill="{DynamicResource AccentBrush}" Opacity="0.12"
-											      Stretch="None" IsHitTestVisible="False">
-												<Path.RenderTransform>
-													<TranslateTransform x:Name="GpuPowerAreaScroll"/>
-												</Path.RenderTransform>
-											</Path>
-											<Path x:Name="GpuPowerLine" Data="{Binding GpuPowerLineGeometry}" Stroke="{DynamicResource AccentBrush}"
-											      StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None" IsHitTestVisible="False">
-												<Path.RenderTransform>
-													<TranslateTransform x:Name="GpuPowerScroll"/>
-												</Path.RenderTransform>
-											</Path>
-											<Line X1="0" X2="{Binding ActualWidth, ElementName=GpuPowerPlot}" Y1="{Binding GpuPowerLimitY}"
-											      Y2="{Binding GpuPowerLimitY}" Stroke="{DynamicResource TextDimBrush}" StrokeThickness="1"
-											      StrokeDashArray="3 3" IsHitTestVisible="False"
-											      Visibility="{Binding HasGpuPowerLimit, Converter={StaticResource BoolToVis}}"/>
+											<controls:SmoothTimePlot x:Name="GpuPowerSmoothPlot"
+											                         Data="{Binding GpuPowerPlotData}"
+											                         PrimaryBrush="{DynamicResource AccentBrush}"
+											                         ReferenceBrush="{DynamicResource TextDimBrush}"
+											                         StrokeThickness="1.5"/>
 											<Canvas IsHitTestVisible="False">
 												<Line x:Name="GpuPowerHoverLine" Y1="0"
 												      Y2="{Binding ActualHeight, ElementName=GpuPowerPlot}"

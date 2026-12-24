@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
+using Nitrous.Ui.Charts;
 
 using Brush = System.Windows.Media.Brush;
+using Color = System.Windows.Media.Color;
+using LinearGradientBrush = System.Windows.Media.LinearGradientBrush;
 using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
@@ -11,12 +14,9 @@ using Size = System.Windows.Size;
 namespace Nitrous.Ui.Controls;
 
 /// <summary>
-/// A small unlabelled trend line - the blueprint's 18 px spark under a gauge. Points are absolute
-/// (0 to <see cref="Maximum"/>); the line is drawn edge to edge so the newest sample is always at
-/// the right-hand edge.
-///
-/// Assign a fresh list on every tick: the control redraws when the collection instance changes, not
-/// when an existing list is mutated, which keeps the drawing path allocation-free per frame.
+/// A small unlabelled trend line - the blueprint's 18 px spark under a gauge. Draws monotone cubic
+/// Bézier segments (Fritsch–Carlson, matching Argus) with a top-to-bottom faded area fill so the
+/// sparkline shares the same smooth curve aesthetics as the main plots with zero background timer.
 /// </summary>
 public sealed class SparklineControl : FrameworkElement
 {
@@ -85,6 +85,8 @@ public sealed class SparklineControl : FrameworkElement
     private Brush? _cachedStroke;
     private double _cachedThickness;
     private Pen? _cachedPen;
+    private Brush? _cachedFillSource;
+    private Brush? _cachedGradientFill;
 
     protected override Size MeasureOverride(Size availableSize) => new(0, 0);
 
@@ -101,28 +103,36 @@ public sealed class SparklineControl : FrameworkElement
         if (span <= 0)
             return;
 
+        var count = points.Count;
         var width = RenderSize.Width;
         var height = RenderSize.Height;
-        var step = width / (points.Count - 1);
+        var thickness = Math.Max(0.5, StrokeThickness);
+        var usableHeight = Math.Max(1.0, height - (thickness * 0.5));
+        var step = width / (count - 1);
         var baseline = height;
 
+        Span<double> ys = count <= 128 ? stackalloc double[count] : new double[count];
+        Span<double> tangents = count <= 128 ? stackalloc double[count] : new double[count];
+
+        for (var i = 0; i < count; i++)
+            ys[i] = baseline - (Clamp(points[i], bottom, span) * usableHeight);
+
+        ChartCurveMath.ComputeUniformTangents(ys, tangents);
+
+        var thirdStep = step / 3.0;
         var line = new StreamGeometry();
         using (var context = line.Open())
         {
-            context.BeginFigure(
-                new Point(0, baseline - (Clamp(points[0], bottom, span) * height)),
-                isFilled: false,
-                isClosed: false);
-
-            for (var index = 1; index < points.Count; index++)
+            context.BeginFigure(new Point(0, ys[0]), isFilled: false, isClosed: false);
+            for (var i = 0; i < count - 1; i++)
             {
-                context.LineTo(
-                    new Point(index * step, baseline - (Clamp(points[index], bottom, span) * height)),
-                    isStroked: true,
-                    isSmoothJoin: false);
+                var x0 = i * step;
+                var x3 = (i + 1) * step;
+                var c1 = new Point(x0 + thirdStep, Math.Clamp(ys[i] + (tangents[i] / 3.0), 0.0, baseline));
+                var c2 = new Point(x3 - thirdStep, Math.Clamp(ys[i + 1] - (tangents[i + 1] / 3.0), 0.0, baseline));
+                context.BezierTo(c1, c2, new Point(x3, ys[i + 1]), isStroked: true, isSmoothJoin: true);
             }
         }
-
         line.Freeze();
 
         if (Fill is { } fill)
@@ -131,21 +141,26 @@ public sealed class SparklineControl : FrameworkElement
             using (var context = area.Open())
             {
                 context.BeginFigure(new Point(0, baseline), isFilled: true, isClosed: true);
-                context.LineTo(new Point(0, baseline - (Clamp(points[0], bottom, span) * height)), true, false);
+                context.LineTo(new Point(0, ys[0]), isStroked: true, isSmoothJoin: false);
 
-                for (var index = 1; index < points.Count; index++)
-                    context.LineTo(new Point(index * step, baseline - (Clamp(points[index], bottom, span) * height)), true, false);
+                for (var i = 0; i < count - 1; i++)
+                {
+                    var x0 = i * step;
+                    var x3 = (i + 1) * step;
+                    var c1 = new Point(x0 + thirdStep, Math.Clamp(ys[i] + (tangents[i] / 3.0), 0.0, baseline));
+                    var c2 = new Point(x3 - thirdStep, Math.Clamp(ys[i + 1] - (tangents[i + 1] / 3.0), 0.0, baseline));
+                    context.BezierTo(c1, c2, new Point(x3, ys[i + 1]), isStroked: true, isSmoothJoin: true);
+                }
 
-                context.LineTo(new Point(width, baseline), true, false);
+                context.LineTo(new Point(width, baseline), isStroked: true, isSmoothJoin: false);
             }
-
             area.Freeze();
-            dc.DrawGeometry(fill, null, area);
+
+            dc.DrawGeometry(ResolveFadeFill(fill), null, area);
         }
 
         if (Stroke is { } stroke)
         {
-            var thickness = Math.Max(0.5, StrokeThickness);
             if (!ReferenceEquals(_cachedStroke, stroke) || Math.Abs(_cachedThickness - thickness) > 0.001)
             {
                 var pen = new Pen(stroke, thickness)
@@ -164,16 +179,40 @@ public sealed class SparklineControl : FrameworkElement
         }
     }
 
+    private Brush ResolveFadeFill(Brush fill)
+    {
+        if (ReferenceEquals(_cachedFillSource, fill) && _cachedGradientFill is not null)
+            return _cachedGradientFill;
+
+        _cachedFillSource = fill;
+        if (fill is SolidColorBrush solid)
+        {
+            var topColor = Color.FromArgb(
+                (byte)Math.Clamp(Math.Round(solid.Color.A * solid.Opacity), 0, 255),
+                solid.Color.R,
+                solid.Color.G,
+                solid.Color.B);
+            var botColor = Color.FromArgb(0, solid.Color.R, solid.Color.G, solid.Color.B);
+            var gradient = new LinearGradientBrush(topColor, botColor, new Point(0, 0), new Point(0, 1));
+            gradient.Freeze();
+            _cachedGradientFill = gradient;
+            return gradient;
+        }
+
+        _cachedGradientFill = fill;
+        return fill;
+    }
+
     private static double Clamp(double value, double bottom, double span) =>
         Math.Clamp((value - bottom) / span, 0, 1);
 
     private static double Max(IList<double> points)
     {
         var max = 0.0;
-        foreach (var point in points)
+        for (var i = 0; i < points.Count; i++)
         {
-            if (point > max)
-                max = point;
+            if (points[i] > max)
+                max = points[i];
         }
 
         return max;

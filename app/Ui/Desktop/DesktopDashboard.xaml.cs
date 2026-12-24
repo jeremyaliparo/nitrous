@@ -66,7 +66,7 @@ public sealed partial class DesktopDashboard : Window
     private bool _coolBoostAvailable;
     private bool? _coolBoostOn;
 
-    private int _hoverSampleIndex = -1;
+    private double _temperatureHoverX = double.NaN;
     private int _opacity;
 
     public DesktopDashboard()
@@ -88,10 +88,7 @@ public sealed partial class DesktopDashboard : Window
         // The toast/tray lists never change while the app runs; only their selection does, and they
         // belong to the SETUP page, which fills them when it is first built.
         DataContext = new DashboardViewModel();
-
-        // A new sample eases into the plot; the view model itself does no animation.
-        if (DataContext is System.ComponentModel.INotifyPropertyChanged model)
-            model.PropertyChanged += OnViewModelPropertyChanged;
+        TemperatureSmoothPlot.HoverFrameTick += (_, _) => RefreshTemperatureHover(forceText: false);
 
         _display = new DisplaySection(DisplaySelectBox, RefreshModeBox, DisplaySelectRow, DisplayCurrentText);
         _sound = new SoundSection(SoundPresetBox, SoundCurrentText, SoundOutputHint,
@@ -1266,72 +1263,56 @@ public sealed partial class DesktopDashboard : Window
 
     private void TemperaturePlot_MouseMove(object sender, MouseEventArgs e)
     {
-        if (Vm is { } vm)
-            UpdateTemperatureHover(vm, e.GetPosition(TemperaturePlot).X - CpuHistoryScroll.X);
+        _temperatureHoverX = e.GetPosition(TemperaturePlot).X;
+        TemperatureSmoothPlot.IsHoverActive = true;
+        RefreshTemperatureHover(forceText: true);
     }
 
     private void TemperaturePlot_MouseLeave(object sender, MouseEventArgs e) => ClearTemperatureHover();
 
-    private void UpdateTemperatureHover(DashboardViewModel vm, double x)
+    private void RefreshTemperatureHover(bool forceText)
     {
-        var samples = vm.ChartSamples;
-        if (samples.Count == 0)
+        if (Vm is null || double.IsNaN(_temperatureHoverX) ||
+            !TemperatureSmoothPlot.TryEvaluateHover(_temperatureHoverX, forceText, out var eval))
         {
-            ClearTemperatureHover();
+            TemperatureHoverLine.Visibility = Visibility.Collapsed;
+            TemperatureHoverCpuDot.Visibility = Visibility.Collapsed;
+            TemperatureHoverGpuDot.Visibility = Visibility.Collapsed;
+            TemperatureHoverChip.Visibility = Visibility.Collapsed;
             return;
         }
 
-        var low = 0;
-        var high = samples.Count - 1;
-        while (low < high)
-        {
-            var mid = (low + high) / 2;
-            if (samples[mid].X < x) low = mid + 1;
-            else high = mid;
-        }
-
-        var index = low;
-        if (index > 0 && Math.Abs(samples[index - 1].X - x) < Math.Abs(samples[index].X - x))
-            index--;
-
-        if (index == _hoverSampleIndex) return;
-        _hoverSampleIndex = index;
-
-        var sample = samples[index];
-
-        // The series is drawn under a slide, so the readout is placed where the line is now.
-        var offset = CpuHistoryScroll.X;
-        var column = Math.Round(sample.X + offset) + 0.5;
-
-        TemperatureHoverLine.X1 = column;
-        TemperatureHoverLine.X2 = column;
+        TemperatureHoverLine.X1 = eval.ColumnX;
+        TemperatureHoverLine.X2 = eval.ColumnX;
         TemperatureHoverLine.Visibility = Visibility.Visible;
 
-        var cpu = vm.ShowCpuChart && sample.Cpu > 0;
-        if (cpu)
+        if (eval.Primary.HasValue)
         {
-            Canvas.SetLeft(TemperatureHoverCpuDot, sample.X + offset - 3);
-            Canvas.SetTop(TemperatureHoverCpuDot, sample.CpuY - 3);
+            Canvas.SetLeft(TemperatureHoverCpuDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(TemperatureHoverCpuDot, eval.Primary.ScreenY - 3.0);
         }
+        TemperatureHoverCpuDot.Visibility = eval.Primary.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
-        TemperatureHoverCpuDot.Visibility = cpu ? Visibility.Visible : Visibility.Collapsed;
-
-        var gpu = vm.ShowGpuChart && sample.Gpu > 0;
-        if (gpu)
+        if (eval.Secondary.HasValue)
         {
-            Canvas.SetLeft(TemperatureHoverGpuDot, sample.X + offset - 3);
-            Canvas.SetTop(TemperatureHoverGpuDot, sample.GpuY - 3);
+            Canvas.SetLeft(TemperatureHoverGpuDot, eval.ColumnX - 3.5);
+            Canvas.SetTop(TemperatureHoverGpuDot, eval.Secondary.ScreenY - 3.0);
         }
+        TemperatureHoverGpuDot.Visibility = eval.Secondary.HasValue ? Visibility.Visible : Visibility.Collapsed;
 
-        TemperatureHoverGpuDot.Visibility = gpu ? Visibility.Visible : Visibility.Collapsed;
+        if (!eval.RefreshText && TemperatureHoverChip.Visibility == Visibility.Visible)
+            return;
 
-        var seconds = Math.Max(0, (int)Math.Round((DateTime.Now - sample.At).TotalSeconds));
+        var seconds = Math.Max(0, (int)Math.Round(eval.AgeSeconds));
         var when = seconds < 60
             ? Loc.F("-{0} s", seconds)
             : Loc.F("-{0}:{1:00}", seconds / 60, seconds % 60);
 
-        var text = cpu ? Loc.F("{0} \u00b7 CPU {1}", when, TemperatureDisplay.Short((int)sample.Cpu)) : when;
-        if (gpu) text += Loc.F(" \u00b7 GPU {0}", TemperatureDisplay.Short((int)sample.Gpu));
+        var text = eval.Primary.HasValue
+            ? Loc.F("{0} \u00b7 CPU {1}", when, TemperatureDisplay.Short((int)Math.Round(eval.Primary.Value)))
+            : when;
+        if (eval.Secondary.HasValue)
+            text += Loc.F(" \u00b7 GPU {0}", TemperatureDisplay.Short((int)Math.Round(eval.Secondary.Value)));
 
         TemperatureHoverText.Text = text;
         TemperatureHoverChip.Visibility = Visibility.Visible;
@@ -1339,7 +1320,7 @@ public sealed partial class DesktopDashboard : Window
         TemperatureHoverChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = TemperatureHoverChip.DesiredSize;
         var width = TemperaturePlot.ActualWidth > 0 ? TemperaturePlot.ActualWidth : 720;
-        var left = column < width / 2 ? width - size.Width - 2 : 2;
+        var left = eval.ColumnX < width / 2 ? width - size.Width - 2 : 2;
 
         Canvas.SetLeft(TemperatureHoverChip, Math.Max(0, left));
         Canvas.SetTop(TemperatureHoverChip, 0);
@@ -1347,40 +1328,12 @@ public sealed partial class DesktopDashboard : Window
 
     private void ClearTemperatureHover()
     {
-        _hoverSampleIndex = -1;
+        _temperatureHoverX = double.NaN;
+        TemperatureSmoothPlot.IsHoverActive = false;
+        TemperatureSmoothPlot.ResetHoverThrottle();
         TemperatureHoverLine.Visibility = Visibility.Collapsed;
         TemperatureHoverCpuDot.Visibility = Visibility.Collapsed;
         TemperatureHoverGpuDot.Visibility = Visibility.Collapsed;
         TemperatureHoverChip.Visibility = Visibility.Collapsed;
-    }
-
-    private DateTime _chartSampleAt;
-
-    /// <summary>
-    /// Slides both series the one sample distance into place when a new sample lands, so the plot
-    /// moves with the data instead of jumping. Only a genuinely new sample counts: a rebuild for a
-    /// resize or a span change keeps the newest timestamp. Skipped while the window is in the
-    /// background, so an unwatched dashboard keeps its old idle cost.
-    /// </summary>
-    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(DashboardViewModel.ChartSamples) || Vm is not { } vm) return;
-
-        var samples = vm.ChartSamples;
-        if (samples.Count < 2) return;
-
-        var last = samples[^1].At;
-        var previous = _chartSampleAt;
-        _chartSampleAt = last;
-        if (previous == default) return;
-
-        var interval = last - previous;
-        if (interval <= TimeSpan.Zero || interval > TimeSpan.FromSeconds(6)) return;
-
-        if (!IsActive && !IsMouseOver) return;
-
-        var step = UiMotion.Step(TemperaturePlot.ActualWidth, interval, vm.ChartSpanMinutes);
-        UiMotion.SlideIn(CpuHistoryScroll, step);
-        UiMotion.SlideIn(GpuHistoryScroll, step);
     }
 }

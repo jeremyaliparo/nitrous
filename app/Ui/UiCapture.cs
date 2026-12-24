@@ -38,6 +38,7 @@ internal static class UiCapture
                 return SaveOverlayShowcase(outputPath, scale);
 
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+            Nitrous.Ui.Charts.ChartMotionSettings.ForceOff = true;
 
             SettingsProfile.Use(page.StartsWith("desktop", StringComparison.OrdinalIgnoreCase) ? "Desktop" : string.Empty);
 
