@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.26.0
+
+### Added
+
+- **Native DirectX FPS metrics in the hardware overlay.** The overlay can now show live FPS, frame time, average FPS and 1% / 0.1% low FPS for the foreground application, opt-in per metric in **Setup > Theme** on both dashboards. Frame presentation is read directly from the Windows DXGI and D3D9 ETW providers in the tray process with no PresentMon, RTSS, external service or game injection; the metrics refresh every 500 ms independently of hardware telemetry, show a dash when no eligible foreground app or enough samples exist, and all existing overlay metrics and defaults stay unchanged. Vulkan/OpenGL, separate renderer processes and generated/displayed frames are not measured.
+
 ## 0.25.1 - 2026-12-20
 
 ### Fixed
