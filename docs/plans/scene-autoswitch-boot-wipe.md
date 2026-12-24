@@ -26,7 +26,7 @@ An Auto-Switch scene's CPU limits (PPT/EDC/TDC, and its GPU tuning) survive a re
 - [S2] executor on nitrosense-investigations (not a git repo, no commit) → verifier FAIL once (20 Dec boot labelled 0.24.0; log L2932 says 0.25.1) → fixed → re-verified PASS (§23.286 at power-modes-cpu.md:2181; timestamps/values/scenes.json/settings/code claims all match; TGP-NOTES.md unchanged; ui: n/a).
 
 ## Next move
-Both slices done and verified. Local `0.26.0` at `23cfa71` (+ plan-update commit) holds the fix, not pushed/published. If a tester build is wanted: bump `<Version>` to `0.26.0-test.5`, add a `## 0.26.0` `### Fixed` bullet (Auto-Switch scene CPU/GPU tuning wiped on every boot), build, commit, publish with `publish.ps1`.
+Both slices done and verified; test build `0.26.0-test.5` built and published (`bin\0.26.0\Nitrous-0.26.0-test.5.exe`, SHA-256 `EB533087…6241`, commit `32eb425`) with the `## 0.26.0` `### Fixed` bullet; see `docs/plans/release-0-26-0-test5.md`. Local `0.26.0` not pushed/tagged. Tester needs to re-enter the Daily scene's PPT/EDC/TDC once, because the bug already saved `0/0/0` into the scene.
 
 ## File map
 app/Ui/TrayApplication.cs — tray engine: `StartSceneWatcher` deleted-scene check, `ApplyPowerSettingsAsync` auto scene, `RestoreSceneCpuAsync`, `SyncActiveSceneFromManualChanges`
