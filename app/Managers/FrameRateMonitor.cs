@@ -76,37 +76,63 @@ internal sealed class FrameRateMonitor
         var capture = _capture;
         if (capture is null) return default;
         var foregroundPid = ForegroundPid();
+        string? endedMessage = null;
+        string? changeMessage = null;
+        FrameRateSnapshot result;
         lock (capture.Gate)
         {
             if (capture.ObservedPid != foregroundPid)
             {
+                if (capture.Pid != 0)
+                    endedMessage = $"Overlay FPS: {capture.TargetName} (pid {capture.Pid}) ended: {capture.TargetStarts} present starts, {capture.TargetFrames} frames accepted.";
                 capture.ObservedPid = foregroundPid;
-                var target = IsEligiblePid(foregroundPid) ? foregroundPid : 0;
+                string name = string.Empty;
+                var eligible = foregroundPid > 0 && foregroundPid != Environment.ProcessId &&
+                    TryDescribeProcess(foregroundPid, out name) &&
+                    !IsExcludedProcess(name, OwnExecutableName);
+                var target = eligible ? foregroundPid : 0;
                 Volatile.Write(ref capture.Pid, target);
+                capture.TargetName = eligible ? name : string.Empty;
+                capture.TargetStarts = 0;
+                capture.TargetFrames = 0;
                 capture.TargetSince = capture.LastTimestampTicks;
                 capture.Pending.Clear();
                 capture.Chains.Clear();
-                return default;
+                if (eligible)
+                    changeMessage = $"Overlay FPS: tracking {name} (pid {foregroundPid}).";
+                else if (foregroundPid != 0)
+                    changeMessage = string.IsNullOrEmpty(name)
+                        ? $"Overlay FPS: ignoring foreground pid {foregroundPid}."
+                        : $"Overlay FPS: ignoring foreground pid {foregroundPid} ({name}).";
+                result = default;
             }
-            if (capture.Pid == 0 || capture.Cancel.IsCancellationRequested) return default;
-
-            var now = Environment.TickCount64;
-            FrameTimingHistory? best = null;
-            int bestCount = 0;
-            // Prefer a sustained active swap chain over a short burst from a secondary chain.
-            // Do not sum game, UI, video and other streams together.
-            foreach (var history in capture.Chains.Values)
+            else if (capture.Pid == 0 || capture.Cancel.IsCancellationRequested)
             {
-                var count = history.RecentFrameCount(now);
-                if (count > bestCount)
-                {
-                    best = history;
-                    bestCount = count;
-                }
+                result = default;
             }
-            return best?.Read(now, (mask & MonitorMetric.LowFps1) != 0,
-                (mask & MonitorMetric.LowFps01) != 0) ?? default;
+            else
+            {
+                var now = Environment.TickCount64;
+                FrameTimingHistory? best = null;
+                int bestCount = 0;
+                // Prefer a sustained active swap chain over a short burst from a secondary chain.
+                // Do not sum game, UI, video and other streams together.
+                foreach (var history in capture.Chains.Values)
+                {
+                    var count = history.RecentFrameCount(now);
+                    if (count > bestCount)
+                    {
+                        best = history;
+                        bestCount = count;
+                    }
+                }
+                result = best?.Read(now, (mask & MonitorMetric.LowFps1) != 0,
+                    (mask & MonitorMetric.LowFps01) != 0) ?? default;
+            }
         }
+        if (endedMessage is not null) Logger.Info(endedMessage);
+        if (changeMessage is not null) Logger.Info(changeMessage);
+        return result;
     }
 
     private sealed class Capture
@@ -123,6 +149,9 @@ internal sealed class FrameRateMonitor
         public readonly Dictionary<int, PendingPresent> Pending = new();
         public readonly Dictionary<(Guid Provider, ulong SwapChain), FrameTimingHistory> Chains = new();
         public bool ReportedDecodeError;
+        public string TargetName = string.Empty;
+        public int TargetStarts;
+        public int TargetFrames;
     }
 
     private readonly record struct PendingPresent(Guid Provider, int StopId, ulong Chain,
@@ -260,11 +289,15 @@ internal sealed class FrameRateMonitor
         }
         finally
         {
+            string? stoppedMessage = null;
             lock (capture.Gate)
             {
+                if (capture.Pid != 0)
+                    stoppedMessage = $"Overlay FPS: {capture.TargetName} (pid {capture.Pid}) stopped: {capture.TargetStarts} present starts, {capture.TargetFrames} frames accepted.";
                 capture.Pending.Clear();
                 capture.Chains.Clear();
             }
+            if (stoppedMessage is not null) Logger.Info(stoppedMessage);
             if (sessionHandle != 0 && stopProps != IntPtr.Zero)
             {
                 try { ControlTraceW(0, SessionName, stopProps, EventTraceControlStop); }
@@ -331,6 +364,7 @@ internal sealed class FrameRateMonitor
             if (record is null) return;
             var header = record->EventHeader;
             long ticks = header.TimeStamp;
+            string? firstFrameMessage = null;
             lock (capture.Gate)
             {
                 if (capture.BaseTimestampTicks == 0) capture.BaseTimestampTicks = ticks;
@@ -345,6 +379,7 @@ internal sealed class FrameRateMonitor
                 bool isStart = dxgi ? id is 42 or 55 : provider == D3d9 && id == 1;
                 bool isStop = dxgi ? id is 43 or 56 : provider == D3d9 && id == 2;
                 if (!isStart && !isStop) return;
+                if (isStart) capture.TargetStarts++;
 
                 var thread = header.ThreadId;
                 double time = (ticks - capture.BaseTimestampTicks) * 1000.0 / Stopwatch.Frequency;
@@ -392,7 +427,11 @@ internal sealed class FrameRateMonitor
                     capture.Chains.Add(key, history);
                 }
                 history.Add(pending.Start, Environment.TickCount64);
+                capture.TargetFrames++;
+                if (capture.TargetFrames == 1)
+                    firstFrameMessage = $"Overlay FPS: first frame from {capture.TargetName} (pid {capture.Pid}).";
             }
+            if (firstFrameMessage is not null) Logger.Info(firstFrameMessage);
         }
         catch (Exception ex)
         {
@@ -412,17 +451,20 @@ internal sealed class FrameRateMonitor
         return pid == Environment.ProcessId ? 0 : (int)pid;
     }
 
-    private static bool IsEligiblePid(int pid)
+    private static bool TryDescribeProcess(int pid, out string name)
     {
-        if (pid <= 0 || pid == Environment.ProcessId) return false;
+        name = string.Empty;
+        if (pid <= 0) return false;
         try
         {
             using var process = Process.GetProcessById(pid);
-            return !IsExcludedProcess(process.ProcessName, OwnExecutableName);
+            name = process.ProcessName;
+            return true;
         }
         catch
         {
             // The window may have closed while we looked up its PID.
+            name = string.Empty;
             return false;
         }
     }
