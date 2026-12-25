@@ -881,6 +881,13 @@
 											          ToolTip="{loc:Tr S0675}"/>
 										</Grid>
 										<Grid Margin="0,6,0,0">
+											<TextBlock Text="{loc:Tr S0676}" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0677}"/>
+											<ComboBox x:Name="ThemeSmoothScrollBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSmoothScroll_Changed"
+											          ToolTip="{loc:Tr S0677}"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
 											<TextBlock Text="{loc:Tr S0659}" FontSize="10" VerticalAlignment="Center"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 											<ComboBox x:Name="ThemeLanguageBox" Width="170" HorizontalAlignment="Right"

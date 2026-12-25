@@ -1315,6 +1315,9 @@ public sealed partial class NitrousDashboard : Window
             ChartAnimationBox.ItemsSource = UiPreferences.ChartAnimationLabels;
             ChartAnimationBox.SelectedIndex = Math.Max(0,
                 Array.IndexOf(UiPreferences.ChartAnimationModes, ChartMotionSettings.SavedMode));
+            SmoothScrollBox.ItemsSource = UiPreferences.SmoothScrollLabels;
+            SmoothScrollBox.SelectedIndex = Math.Max(0,
+                Array.IndexOf(UiPreferences.SmoothScrollModes, SmoothScrollSettings.Reload()));
             LanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -1534,6 +1537,13 @@ public sealed partial class NitrousDashboard : Window
         if (_dashboardOptionsLoading || ChartAnimationBox.SelectedIndex < 0) return;
 
         ChartMotionSettings.Save(UiPreferences.ChartAnimationModes[ChartAnimationBox.SelectedIndex]);
+    }
+
+    private void SmoothScroll_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_dashboardOptionsLoading || SmoothScrollBox.SelectedIndex < 0) return;
+
+        SmoothScrollSettings.Save(UiPreferences.SmoothScrollModes[SmoothScrollBox.SelectedIndex]);
     }
 
     private void Language_Changed(object sender, SelectionChangedEventArgs e)

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using Nitrous.Managers;
 
 using ComboBox = System.Windows.Controls.ComboBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -17,6 +18,51 @@ using Selector = System.Windows.Controls.Primitives.Selector;
 using TextBoxBase = System.Windows.Controls.Primitives.TextBoxBase;
 
 namespace Nitrous.Ui;
+
+/// <summary>
+/// Persisted feel preset for <see cref="SmoothWheel"/>. Cached in memory so scroll events never hit
+/// the registry.
+/// </summary>
+internal static class SmoothScrollSettings
+{
+    private const string SettingKey = "SmoothScrollMode";
+    private static SmoothScrollMode? _cachedSavedMode;
+
+    public static SmoothScrollMode SavedMode =>
+        _cachedSavedMode ??= Parse(SettingsManager.Get(SettingKey, nameof(SmoothScrollMode.Smooth)));
+
+    public static SmoothScrollMode Reload()
+    {
+        var loaded = Parse(SettingsManager.Get(SettingKey, nameof(SmoothScrollMode.Smooth)));
+        _cachedSavedMode = loaded;
+        return loaded;
+    }
+
+    public static SmoothScrollMode EffectiveMode =>
+        !SystemParameters.ClientAreaAnimation ? SmoothScrollMode.Off : SavedMode;
+
+    public static void Save(SmoothScrollMode mode)
+    {
+        _cachedSavedMode = mode;
+        SettingsManager.Save(SettingKey, mode.ToString());
+        SmoothWheel.OnModeChanged();
+    }
+
+    public static SmoothScrollMode Parse(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return SmoothScrollMode.Smooth;
+
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "snappy" or "fast" or "crisp" => SmoothScrollMode.Snappy,
+            "gentle" or "soft" or "slow" => SmoothScrollMode.Gentle,
+            "off" or "none" or "false" or "0" => SmoothScrollMode.Off,
+            "smooth" or "default" => SmoothScrollMode.Smooth,
+            _ => SmoothScrollMode.Smooth
+        };
+    }
+}
 
 /// <summary>
 /// Argus-style smooth scrolling for every <see cref="ScrollViewer"/> in every dashboard window:
@@ -52,14 +98,22 @@ internal static class SmoothWheel
             new KeyEventHandler(OnKeyDown), false);
     }
 
+    internal static void OnModeChanged()
+    {
+        if (SmoothScrollSettings.EffectiveMode == SmoothScrollMode.Off)
+            Stop();
+    }
+
     private static void OnWheel(object sender, MouseWheelEventArgs e)
     {
         if (e.Handled || e.Delta == 0 || Keyboard.Modifiers != ModifierKeys.None)
             return;
 
-        if (!SystemParameters.ClientAreaAnimation)
+        var mode = SmoothScrollSettings.EffectiveMode;
+        if (mode == SmoothScrollMode.Off)
             return;
 
+        var omega = SmoothScrollMath.OmegaFor(mode);
         var now = NowSeconds();
         var kind = _classifier.Classify(e.Delta, now);
 
@@ -122,7 +176,7 @@ internal static class SmoothWheel
                 return;
             }
 
-            if (TryStartNotchGlide(sv, delta, isAbsolute: false, absoluteTarget: 0.0, now, layoutScale, deviceScale, out var handled))
+            if (TryStartNotchGlide(sv, delta, isAbsolute: false, absoluteTarget: 0.0, now, layoutScale, deviceScale, omega, out var handled))
             {
                 e.Handled = handled;
                 return;
@@ -137,11 +191,14 @@ internal static class SmoothWheel
         if (e.Handled || Keyboard.Modifiers != ModifierKeys.None)
             return;
 
-        if (!SystemParameters.ClientAreaAnimation)
+        var mode = SmoothScrollSettings.EffectiveMode;
+        if (mode == SmoothScrollMode.Off)
             return;
 
         if (e.Key is not (Key.PageUp or Key.PageDown or Key.Home or Key.End))
             return;
+
+        var omega = SmoothScrollMath.OmegaFor(mode);
 
         if (e.OriginalSource is DependencyObject source &&
             (HasAncestor<TextBoxBase>(source) ||
@@ -175,10 +232,10 @@ internal static class SmoothWheel
 
             bool started = e.Key switch
             {
-                Key.PageDown => TryStartNotchGlide(sv, pageStep, false, 0.0, now, layoutScale, deviceScale, out _),
-                Key.PageUp => TryStartNotchGlide(sv, -pageStep, false, 0.0, now, layoutScale, deviceScale, out _),
-                Key.Home => TryStartNotchGlide(sv, 0.0, true, 0.0, now, layoutScale, deviceScale, out _),
-                Key.End => TryStartNotchGlide(sv, 0.0, true, sv.ScrollableHeight, now, layoutScale, deviceScale, out _),
+                Key.PageDown => TryStartNotchGlide(sv, pageStep, false, 0.0, now, layoutScale, deviceScale, omega, out _),
+                Key.PageUp => TryStartNotchGlide(sv, -pageStep, false, 0.0, now, layoutScale, deviceScale, omega, out _),
+                Key.Home => TryStartNotchGlide(sv, 0.0, true, 0.0, now, layoutScale, deviceScale, omega, out _),
+                Key.End => TryStartNotchGlide(sv, 0.0, true, sv.ScrollableHeight, now, layoutScale, deviceScale, omega, out _),
                 _ => false
             };
 
@@ -200,6 +257,7 @@ internal static class SmoothWheel
         double now,
         double layoutScale,
         double deviceScale,
+        double omega,
         out bool handled)
     {
         var maxOffset = sv.ScrollableHeight;
@@ -241,7 +299,7 @@ internal static class SmoothWheel
         }
 
         handled = true;
-        StartGlide(sv, current, next, now, layoutScale, deviceScale);
+        StartGlide(sv, current, next, now, layoutScale, deviceScale, omega);
         return true;
     }
 
@@ -251,7 +309,8 @@ internal static class SmoothWheel
         double next,
         double now,
         double layoutScale,
-        double deviceScale)
+        double deviceScale,
+        double omega)
     {
         if (!ReferenceEquals(sv, _target))
         {
@@ -264,7 +323,7 @@ internal static class SmoothWheel
 
         _layoutScale = layoutScale;
         _deviceScale = deviceScale;
-        _glide.GlideTo(current, next, now, ScrollCurveMode.Spring);
+        _glide.GlideTo(current, next, now, ScrollCurveMode.Spring, omega);
 
         if (!_renderingHooked)
         {

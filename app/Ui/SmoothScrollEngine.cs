@@ -3,6 +3,24 @@ using System;
 namespace Nitrous.Ui;
 
 /// <summary>
+/// User-selectable smooth scrolling feel preset persisted in settings.
+/// </summary>
+internal enum SmoothScrollMode
+{
+    /// <summary>Argus default (~170 ms critically damped spring, ω = 55).</summary>
+    Smooth,
+
+    /// <summary>Crisper, faster settle (~116 ms, ω = 80).</summary>
+    Snappy,
+
+    /// <summary>Softer, longer coast (~244 ms, ω = 38).</summary>
+    Gentle,
+
+    /// <summary>Instant scrolling with no glide animation.</summary>
+    Off
+}
+
+/// <summary>
 /// Curve selection for a scroll glide segment (mirrors Argus's <c>WheelCurve</c>).
 /// </summary>
 internal enum ScrollCurveMode
@@ -61,14 +79,41 @@ internal static class SmoothScrollMath
     /// <summary>Chromium's page step fraction (<c>kFractionToStepWhenPaging</c>).</summary>
     public const double PageStepFraction = 0.875;
 
+    /// <summary>Default Argus rate for each of the spring's three cascaded first-order lags (1/s).</summary>
+    public const double SmoothOmega = 55.0;
+
+    /// <summary>Crisper preset rate (1/s): settles a 100 px notch in ~116 ms.</summary>
+    public const double SnappyOmega = 80.0;
+
+    /// <summary>Softer preset rate (1/s): settles a 100 px notch in ~244 ms.</summary>
+    public const double GentleOmega = 38.0;
+
     /// <summary>Rate of each of the spring's three cascaded first-order lags (1/s).</summary>
-    public const double SpringOmega = 55.0;
+    public const double SpringOmega = SmoothOmega;
 
     /// <summary>Distance (in screen DIPs) below which a spring segment snaps to rest.</summary>
     public const double SpringSettleThreshold = 0.5;
 
-    /// <summary>Hard upper bound on any spring segment's duration (seconds).</summary>
+    /// <summary>Hard upper bound on Smooth/Snappy spring segment duration (seconds).</summary>
     public const double SpringLongestSeconds = 0.4;
+
+    /// <summary>Hard upper bound on Gentle spring segment duration (seconds).</summary>
+    public const double GentleLongestSeconds = 0.6;
+
+    /// <summary>Returns the spring angular frequency (1/s) for a <see cref="SmoothScrollMode"/> preset.</summary>
+    public static double OmegaFor(SmoothScrollMode mode) => mode switch
+    {
+        SmoothScrollMode.Snappy => SnappyOmega,
+        SmoothScrollMode.Gentle => GentleOmega,
+        _ => SmoothOmega
+    };
+
+    /// <summary>Returns the upper-bound segment duration (seconds) for a spring frequency.</summary>
+    public static double LongestSecondsFor(double omega) =>
+        omega < SpringOmega ? GentleLongestSeconds : SpringLongestSeconds;
+
+    private static double SafeOmega(double omega) =>
+        double.IsFinite(omega) && omega > 0.01 ? omega : SpringOmega;
 
     /// <summary>Minimum meaningful travel distance before starting a glide.</summary>
     public const double MinDistanceThreshold = 0.01;
@@ -89,18 +134,21 @@ internal static class SmoothScrollMath
     /// Evaluates three cascaded first-order lags from 0 toward 1 starting with <paramref name="motion"/>.
     /// Returns the remaining fraction (<c>left</c>) and the normalized motion at <paramref name="t"/> seconds.
     /// </summary>
-    public static (double Left, ScrollMotion Motion) EvaluateSpring(ScrollMotion motion, double t)
+    public static (double Left, ScrollMotion Motion) EvaluateSpring(
+        ScrollMotion motion,
+        double t,
+        double omega = SpringOmega)
     {
-        const double omega = SpringOmega;
+        var w = SafeOmega(omega);
         const double a = 1.0;
-        var b = omega * a - motion.Rate;
-        var c = (omega * omega * a - 2.0 * omega * motion.Rate - motion.Accel) * 0.5;
-        var decay = Math.Exp(-omega * t);
+        var b = w * a - motion.Rate;
+        var c = (w * w * a - 2.0 * w * motion.Rate - motion.Accel) * 0.5;
+        var decay = Math.Exp(-w * t);
         var p = a + (b + c * t) * t;
         var dp = b + 2.0 * c * t;
         var left = p * decay;
-        var leftRate = (dp - omega * p) * decay;
-        var leftAccel = (2.0 * c - 2.0 * omega * dp + omega * omega * p) * decay;
+        var leftRate = (dp - w * p) * decay;
+        var leftAccel = (2.0 * c - 2.0 * w * dp + w * w * p) * decay;
         return (left, new ScrollMotion(-leftRate, -leftAccel));
     }
 
@@ -112,24 +160,27 @@ internal static class SmoothScrollMath
         ScrollCurveMode curve,
         double distance,
         ScrollMotion motion,
-        double layoutScale = 1.0)
+        double layoutScale = 1.0,
+        double omega = SpringOmega)
     {
         if (curve != ScrollCurveMode.Spring)
             return 0.0;
 
+        var safeOmega = SafeOmega(omega);
+        var longest = LongestSecondsFor(safeOmega);
         var safeScale = layoutScale > 0.01 && double.IsFinite(layoutScale) ? layoutScale : 1.0;
         var scaledDistance = Math.Abs(distance) * safeScale;
 
-        bool IsClose(double t) => EvaluateSpring(motion, t).Left * scaledDistance <= SpringSettleThreshold;
+        bool IsClose(double t) => EvaluateSpring(motion, t, safeOmega).Left * scaledDistance <= SpringSettleThreshold;
 
         if (IsClose(0.0))
             return 0.0;
 
-        if (!IsClose(SpringLongestSeconds))
-            return SpringLongestSeconds;
+        if (!IsClose(longest))
+            return longest;
 
         var low = 0.0;
-        var high = SpringLongestSeconds;
+        var high = longest;
         for (var i = 0; i < 24; i++)
         {
             var mid = (low + high) * 0.5;
@@ -150,13 +201,14 @@ internal static class SmoothScrollMath
         ScrollCurveMode curve,
         ScrollMotion motion,
         double duration,
-        double t)
+        double t,
+        double omega = SpringOmega)
     {
         if (t >= duration || curve == ScrollCurveMode.Immediate)
             return (1.0, ScrollMotion.Rest);
 
         var clampedT = t > 0.0 ? t : 0.0;
-        var (left, outMotion) = EvaluateSpring(motion, clampedT);
+        var (left, outMotion) = EvaluateSpring(motion, clampedT, omega);
         return (Math.Min(1.0, 1.0 - left), outMotion);
     }
 
@@ -263,6 +315,7 @@ internal struct SmoothScrollGlide
 {
     public bool IsActive { get; private set; }
     public ScrollCurveMode Curve { get; private set; }
+    public double Omega { get; private set; }
     public double From { get; private set; }
     public double To { get; private set; }
     public double StartSeconds { get; private set; }
@@ -271,6 +324,9 @@ internal struct SmoothScrollGlide
     public double Velocity { get; private set; }
     public double Accel { get; private set; }
     public double Written { get; private set; }
+
+    private readonly double EffectiveOmega =>
+        double.IsFinite(Omega) && Omega > 0.01 ? Omega : SmoothScrollMath.SpringOmega;
 
     public readonly double GetTarget(double current) =>
         IsActive && Math.Abs(Written - current) <= 1e-6 ? To : current;
@@ -283,7 +339,12 @@ internal struct SmoothScrollGlide
         return (To - From) * delta < 0.0 ? current : To;
     }
 
-    public void GlideTo(double currentPainted, double to, double nowSeconds, ScrollCurveMode curve)
+    public void GlideTo(
+        double currentPainted,
+        double to,
+        double nowSeconds,
+        ScrollCurveMode curve,
+        double omega = SmoothScrollMath.SpringOmega)
     {
         var from = currentPainted;
         var vel = 0.0;
@@ -309,6 +370,7 @@ internal struct SmoothScrollGlide
 
         IsActive = true;
         Curve = curve;
+        Omega = double.IsFinite(omega) && omega > 0.01 ? omega : SmoothScrollMath.SpringOmega;
         From = from;
         To = to;
         StartSeconds = nowSeconds;
@@ -353,7 +415,7 @@ internal struct SmoothScrollGlide
             Motion = Velocity * distance > 0.0
                 ? new ScrollMotion(Velocity / distance, Accel / distance)
                 : ScrollMotion.Rest;
-            DurationSeconds = SmoothScrollMath.ComputeDuration(Curve, distance, Motion, layoutScale);
+            DurationSeconds = SmoothScrollMath.ComputeDuration(Curve, distance, Motion, layoutScale, EffectiveOmega);
         }
 
         var elapsed = Math.Max(0.0, nowSeconds - StartSeconds);
@@ -393,7 +455,7 @@ internal struct SmoothScrollGlide
             return From;
 
         var t = Math.Max(0.0, nowSeconds - StartSeconds);
-        var (progress, _) = SmoothScrollMath.EvaluateProgress(Curve, Motion, duration, t);
+        var (progress, _) = SmoothScrollMath.EvaluateProgress(Curve, Motion, duration, t, EffectiveOmega);
         return From + (To - From) * progress;
     }
 
@@ -403,7 +465,7 @@ internal struct SmoothScrollGlide
             return (Velocity, Accel);
 
         var t = Math.Max(0.0, nowSeconds - StartSeconds);
-        var (_, motion) = SmoothScrollMath.EvaluateProgress(Curve, Motion, duration, t);
+        var (_, motion) = SmoothScrollMath.EvaluateProgress(Curve, Motion, duration, t, EffectiveOmega);
         var distance = To - From;
         return (motion.Rate * distance, motion.Accel * distance);
     }

@@ -682,6 +682,8 @@ internal static class XamlKeys
         ["S0673"] = "Keeps the last 15 minutes of graph history while the dashboard is closed. Samples every 2 s in the tray and never wakes a sleeping dGPU.",
         ["S0674"] = "Chart animations",
         ["S0675"] = "How smoothly live charts glide. Smooth follows the display refresh rate, Balanced caps at 60 Hz, Power saving steps one pixel at a time, and Off updates only when a sample arrives.",
+        ["S0676"] = "Smooth scrolling",
+        ["S0677"] = "How smoothly wheel and page-key scrolling glides. Smooth uses a ~170 ms spring, Snappy settles faster (~115 ms), Gentle coasts longer (~245 ms), and Off uses instant scrolling.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

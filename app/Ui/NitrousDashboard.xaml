@@ -1970,6 +1970,14 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
+											<TextBlock Text="{loc:Tr S0676}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0677}"/>
+											<ComboBox Grid.Column="1" x:Name="SmoothScrollBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="SmoothScroll_Changed" ToolTip="{loc:Tr S0677}"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
 											<TextBlock Text="{loc:Tr S0659}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0660}"/>
 											<ComboBox Grid.Column="1" x:Name="LanguageBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="Language_Changed" ToolTip="{loc:Tr S0660}"/>
 										</Grid>

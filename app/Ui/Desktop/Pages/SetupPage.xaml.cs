@@ -371,6 +371,9 @@ public sealed partial class SetupPage : UserControl
             ThemeChartAnimBox.ItemsSource = UiPreferences.ChartAnimationLabels;
             ThemeChartAnimBox.SelectedIndex = Math.Max(0,
                 Array.IndexOf(UiPreferences.ChartAnimationModes, ChartMotionSettings.SavedMode));
+            ThemeSmoothScrollBox.ItemsSource = UiPreferences.SmoothScrollLabels;
+            ThemeSmoothScrollBox.SelectedIndex = Math.Max(0,
+                Array.IndexOf(UiPreferences.SmoothScrollModes, SmoothScrollSettings.Reload()));
             ThemeLanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -946,6 +949,13 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading || ThemeChartAnimBox.SelectedIndex < 0) return;
 
         ChartMotionSettings.Save(UiPreferences.ChartAnimationModes[ThemeChartAnimBox.SelectedIndex]);
+    }
+
+    private void ThemeSmoothScroll_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_themeLoading || ThemeSmoothScrollBox.SelectedIndex < 0) return;
+
+        SmoothScrollSettings.Save(UiPreferences.SmoothScrollModes[ThemeSmoothScrollBox.SelectedIndex]);
     }
 
     private void ThemeLanguage_Changed(object sender, SelectionChangedEventArgs e)

@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using Nitrous.Localization;
 using Nitrous.Ui;
 using Xunit;
 
@@ -348,5 +352,93 @@ public sealed class SmoothScrollTests
         var final = glide.Advance(now, 400.0, 1.0, 1.0);
         Assert.True(final.Ended);
         Assert.Equal(400.0, final.Offset);
+    }
+
+    private static XDocument LoadEmbeddedXaml(string resourceName)
+    {
+        using var stream = typeof(SmoothScrollTests).Assembly.GetManifestResourceStream(resourceName);
+        Assert.NotNull(stream);
+        return XDocument.Load(stream!);
+    }
+
+    [Fact]
+    public void SmoothScrollPresetsHaveExpectedOrderedSettleTimesAndStayMonotonic()
+    {
+        var snappyOmega = SmoothScrollMath.OmegaFor(SmoothScrollMode.Snappy);
+        var smoothOmega = SmoothScrollMath.OmegaFor(SmoothScrollMode.Smooth);
+        var gentleOmega = SmoothScrollMath.OmegaFor(SmoothScrollMode.Gentle);
+
+        var snappy = SmoothScrollMath.ComputeDuration(ScrollCurveMode.Spring, 100.0, ScrollMotion.Rest, 1.0, snappyOmega);
+        var smooth = SmoothScrollMath.ComputeDuration(ScrollCurveMode.Spring, 100.0, ScrollMotion.Rest, 1.0, smoothOmega);
+        var gentle = SmoothScrollMath.ComputeDuration(ScrollCurveMode.Spring, 100.0, ScrollMotion.Rest, 1.0, gentleOmega);
+
+        Assert.InRange(snappy, 0.11, 0.125);
+        Assert.InRange(smooth, 0.16, 0.18);
+        Assert.InRange(gentle, 0.235, 0.255);
+        Assert.True(snappy < smooth && smooth < gentle, $"Expected Snappy < Smooth < Gentle: {snappy}, {smooth}, {gentle}");
+
+        var gentleHuge = SmoothScrollMath.ComputeDuration(ScrollCurveMode.Spring, 100_000.0, ScrollMotion.Rest, 1.0, gentleOmega);
+        Assert.True(gentleHuge < 0.50 && gentleHuge < SmoothScrollMath.GentleLongestSeconds,
+            $"Gentle 100,000 px took {gentleHuge} s");
+
+        foreach (var (omega, duration) in new[] { (snappyOmega, snappy), (smoothOmega, smooth), (gentleOmega, gentle) })
+        {
+            var prev = 0.0;
+            for (var step = 0; step <= 200; step++)
+            {
+                var t = duration * step / 200.0;
+                var (y, at) = SmoothScrollMath.EvaluateProgress(ScrollCurveMode.Spring, ScrollMotion.Rest, duration, t, omega);
+                Assert.True(y + 1e-5 >= prev && y <= 1.0, $"Non-monotonic or overshoot for omega={omega} at t={t}: {y} after {prev}");
+                Assert.True(at.Rate >= -1e-3, $"Reversed velocity for omega={omega} at t={t}: {at.Rate}");
+                prev = y;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("smooth", nameof(SmoothScrollMode.Smooth))]
+    [InlineData("Smooth", nameof(SmoothScrollMode.Smooth))]
+    [InlineData("default", nameof(SmoothScrollMode.Smooth))]
+    [InlineData("snappy", nameof(SmoothScrollMode.Snappy))]
+    [InlineData("fast", nameof(SmoothScrollMode.Snappy))]
+    [InlineData("crisp", nameof(SmoothScrollMode.Snappy))]
+    [InlineData("gentle", nameof(SmoothScrollMode.Gentle))]
+    [InlineData("soft", nameof(SmoothScrollMode.Gentle))]
+    [InlineData("slow", nameof(SmoothScrollMode.Gentle))]
+    [InlineData("off", nameof(SmoothScrollMode.Off))]
+    [InlineData("none", nameof(SmoothScrollMode.Off))]
+    [InlineData("false", nameof(SmoothScrollMode.Off))]
+    [InlineData("0", nameof(SmoothScrollMode.Off))]
+    [InlineData("unknown-value", nameof(SmoothScrollMode.Smooth))]
+    [InlineData(null, nameof(SmoothScrollMode.Smooth))]
+    public void SmoothScrollSettingsParseHandlesAllModesAndAliases(string? raw, string expected)
+    {
+        Assert.Equal(Enum.Parse<SmoothScrollMode>(expected), SmoothScrollSettings.Parse(raw));
+    }
+
+    [Theory]
+    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "SmoothScrollBox")]
+    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "ThemeSmoothScrollBox")]
+    public void SmoothScrollSelectorAppearsExactlyOnce(string resource, string expectedName)
+    {
+        var doc = LoadEmbeddedXaml(resource);
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "TextBlock" &&
+            ((string?)e.Attribute("Text") ?? "").Contains("S0676"));
+
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "ComboBox" &&
+            (string?)e.Attribute(xaml + "Name") == expectedName);
+    }
+
+    [Fact]
+    public void SmoothScrollLocalizationKeysResolve()
+    {
+        Assert.Equal("Smooth scrolling", Loc.X("S0676"));
+        var tip = Loc.X("S0677");
+        Assert.False(string.IsNullOrWhiteSpace(tip));
+        Assert.NotEqual("S0677", tip);
     }
 }
