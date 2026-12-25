@@ -206,8 +206,10 @@ public sealed class RadialArcGauge : FrameworkElement
         // The blueprint transitions the sweep over 550 ms, so a jump in temperature reads as a
         // movement rather than a redraw. Before the control is on screen there is nothing to
         // animate, so the value is applied immediately.
-        if (!gauge.IsLoaded)
+        if (!gauge.IsLoaded ||
+            Nitrous.Ui.Charts.ChartMotionSettings.EffectiveMode == Nitrous.Ui.Charts.ChartMotionMode.Off)
         {
+            gauge.BeginAnimation(AnimatedValueProperty, null);
             gauge.SetValue(AnimatedValueProperty, e.NewValue);
             return;
         }
@@ -226,7 +228,7 @@ public sealed class RadialArcGauge : FrameworkElement
             to,
             TimeSpan.FromMilliseconds(duration))
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            EasingFunction = ArgusEase.Out
         };
 
         gauge.BeginAnimation(AnimatedValueProperty, animation);

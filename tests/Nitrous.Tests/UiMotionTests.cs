@@ -143,11 +143,70 @@ public sealed class UiMotionTests
     public void AnimationsLocalizationKeysResolve()
     {
         Assert.Equal("ANIMATIONS", Loc.X("S0678"));
-        foreach (var key in new[] { "S0679", "S0680", "S0681", "S0682", "S0683" })
+        foreach (var key in new[] { "S0679", "S0680", "S0681", "S0682", "S0683", "S0684", "S0685" })
         {
             var value = Loc.X(key);
             Assert.False(string.IsNullOrWhiteSpace(value), $"{key} is empty");
             Assert.NotEqual(key, value);
         }
+    }
+
+    [Fact]
+    public void WindowFadeShowAndHideCurvesMatchArgusInvariants()
+    {
+        var showDuration = WindowFadeMath.ComputeDurationMs(0, 255, showing: true);
+        Assert.Equal(WindowFadeMath.ShowDurationMs, showDuration, precision: 6);
+        var (showStart, showStartDone) = WindowFadeMath.SampleAlpha(0, 255, true, 0.0, showDuration);
+        Assert.Equal(0, showStart);
+        Assert.False(showStartDone);
+        var (showMid, showMidDone) = WindowFadeMath.SampleAlpha(0, 255, true, 90.0, showDuration);
+        Assert.InRange(showMid, 210, 235);
+        Assert.False(showMidDone);
+        Assert.Equal((255, true), WindowFadeMath.SampleAlpha(0, 255, true, showDuration, showDuration));
+
+        var hideDuration = WindowFadeMath.ComputeDurationMs(255, 0, showing: false);
+        Assert.Equal(WindowFadeMath.HideDurationMs, hideDuration, precision: 6);
+        var (hideStart, hideStartDone) = WindowFadeMath.SampleAlpha(255, 0, false, 0.0, hideDuration);
+        Assert.Equal(255, hideStart);
+        Assert.False(hideStartDone);
+        var (hideMid, _) = WindowFadeMath.SampleAlpha(255, 0, false, 70.0, hideDuration);
+        Assert.InRange(hideMid, 180, 200);
+        Assert.Equal((0, true), WindowFadeMath.SampleAlpha(255, 0, false, hideDuration, hideDuration));
+
+        // Interrupted fade starts at current alpha and takes proportional time.
+        var resumeDuration = WindowFadeMath.ComputeDurationMs(hideMid, 255, showing: true);
+        Assert.True(resumeDuration > 0.0 && resumeDuration < showDuration);
+        var (resumeStart, _) = WindowFadeMath.SampleAlpha(hideMid, 255, true, 0.0, resumeDuration);
+        Assert.Equal(hideMid, resumeStart);
+        Assert.Equal((255, true), WindowFadeMath.SampleAlpha(hideMid, 255, true, resumeDuration + 5.0, resumeDuration));
+    }
+
+    [Theory]
+    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "TogWindowTransitions")]
+    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "TogThemeWindowTransitions")]
+    public void WindowTransitionsToggleAppearsExactlyOnceInBothDashboards(string resource, string toggleName)
+    {
+        var doc = LoadEmbeddedXaml(resource);
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0684"));
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == toggleName);
+    }
+
+    [Fact]
+    public void CompactModernToggleUsesKnobShiftAndSlidingIndicatorsPresent()
+    {
+        var compact = LoadEmbeddedXaml("Nitrous.Tests.NitrousDashboard.xaml");
+        var setup = LoadEmbeddedXaml("Nitrous.Tests.DesktopSetupPage.xaml");
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        Assert.Single(compact.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "KnobShift");
+        Assert.Single(compact.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "BottomNavIndicator");
+        Assert.Contains(compact.Descendants().SelectMany(e => e.Attributes()), a =>
+            a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "BottomBar");
+        Assert.Contains(setup.Descendants().SelectMany(e => e.Attributes()), a =>
+            a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "LeftBar");
     }
 }

@@ -68,6 +68,11 @@ public sealed partial class DesktopDashboard : Window
 
     private double _temperatureHoverX = double.NaN;
     private int _opacity;
+    private readonly WindowFadeController _windowFade = new();
+    private bool _isCapture;
+    private bool _fadeInPending;
+    private bool _closeFadeActive;
+    private bool _closeFadeDone;
 
     public DesktopDashboard()
     {
@@ -119,11 +124,29 @@ public sealed partial class DesktopDashboard : Window
         // spike and a startup.
         ContentRendered += (_, _) =>
         {
+            if (_fadeInPending)
+            {
+                _fadeInPending = false;
+                var hwnd = new WindowInteropHelper(this).Handle;
+                var targetAlpha = (byte)Math.Round(_opacity * 255 / 100.0);
+                _windowFade.Start(
+                    0,
+                    targetAlpha,
+                    showing: true,
+                    alpha => SetLayeredAlpha(hwnd, alpha),
+                    () =>
+                    {
+                        SetDwmTransitionsSuppressed(hwnd, false);
+                        ApplyWindowOpacity(_opacity);
+                    });
+            }
+
             Vm?.Start();
             if (!_tick.IsEnabled) _tick.Start();
         };
 
         Loaded += OnLoaded;
+        Closing += OnClosing;
         Closed += OnClosed;
 
         SystemEvents.PowerModeChanged += OnPowerChanged;
@@ -135,6 +158,7 @@ public sealed partial class DesktopDashboard : Window
     /// <summary>Switches page for <see cref="UiCapture"/>; the only caller outside the rail.</summary>
     internal void ShowPageForCapture(string page)
     {
+        _isCapture = true;
         var key = page.ToLowerInvariant();
 
         // "desktop-dash-nolight" renders the rail a model without a lighting controller gets.
@@ -255,7 +279,20 @@ public sealed partial class DesktopDashboard : Window
     {
         base.OnSourceInitialized(e);
         (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WindowMessage);
-        ApplyWindowOpacity(_opacity);
+        if (!_isCapture && WindowTransitionSettings.EffectiveEnabled)
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero)
+            {
+                SetDwmTransitionsSuppressed(hwnd, true);
+                SetLayeredAlpha(hwnd, 0);
+                _fadeInPending = true;
+            }
+        }
+        else
+        {
+            ApplyWindowOpacity(_opacity);
+        }
         ApplyWindowCorners(CornerStyles.Current);
 
         if (!SupportsNativeCorners) return;
@@ -309,9 +346,13 @@ public sealed partial class DesktopDashboard : Window
             Logger.Warn($"Dashboard: could not set DWM frame attribute {attribute} (HRESULT 0x{result:X8}).");
     }
 
+    private const int DwmwaTransitionsForceDisabled = 3;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwaCaptionColor = 35;
+
+    private static void SetDwmTransitionsSuppressed(IntPtr hwnd, bool suppress) =>
+        SetDwmFrameAttribute(hwnd, DwmwaTransitionsForceDisabled, suppress ? 1 : 0);
 
     private enum DwmWindowCornerPreference
     {
@@ -390,8 +431,39 @@ public sealed partial class DesktopDashboard : Window
         return IntPtr.Zero;
     }
 
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_closeFadeDone && !_isCapture && WindowTransitionSettings.EffectiveEnabled &&
+            IsVisible && WindowState != WindowState.Minimized)
+        {
+            e.Cancel = true;
+            if (_closeFadeActive) return;
+
+            _closeFadeActive = true;
+            var hwnd = new WindowInteropHelper(this).Handle;
+            var startAlpha = _windowFade.IsActive
+                ? _windowFade.CurrentAlpha
+                : (byte)Math.Round(_opacity * 255 / 100.0);
+            _windowFade.Cancel();
+            SetDwmTransitionsSuppressed(hwnd, true);
+            _windowFade.Start(
+                startAlpha,
+                0,
+                showing: false,
+                alpha => SetLayeredAlpha(hwnd, alpha),
+                () =>
+                {
+                    _closeFadeDone = true;
+                    _closeFadeActive = false;
+                    SetDwmTransitionsSuppressed(hwnd, false);
+                    Close();
+                });
+        }
+    }
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        _windowFade.Cancel();
         _tick.Stop();
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
@@ -464,8 +536,11 @@ public sealed partial class DesktopDashboard : Window
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
 
     /// <summary>This window's own pin, so the card and the desktop can be pinned apart.</summary>
-    private void Pin_Toggled(object sender, RoutedEventArgs e) =>
+    private void Pin_Toggled(object sender, RoutedEventArgs e)
+    {
         SettingsManager.Save("DesktopIsPinned", Topmost ? 1 : 0);
+        if (IsLoaded) IconMotion.PlayOn(BtnPinTop);
+    }
 
     private void RestoreWindow()
     {
@@ -693,7 +768,7 @@ public sealed partial class DesktopDashboard : Window
         NavIndicatorShift.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(NavIndicatorShift.Y, top, TimeSpan.FromMilliseconds(180))
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = ArgusEase.Move
             });
     }
 
@@ -751,6 +826,7 @@ public sealed partial class DesktopDashboard : Window
         // and again after a theme change (which swaps the brushes it holds).
         if (_pillOnline != online)
         {
+            var changed = _pillOnline.HasValue;
             _pillOnline = online;
 
             var powerColor = (Brush)FindResource(online ? "DangerBrush" : "SuccessBrush");
@@ -762,6 +838,7 @@ public sealed partial class DesktopDashboard : Window
             DashPowerPillText.Foreground = powerColor;
             DashPowerPillText.Text = online ? Loc.T("AC POWER") : Loc.T("BATTERY");
             DashPowerPillIcon.Data = online ? AcPillIcon : BatteryPillIcon;
+            if (changed) IconMotion.PlayEnter(DashPowerPillIcon);
         }
 
         var mode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
@@ -920,6 +997,7 @@ public sealed partial class DesktopDashboard : Window
         var on = BtnKeepAwake.IsChecked == true;
         SettingsManager.Save("KeepAwake", on ? 1 : 0);
         KeepAwake.Apply(on);
+        IconMotion.PlayOn(BtnKeepAwake);
     }
 
     // --- display ------------------------------------------------------------------------------
@@ -1108,7 +1186,13 @@ public sealed partial class DesktopDashboard : Window
     {
         _opacity = Math.Clamp(percent, 90, 100);
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero) return;
+        if (hwnd == IntPtr.Zero || _fadeInPending) return;
+
+        if (_windowFade.IsActive && !_closeFadeActive)
+        {
+            _windowFade.Cancel();
+            SetDwmTransitionsSuppressed(hwnd, false);
+        }
 
         try
         {
@@ -1118,6 +1202,27 @@ public sealed partial class DesktopDashboard : Window
         {
             Logger.Warn("Dashboard: window opacity is unavailable.", ex);
         }
+    }
+
+    private static void SetLayeredAlpha(IntPtr hwnd, byte alpha)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        var style = GetWindowLong(hwnd, GwlExStyle);
+        if (style == 0 && Marshal.GetLastWin32Error() != 0) return;
+
+        if ((style & WsExLayered) == 0)
+        {
+            if (!SetWindowSubclass(hwnd, OpacitySubclass, UIntPtr.Zero, UIntPtr.Zero))
+                return;
+
+            if (SetWindowLong(hwnd, GwlExStyle, style | WsExLayered) == 0 && Marshal.GetLastWin32Error() != 0)
+            {
+                RemoveWindowSubclass(hwnd, OpacitySubclass, UIntPtr.Zero);
+                return;
+            }
+        }
+
+        SetLayeredWindowAttributes(hwnd, 0, alpha, LwaAlpha);
     }
 
     private const int GwlExStyle = -20;

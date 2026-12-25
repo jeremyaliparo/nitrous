@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:controls="clr-namespace:Nitrous.Ui.Controls">
+                    xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
+                    xmlns:ui="clr-namespace:Nitrous.Ui">
 
     <!--
         The blueprint's control set (docs/nitrous-dashboard-prototype-v2.html).
@@ -127,6 +128,7 @@
         <Setter Property="Width" Value="36"/>
         <Setter Property="Height" Value="19"/>
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="ui:ToggleKnobMotion.Travel" Value="19"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
@@ -135,57 +137,18 @@
                                 BorderBrush="{DynamicResource Line2Brush}" BorderThickness="1"/>
                         <!-- The checked fill and knob are overlays whose opacity is animated: a theme
                              brush is frozen, so its colour cannot be animated in place. -->
-                        <Border x:Name="Ac" Background="{DynamicResource AccentSoftBrush}"
+                        <Border x:Name="TrackOn" Background="{DynamicResource AccentSoftBrush}"
                                 BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Opacity="0"/>
                         <Grid x:Name="Knob" Width="11" Height="11" Margin="3,0,0,0"
                               HorizontalAlignment="Left" VerticalAlignment="Center">
                             <Grid.RenderTransform>
-                                <TranslateTransform x:Name="KnShift"/>
+                                <TranslateTransform x:Name="KnobShift"/>
                             </Grid.RenderTransform>
                             <Border Background="{DynamicResource TextDimBrush}"/>
-                            <Border x:Name="KnOn" Background="{DynamicResource TextPrimaryBrush}" Opacity="0"/>
+                            <Border x:Name="KnobOn" Background="{DynamicResource TextPrimaryBrush}" Opacity="0"/>
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <!-- Setters describe the resting state, so a control that starts checked
-                                 is drawn checked before any storyboard has run; the animations
-                                 override them while the thumb travels. -->
-                            <Setter TargetName="Ac" Property="Opacity" Value="1"/>
-                            <Setter TargetName="KnOn" Property="Opacity" Value="1"/>
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Ac" Storyboard.TargetProperty="Opacity"
-                                                         From="0" To="1" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="KnOn" Storyboard.TargetProperty="Opacity"
-                                                         From="0" To="1" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="KnShift" Storyboard.TargetProperty="X"
-                                                         From="0" To="19" Duration="0:0:0.16">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Ac" Storyboard.TargetProperty="Opacity"
-                                                         From="1" To="0" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="KnOn" Storyboard.TargetProperty="Opacity"
-                                                         From="1" To="0" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="KnShift" Storyboard.TargetProperty="X"
-                                                         From="19" To="0" Duration="0:0:0.16">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
-                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="St" Property="BorderBrush" Value="{DynamicResource TextDimBrush}"/>
                         </Trigger>
@@ -469,6 +432,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="2"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="ui:SlidingTrack.Mode" Value="BottomBar"/>
     </Style>
 
     <Style x:Key="SegmentOption" TargetType="RadioButton">

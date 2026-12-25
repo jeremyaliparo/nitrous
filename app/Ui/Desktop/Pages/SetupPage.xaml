@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Nitrous.Localization"
              xmlns:controls="clr-namespace:Nitrous.Ui.Controls"
+             xmlns:ui="clr-namespace:Nitrous.Ui"
              Visibility="Collapsed"
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              TextOptions.TextFormattingMode="Display"
@@ -16,22 +17,24 @@
 					<!-- Category rail: an extension of the navigation rail, flush with it and full height. -->
 					<Border Grid.Column="0" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
 					        BorderThickness="0,0,1,0" Padding="8,10">
-						<StackPanel>
-							<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="{loc:Tr S0486}"
-							                           Foreground="{DynamicResource TextDimBrush}" Margin="10,2,0,8"/>
-							<RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="{loc:Tr S0049}" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
-							<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="{loc:Tr S0051}" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
-							<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="{loc:Tr S0053}" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconKeyboard}" Checked="SetupNav_Checked"/>
-							<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="{loc:Tr S0055}" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
-							<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="{loc:Tr S0057}" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
-							<RadioButton x:Name="SetupAboutTab" GroupName="SetupNav" Content="{loc:Tr S0059}" Style="{StaticResource SetupNavStyle}"
-							             Tag="{StaticResource IconInfo}" Checked="SetupNav_Checked"/>
-						</StackPanel>
+						<Border ui:SlidingTrack.Mode="LeftBar">
+							<StackPanel>
+								<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="{loc:Tr S0486}"
+								                           Foreground="{DynamicResource TextDimBrush}" Margin="10,2,0,8"/>
+								<RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="{loc:Tr S0049}" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="{loc:Tr S0051}" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="{loc:Tr S0053}" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconKeyboard}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="{loc:Tr S0055}" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="{loc:Tr S0057}" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
+								<RadioButton x:Name="SetupAboutTab" GroupName="SetupNav" Content="{loc:Tr S0059}" Style="{StaticResource SetupNavStyle}"
+								             Tag="{StaticResource IconInfo}" Checked="SetupNav_Checked"/>
+							</StackPanel>
+						</Border>
 					</Border>
 
 					<Grid Grid.Column="1">
@@ -963,6 +966,23 @@
 											          Style="{StaticResource ToggleSwitch}"
 											          Checked="ThemeIconAnim_Changed" Unchecked="ThemeIconAnim_Changed"
 											          x:Name="TogThemeIconAnim"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+												<TextBlock Text="{loc:Tr S0684}" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="{loc:Tr S0685}" FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="ThemeWindowTransitions_Changed" Unchecked="ThemeWindowTransitions_Changed"
+											          x:Name="TogThemeWindowTransitions"/>
 										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>

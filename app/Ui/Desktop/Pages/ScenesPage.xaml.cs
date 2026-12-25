@@ -271,7 +271,7 @@ public sealed partial class ScenesPage : UserControl
         if (_loading) return;
 
         var on = SceneCpuToggle.IsChecked == true;
-        SceneCpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UiTransitions.SetExpanded(SceneCpuFields, on);
         UpdateCpuLimits();
         UpdateSliderLabels();
         UpdateTuningNotes();
@@ -280,7 +280,7 @@ public sealed partial class ScenesPage : UserControl
     private void SceneGpu_Changed(object sender, RoutedEventArgs e)
     {
         var on = SceneGpuToggle.IsChecked == true;
-        SceneGpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UiTransitions.SetExpanded(SceneGpuFields, on);
 
         if (on) UpdateGpuBounds();
         UpdateTuningNotes();
@@ -654,7 +654,7 @@ public sealed partial class ScenesPage : UserControl
         _gpuClockTouched = false;
         var saved = _scenes.Any(candidate => candidate.Id == scene.Id);
 
-        SceneEditor.Visibility = Visibility.Visible;
+        UiTransitions.SetExpanded(SceneEditor, true);
         SceneEditorTitle.Text = saved ? Loc.T("Editing an existing scene") : Loc.T("A new scene");
         SceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
 
@@ -826,7 +826,7 @@ public sealed partial class ScenesPage : UserControl
         var wasActive = string.Equals(_editing.Id, SceneStore.ActiveId, StringComparison.Ordinal);
 
         SceneStore.Save(_scenes);
-        SceneEditor.Visibility = Visibility.Collapsed;
+        UiTransitions.SetExpanded(SceneEditor, false);
         _editing = null;
         Reload();
 
@@ -837,7 +837,7 @@ public sealed partial class ScenesPage : UserControl
 
     private void CancelScene_Click(object sender, RoutedEventArgs e)
     {
-        SceneEditor.Visibility = Visibility.Collapsed;
+        UiTransitions.SetExpanded(SceneEditor, false);
         _editing = null;
     }
 
@@ -852,7 +852,7 @@ public sealed partial class ScenesPage : UserControl
 
         _scenes.RemoveAll(scene => scene.Id == _editing.Id);
         SceneStore.Save(_scenes);
-        SceneEditor.Visibility = Visibility.Collapsed;
+        UiTransitions.SetExpanded(SceneEditor, false);
         _editing = null;
         Reload();
     }

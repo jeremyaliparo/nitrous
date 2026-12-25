@@ -690,6 +690,8 @@ internal static class XamlKeys
         ["S0681"] = "Slide pages, tabs and Setup categories into view on both dashboards.",
         ["S0682"] = "Icon animations",
         ["S0683"] = "Play subtle hover micro-motions on navigation, titlebar and action icons.",
+        ["S0684"] = "Window transitions",
+        ["S0685"] = "Fade the dashboard smoothly when opening or closing.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

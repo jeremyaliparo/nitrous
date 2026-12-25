@@ -75,8 +75,6 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="10,0">
                         <Grid>
-                            <Border x:Name="Bar" Width="2" HorizontalAlignment="Left" Margin="-10,5,0,5"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path x:Name="Icon" Data="{TemplateBinding Tag}" Fill="{TemplateBinding Foreground}"
                                       Stretch="Uniform" Width="13" Height="13" Margin="0,0,9,0"/>
@@ -92,7 +90,6 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
                             <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="Icon" Property="Fill" Value="{DynamicResource AccentBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             <Setter Property="FontWeight" Value="Bold"/>

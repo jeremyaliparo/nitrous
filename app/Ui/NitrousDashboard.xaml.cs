@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -115,9 +116,30 @@ public sealed partial class NitrousDashboard : Window
 
         // The firmware polling and the service scans start after the first frame, not while the
         // window is still being built.
-        ContentRendered += (_, _) => (DataContext as DashboardViewModel)?.Start();
+        ContentRendered += (_, _) =>
+        {
+            if (_fadeInPending)
+            {
+                _fadeInPending = false;
+                var targetAlpha = (byte)Math.Clamp(Math.Round(_savedWindowOpacity * 255.0), 0.0, 255.0);
+                _windowFade.Start(
+                    0,
+                    targetAlpha,
+                    showing: true,
+                    alpha => Opacity = alpha / 255.0,
+                    () => Opacity = _savedWindowOpacity);
+            }
+
+            (DataContext as DashboardViewModel)?.Start();
+        };
         ApplyScrollbarMode(showScrollbars);
-        Loaded += (_, _) => ApplyScrollbarMode(SettingsManager.Get("ShowScrollbars", 1) == 1);
+        Loaded += (_, _) =>
+        {
+            ApplyScrollbarMode(SettingsManager.Get("ShowScrollbars", 1) == 1);
+            MoveBottomNavIndicator(animate: false);
+        };
+        Closing += OnCompactClosing;
+        BottomNavGrid.SizeChanged += (_, _) => MoveBottomNavIndicator(animate: false);
         InitializeAppProfiles();
         InitializeCompactScenes();
 
@@ -891,8 +913,15 @@ public sealed partial class NitrousDashboard : Window
     }
 
     private bool _navInitialized;
+    private bool _bottomNavPlaced;
+    private bool? _compactPillOnline;
     private int _lastSetupTabIndex = -1;
     private int _lastSiliconTabIndex = -1;
+    private readonly WindowFadeController _windowFade = new();
+    private double _savedWindowOpacity = 1.0;
+    private bool _fadeInPending;
+    private bool _closeFadeActive;
+    private bool _closeFadeDone;
 
     private void SetActiveNav(int index)
     {
@@ -909,6 +938,7 @@ public sealed partial class NitrousDashboard : Window
         _navInitialized = true;
 
         ApplyNavColours();
+        MoveBottomNavIndicator(animate: _bottomNavPlaced && !_captureMode && index != previous);
 
         UpdateGpuTelemetryScope();
 
@@ -956,6 +986,61 @@ public sealed partial class NitrousDashboard : Window
             icons[i].Fill = brush;
             labels[i].Foreground = brush;
         }
+    }
+
+    private void MoveBottomNavIndicator(bool animate)
+    {
+        if (BottomNavGrid is null || BottomNavIndicator is null || BottomNavIndicatorShift is null)
+            return;
+
+        var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavScenesBtn, NavSetBtn };
+        if (_activeNavIndex < 0 || _activeNavIndex >= buttons.Length)
+            return;
+
+        var button = buttons[_activeNavIndex];
+        if (!BottomNavGrid.IsLoaded || !button.IsVisible || button.ActualWidth < 1.0)
+        {
+            BottomNavIndicator.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        System.Windows.Point origin;
+        try
+        {
+            origin = button.TranslatePoint(new System.Windows.Point(0, 0), BottomNavGrid);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        var inset = Math.Min(10.0, button.ActualWidth * 0.22);
+        var targetX = origin.X + inset;
+        var targetW = Math.Max(10.0, button.ActualWidth - (inset * 2.0));
+        BottomNavIndicator.Visibility = Visibility.Visible;
+
+        if (!animate || !_bottomNavPlaced || !UiTransitionSettings.EffectiveEnabled)
+        {
+            BottomNavIndicatorShift.BeginAnimation(TranslateTransform.XProperty, null);
+            BottomNavIndicator.BeginAnimation(FrameworkElement.WidthProperty, null);
+            BottomNavIndicatorShift.X = targetX;
+            BottomNavIndicator.Width = targetW;
+            _bottomNavPlaced = true;
+            return;
+        }
+
+        BottomNavIndicatorShift.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(BottomNavIndicatorShift.X, targetX, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = ArgusEase.Move
+            });
+        BottomNavIndicator.BeginAnimation(
+            FrameworkElement.WidthProperty,
+            new DoubleAnimation(BottomNavIndicator.Width, targetW, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = ArgusEase.Move
+            });
     }
 
     /// <summary>
@@ -1330,6 +1415,7 @@ public sealed partial class NitrousDashboard : Window
                 Array.IndexOf(UiPreferences.SmoothScrollModes, SmoothScrollSettings.Reload()));
             TogPageTransitions.IsChecked = UiTransitionSettings.Reload();
             TogIconAnimations.IsChecked = IconMotionSettings.Reload();
+            TogWindowTransitions.IsChecked = WindowTransitionSettings.Reload();
             LanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -1478,8 +1564,16 @@ public sealed partial class NitrousDashboard : Window
     private void ApplyWindowOpacity(int percent)
     {
         percent = Math.Clamp(percent, 90, 100);
-        Opacity = percent / 100.0;
+        _savedWindowOpacity = percent / 100.0;
         WindowOpacityText.Text = Loc.F("{0}%", percent);
+
+        if (_fadeInPending)
+            return;
+
+        if (_windowFade.IsActive && !_closeFadeActive)
+            _windowFade.Cancel();
+
+        Opacity = _savedWindowOpacity;
     }
 
     private void ApplyDashCardVisibility()
@@ -1570,6 +1664,13 @@ public sealed partial class NitrousDashboard : Window
         if (_dashboardOptionsLoading) return;
 
         IconMotionSettings.Save(TogIconAnimations.IsChecked == true);
+    }
+
+    private void WindowTransitions_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_dashboardOptionsLoading) return;
+
+        WindowTransitionSettings.Save(TogWindowTransitions.IsChecked == true);
     }
 
     private void Language_Changed(object sender, SelectionChangedEventArgs e)
@@ -2045,7 +2146,10 @@ public sealed partial class NitrousDashboard : Window
         if (_compactSceneFieldsLoading) return;
 
         var on = CompactSceneCpuToggle.IsChecked == true;
-        CompactSceneCpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (_captureMode)
+            CompactSceneCpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        else
+            UiTransitions.SetExpanded(CompactSceneCpuFields, on);
         UpdateCompactSceneCpuLimits();
         UpdateCompactSceneSliderLabels();
         UpdateCompactSceneTuningNotes();
@@ -2054,7 +2158,10 @@ public sealed partial class NitrousDashboard : Window
     private void CompactSceneGpu_Changed(object sender, RoutedEventArgs e)
     {
         var on = CompactSceneGpuToggle.IsChecked == true;
-        CompactSceneGpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (_captureMode)
+            CompactSceneGpuFields.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        else
+            UiTransitions.SetExpanded(CompactSceneGpuFields, on);
 
         if (on) UpdateCompactSceneGpuBounds();
         UpdateCompactSceneTuningNotes();
@@ -2454,7 +2561,10 @@ public sealed partial class NitrousDashboard : Window
         _compactGpuClockTouched = false;
         var saved = _compactScenes.Any(candidate => candidate.Id == scene.Id);
 
-        CompactSceneEditor.Visibility = Visibility.Visible;
+        if (_captureMode)
+            CompactSceneEditor.Visibility = Visibility.Visible;
+        else
+            UiTransitions.SetExpanded(CompactSceneEditor, true);
         CompactSceneEditorTitle.Text = saved ? Loc.T("Editing a saved scene") : Loc.T("A new scene");
         CompactSceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
 
@@ -2631,7 +2741,10 @@ public sealed partial class NitrousDashboard : Window
         var wasActive = string.Equals(_compactEditing.Id, SceneStore.ActiveId, StringComparison.Ordinal);
 
         SceneStore.Save(_compactScenes);
-        CompactSceneEditor.Visibility = Visibility.Collapsed;
+        if (_captureMode)
+            CompactSceneEditor.Visibility = Visibility.Collapsed;
+        else
+            UiTransitions.SetExpanded(CompactSceneEditor, false);
         _compactEditing = null;
         RefreshCompactScenes();
 
@@ -2642,7 +2755,10 @@ public sealed partial class NitrousDashboard : Window
 
     private void CompactCancelScene_Click(object sender, RoutedEventArgs e)
     {
-        CompactSceneEditor.Visibility = Visibility.Collapsed;
+        if (_captureMode)
+            CompactSceneEditor.Visibility = Visibility.Collapsed;
+        else
+            UiTransitions.SetExpanded(CompactSceneEditor, false);
         _compactEditing = null;
     }
 
@@ -2657,7 +2773,10 @@ public sealed partial class NitrousDashboard : Window
 
         _compactScenes.RemoveAll(scene => scene.Id == _compactEditing.Id);
         SceneStore.Save(_compactScenes);
-        CompactSceneEditor.Visibility = Visibility.Collapsed;
+        if (_captureMode)
+            CompactSceneEditor.Visibility = Visibility.Collapsed;
+        else
+            UiTransitions.SetExpanded(CompactSceneEditor, false);
         _compactEditing = null;
         RefreshCompactScenes();
     }
@@ -3283,11 +3402,14 @@ public sealed partial class NitrousDashboard : Window
         var acGeom = Geometry.Parse("M16,7V3H14V7H10V3H8V7C8,10 9.79,11.4 11,11.83V16H13V11.83C14.21,11.4 16,10 16,7M10,18H14V22H10V18Z");
         var battGeom = Geometry.Parse("M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z");
 
+        var powerChanged = _compactPillOnline.HasValue && _compactPillOnline.Value != isOnline;
+        _compactPillOnline = isOnline;
         DashPowerPillBorder.BorderBrush = powerColor;
         DashPowerPillIcon.Fill = powerColor;
         DashPowerPillText.Foreground = powerColor;
         DashPowerPillText.Text = powerText;
         DashPowerPillIcon.Data = isOnline ? acGeom : battGeom;
+        if (powerChanged) IconMotion.PlayEnter(DashPowerPillIcon);
 
         var activeMode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
         var activeFan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile f) ? f : FanProfile.Auto;
@@ -3356,6 +3478,13 @@ public sealed partial class NitrousDashboard : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+
+        _savedWindowOpacity = Math.Clamp(SettingsManager.Get("WindowOpacity", 100), 90, 100) / 100.0;
+        if (!_captureMode && WindowTransitionSettings.EffectiveEnabled)
+        {
+            Opacity = 0.0;
+            _fadeInPending = true;
+        }
 
         Topmost = SettingsManager.Get("IsPinned", false);
 
@@ -3642,6 +3771,12 @@ public sealed partial class NitrousDashboard : Window
         var on = BtnKeepAwake.IsChecked == true;
         SettingsManager.Save("KeepAwake", on ? 1 : 0);
         KeepAwake.Apply(on);
+        IconMotion.PlayOn(BtnKeepAwake);
+    }
+
+    private void PinTop_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded) IconMotion.PlayOn(BtnPinTop);
     }
 
     /// <summary>Appearance: the binding has already updated the view model; the value is remembered here.</summary>
@@ -3987,8 +4122,34 @@ public sealed partial class NitrousDashboard : Window
         WindowState = WindowState.Minimized;
     }
 
+    private void OnCompactClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_closeFadeDone && !_captureMode && WindowTransitionSettings.EffectiveEnabled &&
+            IsVisible && WindowState != WindowState.Minimized)
+        {
+            e.Cancel = true;
+            if (_closeFadeActive) return;
+
+            _closeFadeActive = true;
+            var startAlpha = (byte)Math.Clamp(Math.Round(Opacity * 255.0), 0.0, 255.0);
+            _windowFade.Cancel();
+            _windowFade.Start(
+                startAlpha,
+                0,
+                showing: false,
+                alpha => Opacity = alpha / 255.0,
+                () =>
+                {
+                    _closeFadeDone = true;
+                    _closeFadeActive = false;
+                    Close();
+                });
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
+        _windowFade.Cancel();
         base.OnClosed(e);
         _overlayOpacityDebouncer.Flush();
         _overlayOpacityDebouncer.Dispose();

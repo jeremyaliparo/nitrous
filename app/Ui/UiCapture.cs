@@ -41,6 +41,7 @@ internal static class UiCapture
             Nitrous.Ui.Charts.ChartMotionSettings.ForceOff = true;
             Nitrous.Ui.UiTransitionSettings.ForceOff = true;
             Nitrous.Ui.IconMotionSettings.ForceOff = true;
+            Nitrous.Ui.WindowTransitionSettings.ForceOff = true;
 
             SettingsProfile.Use(page.StartsWith("desktop", StringComparison.OrdinalIgnoreCase) ? "Desktop" : string.Empty);
 

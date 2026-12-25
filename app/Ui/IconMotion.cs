@@ -78,6 +78,7 @@ internal static class IconMotion
         public required Path Target { get; init; }
         public required Transform? OriginalTransform { get; init; }
         public required Point OriginalOrigin { get; init; }
+        public required double OriginalOpacity { get; init; }
         public required ScaleTransform Scale { get; init; }
         public required RotateTransform Rotate { get; init; }
         public required TranslateTransform Translate { get; init; }
@@ -108,6 +109,26 @@ internal static class IconMotion
     {
         if (!IconMotionSettings.EffectiveEnabled)
             StopAll();
+    }
+
+    /// <summary>Plays Argus's springy entrance motion when a stateful icon swaps glyphs.</summary>
+    public static void PlayEnter(Path? icon)
+    {
+        if (!IconMotionSettings.EffectiveEnabled || icon is not { IsLoaded: true, IsVisible: true })
+            return;
+
+        StartPlay(icon, IconMotionSpec.Enter);
+    }
+
+    /// <summary>Plays the icon's hover micro-motion when a toggle or action button changes state.</summary>
+    public static void PlayOn(ButtonBase? button)
+    {
+        if (!IconMotionSettings.EffectiveEnabled ||
+            button is not { IsLoaded: true, IsVisible: true, IsEnabled: true })
+            return;
+
+        if (FindIconPath(button) is { IsLoaded: true, IsVisible: true } icon)
+            StartPlay(icon, ResolveSpec(icon));
     }
 
     private static void OnButtonMouseEnter(object sender, MouseEventArgs e)
@@ -163,6 +184,7 @@ internal static class IconMotion
             Target = icon,
             OriginalTransform = icon.RenderTransform,
             OriginalOrigin = icon.RenderTransformOrigin,
+            OriginalOpacity = icon.Opacity,
             Scale = scale,
             Rotate = rotate,
             Translate = translate,
@@ -254,12 +276,14 @@ internal static class IconMotion
         play.Rotate.Angle = pose.AngleDegrees;
         play.Translate.X = pose.OffsetX;
         play.Translate.Y = pose.OffsetY;
+        play.Target.Opacity = play.Spec.Kind == IconMotionKind.Enter ? pose.Opacity : play.OriginalOpacity;
     }
 
     private static void Restore(ActivePlay play)
     {
         play.Target.RenderTransform = play.OriginalTransform;
         play.Target.RenderTransformOrigin = play.OriginalOrigin;
+        play.Target.Opacity = play.OriginalOpacity;
     }
 
     private static IconMotionSpec ResolveSpec(Path icon)
