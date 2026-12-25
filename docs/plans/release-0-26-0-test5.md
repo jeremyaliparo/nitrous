@@ -25,7 +25,7 @@ Publish test build `0.26.0-test.5` from local `0.26.0` HEAD (`dbca48025f3a3197ac
 - [S2] executor main repo: ff-merged `0.26.0` from `dbca480` to `32eb425`; worktree removed; pre-existing dirty `AGENTS.md` + untracked showcase untouched. Final merged-tree verifier PASS — Release build exit 0 (0 warnings/errors), 318/318 tests, dry run exit 0; test.5 absent pre-publish; test.1–4 hashes intact. Published via `pwsh -NoProfile -File publish.ps1` exit 0. Artifact verifier PASS — `bin\0.26.0\Nitrous-0.26.0-test.5.exe`, 3,863,343 bytes, ProductVersion `0.26.0-test.5+32eb42504947e825a37aa33f183dd23c6ff3fc56`, SHA-256 `EB533087EC3B2D7C69BB2F5880FC738002060F0360FDE258E3146D23218E6241`; test.1–4 hashes untouched, exactly 5 files in `bin\0.26.0`, no release exe, no other `bin\0.x` folder written, no tag at HEAD.
 
 ## Next move
-Test build `0.26.0-test.5` is ready at `bin\0.26.0\Nitrous-0.26.0-test.5.exe` (Auto-Switch scene fix `a5bc03d`). Local `0.26.0` is at `32eb425` (+ plan update commit), not pushed, not tagged, no GitHub release; test builds are not leak-tested. Give Alexxutzz the reply and the exe.
+Closed. Test build `0.26.0-test.5` is at `bin\0.26.0\Nitrous-0.26.0-test.5.exe` (Auto-Switch scene fix `a5bc03d`). Alexxutzz confirmed on 2026-12-25 that settings saved after a restart. Local `0.26.0` is at `fa1dd62` (+ plan update commit), not pushed, not tagged, no GitHub release; test builds are not leak-tested.
 
 ## File map
 app/Nitrous.csproj — version `0.26.0-test.5`
