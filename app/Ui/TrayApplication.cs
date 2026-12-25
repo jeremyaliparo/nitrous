@@ -25,6 +25,8 @@ public sealed class TrayApplication : ApplicationContext
     private readonly NvidiaGpuManager _gpuManager = new();
     private bool? _wasOnAcPower;
     private int _powerEventId;
+    private int _resumeEventId;
+    private int _reassertGeneration;
     private int _displayEventId;
     private readonly SemaphoreSlim _powerGate = new(1, 1);
 
@@ -297,7 +299,7 @@ public sealed class TrayApplication : ApplicationContext
                 SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online));
             await ApplyPowerSettingsAsync(isStartup: true, force: true);
             _startupApplyDone = true;
-            _ = ReassertSavedModeAfterBootAsync(justBooted);
+            _ = ReassertSavedModeAsync(justBooted);
             if (_shuttingDown) return;
 
             if (!GpuPowerState.IsAsleep)
@@ -830,18 +832,48 @@ public sealed class TrayApplication : ApplicationContext
 
                 await ApplyPowerSettingsAsync(isStartup: false, force: false);
             }
+            else if (e.Mode == PowerModes.Suspend)
+            {
+                // Keep suspend synchronous and fast: cancel pending resume/re-assert work and drop
+                // the RyzenSMU handle before driver state turns stale across S3/S4.
+                Interlocked.Increment(ref _reassertGeneration);
+                Interlocked.Increment(ref _resumeEventId);
+                PawnIo.CloseRyzenSmu();
+            }
             else if (e.Mode == PowerModes.Resume)
             {
-                Logger.Info("Power: resumed from sleep; re-applying hardware state.");
+                var resumeId = Interlocked.Increment(ref _resumeEventId);
+                // Cancel any coalesced StatusChange from the same wake burst so _wasOnAcPower
+                // still reflects the pre-suspend source and we do not apply twice.
+                Interlocked.Increment(ref _powerEventId);
+                Interlocked.Increment(ref _reassertGeneration);
+                var resumeUtc = DateTime.UtcNow;
+
+                Logger.Info("Power: resumed from sleep/hibernation; waiting to re-apply hardware state.");
 
                 // The dGPU driver and EC frequently reset offsets/limits across sleep. Give the
                 // driver a moment to come back, then force a full re-apply (including charge limit).
                 await Task.Delay(6000);
-                if (_shuttingDown) return;
+                if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
+
+                PawnIo.CloseRyzenSmu();
+
+                var resumeKind = PowerResumeDetector.DetectLastResume(resumeUtc);
+                var resumeDescription = resumeKind switch
+                {
+                    PowerResumeKind.Hibernation => "hibernation (S4)",
+                    PowerResumeKind.Sleep => "sleep (S3)",
+                    _ => "unknown; treating as full resume"
+                };
+                Logger.Info($"Power: resume classified as {resumeDescription}.");
 
                 ResetFanRamp();
-                await ApplyPowerSettingsAsync(isStartup: false, force: true);
-                if (_shuttingDown) return;
+                await ApplyPowerSettingsAsync(isStartup: false, force: true, isResume: true);
+                if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
+
+                _ = ReassertSavedModeAsync(
+                    booted: resumeKind != PowerResumeKind.Sleep,
+                    reason: resumeKind == PowerResumeKind.Hibernation ? "post-hibernation" : "post-resume");
 
                 if (!GpuPowerState.IsAsleep)
                     await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
@@ -982,18 +1014,19 @@ public sealed class TrayApplication : ApplicationContext
     }
 
     /// <summary>
-    /// Re-sends the saved mode after the EC has settled. A boot needs a +25 s first attempt because the
-    /// dead window lasts about that long; a manual tray start runs the same warm-up on a prompt schedule
-    /// instead, so exiting and reopening Nitrous re-applies the saved mode without a reboot.
+    /// Re-sends the saved mode after the EC has settled. A boot or hibernation wake needs a +25 s first
+    /// attempt because the dead window lasts about that long; a manual tray start or S3 sleep wake runs
+    /// the same warm-up on a prompt schedule instead.
     /// </summary>
-    private async Task ReassertSavedModeAfterBootAsync(bool booted)
+    private async Task ReassertSavedModeAsync(bool booted, string reason = "post-boot")
     {
+        var generation = Interlocked.Increment(ref _reassertGeneration);
         try
         {
             if (AcerCapabilitiesProvider.Current.PowerModesConfigurationOnly)
             {
                 Logger.Info(
-                    "Power: skipping the post-boot mode re-send; power modes are configuration " +
+                    $"Power: skipping the {reason} mode re-send; power modes are configuration " +
                     "baselines only on this firmware.");
                 return;
             }
@@ -1005,22 +1038,34 @@ public sealed class TrayApplication : ApplicationContext
             for (var attempt = 1; attempt <= delays.Length; attempt++)
             {
                 await Task.Delay(delays[attempt - 1]).ConfigureAwait(false);
-                if (_shuttingDown) return;
+                if (generation != Volatile.Read(ref _reassertGeneration) || _shuttingDown) return;
 
                 await WarmUpDashboardReadsAsync().ConfigureAwait(false);
 
                 await _powerGate.WaitAsync().ConfigureAwait(false);
                 try
                 {
-                    if (_shuttingDown) return;
+                    if (generation != Volatile.Read(ref _reassertGeneration) || _shuttingDown) return;
 
                     var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
-                    var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
+                    PowerProfile? ruleProfile = _appRuleProfileValue >= 0
+                        ? (_appManualOverride ? _appAppliedProfile : (PowerProfile)_appRuleProfileValue)
+                        : null;
+                    var activeId = SceneStore.ActiveId;
+                    var activeScene = ruleProfile is null && !string.IsNullOrEmpty(activeId)
+                        ? SceneStore.Load().FirstOrDefault(candidate => candidate.Id == activeId)
+                        : null;
+                    var rawProfile = ResolveReassertProfile(ruleProfile, activeScene, GetBasePowerProfile(isOnline));
+                    var profile = AcerWmiManager.ClampModeForSource(
+                        ruleProfile is null && activeScene is { SetProfile: true }
+                            ? AppProfileStore.ClampForThisMachine(rawProfile)
+                            : rawProfile,
+                        isOnline);
                     var elapsed = (int)Math.Round((DateTime.UtcNow - started).TotalSeconds);
                     if (await AcerWmiManager.SetPowerModeAsync(profile).ConfigureAwait(false))
-                        Logger.Info($"Power: post-boot re-send #{attempt} of {profile} at +{elapsed}s accepted.");
+                        Logger.Info($"Power: {reason} re-send #{attempt} of {profile} at +{elapsed}s accepted.");
                     else
-                        Logger.Warn($"Power: post-boot re-send #{attempt} of {profile} at +{elapsed}s was refused.");
+                        Logger.Warn($"Power: {reason} re-send #{attempt} of {profile} at +{elapsed}s was refused.");
                 }
                 finally
                 {
@@ -1030,11 +1075,11 @@ public sealed class TrayApplication : ApplicationContext
         }
         catch (Exception ex)
         {
-            Logger.Warn("Power: the post-boot re-assert failed.", ex);
+            Logger.Warn($"Power: the {reason} re-assert failed.", ex);
         }
     }
 
-    private async Task ApplyPowerSettingsAsync(bool isStartup, bool force)
+    private async Task ApplyPowerSettingsAsync(bool isStartup, bool force, bool isResume = false)
     {
         await _powerGate.WaitAsync();
         try
@@ -1044,10 +1089,11 @@ public sealed class TrayApplication : ApplicationContext
 
 
             var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+            var previousOnAcPower = _wasOnAcPower;
 
             // StatusChange fires more than once for a single plug/unplug. Only act on an
             // actual AC/DC transition unless the caller wants a forced re-apply (startup/resume).
-            if (!isStartup && !force && _wasOnAcPower.HasValue && _wasOnAcPower.Value == isOnline)
+            if (!isStartup && !force && previousOnAcPower.HasValue && previousOnAcPower.Value == isOnline)
                 return;
 
             _wasOnAcPower = isOnline;
@@ -1056,35 +1102,82 @@ public sealed class TrayApplication : ApplicationContext
             // GPU card's charger hint reads a cached adapter status and must never probe a tick.
             var adapterRefresh = Task.Run(AcerCapabilitiesProvider.Refresh);
 
+            var autoSwitch = SettingsManager.Get("AutoSwitch", 0) == 1;
+            var appOwned = _appRuleOwned || _appFanOwned || _appAudioOwned;
+            Scene? targetScene = null;
+            var targetOwner = SceneTuningOverlay.OwnerAuto;
+
+            if (isResume)
+            {
+                var scenes = SceneStore.Load();
+                var activeId = SceneStore.ActiveId;
+                var autoSwitchId = autoSwitch ? SceneStore.AutoSwitchId(isOnline) : null;
+                var autoSwitchScene = autoSwitchId is not null
+                    ? scenes.FirstOrDefault(s => s.Id == autoSwitchId)
+                    : null;
+                var activeScene = !string.IsNullOrEmpty(activeId)
+                    ? scenes.FirstOrDefault(s => s.Id == activeId)
+                    : null;
+                var choice = ChooseResumeScene(
+                    autoSwitch,
+                    appOwned,
+                    previousOnAcPower,
+                    isOnline,
+                    activeId,
+                    autoSwitchScene?.Id,
+                    activeScene is not null);
+
+                switch (choice)
+                {
+                    case ResumeSceneChoice.ActiveScene:
+                        targetScene = activeScene;
+                        targetOwner = SceneTuningOverlay.OwnerScene;
+                        break;
+                    case ResumeSceneChoice.AutoSwitch:
+                        targetScene = autoSwitchScene;
+                        targetOwner = SceneTuningOverlay.OwnerAuto;
+                        break;
+                }
+            }
+            else if (autoSwitch && !appOwned)
+            {
+                // The Auto-Switch scene, when one applies and no rule owns anything. Looked up once so
+                // the GPU apply below can tell whether the scene already carried the offsets.
+                targetScene = SceneStore.AutoSwitchScene(isOnline);
+                targetOwner = SceneTuningOverlay.OwnerAuto;
+            }
+
             var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
             var fan = GetActiveFan(isOnline);
+            if (targetScene is not null && targetOwner == SceneTuningOverlay.OwnerScene)
+            {
+                if (targetScene.SetProfile)
+                    profile = AcerWmiManager.ClampModeForSource(AppProfileStore.ClampForThisMachine(targetScene.Profile), isOnline);
+                if (targetScene.SetFan && FanFor(targetScene.Fan) is { } sceneFan)
+                    fan = sceneFan;
+            }
             if (AcerWmiManager.FansLockedForMode(profile)) fan = FanProfile.Auto;
-
-            // The Auto-Switch scene, when one applies and no rule owns anything. Looked up once so
-            // the GPU apply below can tell whether the scene already carried the offsets.
-            var autoScene = SettingsManager.Get("AutoSwitch", 0) == 1 &&
-                            !_appRuleOwned && !_appFanOwned && !_appAudioOwned
-                ? SceneStore.AutoSwitchScene(isOnline)
-                : null;
 
             SettingsManager.Save("LastFanMode", fan.ToString());
 
             Logger.Info($"Power: applying {profile} / fan {fan} on {(isOnline ? "AC" : "DC")} " +
-                        $"(startup={isStartup}, force={force}).");
+                        $"(startup={isStartup}, resume={isResume}, force={force}).");
 
             // Always apply the selected power mode at startup, not only when AutoSwitch is on.
             // This was the main reason a saved mode/fan combo did not survive a reboot.
-            // A startup apply is the visible confirmation that the saved mode is back; allow the LIGHT page's
-            // mode flash even when LastBlinkedMode survived the reboot with the same value.
-            if (isStartup) SettingsManager.Delete("LastBlinkedMode");
+            // A startup or resume apply is the visible confirmation that the saved mode is back; allow the
+            // LIGHT page's mode flash even when LastBlinkedMode survived with the same value (so the
+            // physical Mode key LED recovers from the EC's post-hibernation default). Do not clear on
+            // force alone because fan cycling passes force=true.
+            if (isStartup || isResume) SettingsManager.Delete("LastBlinkedMode");
 
             // A refused write leaves the firmware on its own mode, so the saved one stays too.
             var modeApplied = await AcerWmiManager.SetPowerModeAsync(profile);
             if (modeApplied)
             {
                 SettingsManager.Save("LastPowerMode", (int)profile);
-                // A rule must not overwrite the AC/DC base; that is what it restores to on exit.
-                if (!_appRuleOwned)
+                // A rule or preserved manual scene must not overwrite the AC/DC base; that is what it restores to on exit.
+                if (!_appRuleOwned && targetOwner != SceneTuningOverlay.OwnerScene)
                     SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)profile);
             }
             else
@@ -1108,31 +1201,31 @@ public sealed class TrayApplication : ApplicationContext
                 await AcerWmiManager.SetFansAsync(fan);
             }
 
-            // Auto-Switch is a scene: the mode and fans above came from it, and the rest of the
-            // bundle follows here. A rule's transient values are never overwritten by it.
-            if (autoScene is not null)
+            // Auto-Switch or preserved active scene on resume: the mode and fans above came from it,
+            // and the rest of the bundle follows here. A rule's transient values are never overwritten.
+            if (targetScene is not null)
             {
-                if (autoScene.SetCpu) await ApplySceneCpuAsync(autoScene, isOnline, SceneTuningOverlay.OwnerAuto, autoScene.Id);
-                if (!SceneSetsCpuLimits(autoScene)) await RestoreSceneCpuAsync("scene without CPU limits");
-                if (autoScene.SetGpu) await ApplySceneGpuAsync(autoScene, SceneTuningOverlay.OwnerAuto, autoScene.Id);
-                if (!SceneSetsGpu(autoScene)) await RestoreSceneGpuAsync("scene without GPU tuning");
-                if (autoScene.SetCoolBoost) ApplySceneCoolBoost(autoScene);
-                if (autoScene.SetAudio && !string.IsNullOrWhiteSpace(autoScene.Audio))
-                    await ApplyAppRuleAudioAsync(autoScene.Audio, "auto-switch");
+                if (targetScene.SetCpu) await ApplySceneCpuAsync(targetScene, isOnline, targetOwner, targetScene.Id);
+                if (!SceneSetsCpuLimits(targetScene)) await RestoreSceneCpuAsync("scene without CPU limits");
+                if (targetScene.SetGpu) await ApplySceneGpuAsync(targetScene, targetOwner, targetScene.Id);
+                if (!SceneSetsGpu(targetScene)) await RestoreSceneGpuAsync("scene without GPU tuning");
+                if (targetScene.SetCoolBoost) ApplySceneCoolBoost(targetScene);
+                if (targetScene.SetAudio && !string.IsNullOrWhiteSpace(targetScene.Audio))
+                    await ApplyAppRuleAudioAsync(targetScene.Audio, targetOwner == SceneTuningOverlay.OwnerAuto ? "auto-switch" : "scene");
 
-                // Auto-Switch is a scene, so say so: the mode flash alone looks like a bare profile
-                // change. Only the active id is written (not the request), or the scene watcher would
+                // Only the active id is written (not the request), or the scene watcher would
                 // apply the whole bundle a second time.
-                SettingsManager.Save(SceneStore.ActiveKey, autoScene.Id);
-                var autoText = autoScene.SetProfile
-                    ? $"{autoScene.Name} \u00b7 {Loc.T(profile.ToString())}"
-                    : autoScene.Name;
-                if (!modeApplied) autoText += " \u00b7 " + Loc.T("NOT APPLIED");
+                SettingsManager.Save(SceneStore.ActiveKey, targetScene.Id);
+                _lastSceneSyncUtc = DateTime.UtcNow;
+                var sceneText = targetScene.SetProfile
+                    ? $"{targetScene.Name} \u00b7 {Loc.T(profile.ToString())}"
+                    : targetScene.Name;
+                if (!modeApplied) sceneText += " \u00b7 " + Loc.T("NOT APPLIED");
 
                 ShowStatusOsd(
                     modeApplied ? Color.FromArgb(167, 139, 250) : Color.FromArgb(224, 30, 55),
                     Loc.T("SCENE"),
-                    autoText);
+                    sceneText);
             }
 
             if (SettingsManager.Get("ManageCpuPower", 0) == 1)
@@ -1879,6 +1972,64 @@ public sealed class TrayApplication : ApplicationContext
 
     /// <summary>An empty active id only means deleted once the startup/base/scene apply has finished writing it back; during the boot Auto-Switch apply it is still in flight.</summary>
     internal static bool ShouldEndDeletedScene(bool startupApplyDone, bool baseApplying, bool sceneApplying, string? activeId) => startupApplyDone && !baseApplying && !sceneApplying && string.IsNullOrEmpty(activeId);
+
+    internal enum ResumeSceneChoice
+    {
+        None,
+        AutoSwitch,
+        ActiveScene
+    }
+
+    /// <summary>
+    /// Chooses which scene bundle to re-apply on resume without clobbering a manual scene when
+    /// Auto-Switch is enabled and the power source did not change across sleep/hibernation.
+    /// </summary>
+    internal static ResumeSceneChoice ChooseResumeScene(
+        bool autoSwitchEnabled,
+        bool appRuleOwnsAnything,
+        bool? wasOnAcPower,
+        bool isOnline,
+        string? activeSceneId,
+        string? autoSwitchSceneId,
+        bool activeSceneExists)
+    {
+        if (appRuleOwnsAnything)
+            return ResumeSceneChoice.None;
+
+        var sourceChanged = wasOnAcPower.HasValue && wasOnAcPower.Value != isOnline;
+        if (autoSwitchEnabled)
+        {
+            if (sourceChanged)
+                return ResumeSceneChoice.AutoSwitch;
+
+            if (!string.IsNullOrEmpty(activeSceneId) &&
+                activeSceneExists &&
+                !string.Equals(activeSceneId, autoSwitchSceneId, StringComparison.Ordinal))
+                return ResumeSceneChoice.ActiveScene;
+
+            return ResumeSceneChoice.AutoSwitch;
+        }
+
+        if (!string.IsNullOrEmpty(activeSceneId) && activeSceneExists)
+            return ResumeSceneChoice.ActiveScene;
+
+        return ResumeSceneChoice.None;
+    }
+
+    /// <summary>Resolves the mode a delayed re-assert should send without reverting an active scene or app rule.</summary>
+    internal static PowerProfile ResolveReassertProfile(
+        PowerProfile? appRuleProfile,
+        Scene? activeScene,
+        PowerProfile baseProfile)
+    {
+        if (appRuleProfile is { } rule)
+            return rule;
+
+        if (activeScene is { SetProfile: true })
+            return activeScene.Profile;
+
+        return baseProfile;
+    }
 
     /// <summary>
     /// Follows the scene the dashboards ask for. One setting is polled twice a second instead of
