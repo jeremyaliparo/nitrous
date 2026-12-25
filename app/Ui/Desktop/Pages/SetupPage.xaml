@@ -874,20 +874,6 @@
 											</ComboBox>
 										</Grid>
 										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0674}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0675}"/>
-											<ComboBox x:Name="ThemeChartAnimBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeChartAnim_Changed"
-											          ToolTip="{loc:Tr S0675}"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0676}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0677}"/>
-											<ComboBox x:Name="ThemeSmoothScrollBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSmoothScroll_Changed"
-											          ToolTip="{loc:Tr S0677}"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
 											<TextBlock Text="{loc:Tr S0659}" FontSize="10" VerticalAlignment="Center"
 											           Foreground="{DynamicResource TextMutedBrush}"/>
 											<ComboBox x:Name="ThemeLanguageBox" Width="170" HorizontalAlignment="Right"
@@ -911,6 +897,72 @@
 											          Style="{StaticResource ToggleSwitch}"
 											          Checked="ThemeScrollbars_Changed" Unchecked="ThemeScrollbars_Changed"
 											          x:Name="TogThemeScrollbars"/>
+										</Grid>
+									</StackPanel>
+								</controls:ChamferedBorder>
+
+								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
+									<StackPanel>
+										<Grid>
+											<StackPanel Orientation="Horizontal">
+												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
+												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0678}"/>
+											</StackPanel>
+										</Grid>
+
+										<TextBlock Text="{loc:Tr S0679}"
+										           Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
+										           Foreground="{DynamicResource TextDimBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<TextBlock Text="{loc:Tr S0674}" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0675}"/>
+											<ComboBox x:Name="ThemeChartAnimBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeChartAnim_Changed"
+											          ToolTip="{loc:Tr S0675}"/>
+										</Grid>
+										<Grid Margin="0,6,0,0">
+											<TextBlock Text="{loc:Tr S0676}" FontSize="10" VerticalAlignment="Center"
+											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0677}"/>
+											<ComboBox x:Name="ThemeSmoothScrollBox" Width="170" HorizontalAlignment="Right"
+											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSmoothScroll_Changed"
+											          ToolTip="{loc:Tr S0677}"/>
+										</Grid>
+
+										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
+
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+												<TextBlock Text="{loc:Tr S0680}" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="{loc:Tr S0681}" FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="ThemeTransitions_Changed" Unchecked="ThemeTransitions_Changed"
+											          x:Name="TogThemeTransitions"/>
+										</Grid>
+
+										<Grid Margin="0,10,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+												<TextBlock Text="{loc:Tr S0682}" FontSize="10.5" FontWeight="Bold"
+												           Foreground="{DynamicResource TextPrimaryBrush}"/>
+												<TextBlock Text="{loc:Tr S0683}" FontSize="9"
+												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+											</StackPanel>
+											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+											          Style="{StaticResource ToggleSwitch}"
+											          Checked="ThemeIconAnim_Changed" Unchecked="ThemeIconAnim_Changed"
+											          x:Name="TogThemeIconAnim"/>
 										</Grid>
 									</StackPanel>
 								</controls:ChamferedBorder>

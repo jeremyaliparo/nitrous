@@ -1,0 +1,153 @@
+using System;
+using System.Linq;
+using System.Xml.Linq;
+using Nitrous.Localization;
+using Nitrous.Ui;
+using Xunit;
+
+namespace Nitrous.Tests;
+
+/// <summary>
+/// Unit tests ported from Argus's <c>src-gpui/src/frontend/icon_motion.rs</c>, plus checks that the
+/// dedicated ANIMATIONS section and all four controls appear once on both dashboards.
+/// </summary>
+public sealed class UiMotionTests
+{
+    private static bool IsAtRest(IconPose pose) =>
+        Math.Abs(pose.ScaleX - 1.0) < 1e-4 &&
+        Math.Abs(pose.ScaleY - 1.0) < 1e-4 &&
+        Math.Abs(pose.AngleDegrees) < 1e-4 &&
+        Math.Abs(pose.OffsetX) < 1e-4 &&
+        Math.Abs(pose.OffsetY) < 1e-4 &&
+        pose.Opacity > 0.9999;
+
+    private static XDocument LoadEmbeddedXaml(string resourceName)
+    {
+        using var stream = typeof(UiMotionTests).Assembly.GetManifestResourceStream(resourceName);
+        Assert.NotNull(stream);
+        return XDocument.Load(stream!);
+    }
+
+    [Fact]
+    public void EveryIconMotionEndsAtRestAndStaysBounded()
+    {
+        var all = new[]
+        {
+            IconMotionSpec.Spin(-60.0),
+            IconMotionSpec.Spin(360.0),
+            IconMotionSpec.Swing(-18.0),
+            IconMotionSpec.Nudge(2.0, 0.0),
+            IconMotionSpec.Nudge(1.5, -1.5),
+            IconMotionSpec.Pop,
+            IconMotionSpec.Blink,
+            IconMotionSpec.Enter
+        };
+
+        foreach (var spec in all)
+        {
+            Assert.Equal(IconPose.Rest, spec.EvaluatePose(1.0));
+            Assert.Equal(IconPose.Rest, spec.EvaluatePose(1.5));
+            Assert.InRange(spec.DurationMs, 100, 700);
+
+            var last = spec.EvaluatePose(0.995);
+            Assert.True(Math.Abs(last.ScaleX - 1.0) < 0.02, $"{spec} ScaleX={last.ScaleX}");
+            Assert.True(Math.Abs(last.ScaleY - 1.0) < 0.02, $"{spec} ScaleY={last.ScaleY}");
+            Assert.True(Math.Abs(last.AngleDegrees) < 1.8, $"{spec} Angle={last.AngleDegrees}");
+            Assert.True(Math.Abs(last.OffsetX) < 0.1 && Math.Abs(last.OffsetY) < 0.1,
+                $"{spec} Offset=({last.OffsetX}, {last.OffsetY})");
+            Assert.True(last.Opacity > 0.99, $"{spec} Opacity={last.Opacity}");
+        }
+    }
+
+    [Fact]
+    public void ReturnMotionsStartAtRestAndNudgeStaysWithinTarget()
+    {
+        Assert.True(Math.Abs(IconMotionMath.ThereAndBack(0.0)) < 1e-5);
+        Assert.True(IconMotionMath.ThereAndBack(0.2) > 0.9);
+
+        foreach (var spec in new[] { IconMotionSpec.Swing(-18.0), IconMotionSpec.Nudge(2.0, 0.0), IconMotionSpec.Pop, IconMotionSpec.Blink })
+            Assert.True(IsAtRest(spec.EvaluatePose(0.0)), $"{spec} did not start at rest");
+
+        var nudge = IconMotionSpec.Nudge(2.0, -1.0);
+        var maxX = 0.0;
+        var minY = 0.0;
+        for (var step = 0; step <= 100; step++)
+        {
+            var pose = nudge.EvaluatePose(step / 100.0);
+            maxX = Math.Max(maxX, pose.OffsetX);
+            minY = Math.Min(minY, pose.OffsetY);
+        }
+
+        Assert.True(maxX > 1.9 && maxX <= 2.0 + 1e-9, $"maxX={maxX}");
+        Assert.True(minY < -0.95 && minY >= -1.0 - 1e-9, $"minY={minY}");
+    }
+
+    [Fact]
+    public void SpinStartsAtSymmetryAngleAndMovesMonotonically()
+    {
+        var gear = IconMotionSpec.Spin(-60.0);
+        var start = gear.EvaluatePose(0.0).AngleDegrees;
+        Assert.True(Math.Abs(start + 60.0) < 1e-4, $"start={start}");
+
+        var prev = start;
+        for (var step = 1; step <= 100; step++)
+        {
+            var angle = gear.EvaluatePose(step / 100.0).AngleDegrees;
+            Assert.True(angle >= prev - 1e-3, $"Non-monotonic spin: {angle} after {prev}");
+            prev = angle;
+        }
+
+        Assert.True(IconMotionSpec.Spin(360.0).EvaluatePose(0.0).AngleDegrees > 359.9);
+    }
+
+    [Fact]
+    public void IconsMapToExpectedArgusMotions()
+    {
+        Assert.Equal(IconMotionSpec.Spin(-60.0), IconMotionMath.SpecForKey("IconGear"));
+        Assert.Equal(IconMotionSpec.Spin(-60.0), IconMotionMath.SpecForKey("NavSetIcon"));
+        Assert.Equal(IconMotionSpec.Spin(90.0), IconMotionMath.SpecForKey("IconFan"));
+        Assert.Equal(IconMotionSpec.Swing(-18.0), IconMotionMath.SpecForKey("IconPin"));
+        Assert.Equal(IconMotionSpec.Swing(-18.0), IconMotionMath.SpecForKey("PinIcon"));
+        Assert.Equal(IconMotionSpec.Nudge(0.0, 1.5), IconMotionMath.SpecForKey("IconKeyboard"));
+        Assert.Equal(IconMotionSpec.Nudge(0.0, 1.5), IconMotionMath.SpecForKey("NavKeyboardIcon"));
+        Assert.Equal(IconMotionSpec.Nudge(0.0, 2.0), IconMotionMath.SpecForKey("IconDownload"));
+        Assert.Equal(IconMotionSpec.Pop, IconMotionMath.SpecForKey("IconDash"));
+        Assert.Equal(IconMotionSpec.Pop, IconMotionMath.SpecForKey("UnknownIcon"));
+    }
+
+    [Theory]
+    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "TogPageTransitions", "TogIconAnimations")]
+    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "TogThemeTransitions", "TogThemeIconAnim")]
+    public void AnimationsCardAndAllFourControlsAppearExactlyOnce(
+        string resource,
+        string transitionsToggle,
+        string iconsToggle)
+    {
+        var doc = LoadEmbeddedXaml(resource);
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        Assert.Single(doc.Descendants(), e =>
+            ((string?)e.Attribute("Text") ?? "").Contains("S0678"));
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0680"));
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0682"));
+
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == transitionsToggle);
+        Assert.Single(doc.Descendants(), e =>
+            e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == iconsToggle);
+    }
+
+    [Fact]
+    public void AnimationsLocalizationKeysResolve()
+    {
+        Assert.Equal("ANIMATIONS", Loc.X("S0678"));
+        foreach (var key in new[] { "S0679", "S0680", "S0681", "S0682", "S0683" })
+        {
+            var value = Loc.X(key);
+            Assert.False(string.IsNullOrWhiteSpace(value), $"{key} is empty");
+            Assert.NotEqual(key, value);
+        }
+    }
+}

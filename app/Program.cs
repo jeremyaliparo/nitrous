@@ -282,6 +282,7 @@ static class Program
             // the integrated adapter, so the dGPU is not woken by the composition device.
             var app = new System.Windows.Application();
             Nitrous.Ui.SmoothWheel.Install();
+            Nitrous.Ui.IconMotion.Install();
 
             // Each dashboard carries its own appearance; the compact card keeps the unprefixed keys.
             Nitrous.Managers.SettingsProfile.Use(desktop ? "Desktop" : string.Empty);

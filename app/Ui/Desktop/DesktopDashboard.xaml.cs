@@ -570,19 +570,8 @@ public sealed partial class DesktopDashboard : Window
     /// layer over a whole page costs a render target per frame, and 14 px of travel reads the same
     /// with none of that.
     /// </summary>
-    private static void SlidePageIn(UIElement page, double from)
-    {
-        if (page.RenderTransform is not TranslateTransform shift)
-            page.RenderTransform = shift = new TranslateTransform();
-
-        shift.BeginAnimation(TranslateTransform.XProperty, null);
-        shift.X = from;
-        shift.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(170))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-    }
+    private static void SlidePageIn(UIElement page, double from) =>
+        UiTransitions.SlideX(page, from, 170);
 
     private void ShowPage(int index)
     {
@@ -693,9 +682,10 @@ public sealed partial class DesktopDashboard : Window
         NavIndicator.Visibility = Visibility.Visible;
         NavIndicator.Height = Math.Max(8, button.ActualHeight - 16);
 
-        if (!_navIndicatorPlaced)
+        if (!_navIndicatorPlaced || !UiTransitionSettings.EffectiveEnabled)
         {
             _navIndicatorPlaced = true;
+            NavIndicatorShift.BeginAnimation(TranslateTransform.YProperty, null);
             NavIndicatorShift.Y = top;
             return;
         }

@@ -885,7 +885,7 @@
 				<Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource BorderSubtleBrush}"/>
 			</Grid>
 			<!-- PAGES -->
-			<Grid Grid.Row="1">
+			<Grid Grid.Row="1" ClipToBounds="True">
 				<!-- 1. DASHBOARD PAGE -->
 				<ScrollViewer x:Name="DashPage" Visibility="Visible" Margin="20,10,20,0"
 				              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
@@ -1962,22 +1962,6 @@
 												<ColumnDefinition Width="*"/>
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
-											<TextBlock Text="{loc:Tr S0674}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0675}"/>
-											<ComboBox Grid.Column="1" x:Name="ChartAnimationBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="ChartAnimation_Changed" ToolTip="{loc:Tr S0675}"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<TextBlock Text="{loc:Tr S0676}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0677}"/>
-											<ComboBox Grid.Column="1" x:Name="SmoothScrollBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="SmoothScroll_Changed" ToolTip="{loc:Tr S0677}"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
 											<TextBlock Text="{loc:Tr S0659}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0660}"/>
 											<ComboBox Grid.Column="1" x:Name="LanguageBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="Language_Changed" ToolTip="{loc:Tr S0660}"/>
 										</Grid>
@@ -2004,6 +1988,51 @@
 											<TextBlock Text="{loc:Tr S0183}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0184}"/>
 											<TextBlock Grid.Column="1" x:Name="WindowOpacityText" Text="100%" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
 											<Slider Grid.Row="1" Grid.ColumnSpan="2" x:Name="WindowOpacitySlider" Style="{StaticResource ModernSliderStyle}" Minimum="92" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="WindowOpacity_Changed" Margin="0,4,0,0"/>
+										</Grid>
+									</StackPanel>
+								</Border>
+
+								<TextBlock Text="{loc:Tr S0678}" Style="{StaticResource SetupSectionLabelStyle}" Margin="0,14,0,6"/>
+								<Border Style="{StaticResource SetupCardStyle}" Padding="12,10">
+									<StackPanel>
+										<TextBlock Text="{loc:Tr S0679}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,4"/>
+										<Grid Margin="0,6,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="{loc:Tr S0674}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0675}"/>
+											<ComboBox Grid.Column="1" x:Name="ChartAnimationBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="ChartAnimation_Changed" ToolTip="{loc:Tr S0675}"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<TextBlock Text="{loc:Tr S0676}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0677}"/>
+											<ComboBox Grid.Column="1" x:Name="SmoothScrollBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="SmoothScroll_Changed" ToolTip="{loc:Tr S0677}"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+												<TextBlock Text="{loc:Tr S0680}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" TextWrapping="Wrap"/>
+												<TextBlock Text="{loc:Tr S0681}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,1,0,0"/>
+											</StackPanel>
+											<CheckBox Grid.Column="1" x:Name="TogPageTransitions" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center" Checked="PageTransitions_Toggled" Unchecked="PageTransitions_Toggled"/>
+										</Grid>
+										<Grid Margin="0,8,0,0">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto"/>
+											</Grid.ColumnDefinitions>
+											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+												<TextBlock Text="{loc:Tr S0682}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" TextWrapping="Wrap"/>
+												<TextBlock Text="{loc:Tr S0683}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,1,0,0"/>
+											</StackPanel>
+											<CheckBox Grid.Column="1" x:Name="TogIconAnimations" Style="{StaticResource ModernToggleStyle}" VerticalAlignment="Center" Checked="IconAnimations_Toggled" Unchecked="IconAnimations_Toggled"/>
 										</Grid>
 									</StackPanel>
 								</Border>

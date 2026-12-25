@@ -890,13 +890,23 @@ public sealed partial class NitrousDashboard : Window
         }
     }
 
+    private bool _navInitialized;
+    private int _lastSetupTabIndex = -1;
+    private int _lastSiliconTabIndex = -1;
+
     private void SetActiveNav(int index)
-    {        _activeNavIndex = index;
+    {
+        var previous = _activeNavIndex;
+        _activeNavIndex = index;
 
         var pages = new UIElement[] { DashPage, GpuPage, KeyboardPage, ScenesPage, SettingsPage };
 
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_navInitialized && !_captureMode && index != previous)
+            UiTransitions.SlideX(pages[index], index > previous ? 14 : -14, 160);
+        _navInitialized = true;
 
         ApplyNavColours();
 
@@ -1318,6 +1328,8 @@ public sealed partial class NitrousDashboard : Window
             SmoothScrollBox.ItemsSource = UiPreferences.SmoothScrollLabels;
             SmoothScrollBox.SelectedIndex = Math.Max(0,
                 Array.IndexOf(UiPreferences.SmoothScrollModes, SmoothScrollSettings.Reload()));
+            TogPageTransitions.IsChecked = UiTransitionSettings.Reload();
+            TogIconAnimations.IsChecked = IconMotionSettings.Reload();
             LanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -1544,6 +1556,20 @@ public sealed partial class NitrousDashboard : Window
         if (_dashboardOptionsLoading || SmoothScrollBox.SelectedIndex < 0) return;
 
         SmoothScrollSettings.Save(UiPreferences.SmoothScrollModes[SmoothScrollBox.SelectedIndex]);
+    }
+
+    private void PageTransitions_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_dashboardOptionsLoading) return;
+
+        UiTransitionSettings.Save(TogPageTransitions.IsChecked == true);
+    }
+
+    private void IconAnimations_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_dashboardOptionsLoading) return;
+
+        IconMotionSettings.Save(TogIconAnimations.IsChecked == true);
     }
 
     private void Language_Changed(object sender, SelectionChangedEventArgs e)
@@ -3213,6 +3239,11 @@ public sealed partial class NitrousDashboard : Window
         GpuProcessorPanel.Visibility = processor ? Visibility.Visible : Visibility.Collapsed;
         GpuGraphicsPanel.Visibility = processor ? Visibility.Collapsed : Visibility.Visible;
 
+        var tabIndex = processor ? 0 : 1;
+        if (!_captureMode && _lastSiliconTabIndex >= 0 && tabIndex != _lastSiliconTabIndex)
+            UiTransitions.SlideX(processor ? GpuProcessorPanel : GpuGraphicsPanel, tabIndex > _lastSiliconTabIndex ? 14 : -14, 150);
+        _lastSiliconTabIndex = tabIndex;
+
         UpdateGpuTelemetryScope();
         GpuScroller.ScrollToTop();
     }
@@ -3638,6 +3669,17 @@ public sealed partial class NitrousDashboard : Window
         SetupAppearancePanel.Visibility = !power && !system && !keyboard && !sound && !about
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        var tabIndex = power ? 0 : system ? 1 : keyboard ? 2 : sound ? 3 : about ? 5 : 4;
+        var activePanel = power ? SetupPowerPanel
+            : system ? SetupSystemPanel
+            : keyboard ? SetupKeyboardPanel
+            : sound ? SetupSoundPanel
+            : about ? SetupAboutPanel
+            : SetupAppearancePanel;
+        if (!_setupTabLoading && !_captureMode && _lastSetupTabIndex >= 0 && tabIndex != _lastSetupTabIndex)
+            UiTransitions.SlideX(activePanel, tabIndex > _lastSetupTabIndex ? 14 : -14, 150);
+        _lastSetupTabIndex = tabIndex;
 
         if (power)
         {
@@ -4974,6 +5016,9 @@ public sealed partial class NitrousDashboard : Window
         // Not during load: the first apply is done deliberately at the end of initialisation.
         if (IgnoreLightingChanges || !_keyboardAvailable) return;
 
+        if (!_captureMode)
+            UiTransitions.SlideX(global ? GlobalPanel : AreaPanel, global ? -14 : 14, 150);
+
         // Lighting sync owns the LEDs while Global is open. Opening Area suspends it but keeps the
         // switches: the tray stops and the Area preset is applied. Returning to Global resumes it.
         // Sync owns the LEDs while it runs. Switching tabs only records which preset will return
@@ -5004,6 +5049,9 @@ public sealed partial class NitrousDashboard : Window
         var keyboard = AreaKeyboardTab.IsChecked == true;
         AreaKeyboardPanel.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
         AreaLogoPanel.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!IgnoreLightingChanges && !_captureMode)
+            UiTransitions.SlideX(keyboard ? AreaKeyboardPanel : AreaLogoPanel, keyboard ? -14 : 14, 140);
     }
 
     /// <summary>
@@ -5017,6 +5065,9 @@ public sealed partial class NitrousDashboard : Window
         var isStatic = KbStaticTab.IsChecked == true;
         KbStaticPanel.Visibility = isStatic ? Visibility.Visible : Visibility.Collapsed;
         KbDynamicPanel.Visibility = isStatic ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!_keyboardLoading && !IgnoreLightingChanges && !_captureMode)
+            UiTransitions.SlideX(isStatic ? KbStaticPanel : KbDynamicPanel, isStatic ? -14 : 14, 140);
 
         // Saved, because the next launch re-applies the lighting from this choice: without it a
         // Dynamic effect would come back as the Static zone colours.

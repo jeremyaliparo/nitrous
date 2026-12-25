@@ -684,6 +684,12 @@ internal static class XamlKeys
         ["S0675"] = "How smoothly live charts glide. Smooth follows the display refresh rate, Balanced caps at 60 Hz, Power saving steps one pixel at a time, and Off updates only when a sample arrives.",
         ["S0676"] = "Smooth scrolling",
         ["S0677"] = "How smoothly wheel and page-key scrolling glides. Smooth uses a ~170 ms spring, Snappy settles faster (~115 ms), Gentle coasts longer (~245 ms), and Off uses instant scrolling.",
+        ["S0678"] = "ANIMATIONS",
+        ["S0679"] = "Independent motion controls. All follow Windows Animation effects and never wake a sleeping dGPU.",
+        ["S0680"] = "Page & tab transitions",
+        ["S0681"] = "Slide pages, tabs and Setup categories into view on both dashboards.",
+        ["S0682"] = "Icon animations",
+        ["S0683"] = "Play subtle hover micro-motions on navigation, titlebar and action icons.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

@@ -316,6 +316,8 @@ public sealed partial class LightPage : UserControl
         if (_lightLoading) return;
         UpdateLightingPanels();
         RefreshLightingPreview();
+        var isGlobal = LightGlobalTab.IsChecked == true;
+        UiTransitions.SlideX(isGlobal ? LightGlobalPanel : LightAreaPanel, isGlobal ? -12 : 12, 140);
 
         // Choosing a tab applies that preset. While a sync owns the LEDs, switching only records
         // which preset returns when the sync is turned off - applying now would be overwritten.
@@ -342,6 +344,8 @@ public sealed partial class LightPage : UserControl
     {
         if (_lightLoading) return;
         UpdateLightingPanels();
+        var isKeyboard = AreaKeyboardTab.IsChecked == true;
+        UiTransitions.SlideX(isKeyboard ? AreaKeyboardPanel : AreaLogoPanel, isKeyboard ? -12 : 12, 140);
     }
 
     private void KbMode_Checked(object sender, RoutedEventArgs e)
@@ -351,6 +355,7 @@ public sealed partial class LightPage : UserControl
         RefreshLightingPreview();
 
         var isStatic = KbStaticTab.IsChecked == true;
+        UiTransitions.SlideX(isStatic ? KbStaticPanel : KbDynamicPanel, isStatic ? -12 : 12, 140);
 
         // Saved, because the next launch re-applies the lighting from this choice; without it a
         // Dynamic effect would come back as the Static zone colours.

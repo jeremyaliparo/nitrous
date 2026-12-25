@@ -39,6 +39,8 @@ internal static class UiCapture
 
             RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             Nitrous.Ui.Charts.ChartMotionSettings.ForceOff = true;
+            Nitrous.Ui.UiTransitionSettings.ForceOff = true;
+            Nitrous.Ui.IconMotionSettings.ForceOff = true;
 
             SettingsProfile.Use(page.StartsWith("desktop", StringComparison.OrdinalIgnoreCase) ? "Desktop" : string.Empty);
 

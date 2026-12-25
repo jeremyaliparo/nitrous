@@ -374,6 +374,8 @@ public sealed partial class SetupPage : UserControl
             ThemeSmoothScrollBox.ItemsSource = UiPreferences.SmoothScrollLabels;
             ThemeSmoothScrollBox.SelectedIndex = Math.Max(0,
                 Array.IndexOf(UiPreferences.SmoothScrollModes, SmoothScrollSettings.Reload()));
+            TogThemeTransitions.IsChecked = UiTransitionSettings.Reload();
+            TogThemeIconAnim.IsChecked = IconMotionSettings.Reload();
             ThemeLanguageBox.ItemsSource = Loc.Languages.Select(l => l.NativeName).ToList();
             var savedLanguage = SettingsManager.Get(Loc.SettingKey, "en");
             var languageCode = Loc.TryNormalize(savedLanguage, out var normalizedLanguage) ? normalizedLanguage : "en";
@@ -956,6 +958,20 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading || ThemeSmoothScrollBox.SelectedIndex < 0) return;
 
         SmoothScrollSettings.Save(UiPreferences.SmoothScrollModes[ThemeSmoothScrollBox.SelectedIndex]);
+    }
+
+    private void ThemeTransitions_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        UiTransitionSettings.Save(TogThemeTransitions.IsChecked == true);
+    }
+
+    private void ThemeIconAnim_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_themeLoading) return;
+
+        IconMotionSettings.Save(TogThemeIconAnim.IsChecked == true);
     }
 
     private void ThemeLanguage_Changed(object sender, SelectionChangedEventArgs e)
@@ -1944,21 +1960,8 @@ public sealed partial class SetupPage : UserControl
     }
 
     /// <summary>A transform, not a fade: 14 px of travel reads as a transition with no layer cost.</summary>
-    private static void Slide(FrameworkElement? panel, double from)
-    {
-        if (panel is null) return;
-
-        if (panel.RenderTransform is not TranslateTransform shift)
-            panel.RenderTransform = shift = new TranslateTransform();
-
-        shift.BeginAnimation(TranslateTransform.XProperty, null);
-        shift.X = from;
-        shift.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(150))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-    }
+    private static void Slide(FrameworkElement? panel, double from) =>
+        UiTransitions.SlideX(panel, from, 150);
 
     /// <summary>
     /// The auto-off lives on the embedded controller, not the lighting controller, so it can be
