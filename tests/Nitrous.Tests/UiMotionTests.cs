@@ -1,9 +1,14 @@
 using System;
 using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Xml.Linq;
 using Nitrous.Localization;
 using Nitrous.Ui;
 using Xunit;
+using Size = System.Windows.Size;
 
 namespace Nitrous.Tests;
 
@@ -193,6 +198,50 @@ public sealed class UiMotionTests
             e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0684"));
         Assert.Single(doc.Descendants(), e =>
             e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == toggleName);
+    }
+
+    [Fact]
+    public void ToggleCheckedBeforeTemplateAppliedShowsOnAfterLayout()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                // Pack-URI resource load is unavailable in the test host (no WPF Application
+                // registers the pack scheme), so build the real ToggleSwitch template's parts.
+                string xaml =
+                    "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
+                    " xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" TargetType=\"{x:Type CheckBox}\">" +
+                    "<Grid Background=\"Transparent\">" +
+                    "<Border x:Name=\"TrackOn\" Opacity=\"0\"/>" +
+                    "<Grid x:Name=\"Knob\"><Grid.RenderTransform><TranslateTransform x:Name=\"KnobShift\"/></Grid.RenderTransform>" +
+                    "<Border x:Name=\"KnobOn\" Opacity=\"0\"/></Grid></Grid></ControlTemplate>";
+                var template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
+                var style = new Style(typeof(System.Windows.Controls.CheckBox));
+                style.Setters.Add(new Setter(System.Windows.Controls.Control.TemplateProperty, template));
+                var cb = new System.Windows.Controls.CheckBox { Style = style };
+                ToggleKnobMotion.SetTravel(cb, 19);
+                cb.IsChecked = true; // fires Checked before the template is applied (first reveal)
+                cb.Measure(new Size(36, 19));
+                cb.Arrange(new Rect(0, 0, 36, 19));
+
+                var shift = Assert.IsType<TranslateTransform>(cb.Template!.FindName("KnobShift", cb));
+                var trackOn = Assert.IsAssignableFrom<UIElement>(cb.Template.FindName("TrackOn", cb));
+                var knobOn = Assert.IsAssignableFrom<UIElement>(cb.Template.FindName("KnobOn", cb));
+                Assert.Equal(ToggleKnobMotion.GetTravel(cb), shift.X);
+                Assert.Equal(1.0, trackOn.Opacity);
+                Assert.Equal(1.0, knobOn.Opacity);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
     }
 
     [Fact]

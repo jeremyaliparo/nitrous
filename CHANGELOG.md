@@ -9,6 +9,10 @@ published from the matching section of this file.
 
 - **FPS overlay diagnostics.** The overlay FPS monitor now logs which foreground process it tracks or ignores, the first accepted frame, and a present-starts / accepted-frames summary when the target changes or monitoring stops, so a diagnostics bundle shows where frame capture stops on games that stay at `--`; FPS measurement behavior is unchanged.
 
+### Fixed
+
+- **Enabled toggle switches no longer render off on the first Setup category open.** On both dashboards, toggles in a Setup category panel that started collapsed (e.g. Setup > System and Setup > Theme on first reveal) applied their template after the first visibility/checked change, so the knob/checked overlays stayed at their off defaults until switching category and back; the toggle motion now applies the template before positioning the knob.
+
 ## 0.26.0 - 2026-12-25
 
 ### Added

@@ -533,6 +533,7 @@ public static class ToggleKnobMotion
 
     private static void Apply(CheckBox cb, bool animate)
     {
+        cb.ApplyTemplate();
         if (cb.Template is null)
             return;
 
