@@ -1653,6 +1653,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private bool _whisperModeActive;
     public bool WhisperModeActive { get => _whisperModeActive; set => SetProperty(ref _whisperModeActive, value); }
 
+    private int _powerSwitchInFlight;
+    private int _powerSwitchSeq;
+    public bool IsPowerModeSwitching => _powerSwitchInFlight > 0;
+    internal event Action? PowerModeSwitchCompleted;
+
+    internal static PowerProfile ResolveSyncedPowerProfile(
+        PowerProfile savedMode, PowerProfile activeMode, bool isSwitching) =>
+        isSwitching ? activeMode : savedMode;
+
+    internal PowerProfile ResolveSyncedPowerProfile(PowerProfile savedMode) =>
+        ResolveSyncedPowerProfile(savedMode, ActivePowerProfile, IsPowerModeSwitching);
+
     private PowerProfile _activePowerProfile;
     public PowerProfile ActivePowerProfile
     {
@@ -1957,19 +1969,36 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 // The source rules come first: an unlisted mode becomes Balanced on this source.
                 mode = AcerWmiManager.ClampModeForSource(mode, isOnline);
                 var previous = ActivePowerProfile;
-                ActivePowerProfile = mode;
-
-                // The firmware keeps its own mode when it refuses the write, so the saved one and
-                // the header both have to go back to what was actually in force.
-                if (!await AcerWmiManager.SetPowerModeAsync(mode))
+                var seq = ++_powerSwitchSeq;
+                _powerSwitchInFlight++;
+                var switched = false;
+                try
                 {
-                    Logger.Warn($"Power: {mode} was refused; the firmware kept its mode.");
-                    ActivePowerProfile = previous;
-                    return;
+                    ActivePowerProfile = mode;
+
+                    // The firmware keeps its own mode when it refuses the write, so the saved one and
+                    // the header both have to go back to what was actually in force.
+                    if (!await AcerWmiManager.SetPowerModeAsync(mode))
+                    {
+                        Logger.Warn($"Power: {mode} was refused; the firmware kept its mode.");
+                        if (seq == _powerSwitchSeq) ActivePowerProfile = previous;
+                        return;
+                    }
+
+                    // A newer click superseded this switch before the firmware call finished.
+                    if (seq != _powerSwitchSeq) return;
+
+                    SettingsManager.Save("LastPowerMode", (int)mode);
+                    SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
+                    switched = true;
+                }
+                finally
+                {
+                    _powerSwitchInFlight--;
+                    if (_powerSwitchInFlight == 0) PowerModeSwitchCompleted?.Invoke();
                 }
 
-                SettingsManager.Save("LastPowerMode", (int)mode);
-                SettingsManager.Save(isOnline ? "LastAcPowerMode" : "LastDcPowerMode", (int)mode);
+                if (!switched) return;
 
                 // Eco keeps the fans on Auto, as Acer's software does.
                 if (AcerWmiManager.FansLockedForMode(mode))

@@ -113,4 +113,22 @@ public sealed class DesktopUiPolishTests
         var xaml = reader.ReadToEnd();
         Assert.Contains("Value=\"{Binding BatteryHealthPercent, Mode=OneWay}\"", xaml);
     }
+
+    [Fact]
+    public void ResolveSyncedPowerProfile_PreservesPendingModeWhileSwitching()
+    {
+        Assert.Equal(
+            Nitrous.Enums.PowerProfile.Balanced,
+            Nitrous.Ui.DashboardViewModel.ResolveSyncedPowerProfile(
+                savedMode: Nitrous.Enums.PowerProfile.Performance,
+                activeMode: Nitrous.Enums.PowerProfile.Balanced,
+                isSwitching: true));
+
+        Assert.Equal(
+            Nitrous.Enums.PowerProfile.Performance,
+            Nitrous.Ui.DashboardViewModel.ResolveSyncedPowerProfile(
+                savedMode: Nitrous.Enums.PowerProfile.Performance,
+                activeMode: Nitrous.Enums.PowerProfile.Balanced,
+                isSwitching: false));
+    }
 }

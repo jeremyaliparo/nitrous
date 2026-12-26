@@ -92,7 +92,9 @@ public sealed partial class DesktopDashboard : Window
 
         // The toast/tray lists never change while the app runs; only their selection does, and they
         // belong to the SETUP page, which fills them when it is first built.
-        DataContext = new DashboardViewModel();
+        var vm = new DashboardViewModel();
+        vm.PowerModeSwitchCompleted += OnPowerModeSwitchCompleted;
+        DataContext = vm;
         TemperatureSmoothPlot.HoverFrameTick += (_, _) => RefreshTemperatureHover(forceText: false);
 
         _display = new DisplaySection(DisplaySelectBox, RefreshModeBox, DisplaySelectRow, DisplayCurrentText);
@@ -468,6 +470,8 @@ public sealed partial class DesktopDashboard : Window
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         ThemeManager.Changed -= ApplyWindowCaptionColor;
+        if (DataContext is DashboardViewModel vm)
+            vm.PowerModeSwitchCompleted -= OnPowerModeSwitchCompleted;
 
         // The restored bounds, not the maximised ones: a maximised window's size is the screen's,
         // and saving it would make the next restore open at screen size. RestoreBounds is empty
@@ -819,6 +823,19 @@ public sealed partial class DesktopDashboard : Window
 
     private bool? _pillOnline;
 
+    private void OnPowerModeSwitchCompleted()
+    {
+        if (Dispatcher.CheckAccess())
+            RefreshProfileState();
+        else if (!Dispatcher.HasShutdownStarted)
+            Dispatcher.InvokeAsync(RefreshProfileState);
+    }
+
+    private static void SelectRadio(System.Windows.Controls.RadioButton target)
+    {
+        if (target.IsChecked != true) target.IsChecked = true;
+    }
+
     private void RefreshProfileState()
     {
         if (DashPowerPillBorder is null || Vm is not { } vm) return;
@@ -843,12 +860,16 @@ public sealed partial class DesktopDashboard : Window
             _ = changed;
         }
 
-        var mode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
-        BtnPowerQuiet.IsChecked = mode == PowerProfile.Quiet;
-        BtnPowerBal.IsChecked = mode == PowerProfile.Balanced;
-        BtnPowerPerf.IsChecked = mode == PowerProfile.Performance;
-        BtnPowerTurbo.IsChecked = mode == PowerProfile.Turbo;
-        BtnPowerEco.IsChecked = mode == PowerProfile.Eco;
+        var savedMode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        var mode = vm.ResolveSyncedPowerProfile(savedMode);
+        SelectRadio(mode switch
+        {
+            PowerProfile.Eco => BtnPowerEco,
+            PowerProfile.Quiet => BtnPowerQuiet,
+            PowerProfile.Balanced => BtnPowerBal,
+            PowerProfile.Turbo => BtnPowerTurbo,
+            _ => BtnPowerPerf
+        });
         vm.RefreshPowerAvailability(online);
         vm.ActivePowerProfile = mode;
 
@@ -856,9 +877,12 @@ public sealed partial class DesktopDashboard : Window
             ? parsed
             : FanProfile.Auto;
 
-        BtnFanAuto.IsChecked = fan == FanProfile.Auto;
-        BtnFanMax.IsChecked = fan == FanProfile.Max;
-        BtnFanCustom.IsChecked = fan == FanProfile.Medium;
+        SelectRadio(fan switch
+        {
+            FanProfile.Max => BtnFanMax,
+            FanProfile.Medium => BtnFanCustom,
+            _ => BtnFanAuto
+        });
         vm.IsCustomFanEnabled = fan == FanProfile.Medium;
         vm.WhisperModeActive = WhisperMode.IsActiveFor(mode);
     }
