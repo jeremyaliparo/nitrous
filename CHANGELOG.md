@@ -3,10 +3,11 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
-## 0.26.1
+## 0.27.0
 
 ### Added
 
+- **Redesigned Desktop dashboard UI.** All five Desktop pages (**Dash**, **Silicon**, **Light**, **Scenes**, **Setup** across all 6 categories) have been rebuilt with a calmer, rounded design system while preserving all real hardware controls, safety invariants and theme support: merged command bar, calm AC/battery and D3 sleeping GPU indicators, fluid `RadialArcGauge` and rounded `SegmentedMeter`, collapsible CPU limits explainer, clickable 4-zone keyboard preview with lid badge and 3-way Sync selector, master-detail Scenes editor with live "If applied now" diff and per-setting include checkboxes, horizontal Setup category bar with live cross-category search, Theme sub-tabs (**App & window** / **Hardware HUD & tray**) with live HUD and toast previews, grouped 18-sensor picker, and full-width Microphone Guard cards. All new labels are translated across all 9 UI languages; the Compact card is unchanged.
 - **FPS overlay diagnostics.** The overlay FPS monitor now logs which foreground process it tracks or ignores, the first accepted frame, and a present-starts / accepted-frames summary when the target changes or monitoring stops, so a diagnostics bundle shows where frame capture stops on games that stay at `--`; FPS measurement behavior is unchanged.
 
 ### Fixed
