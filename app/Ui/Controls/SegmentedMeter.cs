@@ -43,6 +43,10 @@ public sealed class SegmentedMeter : FrameworkElement
         nameof(Slant), typeof(double), typeof(SegmentedMeter),
         new FrameworkPropertyMetadata(2.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty CornerRadiusProperty = DependencyProperty.Register(
+        nameof(CornerRadius), typeof(double), typeof(SegmentedMeter),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public int SegmentCount
     {
         get => (int)GetValue(SegmentCountProperty);
@@ -79,6 +83,12 @@ public sealed class SegmentedMeter : FrameworkElement
         set => SetValue(SlantProperty, value);
     }
 
+    public double CornerRadius
+    {
+        get => (double)GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
+    }
+
     protected override Size MeasureOverride(Size availableSize) => new(120, 6);
 
     protected override void OnRender(DrawingContext dc)
@@ -104,6 +114,19 @@ public sealed class SegmentedMeter : FrameworkElement
         // Same rounding as the design: the lit run is proportional to the value, and a meter at
         // 100% is completely filled.
         var lit = (int)Math.Round(Math.Clamp(Value, 0, 100) / 100.0 * count);
+        var radius = Math.Max(0, CornerRadius);
+
+        if (slant <= 0.01 && radius > 0)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var brush = index < lit ? ActiveBrush : TrackBrush;
+                if (brush is null) continue;
+                var x = index * (segment + gap);
+                dc.DrawRoundedRectangle(brush, null, new Rect(x, 0, segment, height), radius, radius);
+            }
+            return;
+        }
 
         var on = new StreamGeometry();
         var off = new StreamGeometry();

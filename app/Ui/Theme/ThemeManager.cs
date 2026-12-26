@@ -579,7 +579,32 @@ internal static class ThemeManager
         // unless the user has chosen a font explicitly.
         next["UiFontFamily"] = new FontFamily(UiFace());
         next["NumFontFamily"] = new FontFamily(NumFace());
-        next["ChamferCutSize"] = CornerStyles.Cut(CornerStyles.Current);
+        var corner = CornerStyles.Current;
+        next["ChamferCutSize"] = CornerStyles.Cut(corner);
+        next["DesktopCardRadius"] = corner switch
+        {
+            CornerStyle.Square => new CornerRadius(0),
+            CornerStyle.Soft => new CornerRadius(6),
+            _ => new CornerRadius(10)
+        };
+        next["DesktopInnerRadius"] = corner switch
+        {
+            CornerStyle.Square => new CornerRadius(0),
+            CornerStyle.Soft => new CornerRadius(5),
+            _ => new CornerRadius(8)
+        };
+        next["DesktopControlRadius"] = corner switch
+        {
+            CornerStyle.Square => new CornerRadius(0),
+            CornerStyle.Soft => new CornerRadius(4),
+            _ => new CornerRadius(6)
+        };
+        next["DesktopPillRadius"] = corner switch
+        {
+            CornerStyle.Square => new CornerRadius(0),
+            CornerStyle.Soft => new CornerRadius(5),
+            _ => new CornerRadius(9)
+        };
 
         merged.Add(next);
         _installed = next;
@@ -597,7 +622,13 @@ internal static class ThemeManager
         "CardGradBrush", "AccentSoftBrush", "SeriesGpuBrush", "CyanBrush", "ChamferCutSize",
         "UiFontFamily", "NumFontFamily", "TitleGradBrush", "BrandGradBrush", "TitleUnderlineBrush",
         "DangerSoftBrush", "WarnSoftBrush", "QuietModeBrush", "SeriesGpuSoftBrush", "CyanSoftBrush",
-        "GridHatchBrush", "GridLineOverlayBrush"
+        "GridHatchBrush", "GridLineOverlayBrush",
+        "DesktopBgBrush", "DesktopPanelBrush", "DesktopPanelInnerBrush", "DesktopPanelHoverBrush",
+        "DesktopLineBrush", "DesktopLine2Brush", "AccentActiveBgBrush",
+        "GpuSleepBgBrush", "GpuSleepBorderBrush", "SuccessSoftBorderBrush",
+        "WarnBannerBgBrush", "WarnBannerBorderBrush", "WarnBannerTextBrush",
+        "DangerBannerBgBrush", "DangerBannerBorderBrush", "DangerBannerTextBrush",
+        "DesktopCardRadius", "DesktopInnerRadius", "DesktopControlRadius", "DesktopPillRadius"
     ];
 
     private static void Validate(ResourceDictionary palette)

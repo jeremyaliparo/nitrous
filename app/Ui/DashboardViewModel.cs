@@ -643,9 +643,55 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             if (!SetProperty(ref _gpuThermalTargetNow, value)) return;
             OnPropertyChanged(nameof(GpuThermalTargetLabelText));
+            OnPropertyChanged(nameof(GpuThermalTargetDisplayText));
         }
     }
     public string GpuThermalTargetLabelText => Loc.F("TARGET {0} °C", GpuThermalTargetNow);
+    public string GpuThermalTargetDisplayText =>
+        GpuThermalTargetNow > 0 ? TemperatureDisplay.Short(GpuThermalTargetNow) : Loc.T("Not set");
+
+    private string _savedGpuCoreText = "+0 MHz";
+    public string SavedGpuCoreText
+    {
+        get => _savedGpuCoreText;
+        private set => SetProperty(ref _savedGpuCoreText, value);
+    }
+
+    private string _savedGpuMemoryText = "+0 MHz";
+    public string SavedGpuMemoryText
+    {
+        get => _savedGpuMemoryText;
+        private set => SetProperty(ref _savedGpuMemoryText, value);
+    }
+
+    private string _savedGpuThermalText = Loc.T("Not set");
+    public string SavedGpuThermalText
+    {
+        get => _savedGpuThermalText;
+        private set => SetProperty(ref _savedGpuThermalText, value);
+    }
+
+    private string _savedGpuClockCapText = Loc.T("No cap");
+    public string SavedGpuClockCapText
+    {
+        get => _savedGpuClockCapText;
+        private set => SetProperty(ref _savedGpuClockCapText, value);
+    }
+
+    /// <summary>Updates the read-only saved GPU tuning summary strictly from persisted settings (never wakes dGPU).</summary>
+    public void RefreshSavedGpuTuningText()
+    {
+        var profile = NvidiaGpuManager.TuningProfile();
+        var core = SettingsManager.Get($"GpuCore_{profile}", 0);
+        var mem = SettingsManager.Get($"GpuMemory_{profile}", 0);
+        var thermal = GpuThermalTarget.SavedFor(profile);
+        var cap = GpuClockLimit.SavedFor(profile);
+
+        SavedGpuCoreText = $"{NvidiaGpuManager.FormatOffset(core)} MHz";
+        SavedGpuMemoryText = $"{NvidiaGpuManager.FormatOffset(mem)} MHz";
+        SavedGpuThermalText = thermal > 0 ? TemperatureDisplay.Short(thermal) : Loc.T("Not set");
+        SavedGpuClockCapText = cap > 0 ? Loc.F("{0} MHz", cap) : Loc.T("No cap");
+    }
 
     /// <summary>The driver's current core-clock cap as last read on the GPU page; 0 when none.</summary>
     private int _gpuClockCapNow;
@@ -1261,6 +1307,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(GpuThermalLimitText));
         OnPropertyChanged(nameof(GpuThermalMinimumText));
         OnPropertyChanged(nameof(GpuThermalMaximumText));
+        OnPropertyChanged(nameof(GpuThermalTargetDisplayText));
+        RefreshSavedGpuTuningText();
     }
 
     public bool GpuThermalEditable =>
@@ -1617,9 +1665,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsManualSliderEnabled));
             OnPropertyChanged(nameof(CustomFanOpacity));
             OnPropertyChanged(nameof(ActivePowerProfileText));
+            OnPropertyChanged(nameof(ActiveProfileHexText));
         }
     }
     public string ActivePowerProfileText => Loc.T(ActivePowerProfile.ToString());
+    public string ActiveProfileHexText => $"profile 0x{(ulong)ActivePowerProfile:X2}";
 
     /// <summary>Eco keeps the fans on Auto, so the manual fan controls stand down.</summary>
     public bool FansLocked => AcerWmiManager.FansLockedForMode(ActivePowerProfile);
@@ -2137,6 +2187,34 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _batteryHealthShort, value);
     }
 
+    private double _batteryHealthPercent;
+    public double BatteryHealthPercent
+    {
+        get => _batteryHealthPercent;
+        private set => SetProperty(ref _batteryHealthPercent, value);
+    }
+
+    private string _batteryHealthPercentText = "—";
+    public string BatteryHealthPercentText
+    {
+        get => _batteryHealthPercentText;
+        private set => SetProperty(ref _batteryHealthPercentText, value);
+    }
+
+    private string _batteryCapacityText = "";
+    public string BatteryCapacityText
+    {
+        get => _batteryCapacityText;
+        private set => SetProperty(ref _batteryCapacityText, value);
+    }
+
+    private string _batteryCyclesText = "";
+    public string BatteryCyclesText
+    {
+        get => _batteryCyclesText;
+        private set => SetProperty(ref _batteryCyclesText, value);
+    }
+
     /// <summary>Read once on open: design and full-charge capacity do not change while running.</summary>
     public async Task LoadBatteryHealthAsync()
     {
@@ -2151,10 +2229,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var brief = $"{health.Percent}%" +
                     (health.CycleCount is { } count ? Loc.F(" · {0} cycles", count) : "");
 
+        var capacity = $"{health.FullChargeCapacityMwh / 1000.0:0.0} / {health.DesignCapacityMwh / 1000.0:0.0} Wh" +
+                       (health.CycleCount is { } capCycles ? Loc.F(" · {0} cycles", capCycles) : "");
+        var cyclesOnly = health.CycleCount is { } c ? Loc.F("{0} cycles", c) : "";
+
         await RunOnUiAsync(() =>
         {
             BatteryHealthDetail = detail;
             BatteryHealthShort = brief;
+            BatteryHealthPercent = Math.Clamp(health.Percent, 0, 100);
+            BatteryHealthPercentText = $"{health.Percent}%";
+            BatteryCapacityText = capacity;
+            BatteryCyclesText = cyclesOnly;
             BatteryHealthAvailable = true;
         });
     }
@@ -2830,6 +2916,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         SetGpuOffsets(
             SettingsManager.Get($"GpuCore_{profile}", 0),
             SettingsManager.Get($"GpuMemory_{profile}", 0));
+        RefreshSavedGpuTuningText();
 
         GpuClockStatusText =
             Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.");

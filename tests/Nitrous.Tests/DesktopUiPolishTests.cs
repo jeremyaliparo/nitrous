@@ -37,6 +37,16 @@ public sealed class DesktopUiPolishTests
         Assert.True(dict.Contains("CyanSoftBrush"));
         Assert.True(dict.Contains("GridHatchBrush"));
         Assert.True(dict.Contains("GridLineOverlayBrush"));
+        Assert.True(dict.Contains("DesktopBgBrush"));
+        Assert.True(dict.Contains("DesktopPanelBrush"));
+        Assert.True(dict.Contains("DesktopPanelInnerBrush"));
+        Assert.True(dict.Contains("DesktopLineBrush"));
+        Assert.True(dict.Contains("DesktopLine2Brush"));
+        Assert.True(dict.Contains("AccentActiveBgBrush"));
+        Assert.True(dict.Contains("GpuSleepBgBrush"));
+        Assert.True(dict.Contains("GpuSleepBorderBrush"));
+        Assert.True(dict.Contains("WarnBannerBgBrush"));
+        Assert.True(dict.Contains("DangerBannerBgBrush"));
 
         var card = Assert.IsType<LinearGradientBrush>(dict["CardGradBrush"]);
         var hover = Assert.IsType<LinearGradientBrush>(dict["CardHoverGradBrush"]);
@@ -90,5 +100,17 @@ public sealed class DesktopUiPolishTests
         Assert.Equal(0, clipBounds.Value.Top, 3);
         Assert.Equal(120, clipBounds.Value.Width, 3);
         Assert.Equal(40, clipBounds.Value.Height, 3);
+    }
+
+    [Theory]
+    [InlineData("Nitrous.Tests.DesktopDashboard.xaml")]
+    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml")]
+    public void BatteryHealthProgressBar_UsesOneWayBinding(string resource)
+    {
+        using var stream = typeof(DesktopUiPolishTests).Assembly.GetManifestResourceStream(resource);
+        Assert.NotNull(stream);
+        using var reader = new System.IO.StreamReader(stream!);
+        var xaml = reader.ReadToEnd();
+        Assert.Contains("Value=\"{Binding BatteryHealthPercent, Mode=OneWay}\"", xaml);
     }
 }

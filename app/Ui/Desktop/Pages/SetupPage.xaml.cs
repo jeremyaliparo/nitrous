@@ -113,6 +113,7 @@ public sealed partial class SetupPage : UserControl
 
     internal void ScrollToOverlayForCapture()
     {
+        if (ThemeHudTab is not null) ThemeHudTab.IsChecked = true;
         UpdateLayout();
         if (SetupScroller.Content is FrameworkElement content && HardwareOverlayCard is not null)
         {
@@ -121,6 +122,195 @@ public sealed partial class SetupPage : UserControl
             SetupScroller.ScrollToVerticalOffset(Math.Max(0, top - 8));
         }
     }
+
+    private void ThemeSubTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (ThemeLookPanel is null || ThemeHudPanel is null) return;
+        var look = ThemeLookTab.IsChecked == true;
+        ThemeLookPanel.Visibility = look ? Visibility.Visible : Visibility.Collapsed;
+        ThemeHudPanel.Visibility = look ? Visibility.Collapsed : Visibility.Visible;
+        if (!look)
+        {
+            UpdateHudPreview();
+            UpdateToastPreview();
+        }
+    }
+
+    private void CalibrationTurnOffLimit_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is { } vm) vm.ChargeLimit = false;
+    }
+
+    private static IEnumerable<CheckBox> MetricCheckBoxes(DependencyObject root)
+    {
+        if (root is not System.Windows.Controls.Panel panel) yield break;
+        foreach (var child in panel.Children)
+        {
+            if (child is CheckBox cb && cb.Tag is string)
+                yield return cb;
+            else if (child is DependencyObject nested)
+                foreach (var inner in MetricCheckBoxes(nested))
+                    yield return inner;
+        }
+    }
+
+    private void UpdateHudPreview()
+    {
+        if (HudPreviewBorder is null || HudPreviewWrap is null || MonitorMetricsGrid is null) return;
+        var on = TogMonitorOverlay.IsChecked == true;
+        if (HudControlsWrap is not null)
+        {
+            HudControlsWrap.IsEnabled = on;
+            HudControlsWrap.Opacity = on ? 1.0 : 0.4;
+        }
+
+        HudPreviewBorder.Opacity = on ? 1.0 : 0.35;
+        var design = MonitorDesignBox.SelectedIndex switch { 1 => "Card", 2 => "Pill", 3 => "Minimal", 4 => "Meters", _ => "Nitro" };
+        HudPreviewBorder.CornerRadius = design switch { "Pill" => new CornerRadius(99), "Minimal" => new CornerRadius(0), _ => new CornerRadius(8) };
+        HudPreviewBorder.BorderThickness = design == "Minimal" ? new Thickness(0) : new Thickness(1);
+        var layoutVert = MonitorLayoutBox.SelectedIndex == 1;
+        HudPreviewWrap.Orientation = layoutVert ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
+        HudPreviewWrap.MaxHeight = layoutVert ? 132 : double.PositiveInfinity;
+
+        HudPreviewWrap.Children.Clear();
+        var samples = new Dictionary<string, string>
+        {
+            ["cpu_temp"] = "60°C", ["cpu_load"] = "12%", ["cpu_clock"] = "3.76G", ["cpu_fan"] = "2430",
+            ["gpu_temp"] = "D3", ["gpu_load"] = "—", ["gpu_clock"] = "—", ["gpu_power"] = "—", ["gpu_vram"] = "—", ["gpu_fan"] = "2409",
+            ["ram"] = "42%", ["battery"] = "80%", ["power_mode"] = "PERF",
+            ["fps"] = "—", ["frame_time"] = "—", ["average_fps"] = "—", ["low_fps_1"] = "—", ["low_fps_01"] = "—"
+        };
+        var accent = (Brush)FindResource("AccentBrush");
+        var dim = (Brush)FindResource("TextDimBrush");
+        var numFont = (System.Windows.Media.FontFamily)FindResource("NumFontFamily");
+
+        foreach (var cb in MetricCheckBoxes(MonitorMetricsGrid))
+        {
+            if (cb.IsChecked != true || cb.Tag is not string id) continue;
+            var label = (cb.Content?.ToString() ?? id).Replace(' ', '·');
+            var val = samples.TryGetValue(id, out var s) ? s : "—";
+            var sp = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 1, 10, 1) };
+            sp.Children.Add(new TextBlock { Text = label + " ", FontSize = 8, FontFamily = numFont, Foreground = dim });
+            sp.Children.Add(new TextBlock { Text = val, FontSize = 8.5, FontWeight = FontWeights.Bold, FontFamily = numFont, Foreground = accent });
+            HudPreviewWrap.Children.Add(sp);
+        }
+
+        if (HudPreviewWrap.Children.Count == 0)
+            HudPreviewWrap.Children.Add(new TextBlock { Text = Loc.T("Pick a sensor below"), FontSize = 8.5, Foreground = dim });
+    }
+
+    private PowerProfile _toastPreviewProfile = PowerProfile.Performance;
+
+    private void UpdateToastPreview()
+    {
+        if (ToastPreviewBorder is null || ToastPreviewDot is null || ToastPreviewTitle is null || ToastPreviewSub is null) return;
+        var colour = ModeColors.For(_toastPreviewProfile);
+        var brush = new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B));
+        ToastPreviewDot.Fill = brush;
+        ToastPreviewTitle.Text = Loc.T(_toastPreviewProfile.ToString());
+
+        var design = OsdDesignBox.SelectedIndex switch { 1 => "Compact", 2 => "Minimal", 3 => "Nitro", _ => "Card" };
+        ToastPreviewSub.Visibility = design == "Minimal" ? Visibility.Collapsed : Visibility.Visible;
+        ToastPreviewBorder.BorderBrush = design == "Nitro" ? brush : (Brush)FindResource("DesktopLine2Brush");
+        ToastPreviewBorder.Padding = design is "Compact" or "Minimal" ? new Thickness(10, 5, 10, 5) : new Thickness(12, 8, 12, 8);
+    }
+
+    private static readonly (string Title, string Desc, string Cat, string Sub)[] SearchIndex =
+    [
+        ("Charge limit", "Battery · stops charging at 80%", "power", ""),
+        ("USB charging", "Power USB ports while off (10% / 20% / 30%)", "power", ""),
+        ("Battery calibration", "Drain to empty and recharge to 100%", "power", ""),
+        ("Auto-Switch Scene", "Switch scene on AC vs DC (battery)", "power", ""),
+        ("App profiles", "Apply a scene while a chosen app runs", "power", ""),
+        ("Deep GPU telemetry", "NVIDIA clocks, load, VRAM and power", "system", ""),
+        ("Deep CPU telemetry", "Effective clock and PawnIO package power", "system", ""),
+        ("Tray telemetry history", "Keep 15 min of graph history while closed", "system", ""),
+        ("Run on startup", "Start Nitrous in the tray at sign-in", "system", ""),
+        ("Boot logo", "Custom splash picture at power-on", "system", ""),
+        ("Acer services", "Disable or restore Acer OEM services", "system", ""),
+        ("Diagnostics & EC probe", "Export zip bundle, EC probe, open logs", "system", ""),
+        ("Global hotkeys", "Dashboard, Power Mode, Scenes, Fans, Mute, HUD, Sync", "keys", ""),
+        ("Backlight auto-off", "Turn off keyboard backlight after inactivity", "keys", ""),
+        ("Windows key lock", "Prevent Windows key opening Start", "keys", ""),
+        ("Sticky Keys", "Windows accessibility setting", "keys", ""),
+        ("Microphone guard", "Pin capture input level & mute per mic", "sound", ""),
+        ("Dashboard mode", "Switch between Compact and Desktop window", "theme", "look"),
+        ("Theme mode, preset & accent", "Dark/Light/System, presets, colours", "theme", "look"),
+        ("Font, corners & language", "Typography, radius, °C/°F, 9 languages", "theme", "look"),
+        ("UI scale & window opacity", "90–125% scale, 90–100% opacity, reset size", "theme", "look"),
+        ("Animations & smooth scrolling", "Chart motion, scroll spring, transitions", "theme", "look"),
+        ("Dashboard cards", "Show/hide Temperature, Power, Display, Fans", "theme", "look"),
+        ("Hardware overlay (HUD) & FPS", "Click-through overlay, 18 CPU/GPU/SYS/FPS sensors", "theme", "hud"),
+        ("Toast & tray colours", "Profile toast design, position, tray icon style", "theme", "hud"),
+        ("About, licence & privacy", "MIT licence, GitHub, Discord, zero telemetry", "about", "")
+    ];
+
+    private void SetupSearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (SetupSearchPanel is null || SetupSearchHits is null) return;
+        var q = (SetupSearchBox.Text ?? "").Trim();
+        SetupClearSearchBtn.Visibility = q.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (q.Length == 0)
+        {
+            SetupSearchPanel.Visibility = Visibility.Collapsed;
+            ShowCategory();
+            return;
+        }
+
+        SetupPowerPanel.Visibility = Visibility.Collapsed;
+        SetupSystemPanel.Visibility = Visibility.Collapsed;
+        SetupKeysPanel.Visibility = Visibility.Collapsed;
+        SetupSoundPanel.Visibility = Visibility.Collapsed;
+        SetupThemePanel.Visibility = Visibility.Collapsed;
+        SetupAboutPanel.Visibility = Visibility.Collapsed;
+        SetupSearchPanel.Visibility = Visibility.Visible;
+
+        var hits = SearchIndex.Where(x =>
+            (x.Title + " " + x.Desc + " " + x.Cat).Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        SetupSearchCount.Text = hits.Count == 1 ? Loc.T("1 match") : Loc.F("{0} matches", hits.Count);
+        SetupSearchHits.Children.Clear();
+
+        foreach (var hit in hits)
+        {
+            var card = new Border
+            {
+                CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
+                Background = (Brush)FindResource("DesktopPanelInnerBrush"),
+                BorderBrush = (Brush)FindResource("DesktopLineBrush"),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(11, 8, 11, 8),
+                Margin = new Thickness(0, 0, 8, 8),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            var g = new Grid();
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = Loc.T(hit.Title), FontSize = 9.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextPrimaryBrush") });
+            sp.Children.Add(new TextBlock { Text = Loc.T(hit.Desc), FontSize = 8, Foreground = (Brush)FindResource("TextDimBrush") });
+            g.Children.Add(sp);
+            var tag = new Border
+            {
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Style = (Style)FindResource("PillChip")
+            };
+            tag.Child = new TextBlock { Text = hit.Cat.ToUpperInvariant() + " →", FontSize = 8, Foreground = (Brush)FindResource("TextMutedBrush") };
+            g.Children.Add(tag);
+            card.Child = g;
+            var targetCat = hit.Cat;
+            var targetSub = hit.Sub;
+            card.MouseLeftButtonUp += (_, _) =>
+            {
+                SetupSearchBox.Text = "";
+                SelectCategory(targetCat);
+                if (targetCat == "theme" && targetSub == "hud") ThemeHudTab.IsChecked = true;
+                else if (targetCat == "theme" && targetSub == "look") ThemeLookTab.IsChecked = true;
+            };
+            SetupSearchHits.Children.Add(card);
+        }
+    }
+
+    private void SetupClearSearch_Click(object sender, RoutedEventArgs e) => SetupSearchBox.Text = "";
     // --- setup: system ------------------------------------------------------------------------
 
     private bool _isDiagnosticsExporting;
@@ -435,14 +625,15 @@ public sealed partial class SetupPage : UserControl
             {
                 Width = 26,
                 Height = 22,
+                CornerRadius = new CornerRadius(6),
                 Margin = new Thickness(0, 0, 6, 4),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 BorderThickness = new Thickness(selected ? 2 : 1),
                 BorderBrush = selected
                     ? (Brush)FindResource("TextPrimaryBrush")
-                    : (Brush)FindResource("Line2Brush"),
+                    : (Brush)FindResource("DesktopLine2Brush"),
                 Background = choice == ThemeManager.Auto
-                    ? (Brush)FindResource("WellBrush")
+                    ? (Brush)FindResource("DesktopPanelInnerBrush")
                     : new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice)),
                 ToolTip = Loc.T(label)
             };
@@ -475,10 +666,11 @@ public sealed partial class SetupPage : UserControl
         {
             Width = 26,
             Height = 22,
+            CornerRadius = new CornerRadius(6),
             Margin = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand,
             BorderThickness = new Thickness(1),
-            BorderBrush = (Brush)FindResource("Line2Brush"),
+            BorderBrush = (Brush)FindResource("DesktopLine2Brush"),
             Background = new LinearGradientBrush
             {
                 StartPoint = new System.Windows.Point(0, 0),
@@ -634,7 +826,7 @@ public sealed partial class SetupPage : UserControl
         TogMonitorThermalColor.IsChecked = MonitorOverlayPreferences.ThermalColor;
 
         var activeMetrics = MonitorOverlayPreferences.Metrics;
-        foreach (var check in MonitorMetricsGrid.Children.OfType<CheckBox>())
+        foreach (var check in MetricCheckBoxes(MonitorMetricsGrid))
         {
             if (check.Tag is string id)
             {
@@ -644,6 +836,8 @@ public sealed partial class SetupPage : UserControl
         }
 
         BuildOsdColourSwatches();
+        UpdateHudPreview();
+        UpdateToastPreview();
     }
 
     private void OsdDesign_Changed(object sender, SelectionChangedEventArgs e)
@@ -653,6 +847,7 @@ public sealed partial class SetupPage : UserControl
         var design = (UiPreferences.ToastDesign)Math.Clamp(
             OsdDesignBox.SelectedIndex, 0, UiPreferences.OsdDesigns.Length - 1);
         SettingsManager.Save("OsdDesign", design.ToString());
+        UpdateToastPreview();
     }
 
     private void OsdPosition_Changed(object sender, SelectionChangedEventArgs e)
@@ -704,6 +899,7 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading) return;
 
         SettingsManager.Save(MonitorOverlayPreferences.EnabledKey, TogMonitorOverlay.IsChecked == true ? 1 : 0);
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -713,6 +909,7 @@ public sealed partial class SetupPage : UserControl
 
         var design = (OverlayDesign)Math.Clamp(MonitorDesignBox.SelectedIndex, 0, MonitorOverlayPreferences.Designs.Length - 1);
         SettingsManager.Save(MonitorOverlayPreferences.DesignKey, design.ToString());
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -722,6 +919,7 @@ public sealed partial class SetupPage : UserControl
 
         var layout = (OverlayLayout)Math.Clamp(MonitorLayoutBox.SelectedIndex, 0, MonitorOverlayPreferences.Layouts.Length - 1);
         SettingsManager.Save(MonitorOverlayPreferences.LayoutKey, layout.ToString());
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -795,17 +993,18 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading) return;
 
         var mask = MonitorMetric.None;
-        foreach (var check in MonitorMetricsGrid.Children.OfType<CheckBox>())
+        foreach (var check in MetricCheckBoxes(MonitorMetricsGrid))
         {
             if (check.IsChecked == true && check.Tag is string id)
                 mask |= MonitorOverlayPreferences.ParseMetrics(id);
         }
 
         SettingsManager.Save(MonitorOverlayPreferences.MetricsKey, MonitorOverlayPreferences.SerializeMetrics(mask));
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
-    /// <summary>One swatch per mode, initialled so they read without labels.</summary>
+    /// <summary>One rounded pill per mode; clicking updates the live toast preview and opens the colour picker.</summary>
     private void BuildOsdColourSwatches()
     {
         if (OsdColourRow is null) return;
@@ -814,33 +1013,52 @@ public sealed partial class SetupPage : UserControl
         foreach (var (profile, name, _) in ModeColors.Choices)
         {
             var colour = ModeColors.For(profile);
-            var ink = ModeColors.InkFor(colour);
+            var modeBrush = new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B));
             var display = Loc.T(name);
+            var isPreview = profile == _toastPreviewProfile;
+
+            var inner = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            inner.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                Margin = new Thickness(0, 0, 6, 0),
+                Fill = modeBrush,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var text = new TextBlock
+            {
+                Text = display,
+                FontSize = 8.5,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            inner.Children.Add(text);
 
             var swatch = new Border
             {
-                Width = 26,
-                Height = 22,
-                Margin = new Thickness(0, 0, 6, 4),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 4, 9, 4),
+                Margin = new Thickness(0, 0, 6, 5),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 BorderThickness = new Thickness(1),
-                BorderBrush = (Brush)FindResource("Line2Brush"),
-                Background = new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B)),
-                Child = new TextBlock
-                {
-                    Text = display[..1],
-                    FontSize = 9,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(ink.R, ink.G, ink.B)),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                    VerticalAlignment = System.Windows.VerticalAlignment.Center
-                },
+                BorderBrush = isPreview
+                    ? modeBrush
+                    : (Brush)FindResource("DesktopLine2Brush"),
+                Background = (Brush)FindResource("DesktopPanelInnerBrush"),
+                Child = inner,
                 ToolTip = Loc.F("{0}: the colour its toast and tray icon use", display)
             };
 
             var picked = profile;
             var label = name;
-            swatch.MouseLeftButtonUp += (_, _) => PickOsdColour(picked, label);
+            swatch.MouseLeftButtonUp += (_, _) =>
+            {
+                _toastPreviewProfile = picked;
+                UpdateToastPreview();
+                PickOsdColour(picked, label);
+            };
             OsdColourRow.Children.Add(swatch);
         }
     }
@@ -858,10 +1076,15 @@ public sealed partial class SetupPage : UserControl
 
         try
         {
-            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            {
+                BuildOsdColourSwatches();
+                return;
+            }
 
             ModeColors.Save(profile, dialog.Color);
             BuildOsdColourSwatches();
+            UpdateToastPreview();
             AppearanceChangeSignal.Notify();
         }
         finally
@@ -1161,6 +1384,11 @@ public sealed partial class SetupPage : UserControl
         BatteryCalibrationCard.Visibility = Visibility.Visible;
         BatteryCalibrationButton.Content = calibration.Active ? Loc.T("Stop calibration") : Loc.T("Start calibration");
         BatteryCalibrationButton.IsEnabled = calibration.Active || onAc;
+        if (BatteryCalibrationChip is not null)
+        {
+            BatteryCalibrationChip.Text = calibration.Active ? Loc.T("Running") : Loc.T("Not running");
+            BatteryCalibrationChip.Foreground = (Brush)FindResource(calibration.Active ? "WarnBrush" : "TextMutedBrush");
+        }
         BatteryCalibrationStatus.Text = calibration.Active
             ? Loc.T("Running. The controller stops on its own once the pack is full.")
             : onAc
@@ -1226,26 +1454,28 @@ public sealed partial class SetupPage : UserControl
 
             if (_appRules.Count == 0)
             {
-                var empty = new TextBlock
+                var emptyText = new TextBlock
                 {
                     Text = Loc.T("No rules yet. Add an app above."),
-                    FontSize = 9.5,
-                    Margin = new Thickness(0, 2, 0, 2)
+                    FontSize = 9,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center
                 };
-                empty.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-                AppProfileList.Children.Add(empty);
+                emptyText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+                var emptyCard = new Border
+                {
+                    CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(12, 12, 12, 12),
+                    Child = emptyText
+                };
+                emptyCard.SetResourceReference(Border.BackgroundProperty, "DesktopBgBrush");
+                emptyCard.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
+                AppProfileList.Children.Add(emptyCard);
                 return;
             }
 
             for (var index = 0; index < _appRules.Count; index++)
             {
-                if (index > 0)
-                {
-                    var divider = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6) };
-                    divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-                    AppProfileList.Children.Add(divider);
-                }
-
                 AppProfileList.Children.Add(CreateAppRuleRow(_appRules[index], index));
             }
         }
@@ -1257,49 +1487,46 @@ public sealed partial class SetupPage : UserControl
 
     private UIElement CreateAppRuleRow(AppProfileRule rule, int index)
     {
-        // The border is the only cue that the name is editable; a bare label was read as text.
+        // Rounded DesktopTextBox input so the name reads as editable.
         var name = new TextBox
         {
             Text = rule.DisplayName,
-            FontSize = 10,
+            Style = (Style)FindResource("DesktopTextBox"),
+            FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(6, 3, 6, 3),
+            Padding = new Thickness(7, 3, 7, 3),
             Tag = index,
-            Width = 280,
+            MinWidth = 140,
+            MaxWidth = 240,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Click to rename this rule; the executable stays the same.")
         };
-        name.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
-        name.SetResourceReference(TextBox.BackgroundProperty, "WellBrush");
-        name.SetResourceReference(TextBox.BorderBrushProperty, "LineBrush");
-        name.SetResourceReference(TextBox.CaretBrushProperty, "AccentBrush");
-        name.GotFocus += (_, _) => name.SetResourceReference(TextBox.BorderBrushProperty, "AccentBrush");
         name.LostFocus += AppRuleName_LostFocus;
 
         var executable = new TextBlock
         {
             Text = rule.Executable,
-            FontSize = 8.5,
+            FontSize = 8,
+            FontFamily = (System.Windows.Media.FontFamily)FindResource("NumFontFamily"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 2, 0, 0)
+            Margin = new Thickness(2, 2, 0, 0)
         };
         executable.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
 
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         left.Children.Add(name);
         left.Children.Add(executable);
 
         var sceneChoices = SceneChoices();
         var scene = new ComboBox
         {
-            Width = 170,
+            Width = 148,
             Style = (Style)FindResource("DarkComboBox"),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(12, 0, 6, 0),
+            Margin = new Thickness(8, 0, 6, 0),
             ToolTip = Loc.T("Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none.")
         };
         foreach (var (id, label) in sceneChoices)
@@ -1307,13 +1534,12 @@ public sealed partial class SetupPage : UserControl
         scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
         scene.SelectionChanged += AppRuleScene_Changed;
 
-
         var remove = new Button
         {
             Content = "\u00d7",
             Style = (Style)FindResource("DangerButton"),
-            Height = 22,
-            Padding = new Thickness(7, 0, 7, 0),
+            Height = 24,
+            Padding = new Thickness(8, 0, 8, 0),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Remove this rule.")
@@ -1328,7 +1554,18 @@ public sealed partial class SetupPage : UserControl
         row.Children.Add(left);
         Grid.SetColumn(scene, 1); row.Children.Add(scene);
         Grid.SetColumn(remove, 2); row.Children.Add(remove);
-        return row;
+
+        var card = new Border
+        {
+            CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 7, 10, 7),
+            Margin = new Thickness(0, 0, 0, 6),
+            Child = row
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
+        return card;
     }
 
     private void AppProfiles_Toggled(object sender, RoutedEventArgs e)
@@ -1603,13 +1840,6 @@ public sealed partial class SetupPage : UserControl
 
             for (var index = 0; index < devices.Count; index++)
             {
-                if (index > 0)
-                {
-                    var divider = new Border { Height = 1, Margin = new Thickness(0, 12, 0, 12) };
-                    divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-                    MicDeviceList.Children.Add(divider);
-                }
-
                 MicDeviceList.Children.Add(CreateMicrophoneRow(devices[index], defaultId));
             }
 
@@ -1629,54 +1859,54 @@ public sealed partial class SetupPage : UserControl
 
     private UIElement CreateMicrophoneRow(MicrophoneManager.State device, string defaultId)
     {
+        var isDefault = string.Equals(device.Id, defaultId, StringComparison.OrdinalIgnoreCase);
+        var isPinned = MicrophoneManager.PinLevel(device.Id) >= 0;
+
         var name = new TextBlock
         {
             Text = device.Name,
             FontSize = 10.5,
-            FontWeight = FontWeights.Bold,
+            FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
 
+        var chips = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        if (isDefault) chips.Children.Add(BuildMicChip(Loc.T("Default"), "TextMutedBrush", "DesktopLineBrush"));
+        if (isPinned) chips.Children.Add(BuildMicChip(Loc.T("Pinned"), "AccentBrush", "AccentDeepBrush"));
+        if (device.Muted) chips.Children.Add(BuildMicChip(Loc.T("Muted"), "WarnBannerTextBrush", "WarnBannerBorderBrush"));
+
         var status = new TextBlock
         {
             Text = MicrophoneStatus(device, defaultId),
-            FontSize = 9,
+            FontSize = 8.5,
             Margin = new Thickness(0, 3, 0, 0),
             TextWrapping = TextWrapping.Wrap
         };
         status.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
 
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
-        left.Children.Add(name);
-        left.Children.Add(status);
+        var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        titleStack.Children.Add(name);
+        if (chips.Children.Count > 0) titleStack.Children.Add(chips);
+        titleStack.Children.Add(status);
 
         var percent = new TextBlock
         {
             Text = $"{device.Level * 100:0}%",
-            FontSize = 10,
+            FontSize = 16,
             FontWeight = FontWeights.SemiBold,
             FontFamily = (System.Windows.Media.FontFamily)FindResource("NumFontFamily"),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 1, 0, 0)
+            VerticalAlignment = VerticalAlignment.Top
         };
         percent.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
 
-        var levelLabel = new TextBlock
-        {
-            Text = Loc.T("Input level"),
-            FontSize = 10,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        levelLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
-
-        var levelHeader = new Grid();
-        levelHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        levelHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        levelHeader.Children.Add(levelLabel);
+        var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(titleStack);
         Grid.SetColumn(percent, 1);
-        levelHeader.Children.Add(percent);
+        header.Children.Add(percent);
 
         var level = new Slider
         {
@@ -1685,7 +1915,7 @@ public sealed partial class SetupPage : UserControl
             Value = Math.Round(device.Level * 100, 1),
             Style = (Style)FindResource("DiamondSlider"),
             Tag = device.Id,
-            Margin = new Thickness(0, 2, 0, 0)
+            Margin = new Thickness(0, 0, 0, 8)
         };
         level.ValueChanged += MicrophoneLevel_Changed;
 
@@ -1694,6 +1924,7 @@ public sealed partial class SetupPage : UserControl
             Style = (Style)FindResource("ToggleSwitch"),
             IsChecked = device.Muted,
             Tag = device.Id,
+            VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Mutes this input at the Windows level.")
         };
         mute.Checked += MicrophoneMute_Toggled;
@@ -1702,33 +1933,79 @@ public sealed partial class SetupPage : UserControl
         var keep = new CheckBox
         {
             Style = (Style)FindResource("ToggleSwitch"),
-            IsChecked = MicrophoneManager.PinLevel(device.Id) >= 0,
+            IsChecked = isPinned,
             Tag = device.Id,
+            VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Puts this level back if another program moves it, and logs the change.")
         };
         keep.Checked += MicrophoneKeep_Toggled;
         keep.Unchecked += MicrophoneKeep_Toggled;
 
-        var controls = new StackPanel
+        var inputLabel = new TextBlock
         {
-            Width = 300,
+            Text = Loc.T("Input level"),
+            FontSize = 8.5,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        inputLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+
+        var toggles = new StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
-        controls.Children.Add(levelHeader);
-        controls.Children.Add(level);
-        controls.Children.Add(ToggleRow(Loc.T("Mute"), mute));
-        controls.Children.Add(ToggleRow(Loc.T("Keep at this level"), keep));
+        var muteLbl = new TextBlock { Text = Loc.T("Mute"), FontSize = 9, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        muteLbl.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+        var keepLbl = new TextBlock { Text = Loc.T("Keep at this level"), FontSize = 9, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0) };
+        keepLbl.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+        toggles.Children.Add(muteLbl);
+        toggles.Children.Add(mute);
+        toggles.Children.Add(keepLbl);
+        toggles.Children.Add(keep);
 
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(left);
-        Grid.SetColumn(controls, 1);
-        row.Children.Add(controls);
+        var footer = new Grid();
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        footer.Children.Add(inputLabel);
+        Grid.SetColumn(toggles, 1);
+        footer.Children.Add(toggles);
+
+        var body = new StackPanel();
+        body.Children.Add(header);
+        body.Children.Add(level);
+        body.Children.Add(footer);
+
+        var card = new Border
+        {
+            CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(0, 0, 0, 8),
+            Child = body
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, isPinned ? "AccentDeepBrush" : "DesktopLineBrush");
 
         _micRows[device.Id] = new MicRow(level, percent, mute, keep, status);
-        return row;
+        return card;
+    }
+
+    private static Border BuildMicChip(string text, string fgKey, string borderKey)
+    {
+        var tb = new TextBlock { Text = text, FontSize = 7.5, FontWeight = FontWeights.SemiBold };
+        tb.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
+        var b = new Border
+        {
+            CornerRadius = new CornerRadius(99),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 1, 6, 1),
+            Margin = new Thickness(0, 0, 5, 2),
+            Child = tb
+        };
+        b.SetResourceReference(Border.BackgroundProperty, "DesktopBgBrush");
+        b.SetResourceReference(Border.BorderBrushProperty, borderKey);
+        return b;
     }
 
     private Grid ToggleRow(string label, CheckBox toggle)
@@ -1839,12 +2116,25 @@ public sealed partial class SetupPage : UserControl
                 Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
         }
 
+        if (UsbFloorWrap is not null)
+        {
+            var floorActive = _usbChargingAvailable && TogUsbCharging.IsChecked == true;
+            UsbFloorWrap.Opacity = floorActive ? 1.0 : 0.38;
+            UsbChargingFloorBox.IsEnabled = floorActive;
+        }
+
         _usbChargingLoading = false;
     }
 
     private void UsbCharging_Toggled(object sender, RoutedEventArgs e)
     {
         if (_usbChargingLoading || !_usbChargingAvailable) return;
+        if (UsbFloorWrap is not null)
+        {
+            var floorActive = TogUsbCharging.IsChecked == true;
+            UsbFloorWrap.Opacity = floorActive ? 1.0 : 0.38;
+            UsbChargingFloorBox.IsEnabled = floorActive;
+        }
         ApplyUsbCharging();
     }
 
@@ -1928,18 +2218,6 @@ public sealed partial class SetupPage : UserControl
         // The category that just appeared eases in from the direction of travel. Horizontal, to
         // match the page slides: the rail is static, so only the content reads as moving.
         var category = power ? 0 : system ? 1 : keys ? 2 : theme ? 3 : sound ? 4 : 5;
-        if (SetupCategoryTitle is not null && SetupCategorySub is not null)
-        {
-            (SetupCategoryTitle.Text, SetupCategorySub.Text) = category switch
-            {
-                0 => (Loc.T("POWER"), Loc.T("/ battery & automation")),
-                1 => (Loc.T("SYSTEM"), Loc.T("/ telemetry & diagnostics")),
-                2 => (Loc.T("KEYBOARD"), Loc.T("/ hotkeys & backlight")),
-                3 => (Loc.T("THEME"), Loc.T("/ appearance & overlay")),
-                4 => (Loc.T("SOUND"), Loc.T("/ microphone guard")),
-                _ => (Loc.T("ABOUT"), Loc.T("/ version & links"))
-            };
-        }
         var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
         _categoryIndex = category;
 

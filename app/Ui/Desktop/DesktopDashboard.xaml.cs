@@ -629,7 +629,11 @@ public sealed partial class DesktopDashboard : Window
     private void GotoSilicon_Click(object sender, RoutedEventArgs e) => ShowPage(1);
 
     /// <summary>The SILICON anchor chips scroll the page to the column they name.</summary>
-    private void GotoBattery_Click(object sender, RoutedEventArgs e) => ShowPage(4);
+    private void GotoBattery_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(4);
+        _setup?.SelectCategory("power");
+    }
 
     private UIElement PageAt(int index) => index switch
     {
@@ -829,16 +833,14 @@ public sealed partial class DesktopDashboard : Window
             var changed = _pillOnline.HasValue;
             _pillOnline = online;
 
-            var powerColor = (Brush)FindResource(online ? "DangerBrush" : "SuccessBrush");
-            DashPowerPillBorder.BorderBrush = powerColor;
-            // The wash is the pill's own background, not an inner rectangle: with the padding
-            // outside the child, an inner rectangle leaves the ends of the chip unfilled.
-            DashPowerPillBorder.Background = (Brush)FindResource(online ? "DangerSoftBrush" : "SuccessSoftBrush");
-            DashPowerPillIcon.Fill = powerColor;
-            DashPowerPillText.Foreground = powerColor;
-            DashPowerPillText.Text = online ? Loc.T("AC POWER") : Loc.T("BATTERY");
-            DashPowerPillIcon.Data = online ? AcPillIcon : BatteryPillIcon;
-            if (changed) IconMotion.PlayEnter(DashPowerPillIcon);
+            // Calm semantic dot: green on AC power, amber on battery (no red alarm for AC).
+            var dotBrush = (Brush)FindResource(online ? "SuccessBrush" : "WarnBrush");
+            var label = online ? Loc.T("AC power") : Loc.T("Battery");
+            DashPowerPillDot.Fill = dotBrush;
+            DashPowerPillText.Text = label;
+            if (DashBatteryPillDot is not null) DashBatteryPillDot.Fill = dotBrush;
+            if (DashBatteryPillText is not null) DashBatteryPillText.Text = label;
+            _ = changed;
         }
 
         var mode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
@@ -864,46 +866,27 @@ public sealed partial class DesktopDashboard : Window
     /// <summary>Fills the DASH page's read-only rows from values Nitrous already holds.</summary>
     private void RefreshDashStatus()
     {
-        if (DashFanModeTag is null || Vm is not { } vm) return;
+        if (DashCpuFanDuty is null || Vm is not { } vm) return;
 
         var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)
             ? parsed
             : FanProfile.Auto;
 
         var custom = fan == FanProfile.Medium;
-        DashFanModeTag.Text = custom ? Loc.T("CUSTOM") : Loc.T(fan.ToString()).ToUpperInvariant();
-        DashCpuFanDuty.Text = custom ? $"{vm.CpuFanSpeed}%" : DashFanModeTag.Text;
-        DashGpuFanDuty.Text = custom ? $"{vm.GpuFanSpeed}%" : DashFanModeTag.Text;
+        DashCpuFanDuty.Text = custom ? $"{vm.CpuFanSpeed}%" : (fan == FanProfile.Max ? "100%" : Loc.T("auto"));
+        DashGpuFanDuty.Text = custom ? $"{vm.GpuFanSpeed}%" : (fan == FanProfile.Max ? "100%" : Loc.T("auto"));
+        DashCpuFanDuty.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
+        DashGpuFanDuty.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
 
-        DashCoolBoostText.Text = _coolBoostAvailable
-            ? (_coolBoostOn == true ? Loc.T("On") : Loc.T("Off"))
-            : Loc.T("Not on this model");
-
-        // The ramp and the curve are Custom-mode settings; in Auto or Max they are not in use, so
-        // the card shows a dash rather than a value that reads as applied.
+        // The ramp and the curve are Custom-mode settings; in Auto or Max they are not in use.
         DashRampText.Text = custom ? vm.FanRampDown : "\u2014";
         DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? Loc.T("On") : Loc.T("Off")) : "\u2014";
 
-        var sceneId = SceneStore.ActiveId;
-        if (!string.Equals(sceneId, _lastActiveSceneId, StringComparison.Ordinal))
-        {
-            _lastActiveSceneId = sceneId;
-            DashActiveSceneName.Text = sceneId.Length == 0
-                ? ""
-                : SceneStore.Load().FirstOrDefault(scene => scene.Id == sceneId)?.Name ?? "";
-        }
-
-        // The pill says what is running: the scene when one is active, the power mode otherwise.
-        var hasScene = !string.IsNullOrEmpty(DashActiveSceneName.Text);
-        DashActiveSceneName.Visibility = hasScene ? Visibility.Visible : Visibility.Collapsed;
-        DashActiveProfilePillText.Visibility = hasScene ? Visibility.Collapsed : Visibility.Visible;
-        RampRow.Opacity = custom ? 1.0 : 0.5;
-        CurveRow.Opacity = custom ? 1.0 : 0.5;
+        RefreshDashScenes();
 
         DashChargeLimitText.Text = vm.ChargeLimit ? "80%" : Loc.T("Off");
+        if (DashChargeLimitFill is not null) DashChargeLimitFill.Width = vm.ChargeLimit ? 54 : 0;
         _setup?.SetChargeLimitText(DashChargeLimitText.Text);
-        DashAutoChargeText.Text = DashChargeLimitText.Text;
-        DashAutoSwitchText.Text = vm.AutoSwitch ? Loc.T("On") : Loc.T("Off");
 
         var rule = SettingsManager.Get(AppProfileStore.ActiveKey, "");
         DashAppRuleText.Text = string.IsNullOrWhiteSpace(rule) ? Loc.T("No rule active") : rule;
@@ -913,6 +896,52 @@ public sealed partial class DesktopDashboard : Window
             : Loc.T("Not set");
 
         DashGpuClockCapText.Text = vm.GpuClockCapNow > 0 ? Loc.F("{0} MHz", vm.GpuClockCapNow) : Loc.T("No cap");
+    }
+
+    private bool _dashScenesLoading;
+    private string _lastDashScenesKey = "";
+
+    private void RefreshDashScenes()
+    {
+        if (DashSceneBox is null) return;
+
+        var scenes = SceneStore.Load();
+        var activeId = SceneStore.ActiveId;
+        var key = activeId + "|" + string.Join(",", scenes.Select(s => s.Id + ":" + s.Name));
+        if (string.Equals(key, _lastDashScenesKey, StringComparison.Ordinal)) return;
+
+        _lastDashScenesKey = key;
+        _lastActiveSceneId = activeId;
+        _dashScenesLoading = true;
+        try
+        {
+            DashSceneBox.Items.Clear();
+            DashSceneBox.Items.Add(new ComboBoxItem { Content = Loc.T("None"), Tag = "" });
+            var selected = 0;
+            for (var i = 0; i < scenes.Count; i++)
+            {
+                DashSceneBox.Items.Add(new ComboBoxItem { Content = scenes[i].Name, Tag = scenes[i].Id });
+                if (scenes[i].Id == activeId) selected = i + 1;
+            }
+            DashSceneBox.SelectedIndex = selected;
+        }
+        finally
+        {
+            _dashScenesLoading = false;
+        }
+    }
+
+    private void DashSceneBox_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_dashScenesLoading || DashSceneBox.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+        if (string.IsNullOrEmpty(id))
+        {
+            SceneStore.SetActive("");
+            return;
+        }
+        SceneStore.SetActive(id);
+        _lastDashScenesKey = "";
+        RefreshDashScenes();
     }
 
     private void RefreshCoolBoost()
@@ -932,6 +961,8 @@ public sealed partial class DesktopDashboard : Window
         CoolBoostCard.Visibility = _coolBoostAvailable && BtnFanMax.IsChecked != true
             ? Visibility.Visible
             : Visibility.Collapsed;
+        if (DashCoolBoostFootnote is not null)
+            DashCoolBoostFootnote.Visibility = _coolBoostAvailable ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void RefreshCpuPowerCapText()

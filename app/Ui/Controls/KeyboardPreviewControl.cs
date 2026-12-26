@@ -114,6 +114,18 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         nameof(IsActive), typeof(bool), typeof(KeyboardPreviewControl),
         new FrameworkPropertyMetadata(false, OnActiveChanged));
 
+    public static readonly DependencyProperty SelectedZoneIndexProperty = DependencyProperty.Register(
+        nameof(SelectedZoneIndex), typeof(int), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty IsZonePickingEnabledProperty = DependencyProperty.Register(
+        nameof(IsZonePickingEnabled), typeof(bool), typeof(KeyboardPreviewControl),
+        new FrameworkPropertyMetadata(false, OnPickingChanged));
+
+    public event Action<int>? ZoneClicked;
+
+    private Rect _lastGridRect;
+
     public IList<Color>? ZoneColors
     {
         get => (IList<Color>?)GetValue(ZoneColorsProperty);
@@ -160,6 +172,38 @@ public sealed class KeyboardPreviewControl : FrameworkElement
     {
         get => (bool)GetValue(IsActiveProperty);
         set => SetValue(IsActiveProperty, value);
+    }
+
+    public int SelectedZoneIndex
+    {
+        get => (int)GetValue(SelectedZoneIndexProperty);
+        set => SetValue(SelectedZoneIndexProperty, value);
+    }
+
+    public bool IsZonePickingEnabled
+    {
+        get => (bool)GetValue(IsZonePickingEnabledProperty);
+        set => SetValue(IsZonePickingEnabledProperty, value);
+    }
+
+    private static void OnPickingChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        var preview = (KeyboardPreviewControl)element;
+        preview.Cursor = (bool)e.NewValue ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
+    }
+
+    protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        if (!IsZonePickingEnabled || _lastGridRect.Width <= 1) return;
+
+        var p = e.GetPosition(this);
+        if (!_lastGridRect.Contains(p)) return;
+
+        var count = ZoneColors is { Count: > 1 } z ? z.Count : 4;
+        var fraction = Math.Clamp((p.X - _lastGridRect.Left) / _lastGridRect.Width, 0, 0.999);
+        var zone = Math.Min(count - 1, (int)(fraction * count));
+        ZoneClicked?.Invoke(zone);
     }
 
     private static void OnActiveChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
@@ -262,11 +306,11 @@ public sealed class KeyboardPreviewControl : FrameworkElement
 
         var stage = ShowLid ? height - 34 : height;
         if (wellBrush is not null && stage > 4)
-            dc.DrawRoundedRectangle(wellBrush, linePen, new Rect(0, 0, width, stage), 2, 2);
+            dc.DrawRoundedRectangle(wellBrush, linePen, new Rect(0, 0, width, stage), 8, 8);
 
-        var keyGap = 2.0;
-        var padX = 8.0;
-        var padY = 6.0;
+        var keyGap = 3.0;
+        var padX = 10.0;
+        var padY = 9.0;
         var gridWidth = Math.Max(1, width - (padX * 2));
         var innerStage = Math.Max(1, stage - (padY * 2));
         var rowHeight = Math.Min((innerStage - (4 * keyGap)) / 5.0, (gridWidth - (14 * keyGap)) / 15.0);
@@ -275,6 +319,9 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         var totalGridHeight = (5 * rowHeight) + (4 * keyGap);
         var left = (width - gridWidth) / 2;
         var top = Math.Max(padY, (stage - totalGridHeight) / 2);
+        _lastGridRect = new Rect(left, top, gridWidth, totalGridHeight);
+        var selectedZone = SelectedZoneIndex;
+        var zoneCount = ZoneColors is { Count: > 1 } zc ? zc.Count : 4;
 
         for (var row = 0; row < Rows.Length; row++)
         {
@@ -282,8 +329,6 @@ public sealed class KeyboardPreviewControl : FrameworkElement
             var totalWeight = 0.0;
             foreach (var weight in weights) totalWeight += weight;
 
-            // Every row spans the same width: the weights split the space left after the gaps, so
-            // the rows line up at both edges like a real board.
             var usable = gridWidth - (keyGap * (weights.Length - 1));
             var x = left;
             var y = top + (row * (rowHeight + keyGap));
@@ -293,20 +338,21 @@ public sealed class KeyboardPreviewControl : FrameworkElement
                 var keyWidth = usable * (weight / totalWeight);
                 var rect = new Rect(x, y, keyWidth, rowHeight);
 
-                dc.DrawRoundedRectangle(keyCapBrush, edgePen, rect, 2, 2);
+                dc.DrawRoundedRectangle(keyCapBrush, edgePen, rect, 3.5, 3.5);
 
-                // The coloured strip along the bottom edge and a soft lower-half backlight wash.
-                var zone = ZoneAt(x + (rect.Width / 2), left, gridWidth, row, rect);
+                var centerX = x + (rect.Width / 2);
+                var frac = Math.Clamp((centerX - left) / Math.Max(1, gridWidth), 0, 0.999);
+                var zoneIdx = Math.Min(zoneCount - 1, (int)(frac * zoneCount));
+                var zone = ZoneAt(centerX, left, gridWidth, row, rect);
                 var colour = Tint(zone, row, x / Math.Max(1, gridWidth), rect);
-                if (rect.Width > 3 && rect.Height > 5)
-                {
-                    var washHeight = Math.Max(2, rect.Height * 0.55);
-                    var wash = new Rect(rect.X + 1, rect.Bottom - washHeight - 1, rect.Width - 2, washHeight);
-                    dc.DrawRectangle(GetFrozenBrush(Color.FromArgb(46, colour.R, colour.G, colour.B)), null, wash);
-                }
+                var selFactor = selectedZone >= 0 && selectedZone < zoneCount && zoneIdx != selectedZone ? 0.35 : 1.0;
 
-                var strip = new Rect(rect.X + 2, rect.Bottom - 3, Math.Max(1, rect.Width - 4), 2);
-                dc.DrawRectangle(GetFrozenBrush(colour), null, strip);
+                if (Brightness > 0.005)
+                {
+                    var alphaWash = (byte)Math.Clamp(Math.Round(135 * Math.Clamp(Brightness, 0, 1) * selFactor), 0, 190);
+                    if (alphaWash > 2)
+                        dc.DrawRoundedRectangle(GetFrozenBrush(Color.FromArgb(alphaWash, colour.R, colour.G, colour.B)), null, rect, 3.5, 3.5);
+                }
 
                 x += keyWidth + keyGap;
             }

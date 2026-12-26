@@ -256,6 +256,6 @@ public sealed class UiMotionTests
         Assert.Contains(compact.Descendants().SelectMany(e => e.Attributes()), a =>
             a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "BottomBar");
         Assert.Contains(setup.Descendants().SelectMany(e => e.Attributes()), a =>
-            a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "LeftBar");
+            a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "BottomBar");
     }
 }

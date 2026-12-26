@@ -1,100 +1,141 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Localization;
 using Nitrous.Managers;
-using Nitrous.Ui.Controls;
 
+using Brush = System.Windows.Media.Brush;
+using Button = System.Windows.Controls.Button;
+using Color = System.Windows.Media.Color;
 using ComboBox = System.Windows.Controls.ComboBox;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
-using UserControl = System.Windows.Controls.UserControl;
-using Button = System.Windows.Controls.Button;
-using Orientation = System.Windows.Controls.Orientation;
-using Brush = System.Windows.Media.Brush;
-using FontFamily = System.Windows.Media.FontFamily;
 using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxImage = System.Windows.MessageBoxImage;
 using MessageBoxResult = System.Windows.MessageBoxResult;
+using Orientation = System.Windows.Controls.Orientation;
+using RadioButton = System.Windows.Controls.RadioButton;
+using Slider = System.Windows.Controls.Slider;
+using UserControl = System.Windows.Controls.UserControl;
 
 namespace Nitrous.Ui.Desktop.Pages;
 
 /// <summary>
-/// The SCENES page: the saved bundles as cards, and one editor. Applying a scene writes its id; the
-/// tray applies the bundle, so the click is the same whichever dashboard is open.
+/// The SCENES page: master-detail layout with an always-open editor, per-setting include
+/// checkboxes, auto-switch AC/battery mapping, and a live "If applied now" diff.
 /// </summary>
 public sealed partial class ScenesPage : UserControl
 {
     private List<Scene> _scenes = new();
     private Scene? _editing;
+    private string? _snapshot;
     private bool _loading;
+    private bool _autoLoading;
     private List<CpuPowerManager.BoostModeOption> _boostModes = new();
+    private readonly Dictionary<PowerProfile, RadioButton> _profileButtons = new();
+    private PowerProfile _selectedProfile = PowerProfile.Performance;
+    private int _sceneGpuClockStock;
+    private int _gpuBoundsRequestId;
+    private int _cpuLimitsRequestId;
+    private bool _gpuThermalTouched;
+    private bool _gpuClockTouched;
 
     public ScenesPage()
     {
         InitializeComponent();
         BuildChoices();
+        ScenesScroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Hidden;
     }
 
-    internal void OnShown() => Reload();
+    internal void OnShown() => Reload(preserveSelection: true);
 
-    /// <summary>The offscreen capture opens the editor on the first scene, for the site shot.</summary>
     internal void ShowEditorForCapture()
     {
-        Reload();
-        OpenEditor(_scenes.FirstOrDefault() ?? new Scene { Name = "Gaming" });
+        Reload(preserveSelection: false);
+        if (_scenes.Count > 0) OpenEditor(_scenes[0]);
     }
 
-    private void Reload()
+    private void Reload(bool preserveSelection)
     {
         _scenes = SceneStore.Load();
+        RefreshAutoSwitchBar();
         BuildCards();
+
+        var footer = Loc.T("App rules still fire on their own triggers while a scene is active. Changing one of a scene's settings by hand updates that scene.");
+        if (!AcerWmiManager.CoolBoostSupported)
+            footer += " " + Loc.T("CoolBoost is not offered because this model does not report it.");
+        SceneFooterNote.Text = footer;
+
+        if (_scenes.Count == 0)
+        {
+            SceneEditor.Visibility = Visibility.Collapsed;
+            _editing = null;
+            return;
+        }
+
+        SceneEditor.Visibility = Visibility.Visible;
+        if (preserveSelection && _editing is not null)
+        {
+            var match = _scenes.FirstOrDefault(s => s.Id == _editing.Id);
+            if (match is not null)
+            {
+                OpenEditor(match);
+                return;
+            }
+        }
+
+        var active = _scenes.FirstOrDefault(s => s.Id == SceneStore.ActiveId) ?? _scenes[0];
+        OpenEditor(active);
     }
 
-    /// <summary>The fixed parts of the editor: modes the machine has, its boost options, the presets.</summary>
     private void BuildChoices()
     {
-        SceneProfileBox.Items.Clear();
+        _profileButtons.Clear();
+        SceneProfileButtons.Children.Clear();
         foreach (var profile in ProfileChoices())
-            SceneProfileBox.Items.Add(new ComboBoxItem { Content = Loc.T(profile.ToString()), Tag = profile });
-        SceneProfileBox.SelectionChanged += (_, _) =>
         {
-            if (_loading) return;
-            UpdateCpuLimits();
-            UpdateFanLock();
-            UpdateTuningNotes();
-        };
+            var rb = new RadioButton
+            {
+                Content = Loc.T(profile.ToString()),
+                GroupName = "SceneProfile",
+                Tag = profile,
+                Foreground = new SolidColorBrush(ProfileDotColor(profile)),
+                Style = (Style)FindResource("ProfileSegOption"),
+                Height = 24,
+                Padding = new Thickness(9, 0, 9, 0),
+                Margin = new Thickness(0, 0, 2, 0)
+            };
+            rb.Checked += (_, _) =>
+            {
+                if (_loading) return;
+                _selectedProfile = profile;
+                UpdateCpuLimits();
+                UpdateFanLock();
+                UpdateDiffAndDirty();
+            };
+            _profileButtons[profile] = rb;
+            SceneProfileButtons.Children.Add(rb);
+        }
 
-        SceneFanBox.Items.Clear();
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = AppFanMode.Leave });
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Auto"), Tag = AppFanMode.Auto });
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Max"), Tag = AppFanMode.Max });
-        SceneFanBox.Items.Add(new ComboBoxItem { Content = Loc.T("Custom (saved speeds)"), Tag = AppFanMode.Custom });
-
-        // CoolBoost exists only where the firmware function is CoolBoost.
-        SceneCoolBoostBox.Items.Clear();
-        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
-        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("On"), Tag = 1 });
-        SceneCoolBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Off"), Tag = 0 });
+        SceneCoolBoostOn.Content = Loc.T("On");
+        SceneCoolBoostOff.Content = Loc.T("Off");
         SceneCoolBoostRow.Visibility = AcerWmiManager.CoolBoostSupported
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        // Boost is offered on every board; package power limits on Intel MSR or mapped AMD SMU.
         SceneCpuBoostBox.Items.Clear();
         SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
-
         SceneCpuLimitsFields.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
         SceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu;
-        SceneCpuToggle.ToolTip = PawnIo.HasAmdCpu
-            ? Loc.T("Set processor boost and AMD SMU package power / current limits.")
-            : Loc.T("Set processor boost and, on an Intel board, the package power limits.");
-
         LoadBoostModesAsync();
 
         var gpuReady = NvidiaGpuManager.IsClockManagementEnabled();
@@ -102,79 +143,437 @@ public sealed partial class ScenesPage : UserControl
         SceneGpuNote.Visibility = gpuReady ? Visibility.Collapsed : Visibility.Visible;
 
         SceneAudioBox.Items.Clear();
-        SceneAudioBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave the sound alone"), Tag = "" });
         foreach (var (key, label) in DtsTrueHarmony.Presets)
             SceneAudioBox.Items.Add(new ComboBoxItem { Content = Loc.T(label), Tag = key });
     }
 
     private static PowerProfile[] ProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
 
-    /// <summary>
-    /// Eco keeps the fans on Auto, so a scene in that mode cannot set them. The
-    /// box shows the value the tray will apply and stops taking input, rather than accepting Max and
-    /// silently discarding it when the scene runs.
-    /// </summary>
-    private void UpdateFanLock()
+    private static Color ProfileDotColor(PowerProfile p) => p switch
     {
-        var locked = AcerWmiManager.FansLockedForMode(TagOf<PowerProfile>(SceneProfileBox));
+        PowerProfile.Eco => Color.FromRgb(0x34, 0xD3, 0x99),
+        PowerProfile.Quiet => Color.FromRgb(0xE5, 0xE7, 0xEB),
+        PowerProfile.Balanced => Color.FromRgb(0xF5, 0x9E, 0x0B),
+        PowerProfile.Performance => Color.FromRgb(0xF4, 0x3F, 0x5E),
+        PowerProfile.Turbo => Color.FromRgb(0xA7, 0x8B, 0xFA),
+        _ => Color.FromRgb(0x94, 0xA3, 0xB8)
+    };
 
-        SceneFanBox.IsEnabled = !locked;
-        SceneFanLockNote.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
-        SceneFanNote.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+    private void RefreshAutoSwitchBar()
+    {
+        _autoLoading = true;
+        try
+        {
+            var activeId = SceneStore.ActiveId;
+            var active = _scenes.FirstOrDefault(s => s.Id == activeId);
+            ActiveSceneNameText.Text = active?.Name ?? Loc.T("None");
+            ActiveSceneDot.Fill = new SolidColorBrush(active is { SetProfile: true }
+                ? ProfileDotColor(active.Profile)
+                : Color.FromRgb(0x88, 0x88, 0x99));
 
-        if (!locked) return;
+            var autoOn = SettingsManager.Get("AutoSwitch", 0) == 1;
+            ScenesAutoSwitchToggle.IsChecked = autoOn;
+            ScenesAutoMapPanel.Opacity = autoOn ? 1.0 : 0.38;
+            ScenesAutoMapPanel.IsEnabled = autoOn;
+
+            FillSceneCombo(ScenesAcBox, SceneStore.AutoSwitchId(online: true));
+            FillSceneCombo(ScenesDcBox, SceneStore.AutoSwitchId(online: false));
+        }
+        finally
+        {
+            _autoLoading = false;
+        }
+    }
+
+    private void FillSceneCombo(ComboBox box, string selectedId)
+    {
+        box.Items.Clear();
+        var selected = 0;
+        for (var i = 0; i < _scenes.Count; i++)
+        {
+            box.Items.Add(new ComboBoxItem { Content = _scenes[i].Name, Tag = _scenes[i].Id });
+            if (_scenes[i].Id == selectedId) selected = i;
+        }
+        if (box.Items.Count > 0) box.SelectedIndex = selected;
+    }
+
+    private void ScenesAutoSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_autoLoading) return;
+        var on = ScenesAutoSwitchToggle.IsChecked == true;
+        SettingsManager.Save("AutoSwitch", on ? 1 : 0);
+        ScenesAutoMapPanel.Opacity = on ? 1.0 : 0.38;
+        ScenesAutoMapPanel.IsEnabled = on;
+        BuildCards();
+    }
+
+    private void ScenesAutoMap_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_autoLoading) return;
+        if (ScenesAcBox.SelectedItem is ComboBoxItem { Tag: string ac })
+            SettingsManager.Save(SceneStore.AutoSwitchAcKey, ac);
+        if (ScenesDcBox.SelectedItem is ComboBoxItem { Tag: string dc })
+            SettingsManager.Save(SceneStore.AutoSwitchDcKey, dc);
+        BuildCards();
+    }
+
+    private void BuildCards()
+    {
+        SceneCards.Children.Clear();
+        var active = SceneStore.ActiveId;
+        var selectedId = _editing?.Id ?? "";
+        var autoOn = SettingsManager.Get("AutoSwitch", 0) == 1;
+        var acId = SceneStore.AutoSwitchId(online: true);
+        var dcId = SceneStore.AutoSwitchId(online: false);
+
+        ScenesCountText.Text = _scenes.Count == 1 ? Loc.T("1 scene") : Loc.F("{0} scenes", _scenes.Count);
+        ScenesEmptyText.Visibility = _scenes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var scene in _scenes)
+        {
+            var isSelected = scene.Id == selectedId;
+            var isActive = scene.Id == active;
+
+            var card = new Border
+            {
+                CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
+                Background = (Brush)FindResource("DesktopPanelInnerBrush"),
+                BorderBrush = (Brush)FindResource(isSelected ? "AccentDeepBrush" : "DesktopLineBrush"),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(11, 10, 11, 10),
+                Margin = new Thickness(0, 0, 0, 8),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+
+            var body = new StackPanel();
+
+            var top = new Grid();
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleRow.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(scene.Name) ? Loc.T("Untitled") : scene.Name,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("TextPrimaryBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 115,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            if (autoOn && acId == scene.Id)
+                titleRow.Children.Add(MiniChip(Loc.T("AC")));
+            if (autoOn && dcId == scene.Id)
+                titleRow.Children.Add(MiniChip(Loc.T("DC")));
+            top.Children.Add(titleRow);
+
+            if (isActive)
+            {
+                var badge = new Border
+                {
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                    CornerRadius = (CornerRadius)FindResource("DesktopControlRadius"),
+                    Padding = new Thickness(7, 2, 7, 2),
+                    BorderThickness = new Thickness(1),
+                    Background = (Brush)FindResource("DesktopPanelBrush"),
+                    BorderBrush = (Brush)FindResource("SuccessSoftBorderBrush")
+                };
+                var sp = new StackPanel { Orientation = Orientation.Horizontal };
+                sp.Children.Add(new Ellipse
+                {
+                    Width = 5.5,
+                    Height = 5.5,
+                    Margin = new Thickness(0, 0, 4, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Fill = (Brush)FindResource("SuccessBrush")
+                });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = Loc.T("Active"),
+                    FontSize = 8,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = (Brush)FindResource("SuccessBrush")
+                });
+                badge.Child = sp;
+                top.Children.Add(badge);
+            }
+            else
+            {
+                var apply = new Button
+                {
+                    Content = Loc.T("Apply"),
+                    Style = (Style)FindResource("SmallButton"),
+                    Height = 22,
+                    Padding = new Thickness(8, 0, 8, 0),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right
+                };
+                apply.Click += (_, ev) =>
+                {
+                    ev.Handled = true;
+                    SceneStore.SetActive(scene.Id);
+                    Reload(preserveSelection: true);
+                };
+                top.Children.Add(apply);
+            }
+            body.Children.Add(top);
+
+            if (!string.IsNullOrWhiteSpace(scene.Description))
+            {
+                body.Children.Add(new TextBlock
+                {
+                    Text = scene.Description,
+                    FontSize = 8.5,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = (Brush)FindResource("TextMutedBrush")
+                });
+            }
+
+            var chips = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
+            if (scene.SetProfile) chips.Children.Add(SettingChip(scene.Profile.ToString(), ProfileDotColor(scene.Profile)));
+            if (scene.SetFan) chips.Children.Add(SettingChip(Loc.F("{0} fans", scene.Fan), null));
+            if (scene.SetCoolBoost) chips.Children.Add(SettingChip(scene.CoolBoostOn ? Loc.T("CoolBoost on") : Loc.T("CoolBoost off"), null));
+            if (scene.SetCpu)
+            {
+                var label = scene.CpuBoost >= 0 ? $"CPU {CpuPowerManager.BoostModeDisplayName(scene.CpuBoost, scene.CpuBoostName)}".TrimEnd() : "CPU";
+                chips.Children.Add(SettingChip(label, null));
+            }
+            if (scene.SetGpu)
+                chips.Children.Add(SettingChip($"GPU {NvidiaGpuManager.FormatOffset(scene.GpuCore)}/{NvidiaGpuManager.FormatOffset(scene.GpuMemory)}", null));
+            if (scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio))
+                chips.Children.Add(SettingChip(DtsTrueHarmony.LabelFor(scene.Audio), null));
+
+            if (chips.Children.Count == 0)
+                chips.Children.Add(new TextBlock
+                {
+                    Text = Loc.T("Changes nothing yet"),
+                    FontSize = 8.5,
+                    Foreground = (Brush)FindResource("TextDimBrush")
+                });
+
+            body.Children.Add(chips);
+            card.Child = body;
+            card.MouseLeftButtonUp += (_, _) => OpenEditor(scene);
+            SceneCards.Children.Add(card);
+        }
+    }
+
+    private Border MiniChip(string text)
+    {
+        var b = new Border
+        {
+            CornerRadius = new CornerRadius(4),
+            BorderBrush = (Brush)FindResource("DesktopLine2Brush"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(5, 1, 5, 1),
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        b.Child = new TextBlock { Text = text, FontSize = 7.5, Foreground = (Brush)FindResource("TextMutedBrush") };
+        return b;
+    }
+
+    private Border SettingChip(string text, Color? dotColor)
+    {
+        var b = new Border
+        {
+            CornerRadius = new CornerRadius(5),
+            Background = (Brush)FindResource("DesktopPanelBrush"),
+            BorderBrush = (Brush)FindResource("DesktopLine2Brush"),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 2, 6, 2),
+            Margin = new Thickness(0, 0, 4, 4)
+        };
+        var sp = new StackPanel { Orientation = Orientation.Horizontal };
+        if (dotColor is { } c)
+            sp.Children.Add(new Ellipse
+            {
+                Width = 5.5,
+                Height = 5.5,
+                Margin = new Thickness(0, 0, 4, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = new SolidColorBrush(c)
+            });
+        sp.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 8,
+            Foreground = (Brush)FindResource(dotColor.HasValue ? "TextPrimaryBrush" : "TextMutedBrush")
+        });
+        b.Child = sp;
+        return b;
+    }
+
+    private void NewScene_Click(object sender, RoutedEventArgs e)
+    {
+        var created = new Scene { Name = NextName() };
+        SceneEditor.Visibility = Visibility.Visible;
+        OpenEditor(created);
+        SceneNameBox.Focus();
+        SceneNameBox.SelectAll();
+    }
+
+    private string NextName()
+    {
+        for (var i = 1; i < 50; i++)
+        {
+            var candidate = $"Scene {i}";
+            if (_scenes.All(scene => !string.Equals(scene.Name, candidate, StringComparison.OrdinalIgnoreCase)))
+                return candidate;
+        }
+        return "Scene";
+    }
+
+    private void OpenEditor(Scene scene)
+    {
+        _editing = scene;
+        _gpuThermalTouched = false;
+        _gpuClockTouched = false;
+        var saved = _scenes.Any(candidate => candidate.Id == scene.Id);
+        var isActive = scene.Id == SceneStore.ActiveId;
+
+        SceneEditorTitle.Text = "";
+        SceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+        EditorActiveText.Text = isActive ? Loc.T("Active") : Loc.T("Not active");
+        var actBrush = (Brush)FindResource(isActive ? "SuccessBrush" : "TextMutedBrush");
+        EditorActiveDot.Fill = actBrush;
+        EditorActiveText.Foreground = actBrush;
+        EditorActiveBadge.BorderBrush = (Brush)FindResource(isActive ? "SuccessSoftBorderBrush" : "DesktopLine2Brush");
+        EditorApplyButton.Content = isActive ? Loc.T("Re-apply") : Loc.T("Apply");
 
         _loading = true;
         try
         {
-            SelectTag(SceneFanBox, AppFanMode.Auto);
+            SceneNameBox.Text = scene.Name;
+            SceneDescriptionBox.Text = scene.Description;
+
+            SceneProfileToggle.IsChecked = scene.SetProfile;
+            _selectedProfile = scene.Profile;
+            if (_profileButtons.TryGetValue(scene.Profile, out var pBtn)) pBtn.IsChecked = true;
+            else if (_profileButtons.Values.FirstOrDefault() is { } first) first.IsChecked = true;
+
+            SceneFanToggle.IsChecked = scene.SetFan;
+            SceneFanAuto.IsChecked = scene.Fan is AppFanMode.Auto or AppFanMode.Leave;
+            SceneFanMax.IsChecked = scene.Fan == AppFanMode.Max;
+            SceneFanCustom.IsChecked = scene.Fan == AppFanMode.Custom;
+
+            SceneCoolBoostToggle.IsChecked = scene.SetCoolBoost;
+            SceneCoolBoostOn.IsChecked = scene.CoolBoostOn;
+            SceneCoolBoostOff.IsChecked = !scene.CoolBoostOn;
+
+            SceneAudioToggle.IsChecked = scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio);
+            SelectTag(SceneAudioBox, string.IsNullOrWhiteSpace(scene.Audio) ? "APO4-Automatic" : scene.Audio);
+
+            SceneCpuToggle.IsChecked = scene.SetCpu;
+            SelectTag(SceneCpuBoostBox, scene.CpuBoost);
+            var hasCaps = scene.CpuPl1 > 0 || scene.CpuPl2 > 0 || scene.CpuTdc > 0;
+            SceneLimCapBtn.IsChecked = hasCaps;
+            SceneLimModeBtn.IsChecked = !hasCaps;
+
+            SceneGpuToggle.IsChecked = scene.SetGpu;
+            SceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
+            SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
+            SceneGpuCoreSlider.Value = scene.GpuCore;
+            SceneGpuMemorySlider.Value = scene.GpuMemory;
+            ScenePl1Slider.Value = scene.CpuPl1 > 0 ? scene.CpuPl1 : ScenePl1Slider.Minimum;
+            ScenePl2Slider.Value = scene.CpuPl2 > 0 ? scene.CpuPl2 : ScenePl2Slider.Minimum;
+            SceneTdcSlider.Value = scene.CpuTdc > 0 ? scene.CpuTdc : SceneTdcSlider.Minimum;
         }
         finally
         {
             _loading = false;
         }
+
+        UpdateIncludeStates();
+        UpdateCpuLimits();
+        UpdateFanLock();
+        UpdateGpuBounds();
+        SceneGpuThermalSlider.Value = scene.GpuThermal > 0 ? scene.GpuThermal : SceneGpuThermalSlider.Maximum;
+        SceneGpuClockSlider.Value = scene.GpuClock > 0 ? scene.GpuClock : SceneGpuClockSlider.Maximum;
+        UpdateSliderLabels();
+        BuildCards();
+        _snapshot = DraftSignature();
+        UpdateDiffAndDirty();
     }
 
-    /// <summary>
-    /// The package limits belong to a mode, so their sliders are bounded by that mode's ceilings. The
-    /// ceilings only exist once the machine has switched into the mode at least once (or on AMD,
-    /// after a live SMU table read).
-    /// </summary>
+    private void UpdateIncludeStates()
+    {
+        if (SceneProfileToggle is null || SceneProfileBody is null || SceneProfileLeave is null ||
+            SceneFanToggle is null || SceneFanBody is null || SceneFanLeave is null ||
+            SceneCoolBoostToggle is null || SceneCoolBoostBody is null || SceneCoolBoostLeave is null ||
+            SceneAudioToggle is null || SceneAudioBody is null || SceneAudioLeave is null ||
+            SceneCpuToggle is null || SceneCpuFields is null || SceneCpuInherit is null || SceneCpuCapBox is null ||
+            SceneGpuToggle is null || SceneGpuFields is null || SceneGpuInherit is null)
+            return;
+
+        var profOn = SceneProfileToggle.IsChecked == true;
+        SceneProfileBody.Visibility = profOn ? Visibility.Visible : Visibility.Collapsed;
+        SceneProfileLeave.Visibility = profOn ? Visibility.Collapsed : Visibility.Visible;
+        SceneProfileLabel.Foreground = (Brush)FindResource(profOn ? "TextPrimaryBrush" : "TextMutedBrush");
+
+        var fanOn = SceneFanToggle.IsChecked == true;
+        SceneFanBody.Visibility = fanOn ? Visibility.Visible : Visibility.Collapsed;
+        SceneFanLeave.Visibility = fanOn ? Visibility.Collapsed : Visibility.Visible;
+        SceneFanLabel.Foreground = (Brush)FindResource(fanOn ? "TextPrimaryBrush" : "TextMutedBrush");
+
+        var cbOn = SceneCoolBoostToggle.IsChecked == true;
+        SceneCoolBoostBody.Visibility = cbOn ? Visibility.Visible : Visibility.Collapsed;
+        SceneCoolBoostLeave.Visibility = cbOn ? Visibility.Collapsed : Visibility.Visible;
+
+        var audOn = SceneAudioToggle.IsChecked == true;
+        SceneAudioBody.Visibility = audOn ? Visibility.Visible : Visibility.Collapsed;
+        SceneAudioLeave.Visibility = audOn ? Visibility.Collapsed : Visibility.Visible;
+        SceneAudioLabel.Foreground = (Brush)FindResource(audOn ? "TextPrimaryBrush" : "TextMutedBrush");
+
+        var cpuOn = SceneCpuToggle.IsChecked == true;
+        SceneCpuFields.Visibility = cpuOn ? Visibility.Visible : Visibility.Collapsed;
+        SceneCpuInherit.Visibility = cpuOn ? Visibility.Collapsed : Visibility.Visible;
+        SceneCpuLabel.Foreground = (Brush)FindResource(cpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
+        SceneCpuCapBox.Visibility = SceneLimCapBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+        var gpuOn = SceneGpuToggle.IsChecked == true;
+        SceneGpuFields.Visibility = gpuOn ? Visibility.Visible : Visibility.Collapsed;
+        SceneGpuInherit.Visibility = gpuOn ? Visibility.Collapsed : Visibility.Visible;
+        SceneGpuLabel.Foreground = (Brush)FindResource(gpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
+    }
+
+    private void UpdateFanLock()
+    {
+        if (SceneFanSegBorder is null || SceneFanLockNote is null || SceneFanNote is null ||
+            SceneProfileToggle is null || SceneFanCustom is null || SceneFanAuto is null)
+            return;
+
+        var locked = SceneProfileToggle.IsChecked == true && AcerWmiManager.FansLockedForMode(_selectedProfile);
+        SceneFanSegBorder.IsEnabled = !locked;
+        SceneFanSegBorder.Opacity = locked ? 0.45 : 1.0;
+        SceneFanLockNote.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        SceneFanNote.Visibility = !locked && SceneFanCustom.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!locked) return;
+        _loading = true;
+        try { SceneFanAuto.IsChecked = true; }
+        finally { _loading = false; }
+    }
+
     private void UpdateCpuLimits()
     {
         if (!PawnIo.HasSupportedCpu) return;
 
-        var profile = TagOf<PowerProfile>(SceneProfileBox);
-
         if (PawnIo.HasAmdCpu)
         {
             var requestId = ++_cpuLimitsRequestId;
-            var cached = CpuPowerCap.AmdCeilingsCached(profile);
-            if (cached is not null)
-            {
-                ApplyAmdCpuLimits(cached.Value);
-                return;
-            }
+            var cached = CpuPowerCap.AmdCeilingsCached(_selectedProfile);
+            if (cached is not null) { ApplyAmdCpuLimits(cached.Value); return; }
 
             SceneCpuLimitsFields.IsEnabled = false;
             SceneCpuLimitsFields.Visibility = Visibility.Collapsed;
-
             _ = Task.Run(() =>
             {
-                var fetched = CpuPowerCap.AmdCeilings(profile);
+                var fetched = CpuPowerCap.AmdCeilings(_selectedProfile);
                 try
                 {
                     Dispatcher.InvokeAsync(() =>
                     {
                         if (requestId != _cpuLimitsRequestId) return;
-                        if (fetched is not { FastWatts: > 0 } mode)
-                        {
-                            SceneCpuLimitsFields.IsEnabled = false;
-                            SceneCpuLimitsFields.Visibility = Visibility.Collapsed;
-                            return;
-                        }
-
-                        ApplyAmdCpuLimits(mode);
+                        if (fetched is { FastWatts: > 0 } mode) ApplyAmdCpuLimits(mode);
                     });
                 }
                 catch (InvalidOperationException) { }
@@ -182,10 +581,9 @@ public sealed partial class ScenesPage : UserControl
             return;
         }
 
-        var ceilings = CpuPowerCap.Ceilings(profile);
-
+        var ceilings = CpuPowerCap.Ceilings(_selectedProfile);
         SceneCpuLimitsFields.IsEnabled = ceilings is not null;
-        if (ceilings is not { } intelMode)
+        if (ceilings is not { } intel)
         {
             SceneCpuLimitsFields.Visibility = Visibility.Collapsed;
             return;
@@ -196,19 +594,15 @@ public sealed partial class ScenesPage : UserControl
         ScenePl2Label.Text = Loc.T("Burst (PL2)");
         ScenePl2Row.Visibility = Visibility.Visible;
         SceneTdcRow.Visibility = Visibility.Collapsed;
-
         _loading = true;
         try
         {
             ScenePl1Slider.Minimum = CpuPowerCap.FloorWatts;
-            ScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, intelMode.Pl1);
+            ScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, intel.Pl1);
             ScenePl2Slider.Minimum = CpuPowerCap.FloorWatts;
-            ScenePl2Slider.Maximum = Math.Max(intelMode.Pl1 + 1, intelMode.Pl2);
+            ScenePl2Slider.Maximum = Math.Max(intel.Pl1 + 1, intel.Pl2);
         }
-        finally
-        {
-            _loading = false;
-        }
+        finally { _loading = false; }
     }
 
     private void ApplyAmdCpuLimits(CpuPowerCap.AmdCeiling mode)
@@ -238,10 +632,7 @@ public sealed partial class ScenesPage : UserControl
                     ? Math.Clamp(e2.CpuPl2, ScenePl2Slider.Minimum, ScenePl2Slider.Maximum)
                     : ScenePl2Slider.Maximum;
             }
-            else
-            {
-                ScenePl2Row.Visibility = Visibility.Collapsed;
-            }
+            else ScenePl2Row.Visibility = Visibility.Collapsed;
 
             if (mode.TdcAmps > 0)
             {
@@ -253,44 +644,10 @@ public sealed partial class ScenesPage : UserControl
                     ? Math.Clamp(e3.CpuTdc, SceneTdcSlider.Minimum, SceneTdcSlider.Maximum)
                     : SceneTdcSlider.Maximum;
             }
-            else
-            {
-                SceneTdcRow.Visibility = Visibility.Collapsed;
-            }
+            else SceneTdcRow.Visibility = Visibility.Collapsed;
         }
-        finally
-        {
-            _loading = false;
-        }
-
+        finally { _loading = false; }
         UpdateSliderLabels();
-    }
-
-    private void SceneCpu_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-
-        var on = SceneCpuToggle.IsChecked == true;
-        UiTransitions.SetExpanded(SceneCpuFields, on);
-        UpdateCpuLimits();
-        UpdateSliderLabels();
-        UpdateTuningNotes();
-    }
-
-    private void SceneGpu_Changed(object sender, RoutedEventArgs e)
-    {
-        var on = SceneGpuToggle.IsChecked == true;
-        UiTransitions.SetExpanded(SceneGpuFields, on);
-
-        if (on) UpdateGpuBounds();
-        UpdateTuningNotes();
-    }
-
-    private void UpdateTuningNotes()
-    {
-        var profile = TagOf<PowerProfile>(SceneProfileBox);
-        SceneCpuInherit.Text = SceneTuningText.CpuNote(profile, SceneCpuToggle.IsChecked == true);
-        SceneGpuInherit.Text = SceneTuningText.GpuNote(profile, SceneGpuToggle.IsChecked == true);
     }
 
     private void LoadBoostModesAsync()
@@ -303,7 +660,7 @@ public sealed partial class ScenesPage : UserControl
                 Dispatcher.InvokeAsync(() =>
                 {
                     _boostModes = options;
-                    var previousLoading = _loading;
+                    var prev = _loading;
                     _loading = true;
                     try
                     {
@@ -312,31 +669,20 @@ public sealed partial class ScenesPage : UserControl
                         SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = Loc.T("Leave unchanged"), Tag = -1 });
                         foreach (var mode in _boostModes)
                             SceneCpuBoostBox.Items.Add(new ComboBoxItem { Content = mode.Name, Tag = mode.Value });
-
                         SelectTag(SceneCpuBoostBox, _editing is not null ? _editing.CpuBoost : selectedTag);
 
                         var cpuAvailable = _boostModes.Count > 0 || PawnIo.HasSupportedCpu;
                         SceneCpuToggle.IsEnabled = cpuAvailable;
-                        SceneCpuToggle.ToolTip = cpuAvailable
-                            ? (PawnIo.HasAmdCpu
-                                ? Loc.T("Set processor boost and AMD SMU package power / current limits.")
-                                : Loc.T("Set processor boost and, on an Intel board, the package power limits."))
-                            : Loc.T("This machine exposes no processor boost modes.");
                     }
-                    finally
-                    {
-                        _loading = previousLoading;
-                    }
+                    finally { _loading = prev; }
+                    _snapshot = DraftSignature();
+                    UpdateDiffAndDirty();
                 });
             }
             catch (InvalidOperationException) { }
         });
     }
 
-    /// <summary>
-    /// The thermal target and the clock cap are bounded by what the driver reports, and both reads
-    /// return null rather than waking a sleeping GPU.
-    /// </summary>
     private void UpdateGpuBounds()
     {
         var requestId = ++_gpuBoundsRequestId;
@@ -345,7 +691,6 @@ public sealed partial class ScenesPage : UserControl
         {
             SceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
             SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
-
             if (GpuPowerState.IsAsleep)
             {
                 SceneGpuThermalSlider.IsEnabled = false;
@@ -354,12 +699,7 @@ public sealed partial class ScenesPage : UserControl
                 return;
             }
         }
-        finally
-        {
-            _loading = false;
-        }
-
-        UpdateSliderLabels();
+        finally { _loading = false; }
 
         _ = Task.Run(() =>
         {
@@ -370,7 +710,6 @@ public sealed partial class ScenesPage : UserControl
                 Dispatcher.InvokeAsync(() =>
                 {
                     if (requestId != _gpuBoundsRequestId) return;
-
                     _loading = true;
                     try
                     {
@@ -382,10 +721,7 @@ public sealed partial class ScenesPage : UserControl
                             if (!_gpuThermalTouched && _editing is not null)
                                 SceneGpuThermalSlider.Value = _editing.GpuThermal > 0 ? _editing.GpuThermal : SceneGpuThermalSlider.Maximum;
                         }
-                        else
-                        {
-                            SceneGpuThermalSlider.IsEnabled = false;
-                        }
+                        else SceneGpuThermalSlider.IsEnabled = false;
 
                         if (maxClock is { } clock)
                         {
@@ -402,339 +738,215 @@ public sealed partial class ScenesPage : UserControl
                             SceneGpuClockSlider.IsEnabled = false;
                         }
                     }
-                    finally
-                    {
-                        _loading = false;
-                    }
-
+                    finally { _loading = false; }
                     UpdateSliderLabels();
+                    UpdateDiffAndDirty();
                 });
             }
             catch (InvalidOperationException) { }
         });
     }
 
-    private void ScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
-
-    private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
-
-    private void SceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
-
-    private int _sceneGpuClockStock;
-    private int _gpuBoundsRequestId;
-    private int _cpuLimitsRequestId;
-    private bool _gpuThermalTouched;
-    private bool _gpuClockTouched;
-
-    private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        // The cap's top follows the scene's core offset, the same way the GPU card does.
-        if (_sceneGpuClockStock > 0)
-            SceneGpuClockSlider.Maximum = SceneClockCeiling();
-
-        UpdateSliderLabels();
-    }
-
-    /// <summary>The cap's top in the editor: the driver's maximum plus the scene's core offset.</summary>
     private double SceneClockCeiling() =>
         _sceneGpuClockStock > 0
             ? GpuClockLimit.CeilingFor(_sceneGpuClockStock, (int)Math.Round(SceneGpuCoreSlider.Value))
             : SceneGpuClockSlider.Maximum;
 
-    private void SceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSliderLabels();
+    private static bool AtSliderMaximum(Slider slider) =>
+        Math.Abs(slider.Value - slider.Maximum) < 0.5;
 
-    private void SceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void IncludeToggle_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_loading) _gpuThermalTouched = true;
-        UpdateSliderLabels();
+        if (_loading) return;
+        UpdateIncludeStates();
+        UpdateFanLock();
+        UpdateDiffAndDirty();
     }
 
-    private void SceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void SceneCpu_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_loading) _gpuClockTouched = true;
+        if (_loading) return;
+        UpdateIncludeStates();
+        UpdateCpuLimits();
         UpdateSliderLabels();
+        UpdateDiffAndDirty();
     }
+
+    private void SceneGpu_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        UpdateIncludeStates();
+        if (SceneGpuToggle.IsChecked == true) UpdateGpuBounds();
+        UpdateDiffAndDirty();
+    }
+
+    private void SceneFanSeg_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        UpdateFanLock();
+        UpdateDiffAndDirty();
+    }
+
+    private void SceneCoolBoostSeg_Changed(object sender, RoutedEventArgs e) { if (!_loading) UpdateDiffAndDirty(); }
+    private void SceneLimSeg_Changed(object sender, RoutedEventArgs e) { if (!_loading) { UpdateIncludeStates(); UpdateDiffAndDirty(); } }
+    private void EditorField_Changed(object sender, TextChangedEventArgs e) { if (!_loading) UpdateDiffAndDirty(); }
+    private void EditorCombo_Changed(object sender, SelectionChangedEventArgs e) { if (!_loading) UpdateDiffAndDirty(); }
+
+    private void ScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
+    private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
+    private void SceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
+    private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_sceneGpuClockStock > 0) SceneGpuClockSlider.Maximum = SceneClockCeiling();
+        UpdateSliderLabels();
+        if (!_loading) UpdateDiffAndDirty();
+    }
+    private void SceneGpuMemory_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
+    private void SceneGpuThermal_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_loading) _gpuThermalTouched = true; UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
+    private void SceneGpuClock_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_loading) _gpuClockTouched = true; UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
 
     private void UpdateSliderLabels()
     {
-        // The sliders raise ValueChanged while the page is still being parsed.
         if (ScenePl1Text is null || ScenePl2Text is null || SceneTdcText is null ||
             SceneGpuCoreText is null || SceneGpuMemoryText is null ||
             SceneGpuThermalText is null || SceneGpuClockText is null)
             return;
 
-        if (PawnIo.HasAmdCpu)
+        ScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl1Slider.Value));
+        ScenePl2Text.Text = PawnIo.HasAmdCpu
+            ? Loc.F("{0} A", (int)Math.Round(ScenePl2Slider.Value))
+            : Loc.F("{0} W", (int)Math.Round(ScenePl2Slider.Value));
+        SceneTdcText.Text = Loc.F("{0} A", (int)Math.Round(SceneTdcSlider.Value));
+        SceneGpuCoreText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value)));
+        SceneGpuMemoryText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value)));
+        SceneGpuThermalText.Text = AtSliderMaximum(SceneGpuThermalSlider) ? Loc.T("Default") : Loc.F("{0} °C", (int)Math.Round(SceneGpuThermalSlider.Value));
+        SceneGpuClockText.Text = AtSliderMaximum(SceneGpuClockSlider) ? Loc.T("No cap") : Loc.F("{0} MHz", (int)Math.Round(SceneGpuClockSlider.Value));
+    }
+
+    private AppFanMode SelectedFanMode() =>
+        SceneFanMax.IsChecked == true ? AppFanMode.Max
+        : SceneFanCustom.IsChecked == true ? AppFanMode.Custom
+        : AppFanMode.Auto;
+
+    private string DraftSignature()
+    {
+        if (_editing is null) return "";
+        return string.Join("|",
+            (SceneNameBox.Text ?? "").Trim(),
+            (SceneDescriptionBox.Text ?? "").Trim(),
+            SceneProfileToggle.IsChecked == true, _selectedProfile,
+            SceneFanToggle.IsChecked == true, SelectedFanMode(),
+            SceneCoolBoostToggle.IsChecked == true, SceneCoolBoostOn.IsChecked == true,
+            SceneAudioToggle.IsChecked == true, TagOf<string>(SceneAudioBox) ?? "",
+            SceneCpuToggle.IsChecked == true, TagOf<int>(SceneCpuBoostBox),
+            SceneLimCapBtn.IsChecked == true,
+            (int)Math.Round(ScenePl1Slider.Value), (int)Math.Round(ScenePl2Slider.Value), (int)Math.Round(SceneTdcSlider.Value),
+            SceneGpuToggle.IsChecked == true,
+            (int)Math.Round(SceneGpuCoreSlider.Value), (int)Math.Round(SceneGpuMemorySlider.Value),
+            (int)Math.Round(SceneGpuThermalSlider.Value), (int)Math.Round(SceneGpuClockSlider.Value));
+    }
+
+    private void UpdateDiffAndDirty()
+    {
+        if (_editing is null || SceneDiffRows is null) return;
+
+        var isActive = _editing.Id == SceneStore.ActiveId;
+        SceneDiffHeader.Text = isActive ? Loc.T("Applying again would change") : Loc.T("If applied now");
+        SceneDiffRows.Children.Clear();
+
+        var curProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        var curFan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile fp)
+            ? (fp == FanProfile.Medium ? AppFanMode.Custom : fp == FanProfile.Max ? AppFanMode.Max : AppFanMode.Auto)
+            : AppFanMode.Auto;
+        var curAudio = DtsTrueHarmony.LabelFor(SettingsManager.Get("DtsLastPreset", ""));
+
+        var diffs = new List<(string Field, string From, string To)>();
+
+        if (SceneProfileToggle.IsChecked == true && _selectedProfile != curProfile)
+            diffs.Add((Loc.T("Power mode"), Loc.T(curProfile.ToString()), Loc.T(_selectedProfile.ToString())));
+
+        if (SceneFanToggle.IsChecked == true)
         {
-            ScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl1Slider.Value));
-            ScenePl2Text.Text = Loc.F("{0} A", (int)Math.Round(ScenePl2Slider.Value));
-            SceneTdcText.Text = Loc.F("{0} A", (int)Math.Round(SceneTdcSlider.Value));
+            var targetFan = SceneProfileToggle.IsChecked == true && AcerWmiManager.FansLockedForMode(_selectedProfile)
+                ? AppFanMode.Auto
+                : SelectedFanMode();
+            if (targetFan != curFan)
+                diffs.Add((Loc.T("Fans"), Loc.T(curFan.ToString()), Loc.T(targetFan.ToString())));
+        }
+
+        if (SceneAudioToggle.IsChecked == true && TagOf<string>(SceneAudioBox) is { Length: > 0 } audKey)
+        {
+            var toLabel = DtsTrueHarmony.LabelFor(audKey);
+            if (!string.Equals(toLabel, curAudio, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(toLabel))
+                diffs.Add((Loc.T("Sound"), string.IsNullOrEmpty(curAudio) ? "—" : curAudio, toLabel));
+        }
+
+        if (SceneCpuToggle.IsChecked == true && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible)
+        {
+            var parts = new List<string>();
+            if (!AtSliderMaximum(ScenePl1Slider)) parts.Add(PawnIo.HasAmdCpu ? $"{ScenePl1Slider.Value:0} W PPT" : $"{ScenePl1Slider.Value:0} W PL1");
+            if (SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider)) parts.Add($"{SceneTdcSlider.Value:0} A TDC");
+            if (parts.Count > 0) diffs.Add((Loc.T("CPU limits"), Loc.T("Mode"), string.Join(" · ", parts)));
+        }
+
+        if (SceneGpuToggle.IsChecked == true)
+        {
+            var gText = $"GPU {NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value))}/{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value))}";
+            diffs.Add((Loc.T("GPU tuning"), Loc.T("Current"), gText));
+        }
+
+        if (diffs.Count == 0)
+        {
+            SceneDiffRows.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Nothing. This scene already matches what the machine is running."),
+                FontSize = 9,
+                Foreground = (Brush)FindResource("TextMutedBrush")
+            });
         }
         else
         {
-            ScenePl1Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl1Slider.Value));
-            ScenePl2Text.Text = Loc.F("{0} W", (int)Math.Round(ScenePl2Slider.Value));
-        }
-        SceneGpuCoreText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value)));
-        SceneGpuMemoryText.Text = Loc.F("{0} MHz", NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value)));
-        SceneGpuThermalText.Text = AtSliderMaximum(SceneGpuThermalSlider)
-            ? Loc.T("Default")
-            : Loc.F("{0} °C", (int)Math.Round(SceneGpuThermalSlider.Value));
-        SceneGpuClockText.Text = AtSliderMaximum(SceneGpuClockSlider)
-            ? Loc.T("No cap")
-            : Loc.F("{0} MHz", (int)Math.Round(SceneGpuClockSlider.Value));
-    }
-
-    /// <summary>The top of a bounded range means "leave it to the driver", which is stored as zero.</summary>
-    private static bool AtSliderMaximum(Slider slider) =>
-        Math.Abs(slider.Value - slider.Maximum) < 0.5;
-
-    private void BuildCards()
-    {
-        SceneCards.Children.Clear();
-        var active = SceneStore.ActiveId;
-        ScenesEmptyText.Visibility = _scenes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        foreach (var scene in _scenes)
-        {
-            var body = new StackPanel();
-
-            // The card-title language every other page uses: accent bar, tracked name, and an accent
-            // wash badge for the one that is running.
-            var title = new StackPanel
+            foreach (var (field, from, to) in diffs)
             {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            title.Children.Add(new Border
-            {
-                Width = 3,
-                Height = 11,
-                Margin = new Thickness(0, 0, 7, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = (Brush)FindResource("AccentBrush")
-            });
-
-            title.Children.Add(new TextBlock
-            {
-                Text = scene.Name.ToUpperInvariant(),
-                FontFamily = (FontFamily)FindResource("UiFontFamily"),
-                FontSize = 11.5,
-                FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center,
-                MaxWidth = 168,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = (Brush)FindResource(scene.Id == active ? "AccentBrush" : "TextPrimaryBrush")
-            });
-
-            var titleRow = new Grid();
-            titleRow.Children.Add(title);
-
-            if (scene.Id == active)
-            {
-                var badge = new Border
-                {
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Height = 18,
-                    Padding = new Thickness(6, 0, 6, 0),
-                    BorderThickness = new Thickness(1),
-                    Background = (Brush)FindResource("AccentSoftBrush"),
-                    BorderBrush = (Brush)FindResource("AccentBrush")
-                };
-
-                badge.Child = new TextBlock
-                {
-                    Text = Loc.T("ACTIVE"),
-                    FontFamily = (FontFamily)FindResource("UiFontFamily"),
-                    FontSize = 7.5,
-                    FontWeight = FontWeights.Bold,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (Brush)FindResource("AccentBrush")
-                };
-
-                titleRow.Children.Add(badge);
-            }
-
-            body.Children.Add(titleRow);
-
-            body.Children.Add(new TextBlock
-            {
-                Text = scene.Summary,
-                Margin = new Thickness(0, 6, 0, 0),
-                FontSize = 9,
-                LineHeight = 13,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)FindResource("TextDimBrush")
-            });
-
-            if (scene.Description.Length > 0)
-            {
-                body.Children.Add(new TextBlock
-                {
-                    Text = scene.Description,
-                    Margin = new Thickness(0, 4, 0, 0),
-                    FontSize = 8.5,
-                    LineHeight = 12,
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = (Brush)FindResource("TextMutedBrush")
-                });
-            }
-
-            var footerDivider = new Border
-            {
-                Height = 1,
-                Margin = new Thickness(0, 10, 0, 8),
-                Background = (Brush)FindResource("LineBrush")
-            };
-            body.Children.Add(footerDivider);
-
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-
-            var apply = new Button
-            {
-                Content = scene.Id == active ? Loc.T("Applied") : Loc.T("Apply"),
-                Style = (Style)FindResource(scene.Id == active ? "SmallButton" : "AccentButton"),
-                Height = 22,
-                Padding = new Thickness(10, 0, 10, 0),
-                FontSize = 8,
-                IsEnabled = scene.Id != active
-            };
-            apply.Click += (_, _) =>
-            {
-                SceneStore.SetActive(scene.Id);
-                Reload();
-            };
-            buttons.Children.Add(apply);
-
-            var edit = new Button { Content = Loc.T("Edit"), Style = (Style)FindResource("SmallButton"), Margin = new Thickness(6, 0, 0, 0) };
-            edit.Click += (_, _) => OpenEditor(scene);
-            buttons.Children.Add(edit);
-
-            body.Children.Add(buttons);
-
-            var card = new ChamferedBorder
-            {
-                Style = (Style)FindResource("DashPanel"),
-                Width = 280,
-                Margin = new Thickness(0, 0, 10, 10),
-                Child = body
-            };
-
-            // The running scene keeps an accent edge, so it reads at a glance without opening a card.
-            if (scene.Id == active)
-            {
-                card.IsActive = true;
-                card.SetResourceReference(ChamferedBorder.ActiveBrushProperty, "AccentBrush");
-            }
-
-            SceneCards.Children.Add(card);
-        }
-    }
-
-    private void NewScene_Click(object sender, RoutedEventArgs e) =>
-        OpenEditor(new Scene { Name = NextName() });
-
-    private string NextName()
-    {
-        for (var i = 1; i < 50; i++)
-        {
-            var candidate = $"Scene {i}";
-            if (_scenes.All(scene => !string.Equals(scene.Name, candidate, StringComparison.OrdinalIgnoreCase)))
-                return candidate;
-        }
-
-        return "Scene";
-    }
-
-    private void OpenEditor(Scene scene)
-    {
-        _editing = scene;
-        _gpuThermalTouched = false;
-        _gpuClockTouched = false;
-        var saved = _scenes.Any(candidate => candidate.Id == scene.Id);
-
-        UiTransitions.SetExpanded(SceneEditor, true);
-        SceneEditorTitle.Text = saved ? Loc.T("Editing an existing scene") : Loc.T("A new scene");
-        SceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
-
-        _loading = true;
-        try
-        {
-            SceneNameBox.Text = scene.Name;
-            SceneDescriptionBox.Text = scene.Description;
-            SelectTag(SceneProfileBox, scene.Profile);
-            SelectTag(SceneFanBox, scene.SetFan ? scene.Fan : AppFanMode.Leave);
-            SelectTag(SceneCoolBoostBox, scene.SetCoolBoost ? (scene.CoolBoostOn ? 1 : 0) : -1);
-            SelectTag(SceneCpuBoostBox, scene.CpuBoost);
-            SelectTag(SceneAudioBox, scene.SetAudio ? scene.Audio : "");
-
-            SceneCpuToggle.IsChecked = scene.SetCpu;
-            SceneGpuToggle.IsChecked = scene.SetGpu;
-
-            // The offset floor depends on the policy, and a slider coerces a value below its minimum:
-            // set it first so a saved negative is not flattened to zero as the scene opens.
-            SceneGpuCoreSlider.Minimum = NvidiaGpuManager.MinCoreOffset;
-            SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
-
-            SceneGpuCoreSlider.Value = scene.GpuCore;
-            SceneGpuMemorySlider.Value = scene.GpuMemory;
-            ScenePl1Slider.Value = scene.CpuPl1 > 0 ? scene.CpuPl1 : ScenePl1Slider.Minimum;
-            ScenePl2Slider.Value = scene.CpuPl2 > 0 ? scene.CpuPl2 : ScenePl2Slider.Minimum;
-        }
-        finally
-        {
-            _loading = false;
-        }
-
-        // The ceilings and the driver's ranges are read after the toggles are set.
-        UpdateCpuLimits();
-        UpdateFanLock();
-        UpdateGpuBounds();
-
-        SceneGpuThermalSlider.Value = scene.GpuThermal > 0 ? scene.GpuThermal : SceneGpuThermalSlider.Maximum;
-        SceneGpuClockSlider.Value = scene.GpuClock > 0 ? scene.GpuClock : SceneGpuClockSlider.Maximum;
-
-        SceneCpuFields.Visibility = scene.SetCpu ? Visibility.Visible : Visibility.Collapsed;
-        SceneGpuFields.Visibility = scene.SetGpu ? Visibility.Visible : Visibility.Collapsed;
-        UpdateSliderLabels();
-        UpdateTuningNotes();
-
-        SceneNameBox.Focus();
-        SceneNameBox.SelectAll();
-    }
-
-    private static void SelectTag(ComboBox box, object? tag)
-    {
-        box.SelectedIndex = -1;
-        foreach (var item in box.Items.OfType<ComboBoxItem>())
-        {
-            if (Equals(item.Tag, tag))
-            {
-                box.SelectedItem = item;
-                return;
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
+                row.Children.Add(new TextBlock { Text = field, Width = 86, FontSize = 9, Foreground = (Brush)FindResource("TextMutedBrush") });
+                var oldTb = new TextBlock { Text = from, FontSize = 9, Foreground = (Brush)FindResource("TextDimBrush"), TextDecorations = TextDecorations.Strikethrough };
+                row.Children.Add(oldTb);
+                row.Children.Add(new TextBlock { Text = "  →  ", FontSize = 9, Foreground = (Brush)FindResource("TextDimBrush") });
+                row.Children.Add(new TextBlock { Text = to, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextPrimaryBrush") });
+                SceneDiffRows.Children.Add(row);
             }
         }
 
-        if (box.Items.Count > 0) box.SelectedIndex = 0;
+        var dirty = _snapshot is not null && !string.Equals(_snapshot, DraftSignature(), StringComparison.Ordinal);
+        SceneDirtyText.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
+        SceneSaveButton.IsEnabled = dirty;
+        SceneCancelButton.IsEnabled = dirty;
     }
 
-    private static T? TagOf<T>(ComboBox box)
-    {
-        if (box.SelectedItem is ComboBoxItem item && item.Tag is T value) return value;
-        return default;
-    }
-
-    private void SaveScene_Click(object sender, RoutedEventArgs e)
+    private void EditorApply_Click(object sender, RoutedEventArgs e)
     {
         if (_editing is null) return;
+        if (SceneSaveButton.IsEnabled)
+        {
+            if (!SaveCurrent()) return;
+        }
+        SceneStore.SetActive(_editing.Id);
+        Reload(preserveSelection: true);
+    }
+
+    private void SaveScene_Click(object sender, RoutedEventArgs e) => SaveCurrent();
+
+    private bool SaveCurrent()
+    {
+        if (_editing is null) return false;
 
         var name = (SceneNameBox.Text ?? "").Trim();
         if (name.Length == 0)
         {
             SceneEditorTitle.Text = Loc.T("A scene needs a name");
             SceneNameBox.Focus();
-            return;
+            return false;
         }
 
         if (_scenes.Any(scene => scene.Id != _editing.Id &&
@@ -742,20 +954,19 @@ public sealed partial class ScenesPage : UserControl
         {
             SceneEditorTitle.Text = Loc.T("That name is already taken");
             SceneNameBox.Focus();
-            return;
+            return false;
         }
 
         _editing.Name = name;
         _editing.Description = (SceneDescriptionBox.Text ?? "").Trim();
-        _editing.SetProfile = true;
-        _editing.Profile = TagOf<PowerProfile>(SceneProfileBox);
+        _editing.SetProfile = SceneProfileToggle.IsChecked == true;
+        _editing.Profile = _selectedProfile;
 
-        _editing.Fan = TagOf<AppFanMode>(SceneFanBox);
-        _editing.SetFan = _editing.Fan != AppFanMode.Leave;
+        _editing.SetFan = SceneFanToggle.IsChecked == true;
+        _editing.Fan = _editing.SetFan ? SelectedFanMode() : AppFanMode.Leave;
 
-        var coolBoost = TagOf<int>(SceneCoolBoostBox);
-        _editing.SetCoolBoost = coolBoost >= 0;
-        _editing.CoolBoostOn = coolBoost == 1;
+        _editing.SetCoolBoost = SceneCoolBoostToggle.IsChecked == true && AcerWmiManager.CoolBoostSupported;
+        _editing.CoolBoostOn = SceneCoolBoostOn.IsChecked == true;
 
         _editing.SetCpu = SceneCpuToggle.IsChecked == true;
         _editing.CpuBoost = TagOf<int>(SceneCpuBoostBox);
@@ -765,33 +976,18 @@ public sealed partial class ScenesPage : UserControl
                 SceneCpuBoostBox.SelectedItem is ComboBoxItem { Content: string cpuLabel } ? cpuLabel : "")
             : "";
 
-        if (PawnIo.HasAmdCpu)
+        var capOn = _editing.SetCpu && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible;
+        if (PawnIo.HasAmdCpu && capOn)
         {
-            if (_editing.SetCpu && SceneCpuLimitsFields.Visibility == Visibility.Visible)
-            {
-                var ppt = (int)Math.Round(ScenePl1Slider.Value);
-                _editing.CpuPl1 = AtSliderMaximum(ScenePl1Slider) ? 0 : ppt;
-                _editing.CpuPl2 = ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider)
-                    ? (int)Math.Round(ScenePl2Slider.Value)
-                    : 0;
-                _editing.CpuTdc = SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider)
-                    ? (int)Math.Round(SceneTdcSlider.Value)
-                    : 0;
-            }
-            else
-            {
-                _editing.CpuPl1 = 0;
-                _editing.CpuPl2 = 0;
-                _editing.CpuTdc = 0;
-            }
+            _editing.CpuPl1 = AtSliderMaximum(ScenePl1Slider) ? 0 : (int)Math.Round(ScenePl1Slider.Value);
+            _editing.CpuPl2 = ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider) ? (int)Math.Round(ScenePl2Slider.Value) : 0;
+            _editing.CpuTdc = SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider) ? (int)Math.Round(SceneTdcSlider.Value) : 0;
         }
-        else if (PawnIo.HasIntelCpu)
+        else if (PawnIo.HasIntelCpu && capOn)
         {
             var pl2 = (int)Math.Round(ScenePl2Slider.Value);
-            var pl1 = Math.Min((int)Math.Round(ScenePl1Slider.Value), pl2);
-
-            _editing.CpuPl1 = _editing.SetCpu ? pl1 : 0;
-            _editing.CpuPl2 = _editing.SetCpu ? pl2 : 0;
+            _editing.CpuPl1 = Math.Min((int)Math.Round(ScenePl1Slider.Value), pl2);
+            _editing.CpuPl2 = pl2;
             _editing.CpuTdc = 0;
         }
         else
@@ -805,18 +1001,12 @@ public sealed partial class ScenesPage : UserControl
         _editing.SetGpu = gpuOn;
         _editing.GpuCore = gpuOn ? (int)Math.Round(SceneGpuCoreSlider.Value) : 0;
         _editing.GpuMemory = gpuOn ? (int)Math.Round(SceneGpuMemorySlider.Value) : 0;
-
         if (gpuOn && SceneGpuThermalSlider.IsEnabled)
-            _editing.GpuThermal = AtSliderMaximum(SceneGpuThermalSlider)
-                ? 0
-                : (int)Math.Round(SceneGpuThermalSlider.Value);
-
+            _editing.GpuThermal = AtSliderMaximum(SceneGpuThermalSlider) ? 0 : (int)Math.Round(SceneGpuThermalSlider.Value);
         if (gpuOn && SceneGpuClockSlider.IsEnabled)
-            _editing.GpuClock = AtSliderMaximum(SceneGpuClockSlider)
-                ? 0
-                : (int)Math.Round(SceneGpuClockSlider.Value);
+            _editing.GpuClock = AtSliderMaximum(SceneGpuClockSlider) ? 0 : (int)Math.Round(SceneGpuClockSlider.Value);
 
-        var audio = TagOf<string>(SceneAudioBox) ?? "";
+        var audio = SceneAudioToggle.IsChecked == true ? (TagOf<string>(SceneAudioBox) ?? "") : "";
         _editing.SetAudio = audio.Length > 0;
         _editing.Audio = audio;
 
@@ -824,27 +1014,23 @@ public sealed partial class ScenesPage : UserControl
             _scenes.Add(_editing);
 
         var wasActive = string.Equals(_editing.Id, SceneStore.ActiveId, StringComparison.Ordinal);
-
         SceneStore.Save(_scenes);
-        UiTransitions.SetExpanded(SceneEditor, false);
-        _editing = null;
-        Reload();
-
-        // The scene that is running was just edited: re-apply it, or the machine keeps the bundle it
-        // had before the change until something else happens to apply it.
+        Reload(preserveSelection: true);
         if (wasActive) SceneStore.SetActive(SceneStore.ActiveId);
+        return true;
     }
 
     private void CancelScene_Click(object sender, RoutedEventArgs e)
     {
-        UiTransitions.SetExpanded(SceneEditor, false);
-        _editing = null;
+        if (_editing is null) return;
+        var saved = _scenes.FirstOrDefault(s => s.Id == _editing.Id);
+        if (saved is not null) OpenEditor(saved);
+        else Reload(preserveSelection: false);
     }
 
     private void DeleteScene_Click(object sender, RoutedEventArgs e)
     {
         if (_editing is null) return;
-
         var answer = MessageBox.Show(
             Loc.F("Delete the scene \"{0}\"?", _editing.Name),
             Loc.T("Scenes"), MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -852,8 +1038,24 @@ public sealed partial class ScenesPage : UserControl
 
         _scenes.RemoveAll(scene => scene.Id == _editing.Id);
         SceneStore.Save(_scenes);
-        UiTransitions.SetExpanded(SceneEditor, false);
         _editing = null;
-        Reload();
+        Reload(preserveSelection: false);
     }
+
+    private static void SelectTag(ComboBox box, object? tag)
+    {
+        box.SelectedIndex = -1;
+        foreach (var item in box.Items.OfType<ComboBoxItem>())
+        {
+            if (Equals(item.Tag, tag))
+            {
+                box.SelectedItem = item;
+                return;
+            }
+        }
+        if (box.Items.Count > 0) box.SelectedIndex = 0;
+    }
+
+    private static T? TagOf<T>(ComboBox box) =>
+        box.SelectedItem is ComboBoxItem item && item.Tag is T value ? value : default;
 }

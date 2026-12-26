@@ -55,6 +55,22 @@ public sealed class RadialArcGauge : FrameworkElement
         nameof(SweepAngle), typeof(double), typeof(RadialArcGauge),
         new FrameworkPropertyMetadata(270.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty RoundedCapsProperty = DependencyProperty.Register(
+        nameof(RoundedCaps), typeof(bool), typeof(RadialArcGauge),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowTicksProperty = DependencyProperty.Register(
+        nameof(ShowTicks), typeof(bool), typeof(RadialArcGauge),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowInnerCircleProperty = DependencyProperty.Register(
+        nameof(ShowInnerCircle), typeof(bool), typeof(RadialArcGauge),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty StrokeScaleProperty = DependencyProperty.Register(
+        nameof(StrokeScale), typeof(double), typeof(RadialArcGauge),
+        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public double Value
     {
         get => (double)GetValue(ValueProperty);
@@ -103,6 +119,30 @@ public sealed class RadialArcGauge : FrameworkElement
         set => SetValue(SweepAngleProperty, value);
     }
 
+    public bool RoundedCaps
+    {
+        get => (bool)GetValue(RoundedCapsProperty);
+        set => SetValue(RoundedCapsProperty, value);
+    }
+
+    public bool ShowTicks
+    {
+        get => (bool)GetValue(ShowTicksProperty);
+        set => SetValue(ShowTicksProperty, value);
+    }
+
+    public bool ShowInnerCircle
+    {
+        get => (bool)GetValue(ShowInnerCircleProperty);
+        set => SetValue(ShowInnerCircleProperty, value);
+    }
+
+    public double StrokeScale
+    {
+        get => (double)GetValue(StrokeScaleProperty);
+        set => SetValue(StrokeScaleProperty, value);
+    }
+
     private Point _center;
     private double _radius;
     private Geometry? _track;
@@ -116,12 +156,20 @@ public sealed class RadialArcGauge : FrameworkElement
     private Brush? _cachedInnerBrush;
     private Brush? _cachedValueBrush;
     private double _cachedValueStroke;
+    private bool _cachedRoundedCaps;
+    private double _cachedStrokeScale;
     private Pen? _cachedTrackPen;
     private Pen? _cachedTickPen;
     private Pen? _cachedInnerPen;
     private Pen? _cachedValuePen;
 
-    protected override Size MeasureOverride(Size availableSize) => new(118, 118);
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var w = double.IsInfinity(availableSize.Width) ? 118 : availableSize.Width;
+        var h = double.IsInfinity(availableSize.Height) ? 118 : availableSize.Height;
+        var side = Math.Max(0, Math.Min(w, h));
+        return new(side, side);
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -130,7 +178,10 @@ public sealed class RadialArcGauge : FrameworkElement
             return;
 
         var scale = side / 140.0;
-        var stroke = 7 * scale;
+        var stroke = 7 * scale * Math.Max(0.4, StrokeScale);
+        var roundedCaps = RoundedCaps;
+        var showTicks = ShowTicks;
+        var showInner = ShowInnerCircle;
         var startAngle = StartAngle;
         var sweepAngle = SweepAngle;
         var trackBrush = TrackBrush;
@@ -140,24 +191,29 @@ public sealed class RadialArcGauge : FrameworkElement
         if (_cachedSize != RenderSize ||
             !Equals(_cachedStartAngle, startAngle) ||
             !Equals(_cachedSweepAngle, sweepAngle) ||
+            _cachedRoundedCaps != roundedCaps ||
+            Math.Abs(_cachedStrokeScale - StrokeScale) > 0.001 ||
             !ReferenceEquals(_cachedTrackBrush, trackBrush) ||
             !ReferenceEquals(_cachedTickBrush, tickBrush) ||
             !ReferenceEquals(_cachedInnerBrush, innerBrush))
         {
             _center = new Point(RenderSize.Width / 2, RenderSize.Height / 2);
-            _radius = 58 * scale;
+            _radius = Math.Max(2, (side - stroke) / 2 - (showTicks ? 2 * scale : 0));
+            if (showTicks) _radius = 58 * scale;
 
             _track = Arc(_center, _radius, startAngle, sweepAngle);
             _tickCircle = Circle(_center, _radius);
             _innerCircle = Circle(_center, 50 * scale);
 
-            _cachedTrackPen = trackBrush is null ? null : FrozenPen(trackBrush, stroke);
+            _cachedTrackPen = trackBrush is null ? null : FrozenPen(trackBrush, stroke, roundedCaps);
             _cachedTickPen = tickBrush is null ? null : Dashed(tickBrush, 1 * scale, 1, 11.4, 0.8);
             _cachedInnerPen = innerBrush is null ? null : Dashed(innerBrush, 1 * scale, 2, 5, 0.55);
 
             _cachedSize = RenderSize;
             _cachedStartAngle = startAngle;
             _cachedSweepAngle = sweepAngle;
+            _cachedRoundedCaps = roundedCaps;
+            _cachedStrokeScale = StrokeScale;
             _cachedTrackBrush = trackBrush;
             _cachedTickBrush = tickBrush;
             _cachedInnerBrush = innerBrush;
@@ -166,17 +222,19 @@ public sealed class RadialArcGauge : FrameworkElement
         if (_cachedTrackPen is not null && _track is not null)
             dc.DrawGeometry(null, _cachedTrackPen, _track);
 
-        if (_cachedTickPen is not null && _tickCircle is not null)
+        if (showTicks && _cachedTickPen is not null && _tickCircle is not null)
             dc.DrawGeometry(null, _cachedTickPen, _tickCircle);
 
-        if (_cachedInnerPen is not null && _innerCircle is not null)
+        if (showInner && _cachedInnerPen is not null && _innerCircle is not null)
             dc.DrawGeometry(null, _cachedInnerPen, _innerCircle);
 
         if (ValueBrush is { } value)
         {
-            if (!ReferenceEquals(_cachedValueBrush, value) || Math.Abs(_cachedValueStroke - stroke) > 0.001)
+            if (!ReferenceEquals(_cachedValueBrush, value) ||
+                Math.Abs(_cachedValueStroke - stroke) > 0.001 ||
+                _cachedValuePen?.StartLineCap != (roundedCaps ? PenLineCap.Round : PenLineCap.Flat))
             {
-                _cachedValuePen = FrozenPen(value, stroke);
+                _cachedValuePen = FrozenPen(value, stroke, roundedCaps);
                 _cachedValueBrush = value;
                 _cachedValueStroke = stroke;
             }
@@ -188,12 +246,13 @@ public sealed class RadialArcGauge : FrameworkElement
         }
     }
 
-    private static Pen FrozenPen(Brush brush, double thickness)
+    private static Pen FrozenPen(Brush brush, double thickness, bool rounded = false)
     {
+        var cap = rounded ? PenLineCap.Round : PenLineCap.Flat;
         var pen = new Pen(brush, thickness)
         {
-            StartLineCap = PenLineCap.Flat,
-            EndLineCap = PenLineCap.Flat
+            StartLineCap = cap,
+            EndLineCap = cap
         };
         if (pen.CanFreeze) pen.Freeze();
         return pen;

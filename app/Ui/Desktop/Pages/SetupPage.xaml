@@ -8,1433 +8,1342 @@
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              TextOptions.TextFormattingMode="Display"
              FontFamily="{DynamicResource AppFontFamily}">
-				<Grid x:Name="SetupRoot">
-					<Grid.ColumnDefinitions>
-						<ColumnDefinition Width="192"/>
-						<ColumnDefinition Width="*"/>
-					</Grid.ColumnDefinitions>
-
-					<!-- Category rail: an extension of the navigation rail, flush with it and full height. -->
-					<Border Grid.Column="0" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
-					        BorderThickness="0,0,1,0" Padding="8,10">
-						<Border ui:SlidingTrack.Mode="LeftBar">
-							<StackPanel>
-								<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="{loc:Tr S0486}"
-								                           Foreground="{DynamicResource TextDimBrush}" Margin="10,2,0,8"/>
-								<RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="{loc:Tr S0049}" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconPower}" IsChecked="True" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="{loc:Tr S0051}" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconChip}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="{loc:Tr S0053}" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconKeyboard}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="{loc:Tr S0055}" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconSound}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="{loc:Tr S0057}" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconScreen}" Checked="SetupNav_Checked"/>
-								<RadioButton x:Name="SetupAboutTab" GroupName="SetupNav" Content="{loc:Tr S0059}" Style="{StaticResource SetupNavStyle}"
-								             Tag="{StaticResource IconInfo}" Checked="SetupNav_Checked"/>
-							</StackPanel>
-						</Border>
-					</Border>
-
-					<Grid Grid.Column="1">
-						<Grid.RowDefinitions>
-							<RowDefinition Height="Auto"/>
-							<RowDefinition Height="*"/>
-						</Grid.RowDefinitions>
-
-						<Grid Grid.Row="0" Margin="24,10,24,0">
-							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="*" MaxWidth="820"/>
-							</Grid.ColumnDefinitions>
-							<StackPanel>
-								<controls:TrackedTextBlock Style="{StaticResource Eyebrow}" Text="{loc:Tr S0423}" Margin="0,0,0,6"/>
-								<StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-									<controls:TrackedTextBlock x:Name="SetupCategoryTitle" Style="{StaticResource PageTitle}" Text="{loc:Tr S0022}"/>
-									<TextBlock x:Name="SetupCategorySub" Text="{loc:Tr S0487}" FontSize="10" Margin="8,0,0,2" VerticalAlignment="Bottom"
-									           Foreground="{DynamicResource TextDimBrush}"/>
-								</StackPanel>
-								<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-							</StackPanel>
-						</Grid>
-
-						<ScrollViewer x:Name="SetupScroller" Grid.Row="1" Margin="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-						              BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
-							<ScrollViewer.Resources>
-								<Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
-							</ScrollViewer.Resources>
-
-							<Grid Margin="24,12,24,18">
-								<Grid.ColumnDefinitions>
-									<ColumnDefinition Width="*" MaxWidth="820"/>
-								</Grid.ColumnDefinitions>
-							<!-- ===================================================== POWER -->
-							<StackPanel x:Name="SetupPowerPanel" Visibility="Visible">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0488}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Text="{Binding BatteryHealthDetail}" Margin="0,8,0,0" FontSize="9.5"
-										           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0456}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0489}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          IsChecked="{Binding ChargeLimit, Mode=TwoWay}"/>
-										</Grid>
-										<TextBlock Text="{Binding ChargeLimitStatus}" Margin="0,4,0,0" FontSize="9" TextWrapping="Wrap"
-										           Foreground="{DynamicResource WarnBrush}"/>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0490}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0491}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox x:Name="TogUsbCharging" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="UsbCharging_Toggled" Unchecked="UsbCharging_Toggled"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<TextBlock Text="{loc:Tr S0492}" FontSize="9.5" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextDimBrush}"/>
-											<ComboBox x:Name="UsbChargingFloorBox" Width="110" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="UsbChargingFloor_Changed"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder x:Name="BatteryCalibrationCard" Style="{StaticResource DashPanel}" Margin="0,0,0,8" Visibility="Collapsed">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0493}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock x:Name="BatteryCalibrationStatus" Margin="0,8,0,0" FontSize="9.5" TextWrapping="Wrap" LineHeight="14"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-
-										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-											           Foreground="{DynamicResource TextDimBrush}"
-											           Text="{loc:Tr S0494}"/>
-
-										<Button x:Name="BatteryCalibrationButton" Content="{loc:Tr S0495}" Style="{StaticResource SmallButton}"
-											        HorizontalAlignment="Left" Margin="0,10,0,0" Click="BatteryCalibration_Click"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0496}"/>
-											</StackPanel>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0070}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0071}"
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          IsChecked="{Binding AutoSwitch, Mode=TwoWay}"/>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0072}" VerticalAlignment="Center" FontSize="10"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="AutoSwitchAcSceneBox" Width="220" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" Tag="1" SelectionChanged="AutoSwitchScene_Changed"/>
-										</Grid>
-
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0073}" VerticalAlignment="Center" FontSize="10"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="AutoSwitchDcSceneBox" Width="220" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" Tag="0" SelectionChanged="AutoSwitchScene_Changed"/>
-										</Grid>
-
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0497}"/>
-											</StackPanel>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0498}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock VerticalAlignment="Center" Text="{Binding ActivePowerProfileText}" HorizontalAlignment="Right" FontSize="10"
-											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
-										</Grid>
-										<Grid Margin="0,3,0,0">
-											<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0456}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock VerticalAlignment="Center" x:Name="SetupChargeLimitValue" Text="{loc:Tr S0443}" HorizontalAlignment="Right"
-											           FontSize="10" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0499}"/>
-											</StackPanel>
-											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-												<TextBlock x:Name="AppProfileActiveText" Text="{loc:Tr S0082}" FontSize="9"
-												           VerticalAlignment="Center" Margin="0,0,10,0"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<TextBlock Text="{loc:Tr S0500}" FontSize="10" VerticalAlignment="Center" Margin="0,0,7,0"
-												           Foreground="{DynamicResource TextMutedBrush}"/>
-												<CheckBox x:Name="AppEnabledToggle" Style="{StaticResource ToggleSwitch}"
-												          VerticalAlignment="Center" Checked="AppProfiles_Toggled" Unchecked="AppProfiles_Toggled"
-												          ToolTip="{loc:Tr S0501}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="{loc:Tr S0502}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0503}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0504}" FontSize="9" VerticalAlignment="Center" Margin="0,0,6,0"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<ComboBox x:Name="NewAppSceneBox" Width="190" Style="{StaticResource DarkComboBox}"/>
-											</StackPanel>
-										</Grid>
-
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<ComboBox x:Name="AppRunningBox" Style="{StaticResource DarkComboBox}"
-											          DropDownOpened="AppRunningBox_DropDownOpened"
-											          ToolTip="{loc:Tr S0078}"/>
-											<StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
-												<Button Content="{loc:Tr S0505}" Style="{StaticResource SmallButton}" Click="AppRunningAdd_Click"/>
-												<Button Content="{loc:Tr S0506}" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="AppBrowse_Click"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock x:Name="AppProfileStatus" Visibility="Collapsed" Margin="0,8,0,0" FontSize="9"
-										           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}"/>
-
-										<StackPanel x:Name="AppProfileList" Margin="0,6,0,0"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-							</StackPanel>
-
-							<!-- ===================================================== SYSTEM -->
-							<StackPanel x:Name="SetupSystemPanel" Visibility="Collapsed">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0507}"/>
-											</StackPanel>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0508}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0509}"
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          IsChecked="{Binding DeepGpuTelemetry, Mode=TwoWay}"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0510}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0511}"
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          IsChecked="{Binding DeepCpuTelemetry, Mode=TwoWay}"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0672}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0673}"
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" x:Name="TogTrayTelemetryHistory" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          IsChecked="{Binding TrayTelemetryHistory, Mode=TwoWay}"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0090}"/>
-											</StackPanel>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0512}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0513}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          IsChecked="{Binding RunOnStartup, Mode=TwoWay}"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0514}"/>
-											</StackPanel>
-											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
-											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-											        BorderThickness="1">
-												<TextBlock Text="{loc:Tr S0515}" Style="{StaticResource TagText}"/>
-											</Border>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="Auto"/>
-												<ColumnDefinition Width="*"/>
-											</Grid.ColumnDefinitions>
-
-											<Border Width="164" Height="92" Background="{DynamicResource WellBrush}"
-											        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-												<Image x:Name="BootLogoPreview" Stretch="Uniform" Margin="6"
-												       RenderOptions.BitmapScalingMode="HighQuality"/>
-											</Border>
-
-											<StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-												<TextBlock x:Name="BootLogoStatus" FontSize="9.5" TextWrapping="Wrap" LineHeight="14"
-												           Foreground="{DynamicResource TextMutedBrush}"/>
-												<StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-													<Button x:Name="BootLogoChooseButton" Content="{loc:Tr S0516}" Style="{StaticResource SmallButton}"
-													        Click="BootLogoChoose_Click"/>
-													<Button x:Name="BootLogoRemoveButton" Content="{loc:Tr S0517}" Style="{StaticResource SmallButton}"
-													        Margin="6,0,0,0" Click="BootLogoRemove_Click" IsEnabled="False"/>
-												</StackPanel>
-											</StackPanel>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0095}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Text="{Binding AcerServicesStatusText}" Margin="0,10,0,0" FontSize="10.5" FontWeight="Bold"
-										           TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
-										<TextBlock Text="{Binding AcerServicesDetailText}" Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap"
-										           LineHeight="14" Foreground="{DynamicResource TextDimBrush}"/>
-
-										<StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-											<Button Content="{loc:Tr S0518}" Style="{StaticResource SmallButton}"
-											        Command="{Binding DisableAcerServicesCommand}"
-											        IsEnabled="{Binding CanDisableAcerServices}"
-											        ToolTip="{loc:Tr S0519}"/>
-											<Button Content="{loc:Tr S0520}" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
-											        Command="{Binding RestoreAcerServicesCommand}"
-											        IsEnabled="{Binding CanRestoreAcerServices}"
-											        ToolTip="{loc:Tr S0521}"/>
-										</StackPanel>
-
-										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="{loc:Tr S0522}"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0523}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Text="{loc:Tr S0524}"
-										           Margin="0,10,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"/>
-
-										<StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-											<Button x:Name="ExportDiagnosticsButton" Content="{loc:Tr S0525}"
-											        Style="{StaticResource SmallButton}" Click="ExportDiagnostics_Click"/>
-											<Button x:Name="EcProbeButton" Content="{loc:Tr S0526}" Style="{StaticResource SmallButton}"
-											        Margin="6,0,0,0" Click="EcProbe_Click"/>
-											<Button Content="{loc:Tr S0527}" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
-											        Click="OpenLogFolder_Click"/>
-										</StackPanel>
-
-										<TextBlock x:Name="DiagnosticsStatus" Text="" Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap"
-										           Foreground="{DynamicResource TextMutedBrush}"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-							</StackPanel>
-
-							<!-- ===================================================== KEYS -->
-							<StackPanel x:Name="SetupKeysPanel" Visibility="Collapsed">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0528}"/>
-											</StackPanel>
-											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
-											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-											        BorderThickness="1">
-												<TextBlock Text="{loc:Tr S0529}" Style="{StaticResource TagText}"/>
-											</Border>
-										</Grid>
-
-										<TextBlock Margin="0,8,0,0" FontSize="9.5" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="{loc:Tr S0110}"/>
-
-										<controls:TrackedTextBlock Text="{loc:Tr S0111}" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
-										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
-										                           Foreground="{DynamicResource TextDimBrush}"/>
-										<Grid>
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0112}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0113}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_Dashboard" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<controls:TrackedTextBlock Text="{loc:Tr S0114}" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
-										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
-										                           Foreground="{DynamicResource TextDimBrush}"/>
-										<Grid>
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0115}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0530}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_CyclePower" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0663}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0664}" FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_CycleScene" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0117}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0531}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_CycleFan" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0119}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0120}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_AppProfiles" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0" Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0121}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0122}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_NvidiaApp" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<controls:TrackedTextBlock Text="{loc:Tr S0083}" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
-										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
-										                           Foreground="{DynamicResource TextDimBrush}"/>
-										<Grid>
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0123}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0124}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_MuteMic" Width="158" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0532}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0126}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_ToggleOverlay" Width="158" HorizontalAlignment="Right"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<controls:TrackedTextBlock Text="{loc:Tr S0127}" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
-										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,6"
-										                           Foreground="{DynamicResource TextDimBrush}"/>
-										<Grid>
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0128}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0533}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_ScreenSync" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0130}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0534}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_SoundSync" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0132}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0535}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<controls:HotkeyCaptureBox Grid.Column="1" SettingKey="Hotkey_NextEffect" Width="130" HorizontalAlignment="Right"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<Grid>
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="*"/>
-											<ColumnDefinition Width="Auto"/>
-										</Grid.ColumnDefinitions>
-										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-											<TextBlock Text="{loc:Tr S0134}" FontSize="10.5" FontWeight="Bold"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
-											<TextBlock Text="{loc:Tr S0536}" FontSize="9"
-											           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-										</StackPanel>
-										<CheckBox x:Name="TogStickyKeys" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-										          Style="{StaticResource ToggleSwitch}"
-										          Checked="StickyKeys_Toggled" Unchecked="StickyKeys_Toggled"/>
-									</Grid>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder x:Name="WindowsKeyLockCard" Style="{StaticResource DashPanel}" Margin="0,0,0,8" Visibility="Collapsed">
-									<Grid>
-										<Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-											<TextBlock Text="{loc:Tr S0661}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-											<TextBlock Text="{loc:Tr S0662}" FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-										</StackPanel>
-										<CheckBox x:Name="TogWindowsKeyLock" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ToggleSwitch}" Checked="WindowsKeyLock_Toggled" Unchecked="WindowsKeyLock_Toggled"/>
-									</Grid>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<Grid>
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="*"/>
-											<ColumnDefinition Width="Auto"/>
-										</Grid.ColumnDefinitions>
-										<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-											<TextBlock Text="{loc:Tr S0537}" FontSize="10.5" FontWeight="Bold"
-											           Foreground="{DynamicResource TextPrimaryBrush}"/>
-											<TextBlock Text="{loc:Tr S0147}" FontSize="9"
-											           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											<TextBlock x:Name="KeyboardTimeoutStatus" FontSize="9" Margin="0,2,0,0"
-											           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
-										</StackPanel>
-										<ComboBox x:Name="KeyboardTimeoutBox" Grid.Column="1" Width="130" HorizontalAlignment="Right"
-										          VerticalAlignment="Center" Style="{StaticResource DarkComboBox}"
-										          ToolTipService.ShowOnDisabled="True"
-										          SelectionChanged="KeyboardTimeout_Changed"/>
-									</Grid>
-								</controls:ChamferedBorder>
-
-								<!-- Firmware keyboard controls, only where no lighting controller is reachable.
-								     On a model with a controller these live on the LIGHT page instead. -->
-								<controls:ChamferedBorder x:Name="KeyboardFirmwareCard" Style="{StaticResource DashPanel}"
-								                          Margin="0" Visibility="Collapsed">
-									<StackPanel>
-										<Grid>
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0538}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0137}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-												<TextBlock x:Name="KeyboardBrightnessStatus" FontSize="9" Margin="0,2,0,0"
-												           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
-											</StackPanel>
-											<ComboBox x:Name="KeyboardBrightnessBox" Grid.Column="1" Width="130" HorizontalAlignment="Right"
-											          VerticalAlignment="Center" Style="{StaticResource DarkComboBox}"
-											          ToolTipService.ShowOnDisabled="True"
-											          SelectionChanged="KeyboardBrightness_Changed"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0138}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0139}"
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<TextBlock x:Name="BrightnessSyncStatus" FontSize="9" Margin="0,2,0,0"
-												           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-												<TextBlock x:Name="BrightnessSyncLatencyHint" FontSize="9" Margin="0,2,0,0"
-												           TextWrapping="Wrap" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"
-												           Text="{loc:Tr S0140}"/>
-											</StackPanel>
-											<CheckBox x:Name="TogBrightnessSync" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="BrightnessSync_Toggled" Unchecked="BrightnessSync_Toggled"/>
-										</Grid>
-
-										<StackPanel x:Name="BrightnessSyncOptions" Margin="0,10,0,0" Visibility="Collapsed">
-											<Grid Margin="0,0,0,4">
-												<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0141}" FontSize="9.5"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<ComboBox x:Name="BrightnessSyncModeBox" Width="130" HorizontalAlignment="Right"
-												          Style="{StaticResource DarkComboBox}" SelectionChanged="BrightnessSyncMode_Changed">
-													<ComboBoxItem Content="{loc:Tr S0142}"/>
-													<ComboBoxItem Content="{loc:Tr S0143}"/>
-													<ComboBoxItem Content="{loc:Tr S0144}"/>
-												</ComboBox>
-											</Grid>
-											<Grid Margin="0,0,0,2">
-												<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0145}" FontSize="9.5"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-												<TextBlock x:Name="BrightnessSyncSensitivityText" Text="4" HorizontalAlignment="Right"
-												           FontSize="9.5" FontFamily="{DynamicResource NumFontFamily}"
-												           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
-											</Grid>
-											<Slider x:Name="BrightnessSyncSensitivity" Style="{StaticResource DiamondSlider}"
-											        Minimum="1" Maximum="10" Value="4" TickFrequency="1" IsSnapToTickEnabled="True"
-											        ValueChanged="BrightnessSyncSensitivity_Changed"/>
-										</StackPanel>
-									</StackPanel>
-								</controls:ChamferedBorder>
-							</StackPanel>
-
-							<!-- ===================================================== THEME -->
-							<StackPanel x:Name="SetupThemePanel" Visibility="Collapsed">
-								<!-- Dashboard mode: which window Nitrous runs. Kept apart from Appearance because
-								     it is not a theme - it decides which dashboard applies the theme. -->
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0114}"/>
-											</StackPanel>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0539}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0540}"
-												           FontSize="9" Margin="0,2,0,0" TextWrapping="Wrap"
-												           Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource SegmentedBar}">
-												<StackPanel Orientation="Horizontal">
-													<RadioButton x:Name="DashCompactTab" GroupName="DashboardMode" Content="{loc:Tr S0150}" Margin="0"
-													             Style="{StaticResource SegmentOption}" Checked="DashboardMode_Checked"/>
-													<RadioButton x:Name="DashDesktopTab" GroupName="DashboardMode" Content="{loc:Tr S0151}" Margin="2,0,0,0"
-													             Style="{StaticResource SegmentOption}" Checked="DashboardMode_Checked"/>
-												</StackPanel>
-											</Border>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0152}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Text="{loc:Tr S0155}" FontSize="9" Margin="0,10,0,5"
-										           Foreground="{DynamicResource TextDimBrush}"/>
-										<Border HorizontalAlignment="Left" Style="{StaticResource SegmentedBar}">
-											<StackPanel Orientation="Horizontal">
-												<RadioButton x:Name="ThemeDarkTab" GroupName="ThemeMode" Content="{loc:Tr S0158}" Margin="0"
-												             Style="{StaticResource SegmentOption}" Checked="ThemeMode_Checked"/>
-												<RadioButton x:Name="ThemeLightTab" GroupName="ThemeMode" Content="{loc:Tr S0157}" Margin="2,0,0,0"
-												             Style="{StaticResource SegmentOption}" Checked="ThemeMode_Checked"/>
-												<RadioButton x:Name="ThemeSystemTab" GroupName="ThemeMode" Content="{loc:Tr S0051}" Margin="2,0,0,0"
-												             Style="{StaticResource SegmentOption}" Checked="ThemeMode_Checked"/>
-											</StackPanel>
-										</Border>
-
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0160}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemePresetBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemePreset_Changed"/>
-										</Grid>
-
-										<TextBlock Text="{loc:Tr S0541}" FontSize="9" Margin="0,10,0,5"
-										           Foreground="{DynamicResource TextDimBrush}"/>
-										<WrapPanel x:Name="AccentSwatches"/>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0162}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeSurfaceBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSurface_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0163}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeCardBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeCard_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0164}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeFontBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeFont_Changed"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0170}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeCornersBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeCorners_Changed">
-												<ComboBoxItem Content="{loc:Tr S0173}"/>
-												<ComboBoxItem Content="{loc:Tr S0174}"/>
-												<ComboBoxItem Content="{loc:Tr S0175}"/>
-											</ComboBox>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0542}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeUnitBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeUnit_Changed">
-												<ComboBoxItem Content="{loc:Tr S0543}"/>
-												<ComboBoxItem Content="{loc:Tr S0544}"/>
-											</ComboBox>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0659}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeLanguageBox" Width="170" HorizontalAlignment="Right"
-											           Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeLanguage_Changed"/>
-										</Grid>
-										<TextBlock Text="{loc:Tr S0660}" FontSize="9" Margin="0,4,0,0" Foreground="{DynamicResource TextDimBrush}"
-											           TextWrapping="Wrap"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0545}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0546}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="ThemeScrollbars_Changed" Unchecked="ThemeScrollbars_Changed"
-											          x:Name="TogThemeScrollbars"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0678}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Text="{loc:Tr S0679}"
-										           Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0674}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0675}"/>
-											<ComboBox x:Name="ThemeChartAnimBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeChartAnim_Changed"
-											          ToolTip="{loc:Tr S0675}"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0676}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0677}"/>
-											<ComboBox x:Name="ThemeSmoothScrollBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSmoothScroll_Changed"
-											          ToolTip="{loc:Tr S0677}"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0680}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0681}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="ThemeTransitions_Changed" Unchecked="ThemeTransitions_Changed"
-											          x:Name="TogThemeTransitions"/>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0682}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0683}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="ThemeIconAnim_Changed" Unchecked="ThemeIconAnim_Changed"
-											          x:Name="TogThemeIconAnim"/>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0684}" FontSize="10.5" FontWeight="Bold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0685}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="ThemeWindowTransitions_Changed" Unchecked="ThemeWindowTransitions_Changed"
-											          x:Name="TogThemeWindowTransitions"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0547}"/>
-											</StackPanel>
-											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
-											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-											        BorderThickness="1">
-												<TextBlock x:Name="ThemeWindowSizeText" Text="" Style="{StaticResource TagText}"/>
-											</Border>
-										</Grid>
-
-										<TextBlock Text="{loc:Tr S0548}"
-										           Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0165}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="ThemeScaleBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeScale_Changed">
-												<ComboBoxItem Content="90%"/>
-												<ComboBoxItem Content="100%"/>
-												<ComboBoxItem Content="110%"/>
-												<ComboBoxItem Content="125%"/>
-											</ComboBox>
-										</Grid>
-
-										<Grid Margin="0,8,0,0">
-											<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0183}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock VerticalAlignment="Center" x:Name="ThemeOpacityText" Text="100%" HorizontalAlignment="Right" FontSize="10"
-											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
-										</Grid>
-										<Slider x:Name="ThemeOpacitySlider" Style="{StaticResource DiamondSlider}" Minimum="90" Maximum="100"
-										        Width="170" HorizontalAlignment="Right" Margin="0,2,0,0"
-										        TickFrequency="1" IsSnapToTickEnabled="True"
-										        ValueChanged="ThemeOpacity_Changed"/>
-
-										<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-											<Button Content="{loc:Tr S0550}" Style="{StaticResource SmallButton}"
-											        Click="ResetDesktopSize_Click"
-											        ToolTip="{loc:Tr S0551}"/>
-										</StackPanel>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder x:Name="HardwareOverlayCard" Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0191}"/>
-											</StackPanel>
-											<CheckBox x:Name="TogMonitorOverlay" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="MonitorOverlay_Toggled" Unchecked="MonitorOverlay_Toggled"/>
-										</Grid>
-
-										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="{loc:Tr S0552}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0194}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorDesignBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorDesign_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0195}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorLayoutBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorLayout_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0196}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorPositionBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorPosition_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0197}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorSizeBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorSize_Changed"/>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<TextBlock VerticalAlignment="Center" Text="{loc:Tr S0198}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-											<TextBlock VerticalAlignment="Center" x:Name="MonitorOpacityText" Text="85%" HorizontalAlignment="Right" FontSize="10"
-											           FontWeight="SemiBold" FontFamily="{DynamicResource NumFontFamily}"
-											           Foreground="{DynamicResource AccentBrush}" Margin="0,1,0,0"/>
-										</Grid>
-										<Slider x:Name="MonitorOpacitySlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="100"
-										        Width="170" HorizontalAlignment="Right" Margin="0,2,0,0"
-										        TickFrequency="5" IsSnapToTickEnabled="True"
-										        ValueChanged="MonitorOpacity_Changed"/>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0199}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorThemeBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorTheme_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0164}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorFontBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorFont_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0200}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="MonitorRefreshBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorRefresh_Changed"/>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-												<TextBlock Text="{loc:Tr S0201}" FontSize="10" FontWeight="SemiBold"
-												           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0553}" FontSize="9"
-												           Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<CheckBox x:Name="TogMonitorThermalColor" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-											          Style="{StaticResource ToggleSwitch}"
-											          Checked="MonitorThermalColor_Toggled" Unchecked="MonitorThermalColor_Toggled"/>
-										</Grid>
-
-										<Border Height="1" Margin="0,10,0,0" Background="{DynamicResource LineBrush}"/>
-
-										<controls:TrackedTextBlock Text="{loc:Tr S0202}" Tracking="0.12" FontSize="8.5" FontWeight="Bold"
-										                           FontFamily="{DynamicResource UiFontFamily}" Margin="0,10,0,8"
-										                           Foreground="{DynamicResource TextDimBrush}"/>
-
-										<UniformGrid x:Name="MonitorMetricsGrid" Columns="3">
-											<CheckBox Content="{loc:Tr S0554}" Tag="cpu_temp" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0555}" Tag="cpu_load" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0556}" Tag="cpu_clock" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0557}" Tag="cpu_fan" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0558}" Tag="gpu_temp" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0559}" Tag="gpu_load" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0560}" Tag="gpu_clock" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0561}" Tag="gpu_power" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0211}" Tag="gpu_vram" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0562}" Tag="gpu_fan" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0213}" Tag="ram" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0488}" Tag="battery" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0563}" Tag="power_mode" Style="{StaticResource SharpCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0666}" Tag="fps" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0667}" Tag="frame_time" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0668}" Tag="average_fps" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0669}" Tag="low_fps_1" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-											<CheckBox Content="{loc:Tr S0670}" Tag="low_fps_01" ToolTip="{loc:Tr S0671}" Style="{StaticResource SharpCheckBox}" Margin="0,0,0,6" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
-										</UniformGrid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0216}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="{loc:Tr S0217}"/>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0218}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="OsdDesignBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdDesign_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0223}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="OsdPositionBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdPosition_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0228}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="OsdDurationBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdDuration_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0233}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="OsdSizeBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="OsdSize_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0234}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="TrayIconBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="TrayIcon_Changed"/>
-										</Grid>
-										<Grid Margin="0,6,0,0">
-											<TextBlock Text="{loc:Tr S0665}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<ComboBox x:Name="TrayRefreshBox" Width="170" HorizontalAlignment="Right"
-											          Style="{StaticResource DarkComboBox}" SelectionChanged="TrayRefresh_Changed"/>
-										</Grid>
-
-										<Grid Margin="0,10,0,0">
-											<TextBlock Text="{loc:Tr S0239}" FontSize="10" VerticalAlignment="Center"
-											           Foreground="{DynamicResource TextMutedBrush}"/>
-											<Button Content="{loc:Tr S0241}" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
-											        Click="OsdColourReset_Click"
-											        ToolTip="{loc:Tr S0242}"/>
-										</Grid>
-										<WrapPanel x:Name="OsdColourRow" Margin="0,8,0,0"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
-
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0185}"/>
-											</StackPanel>
-										</Grid>
-
-										<TextBlock Text="{loc:Tr S0564}" FontSize="9"
-										           Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-
-										<UniformGrid Columns="2" Margin="0,10,0,0">
-											<CheckBox x:Name="TogCardTemperature" Content="{loc:Tr S0012}" Style="{StaticResource SharpCheckBox}"
-											          Margin="0,0,0,8" Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
-											<CheckBox x:Name="TogCardPower" Content="{loc:Tr S0450}" Style="{StaticResource SharpCheckBox}"
-											          Margin="0,0,0,8" Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
-											<CheckBox x:Name="TogCardDisplay" Content="{loc:Tr S0031}" Style="{StaticResource SharpCheckBox}"
-											          Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
-											<CheckBox x:Name="TogCardFans" Content="{loc:Tr S0471}" Style="{StaticResource SharpCheckBox}"
-											          Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
-										</UniformGrid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-							</StackPanel>
-
-							<!-- ===================================================== ABOUT -->
-							<StackPanel x:Name="SetupAboutPanel" Visibility="Collapsed">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0425}"/>
-											</StackPanel>
-											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
-												        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-												        BorderThickness="1">
-												<TextBlock x:Name="AboutVersionText" Text="{loc:Tr S0008}" Style="{StaticResource TagText}"/>
-											</Border>
-										</Grid>
-										<TextBlock x:Name="AboutBuildText" Text="" Margin="0,10,0,0" FontSize="9"
-											           Foreground="{DynamicResource TextDimBrush}"/>
-										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-											           Foreground="{DynamicResource TextDimBrush}"
-											           Text="{loc:Tr S0565}"/>
-										<TextBlock Margin="0,6,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-											           Foreground="{DynamicResource TextDimBrush}"
-											           Text="{loc:Tr S0566}"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}" Margin="0,0,0,8">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0567}"/>
-											</StackPanel>
-										</Grid>
-										<Grid Margin="0,10,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0246}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0568}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0569}" Style="{StaticResource SmallButton}"
-												        Tag="https://github.com/jeremyaliparo/nitrous" Click="OpenLink_Click"/>
-										</Grid>
-										<Border Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"/>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0249}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0570}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0569}" Style="{StaticResource SmallButton}"
-												        Tag="https://github.com/jeremyaliparo/nitrous/issues" Click="OpenLink_Click"/>
-										</Grid>
-										<Border Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"/>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0251}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0571}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0569}" Style="{StaticResource SmallButton}"
-												        Tag="https://github.com/jeremyaliparo/nitrous/releases" Click="OpenLink_Click"/>
-										</Grid>
-										<Border Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"/>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0253}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0254}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0569}" Style="{StaticResource SmallButton}"
-												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md" Click="OpenLink_Click"/>
-										</Grid>
-										<Border Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"/>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0255}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0572}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0569}" Style="{StaticResource SmallButton}"
-												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE" Click="OpenLink_Click"/>
-										</Grid>
-										<Border Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"/>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0257}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0573}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0569}" Style="{StaticResource SmallButton}"
-												        Tag="https://github.com/jeremyaliparo/nitrous/blob/master/THIRD-PARTY-NOTICES.md" Click="OpenLink_Click"/>
-										</Grid>
-										<Border Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"/>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="Auto"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-												<TextBlock Text="{loc:Tr S0259}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
-												<TextBlock Text="{loc:Tr S0574}" FontSize="9" Margin="0,2,0,0"
-													           TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
-											</StackPanel>
-											<Button Grid.Column="1" Content="{loc:Tr S0575}" Style="{StaticResource SmallButton}"
-												        Tag="https://discord.gg/PGWzb3mHbG" Click="OpenLink_Click"/>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0576}"/>
-											</StackPanel>
-										</Grid>
-										<Grid Margin="0,8,0,0">
-											<Grid.ColumnDefinitions>
-												<ColumnDefinition Width="*"/>
-												<ColumnDefinition Width="16"/>
-												<ColumnDefinition Width="*"/>
-											</Grid.ColumnDefinitions>
-											<StackPanel Grid.Column="0">
-												<TextBlock Text="{loc:Tr S0577}" FontSize="10" FontWeight="Bold"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-													           Foreground="{DynamicResource TextDimBrush}"
-													           Text="{loc:Tr S0578}"/>
-											</StackPanel>
-											<StackPanel Grid.Column="2">
-												<TextBlock Text="{loc:Tr S0579}" FontSize="10" FontWeight="Bold"
-													           Foreground="{DynamicResource TextPrimaryBrush}"/>
-												<TextBlock Margin="0,3,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-													           Foreground="{DynamicResource TextDimBrush}"
-													           Text="{loc:Tr S0580}"/>
-											</StackPanel>
-										</Grid>
-									</StackPanel>
-								</controls:ChamferedBorder>
-							</StackPanel>
-
-							<!-- ===================================================== SOUND -->
-							<StackPanel x:Name="SetupSoundPanel" Visibility="Collapsed">
-								<controls:ChamferedBorder Style="{StaticResource DashPanel}">
-									<StackPanel>
-										<Grid>
-											<StackPanel Orientation="Horizontal">
-												<Border Width="3" Height="11" Margin="0,0,7,0" Background="{DynamicResource AccentBrush}"/>
-												<controls:TrackedTextBlock Style="{StaticResource CardTitle}" Text="{loc:Tr S0581}"/>
-											</StackPanel>
-											<Border HorizontalAlignment="Right" Height="18" Padding="6,0"
-											        Background="{DynamicResource WellBrush}" BorderBrush="{DynamicResource LineBrush}"
-											        BorderThickness="1">
-												<TextBlock x:Name="MicSummaryText" Text="" Style="{StaticResource TagText}"/>
-											</Border>
-										</Grid>
-
-										<TextBlock Margin="0,8,0,0" FontSize="9" TextWrapping="Wrap" LineHeight="14"
-										           Foreground="{DynamicResource TextDimBrush}"
-										           Text="{loc:Tr S0582}"/>
-
-										<TextBlock x:Name="MicEmptyText" Visibility="Collapsed" Margin="0,10,0,0" FontSize="9.5"
-										           TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"
-										           Text="{loc:Tr S0268}"/>
-
-										<StackPanel x:Name="MicDeviceList" Margin="0,10,0,0"/>
-									</StackPanel>
-								</controls:ChamferedBorder>
-							</StackPanel>
-						</Grid>
-					</ScrollViewer>
-					</Grid>
-				</Grid>
+
+    <UserControl.Resources>
+        <BitmapImage x:Key="SetupLogo" UriSource="pack://application:,,,/assets/logo.png" CacheOption="OnLoad"/>
+        <Style x:Key="LinkTile" TargetType="Border">
+            <Setter Property="CornerRadius" Value="{DynamicResource DesktopInnerRadius}"/>
+            <Setter Property="Background" Value="{DynamicResource DesktopPanelInnerBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DesktopLineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="11,9"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="SetupScroller"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  BorderThickness="0" FocusVisualStyle="{x:Null}" PanningMode="VerticalOnly">
+        <ScrollViewer.Resources>
+            <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
+        </ScrollViewer.Resources>
+
+        <Grid x:Name="SetupRoot" Margin="12,12,12,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- ===== TOP CATEGORY BAR + LIVE CROSS-CATEGORY SEARCH ===== -->
+            <Border Grid.Row="0" Style="{StaticResource CommandBarPanel}" Margin="0,0,0,10">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0423}"
+                                                   Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource SegmentedBar}" ui:SlidingTrack.Mode="BottomBar" Padding="3">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="{loc:Tr S0049}"
+                                             Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconPower}"
+                                             IsChecked="True" Checked="SetupNav_Checked"/>
+                                <RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="{loc:Tr S0051}"
+                                             Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconChip}"
+                                             Checked="SetupNav_Checked"/>
+                                <RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="{loc:Tr S0053}"
+                                             Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconKeyboard}"
+                                             Checked="SetupNav_Checked"/>
+                                <RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="{loc:Tr S0055}"
+                                             Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconSound}"
+                                             Checked="SetupNav_Checked"/>
+                                <RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="{loc:Tr S0057}"
+                                             Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconScreen}"
+                                             Checked="SetupNav_Checked"/>
+                                <RadioButton x:Name="SetupAboutTab" GroupName="SetupNav" Content="{loc:Tr S0059}"
+                                             Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconInfo}"
+                                             Checked="SetupNav_Checked"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="196">
+                            <TextBox x:Name="SetupSearchBox" Style="{StaticResource DesktopTextBox}"
+                                     Height="26" Padding="8,0" TextChanged="SetupSearch_Changed"/>
+                            <TextBlock Text="{loc:Tr S0768}" FontSize="9" Foreground="{DynamicResource TextDimBrush}"
+                                       Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SetupSearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button x:Name="SetupClearSearchBtn" Content="{loc:Tr S0769}" Style="{StaticResource SmallButton}"
+                                Margin="6,0,0,0" Height="26" Visibility="Collapsed" Click="SetupClearSearch_Click"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- ===== CONTENT HOST ===== -->
+            <Grid Grid.Row="1">
+                <!-- Live search results -->
+                <Border x:Name="SetupSearchPanel" Style="{StaticResource CardPanel}" Visibility="Collapsed">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0770}"/>
+                            <TextBlock x:Name="SetupSearchCount" HorizontalAlignment="Right" FontSize="8.5"
+                                       Foreground="{DynamicResource TextDimBrush}"/>
+                        </Grid>
+                        <UniformGrid x:Name="SetupSearchHits" Columns="2"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ==================== 1. POWER ==================== -->
+                <Grid x:Name="SetupPowerPanel" Visibility="Visible">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="5*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="7*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Battery + Calibration -->
+                    <StackPanel Grid.Column="0">
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0488}"/>
+                                    <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
+                                        <TextBlock Text="{Binding BatteryCyclesText}" FontSize="8.5"
+                                                   FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </Border>
+                                </Grid>
+
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                        <TextBlock Text="{Binding BatteryHealthPercentText}" FontFamily="{DynamicResource NumFontFamily}"
+                                                   FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0704}" FontSize="10" Margin="5,0,0,3"
+                                                   VerticalAlignment="Bottom" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding BatteryCapacityText}" HorizontalAlignment="Right"
+                                               VerticalAlignment="Bottom" Margin="0,0,0,4"
+                                               FontFamily="{DynamicResource NumFontFamily}" FontSize="8.5"
+                                               Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="165"/>
+                                </Grid>
+
+                                <Grid Height="7" Margin="0,7,0,10">
+                                    <Border CornerRadius="3.5" Background="{DynamicResource TrackBrush}"/>
+                                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryHealthPercent, Mode=OneWay}"
+                                                 BorderThickness="0" Background="Transparent"
+                                                 Foreground="{DynamicResource AccentBrush}">
+                                        <ProgressBar.Template>
+                                            <ControlTemplate TargetType="ProgressBar">
+                                                <Grid x:Name="PART_Track">
+                                                    <Border x:Name="PART_Indicator" CornerRadius="3.5" HorizontalAlignment="Left"
+                                                            Background="{TemplateBinding Foreground}"/>
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </ProgressBar.Template>
+                                    </ProgressBar>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="{loc:Tr S0456}" FontSize="9.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0489}" FontSize="8.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextDimBrush}"/>
+                                        <TextBlock Text="{Binding ChargeLimitStatus}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding ChargeLimit, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,9,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="{loc:Tr S0490}" FontSize="9.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0491}" FontSize="8.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" x:Name="TogUsbCharging" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              Checked="UsbCharging_Toggled" Unchecked="UsbCharging_Toggled"/>
+                                </Grid>
+
+                                <Border x:Name="UsbFloorWrap" BorderThickness="2,0,0,0"
+                                        BorderBrush="{DynamicResource DesktopLine2Brush}" Padding="10,2,0,2" Margin="2,8,0,0">
+                                    <Grid>
+                                        <TextBlock Text="{loc:Tr S0492}" FontSize="9" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="UsbChargingFloorBox" Width="88" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="UsbChargingFloor_Changed"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Battery calibration -->
+                        <Border x:Name="BatteryCalibrationCard" Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0493}"/>
+                                    <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
+                                        <TextBlock x:Name="BatteryCalibrationChip" Text="{loc:Tr S0771}" FontSize="8.5"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </Border>
+                                </Grid>
+                                <TextBlock FontSize="8.5" LineHeight="13" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Tr S0494}"/>
+
+                                <Border Margin="0,9,0,0" Padding="9,7" CornerRadius="{DynamicResource DesktopControlRadius}"
+                                        BorderThickness="1"
+                                        Background="{DynamicResource WarnBannerBgBrush}"
+                                        BorderBrush="{DynamicResource WarnBannerBorderBrush}"
+                                        Visibility="{Binding ChargeLimit, Converter={StaticResource BoolToVis}}">
+                                    <Grid>
+                                        <TextBlock Text="{loc:Tr S0772}" FontSize="8.5" TextWrapping="Wrap"
+                                                   Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource WarnBannerTextBrush}"/>
+                                        <Button HorizontalAlignment="Right" Content="{loc:Tr S0773}"
+                                                Style="{StaticResource SmallButton}" Height="22"
+                                                BorderBrush="{DynamicResource WarnBannerBorderBrush}"
+                                                Foreground="{DynamicResource WarnBannerTextBrush}"
+                                                Click="CalibrationTurnOffLimit_Click"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,10,0,8"/>
+                                <Grid>
+                                    <TextBlock x:Name="BatteryCalibrationStatus" FontSize="8.5" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" Margin="0,0,10,0"
+                                               Foreground="{DynamicResource TextDimBrush}"/>
+                                    <Button x:Name="BatteryCalibrationButton" HorizontalAlignment="Right"
+                                            Content="{loc:Tr S0495}" Style="{StaticResource SmallButton}"
+                                            Click="BatteryCalibration_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Right: Automation + App profiles -->
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0774}"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Border Style="{StaticResource PillChip}" Margin="0,0,10,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="5.5" Height="5.5" Margin="0,0,5,0" Fill="{DynamicResource AccentBrush}"/>
+                                                <TextBlock Text="{Binding ActivePowerProfileText}" FontSize="8.5"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock Text=" · " FontSize="8.5" Foreground="{DynamicResource TextDimBrush}"/>
+                                                <TextBlock x:Name="SetupChargeLimitValue" Text="Off" FontSize="8.5"
+                                                           FontFamily="{DynamicResource NumFontFamily}"
+                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <CheckBox Style="{StaticResource ToggleSwitch}"
+                                                  IsChecked="{Binding AutoSwitch, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"
+                                           Text="{loc:Tr S0071}" Margin="0,0,0,10"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Style="{StaticResource InnerCard}" Padding="10,7">
+                                        <Grid>
+                                            <TextBlock Text="{loc:Tr S0748}" FontSize="9.5" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="AutoSwitchAcSceneBox" MinWidth="104" HorizontalAlignment="Right"
+                                                      Style="{StaticResource DarkComboBox}" SelectionChanged="AutoSwitchScene_Changed"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border Grid.Column="2" Style="{StaticResource InnerCard}" Padding="10,7">
+                                        <Grid>
+                                            <TextBlock Text="{loc:Tr S0749}" FontSize="9.5" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="AutoSwitchDcSceneBox" MinWidth="104" HorizontalAlignment="Right"
+                                                      Style="{StaticResource DarkComboBox}" SelectionChanged="AutoSwitchScene_Changed"/>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- App profiles -->
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0499}"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock x:Name="AppProfileActiveText" Text="{loc:Tr S0082}" FontSize="8.5"
+                                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,10,0"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Tr S0500}" FontSize="8.5" Foreground="{DynamicResource TextMutedBrush}"
+                                                   Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <CheckBox x:Name="AppEnabledToggle" Style="{StaticResource ToggleSwitch}"
+                                                  Checked="AppProfiles_Toggled" Unchecked="AppProfiles_Toggled"
+                                                  ToolTip="{loc:Tr S0501}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
+                                           Text="{loc:Tr S0502}" Margin="0,0,0,10"/>
+
+                                <Border Style="{StaticResource InnerCard}" Padding="9,8">
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <ComboBox x:Name="AppRunningBox" MinWidth="170" MaxWidth="230" Margin="0,0,6,4"
+                                                  Style="{StaticResource DarkComboBox}" ToolTip="{loc:Tr S0078}"/>
+                                        <TextBlock Text="→" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"
+                                                   VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                        <ComboBox x:Name="NewAppSceneBox" MinWidth="104" Margin="0,0,6,4"
+                                                  Style="{StaticResource DarkComboBox}"/>
+                                        <Button Content="{loc:Tr S0505}" Style="{StaticResource AccentButton}"
+                                                Height="26" Padding="10,0" Margin="0,0,5,4" Click="AppRunningAdd_Click"/>
+                                        <Button Content="{loc:Tr S0506}" Style="{StaticResource SmallButton}"
+                                                Height="26" Margin="0,0,0,4" Click="AppBrowse_Click"/>
+                                    </WrapPanel>
+                                </Border>
+
+                                <TextBlock x:Name="AppProfileStatus" FontSize="8.5" Foreground="{DynamicResource WarnBrush}"
+                                           Margin="0,6,0,0" Visibility="Collapsed"/>
+                                <StackPanel x:Name="AppProfileList" Margin="0,9,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ==================== 2. SYSTEM ==================== -->
+                <Grid x:Name="SetupSystemPanel" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0507}" Margin="0,0,0,8"/>
+                                <Grid Margin="0,2,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="{loc:Tr S0508}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0509}" FontSize="8.5" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding DeepGpuTelemetry, Mode=TwoWay}"/>
+                                </Grid>
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}"/>
+                                <Grid Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="{loc:Tr S0510}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0511}" FontSize="8.5" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding DeepCpuTelemetry, Mode=TwoWay}"/>
+                                </Grid>
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="{loc:Tr S0672}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0673}" FontSize="8.5" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" x:Name="TogTrayTelemetryHistory" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding TrayTelemetryHistory, Mode=TwoWay}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0090}" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="{loc:Tr S0512}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0513}" FontSize="8.5" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding RunOnStartup, Mode=TwoWay}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0095}" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding AcerServicesStatusText}" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding AcerServicesDetailText}" FontSize="8.5" TextWrapping="Wrap"
+                                           Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,10,0,8"/>
+                                <Grid>
+                                    <TextBlock Text="{loc:Tr S0522}" FontSize="8.5" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="{loc:Tr S0518}" Style="{StaticResource SmallButton}"
+                                                Command="{Binding DisableAcerServicesCommand}" ToolTip="{loc:Tr S0519}"/>
+                                        <Button Content="{loc:Tr S0520}" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+                                                Command="{Binding RestoreAcerServicesCommand}" ToolTip="{loc:Tr S0521}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0514}"/>
+                                    <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
+                                        <TextBlock Text="{loc:Tr S0515}" FontSize="8.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </Border>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="156"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Height="88" CornerRadius="{DynamicResource DesktopInnerRadius}"
+                                            Background="{DynamicResource DesktopBgBrush}"
+                                            BorderBrush="{DynamicResource DesktopLine2Brush}" BorderThickness="1">
+                                        <Grid>
+                                            <TextBlock Text="ACER" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
+                                            <Image x:Name="BootLogoPreview" Stretch="Uniform" Margin="6"/>
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock x:Name="BootLogoStatus" FontSize="8.5" LineHeight="13" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button x:Name="BootLogoChooseButton" Content="{loc:Tr S0516}"
+                                                    Style="{StaticResource SmallButton}" Click="BootLogoChoose_Click"/>
+                                            <Button x:Name="BootLogoRemoveButton" Content="{loc:Tr S0517}"
+                                                    Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="BootLogoRemove_Click"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0523}" Margin="0,0,0,8"/>
+                                <TextBlock FontSize="8.5" LineHeight="13" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Tr S0524}" Margin="0,0,0,10"/>
+                                <WrapPanel>
+                                    <Button x:Name="ExportDiagnosticsButton" Content="{loc:Tr S0525}"
+                                            Style="{StaticResource AccentButton}" Height="26" Margin="0,0,6,6"
+                                            Click="ExportDiagnostics_Click"/>
+                                    <Button x:Name="EcProbeButton" Content="{loc:Tr S0526}"
+                                            Style="{StaticResource SmallButton}" Height="26" Margin="0,0,6,6"
+                                            Click="EcProbe_Click"/>
+                                    <Button Content="{loc:Tr S0527}" Style="{StaticResource SmallButton}"
+                                            Height="26" Margin="0,0,0,6" Click="OpenLogFolder_Click"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="DiagnosticsStatus" FontSize="8.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Foreground="{DynamicResource TextDimBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ==================== 3. KEYBOARD ==================== -->
+                <Grid x:Name="SetupKeysPanel" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="7*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="5*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Global hotkeys -->
+                    <Border Grid.Column="0" Style="{StaticResource CardPanel}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0528}"/>
+                                <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
+                                    <TextBlock Text="{loc:Tr S0529}" FontSize="8.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                                </Border>
+                            </Grid>
+                            <TextBlock FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
+                                       Text="{loc:Tr S0110}" Margin="0,0,0,10"/>
+
+                            <controls:TrackedTextBlock Text="{loc:Tr S0111}" Tracking="0.14" FontSize="8" FontWeight="Bold"
+                                                       Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0112}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0113}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_Dashboard" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
+                            <controls:TrackedTextBlock Text="{loc:Tr S0114}" Tracking="0.14" FontSize="8" FontWeight="Bold"
+                                                       Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0115}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0530}" FontSize="8" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_CyclePower" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0663}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0664}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_CycleScene" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0117}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0531}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_CycleFan" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0119}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0120}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_AppProfiles" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4" Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0121}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0122}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_NvidiaApp" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
+                            <controls:TrackedTextBlock Text="{loc:Tr S0083}" Tracking="0.14" FontSize="8" FontWeight="Bold"
+                                                       Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0123}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0124}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_MuteMic" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0532}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0126}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_ToggleOverlay" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
+                            <controls:TrackedTextBlock Text="{loc:Tr S0127}" Tracking="0.14" FontSize="8" FontWeight="Bold"
+                                                       Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0128}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0533}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_ScreenSync" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0130}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0534}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_SoundSync" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid Margin="0,4">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{loc:Tr S0132}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr S0535}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                </StackPanel>
+                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_NextEffect" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Merged Keyboard behaviour + conditional Firmware backlight -->
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0775}" Margin="0,0,0,8"/>
+
+                                <Grid Margin="0,3,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="{loc:Tr S0537}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0147}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                        <TextBlock x:Name="KeyboardTimeoutStatus" FontSize="8" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="1" x:Name="KeyboardTimeoutBox" Width="110" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource DarkComboBox}" SelectionChanged="KeyboardTimeout_Changed"/>
+                                </Grid>
+
+                                <Border x:Name="WindowsKeyLockCard" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DesktopLineBrush}" Padding="0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr S0661}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0662}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" x:Name="TogWindowsKeyLock" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Style="{StaticResource ToggleSwitch}"
+                                                  Checked="WindowsKeyLock_Toggled" Unchecked="WindowsKeyLock_Toggled"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DesktopLineBrush}" Padding="0,8,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr S0134}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0536}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" x:Name="TogStickyKeys" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Style="{StaticResource ToggleSwitch}"
+                                                  Checked="StickyKeys_Toggled" Unchecked="StickyKeys_Toggled"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Non-RGB firmware backlight (hidden on RGB models) -->
+                        <Border x:Name="KeyboardFirmwareCard" Style="{StaticResource CardPanel}" Visibility="Collapsed">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0776}" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="{loc:Tr S0538}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0137}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                        <TextBlock x:Name="KeyboardBrightnessStatus" FontSize="8" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="KeyboardBrightnessBox" Width="96" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource DarkComboBox}" SelectionChanged="KeyboardBrightness_Changed"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
+                                <Grid>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="{loc:Tr S0138}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0139}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                        <TextBlock x:Name="BrightnessSyncStatus" FontSize="8" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                        <TextBlock x:Name="BrightnessSyncLatencyHint" FontSize="8" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource WarnBannerTextBrush}" Text="{loc:Tr S0140}" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="TogBrightnessSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              Checked="BrightnessSync_Toggled" Unchecked="BrightnessSync_Toggled"/>
+                                </Grid>
+
+                                <StackPanel x:Name="BrightnessSyncOptions" Margin="0,8,0,0" Visibility="Collapsed">
+                                    <Grid>
+                                        <TextBlock Text="{loc:Tr S0141}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="BrightnessSyncModeBox" Width="104" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="BrightnessSyncMode_Changed">
+                                            <ComboBoxItem Content="{loc:Tr S0142}"/>
+                                            <ComboBoxItem Content="{loc:Tr S0143}"/>
+                                            <ComboBoxItem Content="{loc:Tr S0144}"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="{loc:Tr S0145}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock x:Name="BrightnessSyncSensitivityText" HorizontalAlignment="Right" FontSize="9"
+                                                   FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    </Grid>
+                                    <Slider x:Name="BrightnessSyncSensitivity" Minimum="1" Maximum="10"
+                                            IsSnapToTickEnabled="True" TickFrequency="1"
+                                            Style="{StaticResource DiamondSlider}" ValueChanged="BrightnessSyncSensitivity_Changed"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ==================== 4. SOUND ==================== -->
+                <Grid x:Name="SetupSoundPanel" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="8*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="4*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0581}"/>
+                                <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
+                                    <TextBlock x:Name="MicSummaryText" FontSize="8.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                                </Border>
+                            </Grid>
+                            <TextBlock x:Name="MicEmptyText" Visibility="Collapsed" Margin="0,8,0,8" FontSize="9.5"
+                                       HorizontalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Tr S0268}"/>
+                            <StackPanel x:Name="MicDeviceList"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0777}" Margin="0,0,0,8"/>
+                            <TextBlock FontSize="9" LineHeight="13.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Tr S0582}"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ==================== 5. THEME ==================== -->
+                <StackPanel x:Name="SetupThemePanel" Visibility="Collapsed">
+                    <!-- Sub-tabs splitting the long 7-card page into two focused views -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <Border Style="{StaticResource SegmentedBar}" Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ThemeLookTab" Content="{loc:Tr S0778}" GroupName="ThemeSub"
+                                             Style="{StaticResource SegmentOption}" IsChecked="True"
+                                             Checked="ThemeSubTab_Checked"/>
+                                <RadioButton x:Name="ThemeHudTab" Content="{loc:Tr S0779}" GroupName="ThemeSub"
+                                             Style="{StaticResource SegmentOption}"
+                                             Checked="ThemeSubTab_Checked"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Sub-tab 1: App & window -->
+                    <Grid x:Name="ThemeLookPanel">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="7*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="5*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0152}" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0155}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <Border HorizontalAlignment="Right" Style="{StaticResource SegmentedBar}" Padding="2">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="ThemeDarkTab" Content="{loc:Tr S0158}" GroupName="ThemeMode"
+                                                         Style="{StaticResource SegmentOption}" Height="20" Checked="ThemeMode_Checked"/>
+                                            <RadioButton x:Name="ThemeLightTab" Content="{loc:Tr S0157}" GroupName="ThemeMode"
+                                                         Style="{StaticResource SegmentOption}" Height="20" Checked="ThemeMode_Checked"/>
+                                            <RadioButton x:Name="ThemeSystemTab" Content="{loc:Tr S0051}" GroupName="ThemeMode"
+                                                         Style="{StaticResource SegmentOption}" Height="20" Checked="ThemeMode_Checked"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,7"/>
+                                <Grid Margin="0,2">
+                                    <TextBlock Text="{loc:Tr S0160}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="ThemePresetBox" Width="138" HorizontalAlignment="Right"
+                                              Style="{StaticResource DarkComboBox}" SelectionChanged="ThemePreset_Changed"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,7"/>
+                                <Grid Margin="0,2">
+                                    <TextBlock Text="{loc:Tr S0541}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <WrapPanel x:Name="AccentSwatches" HorizontalAlignment="Right"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Grid Grid.Row="0" Grid.Column="0" Margin="0,5">
+                                        <TextBlock Text="{loc:Tr S0162}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="ThemeSurfaceBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSurface_Changed"/>
+                                    </Grid>
+                                    <Grid Grid.Row="0" Grid.Column="2" Margin="0,5">
+                                        <TextBlock Text="{loc:Tr S0163}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="ThemeCardBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeCard_Changed"/>
+                                    </Grid>
+                                    <Grid Grid.Row="1" Grid.Column="0" Margin="0,5">
+                                        <TextBlock Text="{loc:Tr S0164}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="ThemeFontBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeFont_Changed"/>
+                                    </Grid>
+                                    <Grid Grid.Row="1" Grid.Column="2" Margin="0,5">
+                                        <TextBlock Text="{loc:Tr S0170}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="ThemeCornersBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeCorners_Changed">
+                                            <ComboBoxItem Content="{loc:Tr S0173}"/>
+                                            <ComboBoxItem Content="{loc:Tr S0174}"/>
+                                            <ComboBoxItem Content="{loc:Tr S0175}"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid Grid.Row="2" Grid.Column="0" Margin="0,5">
+                                        <TextBlock Text="{loc:Tr S0542}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="ThemeUnitBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeUnit_Changed">
+                                            <ComboBoxItem Content="{loc:Tr S0543}"/>
+                                            <ComboBoxItem Content="{loc:Tr S0544}"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid Grid.Row="2" Grid.Column="2" Margin="0,5">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{loc:Tr S0659}" FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0660}" FontSize="7.5" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <ComboBox x:Name="ThemeLanguageBox" Width="116" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeLanguage_Changed"/>
+                                    </Grid>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
+                                <Grid>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="{loc:Tr S0545}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0546}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="TogThemeScrollbars" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              Checked="ThemeScrollbars_Changed" Unchecked="ThemeScrollbars_Changed"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Right column: Dashboard & cards, This window, Animations -->
+                        <StackPanel Grid.Column="2">
+                            <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0780}" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0539}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0540}" FontSize="8" TextWrapping="Wrap" Margin="0,1,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource SegmentedBar}" Padding="2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="DashCompactTab" Content="{loc:Tr S0150}" GroupName="DashMode"
+                                                             Style="{StaticResource SegmentOption}" Height="20" Checked="DashboardMode_Checked"/>
+                                                <RadioButton x:Name="DashDesktopTab" Content="{loc:Tr S0151}" GroupName="DashMode"
+                                                             Style="{StaticResource SegmentOption}" Height="20" Checked="DashboardMode_Checked"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,0,0,7"/>
+                                    <TextBlock Text="{loc:Tr S0564}" FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
+                                    <UniformGrid Columns="2">
+                                        <CheckBox x:Name="TogCardTemperature" Content="{loc:Tr S0012}" Style="{StaticResource MetricPillCheckBox}"
+                                                  Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+                                        <CheckBox x:Name="TogCardPower" Content="{loc:Tr S0450}" Style="{StaticResource MetricPillCheckBox}"
+                                                  Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+                                        <CheckBox x:Name="TogCardDisplay" Content="{loc:Tr S0031}" Style="{StaticResource MetricPillCheckBox}"
+                                                  Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+                                        <CheckBox x:Name="TogCardFans" Content="{loc:Tr S0471}" Style="{StaticResource MetricPillCheckBox}"
+                                                  Checked="ThemeCards_Changed" Unchecked="ThemeCards_Changed"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,6">
+                                        <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0547}"/>
+                                        <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
+                                            <TextBlock x:Name="ThemeWindowSizeText" FontSize="8" FontFamily="{DynamicResource NumFontFamily}"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                    <Grid Margin="0,4">
+                                        <TextBlock Text="{loc:Tr S0165}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ComboBox x:Name="ThemeScaleBox" Width="96" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeScale_Changed">
+                                            <ComboBoxItem Content="90%"/>
+                                            <ComboBoxItem Content="100%"/>
+                                            <ComboBoxItem Content="110%"/>
+                                            <ComboBoxItem Content="125%"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid Margin="0,4,0,0">
+                                        <TextBlock Text="{loc:Tr S0183}" FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock x:Name="ThemeOpacityText" HorizontalAlignment="Right" FontSize="9.5"
+                                                   FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    </Grid>
+                                    <Slider x:Name="ThemeOpacitySlider" Minimum="90" Maximum="100"
+                                            IsSnapToTickEnabled="True" TickFrequency="1"
+                                            Style="{StaticResource DiamondSlider}" ValueChanged="ThemeOpacity_Changed"/>
+                                    <Button Content="{loc:Tr S0550}" Style="{StaticResource SmallButton}"
+                                            HorizontalAlignment="Right" Margin="0,6,0,0" Click="ResetDesktopSize_Click"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0678}" Margin="0,0,0,4"/>
+                                    <TextBlock Text="{loc:Tr S0679}" FontSize="8" TextWrapping="Wrap" Margin="0,0,0,7"
+                                               Foreground="{DynamicResource TextDimBrush}"/>
+                                    <Grid Margin="0,3">
+                                        <TextBlock Text="{loc:Tr S0674}" FontSize="9.5" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0675}"/>
+                                        <ComboBox x:Name="ThemeChartAnimBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeChartAnim_Changed"
+                                                  ToolTip="{loc:Tr S0675}"/>
+                                    </Grid>
+                                    <Grid Margin="0,4">
+                                        <TextBlock Text="{loc:Tr S0676}" FontSize="9.5" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0677}"/>
+                                        <ComboBox x:Name="ThemeSmoothScrollBox" Width="116" HorizontalAlignment="Right"
+                                                  Style="{StaticResource DarkComboBox}" SelectionChanged="ThemeSmoothScroll_Changed"
+                                                  ToolTip="{loc:Tr S0677}"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,6"/>
+                                    <Grid Margin="0,3">
+                                        <TextBlock Text="{loc:Tr S0680}" FontSize="9" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0681}"/>
+                                        <CheckBox x:Name="TogThemeTransitions" HorizontalAlignment="Right"
+                                                  Style="{StaticResource ToggleSwitch}"
+                                                  Checked="ThemeTransitions_Changed" Unchecked="ThemeTransitions_Changed"/>
+                                    </Grid>
+                                    <Grid Margin="0,4">
+                                        <TextBlock Text="{loc:Tr S0682}" FontSize="9" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0683}"/>
+                                        <CheckBox x:Name="TogThemeIconAnim" HorizontalAlignment="Right"
+                                                  Style="{StaticResource ToggleSwitch}"
+                                                  Checked="ThemeIconAnim_Changed" Unchecked="ThemeIconAnim_Changed"/>
+                                    </Grid>
+                                    <Grid Margin="0,4">
+                                        <TextBlock Text="{loc:Tr S0684}" FontSize="9" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr S0685}"/>
+                                        <CheckBox x:Name="TogThemeWindowTransitions" HorizontalAlignment="Right"
+                                                  Style="{StaticResource ToggleSwitch}"
+                                                  Checked="ThemeWindowTransitions_Changed" Unchecked="ThemeWindowTransitions_Changed"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Sub-tab 2: Hardware HUD & tray -->
+                    <Grid x:Name="ThemeHudPanel" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="7*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="5*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border x:Name="HardwareOverlayCard" Grid.Column="0" Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0191}"/>
+                                    <CheckBox x:Name="TogMonitorOverlay" HorizontalAlignment="Right"
+                                              Style="{StaticResource ToggleSwitch}"
+                                              Checked="MonitorOverlay_Toggled" Unchecked="MonitorOverlay_Toggled"/>
+                                </Grid>
+                                <TextBlock FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
+                                           Text="{loc:Tr S0552}" Margin="0,0,0,8"/>
+
+                                <!-- Live HUD preview -->
+                                <Border CornerRadius="{DynamicResource DesktopInnerRadius}" Padding="10" Margin="0,0,0,10"
+                                        Background="{DynamicResource DesktopBgBrush}"
+                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1" MinHeight="50">
+                                    <Border x:Name="HudPreviewBorder" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentDeepBrush}"
+                                            Background="{DynamicResource DesktopPanelBrush}" Padding="10,5">
+                                        <WrapPanel x:Name="HudPreviewWrap" Orientation="Horizontal"/>
+                                    </Border>
+                                </Border>
+
+                                <StackPanel x:Name="HudControlsWrap">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="14"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0" Grid.Column="0" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0194}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorDesignBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorDesign_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="0" Grid.Column="2" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0195}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorLayoutBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorLayout_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="1" Grid.Column="0" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0196}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorPositionBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorPosition_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="1" Grid.Column="2" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0197}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorSizeBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorSize_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="2" Grid.Column="0" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0199}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorThemeBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorTheme_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="2" Grid.Column="2" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0164}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorFontBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorFont_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="3" Grid.Column="0" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0200}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <ComboBox x:Name="MonitorRefreshBox" Width="108" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="MonitorRefresh_Changed"/>
+                                        </Grid>
+                                        <Grid Grid.Row="3" Grid.Column="2" Margin="0,4">
+                                            <TextBlock Text="{loc:Tr S0201}" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <CheckBox x:Name="TogMonitorThermalColor" HorizontalAlignment="Right" Style="{StaticResource ToggleSwitch}"
+                                                      Checked="MonitorThermalColor_Toggled" Unchecked="MonitorThermalColor_Toggled"/>
+                                        </Grid>
+                                    </Grid>
+
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="{loc:Tr S0198}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock x:Name="MonitorOpacityText" HorizontalAlignment="Right" FontSize="9"
+                                                   FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    </Grid>
+                                    <Slider x:Name="MonitorOpacitySlider" Minimum="0" Maximum="100"
+                                            IsSnapToTickEnabled="True" TickFrequency="5"
+                                            Style="{StaticResource DiamondSlider}" ValueChanged="MonitorOpacity_Changed"/>
+
+                                    <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8,0,8"/>
+                                    <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0202}" Margin="0,0,0,6"/>
+
+                                    <!-- Grouped 18 sensors in exact MonitorOverlayPreferences.MetricDefinitions order -->
+                                    <StackPanel x:Name="MonitorMetricsGrid">
+                                        <TextBlock Text="CPU" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,3"/>
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <CheckBox Content="{loc:Tr S0554}" Tag="cpu_temp" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0555}" Tag="cpu_load" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0556}" Tag="cpu_clock" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0557}" Tag="cpu_fan" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="GPU" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource TextDimBrush}" Margin="0,2,0,3"/>
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <CheckBox Content="{loc:Tr S0558}" Tag="gpu_temp" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0559}" Tag="gpu_load" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0560}" Tag="gpu_clock" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0561}" Tag="gpu_power" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0211}" Tag="gpu_vram" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0562}" Tag="gpu_fan" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="SYSTEM" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource TextDimBrush}" Margin="0,2,0,3"/>
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <CheckBox Content="{loc:Tr S0213}" Tag="ram" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0488}" Tag="battery" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0563}" Tag="power_mode" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="FRAMES" FontSize="8" FontWeight="Bold" Foreground="{DynamicResource TextDimBrush}" Margin="0,2,0,3"/>
+                                        <WrapPanel>
+                                            <CheckBox Content="{loc:Tr S0666}" Tag="fps" ToolTip="{loc:Tr S0671}" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0667}" Tag="frame_time" ToolTip="{loc:Tr S0671}" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0668}" Tag="average_fps" ToolTip="{loc:Tr S0671}" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0669}" Tag="low_fps_1" ToolTip="{loc:Tr S0671}" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                            <CheckBox Content="{loc:Tr S0670}" Tag="low_fps_01" ToolTip="{loc:Tr S0671}" Style="{StaticResource MetricPillCheckBox}" Checked="MonitorMetric_Changed" Unchecked="MonitorMetric_Changed"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Right: Toast & tray -->
+                        <Border Grid.Column="2" Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0216}" Margin="0,0,0,6"/>
+                                <TextBlock FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
+                                           Text="{loc:Tr S0217}" Margin="0,0,0,8"/>
+
+                                <!-- Live toast preview -->
+                                <Border CornerRadius="{DynamicResource DesktopInnerRadius}" Padding="10" Margin="0,0,0,10"
+                                        Background="{DynamicResource DesktopBgBrush}"
+                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1">
+                                    <Border x:Name="ToastPreviewBorder" HorizontalAlignment="Center"
+                                            CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DesktopLine2Brush}"
+                                            Background="{DynamicResource DesktopPanelInnerBrush}" Padding="12,8">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse x:Name="ToastPreviewDot" Width="10" Height="10" Margin="0,0,9,0" Fill="#E01E37"/>
+                                            <StackPanel>
+                                                <TextBlock x:Name="ToastPreviewTitle" Text="Performance" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock x:Name="ToastPreviewSub" Text="{loc:Tr S0781}" FontSize="8"
+                                                           Foreground="{DynamicResource TextDimBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </Border>
+
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0218}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="OsdDesignBox" Width="136" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="OsdDesign_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0223}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="OsdPositionBox" Width="136" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="OsdPosition_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0228}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="OsdDurationBox" Width="136" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="OsdDuration_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0233}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="OsdSizeBox" Width="136" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="OsdSize_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0234}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="TrayIconBox" Width="136" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="TrayIcon_Changed"/>
+                                </Grid>
+                                <Grid Margin="0,4">
+                                    <TextBlock Text="{loc:Tr S0665}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox x:Name="TrayRefreshBox" Width="136" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="TrayRefresh_Changed"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,9,0,8"/>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="{loc:Tr S0239}" FontSize="9.5" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <Button Content="{loc:Tr S0596}" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+                                            Click="OsdColourReset_Click" ToolTip="{loc:Tr S0242}"/>
+                                </Grid>
+                                <WrapPanel x:Name="OsdColourRow"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+
+                <!-- ==================== 6. ABOUT ==================== -->
+                <Grid x:Name="SetupAboutPanel" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="5*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="7*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Image Source="{StaticResource SetupLogo}" Width="34" Height="34" Margin="0,0,10,0"
+                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="AboutVersionText" Text="{loc:Tr S0008}" FontSize="12.5" FontWeight="Bold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock x:Name="AboutBuildText" Text="" FontSize="8.5"
+                                                   FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextDimBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock FontSize="9" LineHeight="13" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Tr S0566}"/>
+                                <TextBlock FontSize="8.5" LineHeight="13" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextDimBrush}" Text="{loc:Tr S0565}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0576}" Margin="0,0,0,8"/>
+                                <Border Style="{StaticResource InnerCard}" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="{loc:Tr S0577}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0578}" FontSize="8.5" LineHeight="13" TextWrapping="Wrap"
+                                                   Margin="0,3,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource InnerCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="{loc:Tr S0579}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{loc:Tr S0580}" FontSize="8.5" LineHeight="13" TextWrapping="Wrap"
+                                                   Margin="0,3,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <Border Grid.Column="2" Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0567}" Margin="0,0,0,10"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource LinkTile}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0246}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0568}" FontSize="8" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0569}"
+                                                Style="{StaticResource SmallButton}" Tag="https://github.com/jeremyaliparo/nitrous" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource LinkTile}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0249}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0570}" FontSize="8" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0569}"
+                                                Style="{StaticResource SmallButton}" Tag="https://github.com/jeremyaliparo/nitrous/issues" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource LinkTile}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0251}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0571}" FontSize="8" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0569}"
+                                                Style="{StaticResource SmallButton}" Tag="https://github.com/jeremyaliparo/nitrous/releases" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource LinkTile}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0253}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0254}" FontSize="8" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0569}"
+                                                Style="{StaticResource SmallButton}" Tag="https://github.com/jeremyaliparo/nitrous/blob/master/CHANGELOG.md" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource LinkTile}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0255}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0572}" FontSize="8" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0569}"
+                                                Style="{StaticResource SmallButton}" Tag="https://github.com/jeremyaliparo/nitrous/blob/master/LICENSE" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource LinkTile}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0257}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0573}" FontSize="8" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0569}"
+                                                Style="{StaticResource SmallButton}" Tag="https://github.com/jeremyaliparo/nitrous/blob/master/THIRD-PARTY-NOTICES.md" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="3" Grid.ColumnSpan="3"
+                                        CornerRadius="{DynamicResource DesktopInnerRadius}"
+                                        Background="{DynamicResource AccentGradCardBrush}"
+                                        BorderBrush="{DynamicResource AccentDeepBrush}"
+                                        BorderThickness="1" Padding="12,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="{loc:Tr S0259}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="{loc:Tr S0574}" FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{loc:Tr S0575}"
+                                                Style="{StaticResource AccentButton}" Height="26" Padding="14,0"
+                                                Tag="https://discord.gg/PGWzb3mHbG" Click="OpenLink_Click"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
 </UserControl>

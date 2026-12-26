@@ -540,6 +540,67 @@ internal static class ThemePalette
         Add(d, "SuccessSoftBrush", Color.FromArgb(20, display.Success.R, display.Success.G, display.Success.B));
         Add(d, "ScrimBrush", display.Scrim);
 
+        // --- desktop redesign semantic tokens ----------------------------------------------
+        // Layered on top of Canvas(...) so BlueprintDrift() remains exact. Adapts smoothly
+        // across all Dark and Light surface/card/accent choices.
+        var isMidnightDefault = !light && surface == ThemeSurface.Midnight && card == ThemeCard.Default;
+        var desktopBg = isMidnightDefault ? Parse("#0C0C13") : (light ? canvas.Bg1 : Shade(canvas.Bg1, 4));
+        var desktopPanel = isMidnightDefault ? Parse("#13131D") : (light ? canvas.CardTop : Nudge(canvas.CardBottom, 2));
+        var desktopPanelInner = isMidnightDefault ? Parse("#191926") : (light ? canvas.Well : Lift(desktopPanel, 6));
+        var desktopPanelHover = isMidnightDefault ? Parse("#1B1B29") : (light ? Nudge(desktopPanel, -4) : Lift(desktopPanel, 8));
+        var desktopLine = isMidnightDefault ? Parse("#24243A") : canvas.Line;
+        var desktopLine2 = isMidnightDefault ? Parse("#2F2F4A") : canvas.Line2;
+        var accentActiveBg = light
+            ? Tint(accent, saturation: 0.35, lightness: 0.92)
+            : Blend(desktopPanelInner, accent, 0.22);
+        var gpuSleepBg = light
+            ? Tint(Parse("#0891B2"), saturation: 0.38, lightness: 0.93)
+            : Parse("#0E2530");
+        var gpuSleepBorder = light
+            ? Parse("#67C5D6")
+            : Parse("#164E63");
+        var successSoftBorder = light
+            ? Blend(display.Success, Colors.White, 0.55)
+            : Parse("#14532D");
+        var warnBannerBg = light
+            ? Parse("#FEF7E6")
+            : Parse("#251D10");
+        var warnBannerBorder = light
+            ? Parse("#E7C67A")
+            : Parse("#6B4E16");
+        var warnBannerText = light
+            ? Parse("#92400E")
+            : Parse("#FCD34D");
+        var dangerBannerBg = light
+            ? Parse("#FEECEE")
+            : Parse("#2A0F17");
+        var dangerBannerBorder = light
+            ? Parse("#F2A8B2")
+            : Parse("#7F1D1D");
+        var dangerBannerText = light
+            ? Parse("#B91C1C")
+            : Parse("#FCA5A5");
+
+        Add(d, "DesktopBgBrush", desktopBg);
+        Add(d, "DesktopPanelBrush", desktopPanel);
+        Add(d, "DesktopPanelInnerBrush", desktopPanelInner);
+        Add(d, "DesktopPanelHoverBrush", desktopPanelHover);
+        Add(d, "DesktopLineBrush", desktopLine);
+        Add(d, "DesktopLine2Brush", desktopLine2);
+        Add(d, "AccentActiveBgBrush", accentActiveBg);
+        Add(d, "GpuSleepBgBrush", gpuSleepBg);
+        Add(d, "GpuSleepBorderBrush", gpuSleepBorder);
+        Add(d, "SuccessSoftBorderBrush", successSoftBorder);
+        Add(d, "WarnBannerBgBrush", warnBannerBg);
+        Add(d, "WarnBannerBorderBrush", warnBannerBorder);
+        Add(d, "WarnBannerTextBrush", warnBannerText);
+        Add(d, "DangerBannerBgBrush", dangerBannerBg);
+        Add(d, "DangerBannerBorderBrush", dangerBannerBorder);
+        Add(d, "DangerBannerTextBrush", dangerBannerText);
+        d["GpuSleepGradBrush"] = new LinearGradientBrush(gpuSleepBg, desktopPanel, 45);
+        d["AccentGradCardBrush"] = new LinearGradientBrush(
+            light ? accentWash : Blend(desktopPanel, accent, 0.16), desktopPanel, 0);
+
         // --- fan curve ramp -----------------------------------------------------------------
         var ramp = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         ramp.GradientStops.Add(new GradientStop(ramp0, 0.0));

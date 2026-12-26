@@ -370,7 +370,16 @@ public sealed partial class SiliconPage : UserControl
 
         var pawnIo = PawnIo.Answers;
         PawnIoTag.Text = pawnIo ? Loc.T("PAWNIO READY") : Loc.T("PAWNIO OFF");
-        PawnIoTag.Foreground = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
+        var pawnBrush = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
+        PawnIoTag.Foreground = pawnBrush;
+        PawnIoDot.Fill = pawnBrush;
+        PawnIoBadge.BorderBrush = (Brush)FindResource(pawnIo ? "SuccessSoftBorderBrush" : "WarnBannerBorderBrush");
+
+        if (CpuVendor.Kind == CpuVendorKind.Amd && !string.IsNullOrEmpty(AmdSmuPowerLimit.ChipName))
+        {
+            CpuChipTag.Text = AmdSmuPowerLimit.ChipName;
+            CpuChipBadge.Visibility = Visibility.Visible;
+        }
 
         if (PawnIo.HasAmdCpu)
         {
@@ -382,6 +391,7 @@ public sealed partial class SiliconPage : UserControl
         {
             vm.SetGpuPowerChartSize(GpuPowerPlot.ActualWidth, GpuPowerPlot.ActualHeight);
             vm.SetCpuChartSize(CpuClockPlot.ActualWidth, CpuClockPlot.ActualHeight);
+            vm.RefreshSavedGpuTuningText();
         }
 
         LoadGpuLimits();
@@ -488,6 +498,7 @@ public sealed partial class SiliconPage : UserControl
         }
 
         vm.GpuClockCapNow = currentCapMhz ?? 0;
+        vm.RefreshSavedGpuTuningText();
 
         if (maximumMhz is { } ceiling && ceiling > GpuClockLimit.FloorMhz)
         {
