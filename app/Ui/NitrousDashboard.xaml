@@ -1276,16 +1276,52 @@
 
 						</Grid>
 					</Border>
-					<!-- One category at a time; the same tab strip the LIGHT page uses. -->
-					<Border Grid.Row="1" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3" Margin="0,0,0,10" ui:SlidingTrack.Mode="BottomBar">
+					<!-- One category at a time; underline highlight matches the main bottom navigation. -->
+					<Border Grid.Row="1" Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3,2,3,0" Margin="0,0,0,10" ui:SlidingTrack.Mode="BottomBar">
 						<Border.Resources>
-							<Style x:Key="SetupTabStyle" TargetType="RadioButton" BasedOn="{StaticResource ActionButtonStyle}">
+							<Style x:Key="SetupTabStyle" TargetType="RadioButton">
 								<!-- Six localized categories in 375 px: 8.5 with tighter padding keeps the labels apart. -->
-								<Setter Property="Padding" Value="2,1"/>
+								<Setter Property="Background" Value="Transparent"/>
+								<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
 								<Setter Property="FontSize" Value="8.5"/>
+								<Setter Property="FontWeight" Value="SemiBold"/>
+								<Setter Property="Padding" Value="2,0,2,2"/>
+								<Setter Property="Cursor" Value="Hand"/>
+								<Setter Property="Template">
+									<Setter.Value>
+										<ControlTemplate TargetType="RadioButton">
+											<Border x:Name="MainBorder" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="{TemplateBinding Padding}" Margin="0,1,0,2" SnapsToDevicePixels="True">
+												<TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+											</Border>
+											<ControlTemplate.Triggers>
+												<Trigger Property="IsMouseOver" Value="True">
+													<Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+													<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+												</Trigger>
+												<Trigger Property="IsChecked" Value="True">
+													<Setter TargetName="MainBorder" Property="Background" Value="Transparent"/>
+													<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+													<Setter Property="FontWeight" Value="Bold"/>
+												</Trigger>
+												<MultiTrigger>
+													<MultiTrigger.Conditions>
+														<Condition Property="IsChecked" Value="True"/>
+														<Condition Property="IsMouseOver" Value="True"/>
+													</MultiTrigger.Conditions>
+													<Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+													<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+												</MultiTrigger>
+												<Trigger Property="IsEnabled" Value="False">
+													<Setter Property="Opacity" Value="0.3"/>
+													<Setter Property="Cursor" Value="Arrow"/>
+												</Trigger>
+											</ControlTemplate.Triggers>
+										</ControlTemplate>
+									</Setter.Value>
+								</Setter>
 							</Style>
 						</Border.Resources>
-						<UniformGrid Rows="1" Height="32">
+						<UniformGrid Rows="1" Height="34">
 							<RadioButton x:Name="SetupPowerTab" TabIndex="0" GroupName="Setup" Content="{loc:Tr S0049}" ToolTip="{loc:Tr S0050}" IsChecked="True" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 							<RadioButton x:Name="SetupSystemTab" TabIndex="1" GroupName="Setup" Content="{loc:Tr S0051}" ToolTip="{loc:Tr S0052}" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
 							<RadioButton x:Name="SetupKeyboardTab" TabIndex="2" GroupName="Setup" Content="{loc:Tr S0053}" ToolTip="{loc:Tr S0054}" Style="{StaticResource SetupTabStyle}" Checked="SetupTab_Checked"/>
