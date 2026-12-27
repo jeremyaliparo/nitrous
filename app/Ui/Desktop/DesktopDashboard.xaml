@@ -396,11 +396,11 @@
                             </Border>
 
                             <!-- ===== ROW A: THERMALS (8*) + COOLING (4*) ===== -->
-                            <Grid Grid.Row="1" Margin="0,0,0,10">
+                            <Grid x:Name="DashRowAGrid" Grid.Row="1" Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="8*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="4*"/>
+                                    <ColumnDefinition x:Name="RowAColTemperature" Width="8*"/>
+                                    <ColumnDefinition x:Name="RowASpacer" Width="10"/>
+                                    <ColumnDefinition x:Name="RowAColFans" Width="4*"/>
                                 </Grid.ColumnDefinitions>
 
                                 <!-- THERMALS -->
@@ -844,11 +844,11 @@
                                                               Style="{StaticResource DarkComboBox}"
                                                               IsEnabled="{Binding IsCustomFanEnabled}"
                                                               ToolTip="{loc:Tr S0476}"
-                                                              SelectedValue="{Binding FanRampDown, Mode=TwoWay}" SelectedValuePath="Content">
-                                                        <ComboBoxItem Content="{loc:Tr S0443}"/>
-                                                        <ComboBoxItem Content="{loc:Tr S0477}"/>
-                                                        <ComboBoxItem Content="{loc:Tr S0446}"/>
-                                                        <ComboBoxItem Content="{loc:Tr S0478}"/>
+                                                              SelectedValue="{Binding FanRampDown, Mode=TwoWay}" SelectedValuePath="Tag">
+                                                        <ComboBoxItem Content="{loc:Tr S0443}" Tag="Off"/>
+                                                        <ComboBoxItem Content="{loc:Tr S0477}" Tag="Gentle"/>
+                                                        <ComboBoxItem Content="{loc:Tr S0446}" Tag="Balanced"/>
+                                                        <ComboBoxItem Content="{loc:Tr S0478}" Tag="Fast"/>
                                                     </ComboBox>
                                                 </StackPanel>
                                             </Grid>
@@ -882,13 +882,13 @@
                             </Grid>
 
                             <!-- ===== ROW B: LIMITS (4*) + BATTERY (4*) + DISPLAY & AUDIO (4*) ===== -->
-                            <Grid Grid.Row="2">
+                            <Grid x:Name="DashRowBGrid" Grid.Row="2">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="4*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="4*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="4*"/>
+                                    <ColumnDefinition x:Name="RowBColLimits" Width="4*"/>
+                                    <ColumnDefinition x:Name="RowBSpacer1" Width="10"/>
+                                    <ColumnDefinition x:Name="RowBColBattery" Width="4*"/>
+                                    <ColumnDefinition x:Name="RowBSpacer2" Width="10"/>
+                                    <ColumnDefinition x:Name="RowBColDisplay" Width="4*"/>
                                 </Grid.ColumnDefinitions>
 
                                 <!-- LIMITS -->

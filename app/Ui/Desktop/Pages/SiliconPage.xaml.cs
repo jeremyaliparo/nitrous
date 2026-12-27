@@ -36,6 +36,8 @@ namespace Nitrous.Ui.Desktop.Pages;
 public sealed partial class SiliconPage : UserControl
 {
     private readonly CpuPowerLimitsSection _cpuLimits;
+    private DashboardViewModel? _hookedVm;
+    private bool _wasAsleep;
 
     public SiliconPage()
     {
@@ -72,6 +74,55 @@ public sealed partial class SiliconPage : UserControl
         Scroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
+
+        DataContextChanged += (_, _) => HookVm();
+    }
+
+    /// <summary>Subscribes once per view model: wake/profile changes must refresh the staged limits.</summary>
+    private void HookVm()
+    {
+        if (ReferenceEquals(_hookedVm, Vm)) return;
+        if (_hookedVm is { } old)
+        {
+            old.GpuTuningApplied -= OnVmGpuTuningApplied;
+            old.PropertyChanged -= OnVmPropertyChanged;
+        }
+
+        _hookedVm = Vm;
+        _wasAsleep = _hookedVm?.GpuAsleep ?? false;
+        if (_hookedVm is { } vm)
+        {
+            vm.GpuTuningApplied += OnVmGpuTuningApplied;
+            vm.PropertyChanged += OnVmPropertyChanged;
+        }
+    }
+
+    private void OnVmGpuTuningApplied()
+    {
+        if (Vm is { } vm) vm.UpdateGpuLimitSummary();
+    }
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+
+        if (e.PropertyName == nameof(DashboardViewModel.GpuAsleep))
+        {
+            var woke = _wasAsleep && !vm.GpuAsleep;
+            _wasAsleep = vm.GpuAsleep;
+            if (!woke) return;
+        }
+        else if (e.PropertyName != nameof(DashboardViewModel.ActivePowerProfile))
+        {
+            return;
+        }
+
+        // Refresh offsets first so Apply never stages launch/profile-stale values; LoadGpuLimits
+        // and RefreshGpuOffsets both skip NVAPI while asleep, so nothing here wakes the dGPU.
+        vm.RefreshGpuOffsets();
+        vm.RefreshSavedGpuTuningText();
+        LoadGpuLimits();
+        vm.UpdateGpuLimitSummary();
     }
 
     private DashboardViewModel? Vm => DataContext as DashboardViewModel;
@@ -364,6 +415,7 @@ public sealed partial class SiliconPage : UserControl
     /// <summary>Fills the page's one-shot values: PawnIO state and the live chart size.</summary>
     internal void OnShown()
     {
+        HookVm();
         // The service key outlives an uninstall, so "installed" proves nothing; the badge reports
         // what the driver actually answers, and on an unsupported package it does not apply at all.
         PawnIoBadge.Visibility = PawnIo.HasSupportedCpu ? Visibility.Visible : Visibility.Collapsed;
@@ -521,5 +573,7 @@ public sealed partial class SiliconPage : UserControl
             vm.GpuClockMaximum = 0;
             vm.GpuClockCap = 0;
         }
+
+        vm.UpdateGpuLimitSummary();
     }
 }

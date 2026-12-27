@@ -73,6 +73,17 @@ public sealed class ActionDebouncer : IDisposable
         InvokeSafely(pending);
     }
 
+    /// <summary>Drops a pending action without running it; used when the mode it belonged to is left.</summary>
+    public void Cancel()
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _timer?.Change(Timeout.Infinite, Timeout.Infinite);
+            _pendingAction = null;
+        }
+    }
+
     private static void InvokeSafely(Action? action)
     {
         if (action == null) return;

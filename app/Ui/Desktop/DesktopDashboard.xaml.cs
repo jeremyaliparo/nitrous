@@ -95,6 +95,8 @@ public sealed partial class DesktopDashboard : Window
         // belong to the SETUP page, which fills them when it is first built.
         var vm = new DashboardViewModel();
         vm.PowerModeSwitchCompleted += OnPowerModeSwitchCompleted;
+        vm.GpuTuningApplied += OnVmGpuTuningApplied;
+        vm.PropertyChanged += OnVmPropertyChanged;
         DataContext = vm;
         TemperatureSmoothPlot.HoverFrameTick += (_, _) => RefreshTemperatureHover(forceText: false);
 
@@ -472,7 +474,11 @@ public sealed partial class DesktopDashboard : Window
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         ThemeManager.Changed -= ApplyWindowCaptionColor;
         if (DataContext is DashboardViewModel vm)
+        {
             vm.PowerModeSwitchCompleted -= OnPowerModeSwitchCompleted;
+            vm.GpuTuningApplied -= OnVmGpuTuningApplied;
+            vm.PropertyChanged -= OnVmPropertyChanged;
+        }
 
         // The restored bounds, not the maximised ones: a maximised window's size is the screen's,
         // and saving it would make the next restore open at screen size. RestoreBounds is empty
@@ -824,6 +830,19 @@ public sealed partial class DesktopDashboard : Window
 
     private bool? _pillOnline;
 
+    private void OnVmGpuTuningApplied() => RefreshGpuThermal();
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // Wake (true->false) or a profile switch can change the live cap/thermal; re-read both
+        // (RefreshGpuThermal never touches NVAPI while asleep). Also refresh the DASH texts.
+        if (e.PropertyName is nameof(DashboardViewModel.GpuAsleep) or nameof(DashboardViewModel.ActivePowerProfile))
+        {
+            RefreshGpuThermal();
+            if (Dispatcher.CheckAccess()) RefreshDashStatus();
+        }
+    }
+
     private void OnPowerModeSwitchCompleted()
     {
         if (Dispatcher.CheckAccess())
@@ -905,7 +924,7 @@ public sealed partial class DesktopDashboard : Window
         DashGpuFanDuty.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
 
         // The ramp and the curve are Custom-mode settings; in Auto or Max they are not in use.
-        DashRampText.Text = custom ? vm.FanRampDown : "\u2014";
+        DashRampText.Text = custom ? Loc.T(vm.FanRampDown) : "\u2014";
         DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? Loc.T("On") : Loc.T("Off")) : "\u2014";
 
         RefreshDashScenes();
@@ -1044,12 +1063,18 @@ public sealed partial class DesktopDashboard : Window
 
         _ = Task.Run(() =>
         {
+            // Both reads return null/skip while asleep, so this never wakes the dGPU.
             var current = GpuThermalTarget.Read()?.Current ?? 0;
+            var cap = GpuClockLimit.CurrentCapMhz() ?? 0;
             try
             {
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (Vm is { } vm) vm.GpuThermalTargetNow = current;
+                    if (Vm is not { } vm) return;
+                    vm.GpuThermalTargetNow = current;
+                    vm.GpuClockCapNow = cap;
+                    vm.UpdateGpuLimitSummary();
+                    RefreshDashStatus();
                 });
             }
             catch (InvalidOperationException)
@@ -1394,10 +1419,29 @@ public sealed partial class DesktopDashboard : Window
     {
         if (TemperatureCard is null) return;
 
-        TemperatureCard.Visibility = SettingsProfile.Get("ShowTemperatureCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        var showTemperature = SettingsProfile.Get("ShowTemperatureCard", 1) == 1;
+        var showFans = SettingsProfile.Get("ShowFansCard", 1) == 1;
+        var showDisplay = SettingsProfile.Get("ShowDisplayCard", 1) == 1;
+
+        TemperatureCard.Visibility = showTemperature ? Visibility.Visible : Visibility.Collapsed;
         PowerSection.Visibility = SettingsProfile.Get("ShowPowerCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
-        DisplayCard.Visibility = SettingsProfile.Get("ShowDisplayCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
-        FanSection.Visibility = SettingsProfile.Get("ShowFansCard", 1) == 1 ? Visibility.Visible : Visibility.Collapsed;
+        DisplayCard.Visibility = showDisplay ? Visibility.Visible : Visibility.Collapsed;
+        FanSection.Visibility = showFans ? Visibility.Visible : Visibility.Collapsed;
+
+        // A collapsed card in a star column leaves its share blank; collapse the column (and
+        // the spacer next to it) to 0 so the visible cards expand into the space.
+        if (RowAColTemperature is not null)
+        {
+            RowAColTemperature.Width = showTemperature ? new GridLength(8, GridUnitType.Star) : new GridLength(0);
+            RowAColFans.Width = showFans ? new GridLength(4, GridUnitType.Star) : new GridLength(0);
+            RowASpacer.Width = showTemperature && showFans ? new GridLength(10) : new GridLength(0);
+        }
+
+        if (RowBColDisplay is not null)
+        {
+            RowBColDisplay.Width = showDisplay ? new GridLength(4, GridUnitType.Star) : new GridLength(0);
+            RowBSpacer2.Width = showDisplay ? new GridLength(10) : new GridLength(0);
+        }
     }
 
     internal void ResetWindowSize()

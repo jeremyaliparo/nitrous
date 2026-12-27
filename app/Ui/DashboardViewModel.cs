@@ -444,6 +444,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             // Nothing can be read from it either: show what is saved for the active profile instead
             // of leaving the last live values or zeros.
             if (value && ManageGpuClocks) ShowSavedGpuOffsetsWhileAsleep();
+            else RefreshSavedGpuTuningText();
+            OnPropertyChanged(nameof(GpuAsleepSavedNoticeText));
         }
     }
 
@@ -684,6 +686,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var profile = NvidiaGpuManager.TuningProfile();
         var core = SettingsManager.Get($"GpuCore_{profile}", 0);
         var mem = SettingsManager.Get($"GpuMemory_{profile}", 0);
+        // ClampOffsets follows AllowNegativeGpuOffsets, so a stored negative stops being
+        // shown (and read as applying) once that opt-in is off.
+        core = NvidiaGpuManager.ClampOffsets(core, mem, out mem);
         var thermal = GpuThermalTarget.SavedFor(profile);
         var cap = GpuClockLimit.SavedFor(profile);
 
@@ -692,6 +697,11 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         SavedGpuThermalText = thermal > 0 ? TemperatureDisplay.Short(thermal) : Loc.T("Not set");
         SavedGpuClockCapText = cap > 0 ? Loc.F("{0} MHz", cap) : Loc.T("No cap");
     }
+
+    /// <summary>Asleep notice: saved values only apply when Nitrous manages GPU clocks; otherwise say so.</summary>
+    public string GpuAsleepSavedNoticeText => ManageGpuClocks
+        ? Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; these saved values apply then.")
+        : Loc.T("Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.");
 
     /// <summary>The driver's current core-clock cap as last read on the GPU page; 0 when none.</summary>
     private int _gpuClockCapNow;
@@ -1254,6 +1264,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(GpuCoreOffsetMinimum));
             OnPropertyChanged(nameof(GpuMemoryOffsetMinimum));
+            RefreshSavedGpuTuningText();
         }
     }
 
@@ -1319,6 +1330,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(GpuThermalMaximumText));
         OnPropertyChanged(nameof(GpuThermalTargetDisplayText));
         RefreshSavedGpuTuningText();
+        UpdateGpuLimitSummary();
     }
 
     public bool GpuThermalEditable =>
@@ -1517,6 +1529,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 _manageGpuClocks = true;
                 GpuClockStatusText = Loc.T("Nitrous manages GPU clocks. Applying the active profile offsets...");
                 OnPropertyChanged(nameof(ManageGpuClocks));
+                OnPropertyChanged(nameof(GpuAsleepSavedNoticeText));
                 OnPropertyChanged(nameof(GpuOffsetsEditable));
                 OnPropertyChanged(nameof(GpuThermalEditable));
                 OnPropertyChanged(nameof(GpuClockEditable));
@@ -1550,6 +1563,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             SettingsManager.Save(NvidiaGpuManager.ManageGpuClocksKey, 0);
             _manageGpuClocks = false;
             OnPropertyChanged(nameof(ManageGpuClocks));
+            OnPropertyChanged(nameof(GpuAsleepSavedNoticeText));
             OnPropertyChanged(nameof(GpuOffsetsEditable));
             OnPropertyChanged(nameof(GpuThermalEditable));
             OnPropertyChanged(nameof(GpuClockEditable));
@@ -1688,6 +1702,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(CustomFanOpacity));
             OnPropertyChanged(nameof(ActivePowerProfileText));
             OnPropertyChanged(nameof(ActiveProfileHexText));
+            if (FansLocked) _fanDebouncer.Cancel();
+            RefreshSavedGpuTuningText();
         }
     }
     public string ActivePowerProfileText => Loc.T(ActivePowerProfile.ToString());
@@ -1718,6 +1734,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             {
                 SettingsManager.Save("IsCurveModeEnabled", value ? 1 : 0);
                 OnPropertyChanged(nameof(IsManualSliderEnabled));
+                if (value) _fanDebouncer.Cancel();
 
                 // Leaving curve mode should immediately hand control back to the manual sliders.
                 if (!value && IsCustomFanEnabled)
@@ -1875,7 +1892,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         if (_gpuFanSpeed != savedGpu) SettingsManager.Save("CustomFanSpeedGpu", _gpuFanSpeed);
 
         _isUnifiedFans = SettingsManager.Get("UnifiedFans", 1) == 1;
-        _fanRampDown = SettingsManager.Get("FanRampDown", FanRamp.Balanced);
+        _fanRampDown = FanRamp.Options.Contains(SettingsManager.Get("FanRampDown", FanRamp.Balanced))
+            ? SettingsManager.Get("FanRampDown", FanRamp.Balanced) : FanRamp.Balanced;
         if (Array.IndexOf(FanRamp.Options, _fanRampDown) < 0) _fanRampDown = FanRamp.Balanced;
         _isCurveModeEnabled = SettingsManager.Get("IsCurveModeEnabled", 0) == 1;
         _manageCpuPower = SettingsManager.Get("ManageCpuPower", 0) == 1;
@@ -2150,7 +2168,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         get => _fanRampDown;
         set
         {
-            if (string.IsNullOrWhiteSpace(value)) return;
+            // Stored values are canonical (Off/Gentle/Balanced/Fast); anything else - e.g. a
+            // localized label saved before Tag binding - falls back to Balanced.
+            if (!FanRamp.Options.Contains(value)) value = FanRamp.Balanced;
             if (SetProperty(ref _fanRampDown, value))
                 SettingsManager.Save("FanRampDown", value);
         }
@@ -2163,6 +2183,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         set
         {
             if (!SetProperty(ref _isCustomFanEnabled, value)) return;
+            if (!value) _fanDebouncer.Cancel();
 
             OnPropertyChanged(nameof(CustomFanOpacity));
             OnPropertyChanged(nameof(IsManualSliderEnabled));
@@ -2174,6 +2195,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// <summary>One fan write path for the buttons and for Quiet/Eco forcing Auto.</summary>
     private async Task ApplyFanModeAsync(FanProfile mode)
     {
+        if (mode != FanProfile.Medium) _fanDebouncer.Cancel();
         IsCustomFanEnabled = mode == FanProfile.Medium;
 
         // Persist the choice before the WMI calls: the dashboard is a separate process
@@ -2195,6 +2217,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         _fanDebouncer.Debounce(250, () =>
         {
+            // Re-check at fire time: the mode may have left Custom while this was pending.
+            if (!IsCustomFanEnabled || FansLocked || IsCurveModeEnabled) return;
             var cpu = FanSafety.Clamp(CpuFanSpeed);
             var gpu = FanSafety.Clamp(GpuFanSpeed);
             SettingsManager.Save("CustomFanSpeedCpu", cpu);
@@ -2957,8 +2981,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             SettingsManager.Get($"GpuMemory_{profile}", 0));
         RefreshSavedGpuTuningText();
 
-        GpuClockStatusText =
-            Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.");
+        GpuClockStatusText = ManageGpuClocks
+            ? Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.")
+            : Loc.T("Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.");
+        OnPropertyChanged(nameof(GpuAsleepSavedNoticeText));
     }
     private bool ConfirmEnableGpuClockManagement()
     {
@@ -3838,8 +3864,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         StopTelemetryPolling();
 
         // Persist the last slider position even if the window is closed before the 250 ms
-        // debounce elapses.
-        _fanDebouncer.Flush();
+        // debounce elapses - but only while Custom is still the mode it was staged in.
+        if (IsCustomFanEnabled && !FansLocked && !IsCurveModeEnabled) _fanDebouncer.Flush();
+        else _fanDebouncer.Cancel();
         _fanDebouncer.Dispose();
         _gpuManager.Dispose();
         CpuClock.Close();

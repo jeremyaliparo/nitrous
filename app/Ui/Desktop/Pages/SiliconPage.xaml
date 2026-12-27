@@ -753,7 +753,7 @@
 
                             <!-- Asleep: show read-only saved values -->
                             <StackPanel Visibility="{Binding GpuAsleep, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{loc:Tr S0726}" FontSize="8.5" TextWrapping="Wrap" Margin="0,0,0,7"
+                                <TextBlock Text="{Binding GpuAsleepSavedNoticeText}" FontSize="8.5" TextWrapping="Wrap" Margin="0,0,0,7"
                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                 <Grid Margin="0,4">
                                     <TextBlock Text="{loc:Tr S0357}" FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}"/>
