@@ -48,6 +48,10 @@ internal sealed class LightingSection
         ("Neon", KeyboardEffect.Neon)
     ];
 
+    /// <summary>The display name saved for an effect (Ripple/Snake/Disco, not the enum's Shifting/Meteor/Twinkling).</summary>
+    public static string EffectName(KeyboardEffect effect) =>
+        AllEffects.FirstOrDefault(e => e.Effect == effect).Name ?? effect.ToString();
+
     private readonly List<KeyboardColor> _zones = new(4);
 
     public bool Available { get; private set; }
@@ -106,7 +110,15 @@ internal sealed class LightingSection
 
     public bool SetZone(int index, KeyboardColor colour, int brightness)
     {
-        if (!Available) return false;
+        if (!PersistZone(index, colour)) return false;
+
+        return ApplyZones(brightness);
+    }
+
+    /// <summary>Saves a zone colour without writing hardware, e.g. while sync owns the LEDs.</summary>
+    public bool PersistZone(int index, KeyboardColor colour)
+    {
+        if (!Available || _zones.Count == 0) return false;
 
         // A single-colour keyboard has one zone: keep all four in step so the preview cannot lie.
         if (!Zoned)
@@ -123,7 +135,7 @@ internal sealed class LightingSection
             SettingsManager.Save($"KbZone{index + 1}", colour.ToHex());
         }
 
-        return ApplyZones(brightness);
+        return true;
     }
 
     public bool ApplyZones(int brightness)
@@ -153,7 +165,7 @@ internal sealed class LightingSection
         {
             var applied = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, _zones[0]);
             Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
-            SettingsManager.Save("KbEffect", effect.ToString());
+            SettingsManager.Save("KbEffect", EffectName(effect));
             SettingsManager.Save("KbLightingSource", "Area");
             return applied;
         }
@@ -193,7 +205,7 @@ internal sealed class LightingSection
             }
 
             Status = keyboardApplied && logoApplied ? string.Empty : Loc.T("A device refused the change.");
-            SettingsManager.Save("KbGlobal_Effect", effect.ToString());
+            SettingsManager.Save("KbGlobal_Effect", EffectName(effect));
             SettingsManager.Save("KbGlobal_Color", colour.ToHex());
             SettingsManager.Save("KbGlobal_Brightness", brightness);
             SettingsManager.Save("KbGlobal_Speed", Math.Clamp(step, 1, LogoMaxSpeed));
@@ -230,7 +242,7 @@ internal sealed class LightingSection
                 leftwards: false, colour, AcerKeyboard.LidDevice);
 
             Status = applied ? string.Empty : Loc.T("The cover logo refused the change.");
-            SettingsManager.Save("KbLogo_Effect", effect.ToString());
+            SettingsManager.Save("KbLogo_Effect", EffectName(effect));
             SettingsManager.Save("KbLogo_Color", colour.ToHex());
             SettingsManager.Save("KbLogo_Brightness", brightness);
             SettingsManager.Save("KbLogo_Speed", Math.Clamp(speed, 1, LogoMaxSpeed));
@@ -243,6 +255,32 @@ internal sealed class LightingSection
             Status = Loc.T("Cover-logo change failed.");
             return false;
         }
+    }
+
+    // Settings-only saves for while sync owns the LEDs: the tray worker reads these live, so a
+    // firmware write here would only be overwritten by the next sync frame.
+    public void SaveEffectSettings(KeyboardEffect effect)
+    {
+        SettingsManager.Save("KbEffect", EffectName(effect));
+        SettingsManager.Save("KbLightingSource", "Area");
+    }
+
+    public void SaveGlobalSettings(KeyboardEffect effect, KeyboardColor colour, int brightness, int step)
+    {
+        SettingsManager.Save("KbGlobal_Effect", EffectName(effect));
+        SettingsManager.Save("KbGlobal_Color", colour.ToHex());
+        SettingsManager.Save("KbGlobal_Brightness", brightness);
+        SettingsManager.Save("KbGlobal_Speed", Math.Clamp(step, 1, LogoMaxSpeed));
+        SettingsManager.Save("KbLightingSource", "Global");
+    }
+
+    public void SaveLogoSettings(KeyboardEffect effect, KeyboardColor colour, int brightness, int speed)
+    {
+        SettingsManager.Save("KbLogo_Effect", EffectName(effect));
+        SettingsManager.Save("KbLogo_Color", colour.ToHex());
+        SettingsManager.Save("KbLogo_Brightness", brightness);
+        SettingsManager.Save("KbLogo_Speed", Math.Clamp(speed, 1, LogoMaxSpeed));
+        SettingsManager.Save("KbLightingSource", "Area");
     }
 
     // --- sync and flash (settings the tray worker honours) -----------------------------------

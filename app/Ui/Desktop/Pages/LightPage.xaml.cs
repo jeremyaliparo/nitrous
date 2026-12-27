@@ -171,6 +171,7 @@ public sealed partial class LightPage : UserControl
 
             UpdateLightingPanels();
             UpdateSyncPanels();
+            UpdateLightingInteractivity();
             UpdateEffectControlStates();
             RefreshLightingPreview();
             PaintColourButtons();
@@ -214,24 +215,63 @@ public sealed partial class LightPage : UserControl
 
     private void UpdateEffectControlStates()
     {
+        var available = _light.Available;
+        var sync = _light.SyncEnabled;
+        var screenSync = sync && SyncScreenTab.IsChecked == true;
+        var soundSync = sync && SyncSoundTab.IsChecked == true;
+        var logoOwnedBySync = sync &&
+            LightingSync.NormalizeTarget(SettingsManager.Get("KbSyncTarget", LightingSync.TargetBoth)) ==
+            LightingSync.TargetBoth;
+
         var gName = SelectedEffectName(GlobalEffectBox, _light.EffectChoices);
         var gStatic = string.Equals(gName, "Static", StringComparison.OrdinalIgnoreCase);
-        GlobalColourButton.IsEnabled = gStatic;
+        GlobalColourButton.IsEnabled = available && gStatic && !screenSync;
         GlobalColourReason.Text = gStatic ? "" : Loc.F("{0} cycles its own palette", Loc.T(gName));
         GlobalSpeedRow.Opacity = gStatic ? 0.35 : 1.0;
-        GlobalSpeedSlider.IsEnabled = !gStatic;
+        GlobalSpeedSlider.IsEnabled = available && !gStatic && (!sync || soundSync);
         GlobalSpeedText.Text = gStatic ? Loc.T("not used by Static") : $"{GlobalSpeedSlider.Value:0}";
 
         var lName = SelectedEffectName(LogoEffectBox, LightingSection.LogoEffects);
         var lStatic = string.Equals(lName, "Static", StringComparison.OrdinalIgnoreCase);
-        LogoColourButton.IsEnabled = lStatic;
+        LogoColourButton.IsEnabled = available && lStatic && !logoOwnedBySync;
         LogoColourReason.Text = lStatic ? "" : Loc.F("{0} cycles its own colours", Loc.T(lName));
         LogoSpeedRow.Opacity = lStatic ? 0.35 : 1.0;
-        LogoSpeedSlider.IsEnabled = !lStatic;
+        LogoSpeedSlider.IsEnabled = available && !lStatic && !logoOwnedBySync;
+    }
+
+    /// <summary>Mirrors Compact: screen sync owns zones/effects/colour/speed; brightness stays as the cap.</summary>
+    private void UpdateLightingInteractivity()
+    {
+        var available = _light.Available;
+        var sync = _light.SyncEnabled;
+        var screenSync = sync && SyncScreenTab.IsChecked == true;
+        var logoOwnedBySync = sync &&
+            LightingSync.NormalizeTarget(SettingsManager.Get("KbSyncTarget", LightingSync.TargetBoth)) ==
+            LightingSync.TargetBoth;
+
+        GlobalEffectBox.IsEnabled = available && !screenSync;
+        KbEffectBox.IsEnabled = available && !screenSync;
+        KbStaticTab.IsEnabled = available && !screenSync;
+        KbDynamicTab.IsEnabled = available && !screenSync;
+        KbSpeedSlider.IsEnabled = available && KbDynamicTab.IsChecked == true && !screenSync;
+
+        var zonesEnabled = available && KbStaticTab.IsChecked == true && !screenSync;
+        Zone1Btn.IsEnabled = Zone2Btn.IsEnabled = Zone3Btn.IsEnabled = Zone4Btn.IsEnabled = zonesEnabled;
+        ZoneAllBtn.IsEnabled = zonesEnabled;
+
+        LogoEffectBox.IsEnabled = available && _light.LogoAvailable && !logoOwnedBySync;
+        LogoBrightnessSlider.IsEnabled = available && _light.LogoAvailable && !logoOwnedBySync;
+
+        // Brightness is the sync cap, so it stays editable while sync runs.
+        GlobalBrightnessSlider.IsEnabled = available;
+        KbBrightnessSlider.IsEnabled = available;
+
+        UpdateEffectControlStates();
     }
 
     private bool IsZonePicking =>
-        LightAreaTab.IsChecked == true && AreaKeyboardTab.IsChecked == true && KbStaticTab.IsChecked == true;
+        LightAreaTab.IsChecked == true && AreaKeyboardTab.IsChecked == true && KbStaticTab.IsChecked == true &&
+        !(_light.SyncEnabled && SyncScreenTab.IsChecked == true);
 
     private void RefreshLightingPreview()
     {
@@ -469,7 +509,14 @@ public sealed partial class LightPage : UserControl
         var colour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
         var brightness = (int)Math.Round(KbBrightnessSlider.Value);
 
-        if (all)
+        if (_light.SyncEnabled)
+        {
+            if (all)
+                for (var i = 0; i < 4; i++) _light.PersistZone(i, colour);
+            else
+                _light.PersistZone(target, colour);
+        }
+        else if (all)
             for (var i = 0; i < 4; i++) _light.SetZone(i, colour, brightness);
         else
             _light.SetZone(target, colour, brightness);
@@ -509,6 +556,19 @@ public sealed partial class LightPage : UserControl
         var speed = (int)Math.Round(KbSpeedSlider.Value);
         SettingsManager.Save("KbBrightness", brightness);
 
+        if (_light.SyncEnabled)
+        {
+            // Sync owns the LEDs; the tray reads KbBrightness/KbSpeed/KbEffect live as its cap/effect.
+            if (KbStaticTab.IsChecked == true)
+                SettingsManager.Save("KbLightingSource", "Area");
+            else
+            {
+                SettingsManager.Save("KbSpeed", speed);
+                _light.SaveEffectSettings(SelectedEffect(KbEffectBox, _light.DynamicEffects));
+            }
+            return;
+        }
+
         if (KbStaticTab.IsChecked == true)
         {
             _light.ApplyZones(brightness);
@@ -525,8 +585,10 @@ public sealed partial class LightPage : UserControl
     private static int EffectIndex(
         IReadOnlyList<(string Name, KeyboardEffect Effect)> table, string? name)
     {
+        // Saved names may be display names or the older enum names (Shifting/Meteor/Twinkling).
+        var wanted = AcerKeyboard.ParseEffect(name);
         for (var i = 0; i < table.Count; i++)
-            if (table[i].Name == name) return i;
+            if (table[i].Effect == wanted) return i;
         return 0;
     }
 
@@ -583,9 +645,14 @@ public sealed partial class LightPage : UserControl
     {
         if (!_light.Available) return;
         var effect = SelectedEffect(GlobalEffectBox, _light.EffectChoices);
-        _light.ApplyGlobal(effect, _globalColour,
-            (int)Math.Round(GlobalBrightnessSlider.Value),
-            (int)Math.Round(GlobalSpeedSlider.Value));
+        var brightness = (int)Math.Round(GlobalBrightnessSlider.Value);
+        var step = (int)Math.Round(GlobalSpeedSlider.Value);
+        if (_light.SyncEnabled)
+        {
+            _light.SaveGlobalSettings(effect, _globalColour, brightness, step);
+            return;
+        }
+        _light.ApplyGlobal(effect, _globalColour, brightness, step);
         ShowLightingStatus();
     }
 
@@ -622,6 +689,16 @@ public sealed partial class LightPage : UserControl
     {
         if (!_light.Available || !_light.LogoAvailable) return;
         var effect = LightingSection.LogoEffects[Math.Max(0, LogoEffectBox.SelectedIndex)].Effect;
+        if (_light.SyncEnabled)
+        {
+            _light.SaveLogoSettings(effect, _logoColour,
+                (int)Math.Round(LogoBrightnessSlider.Value),
+                (int)Math.Round(LogoSpeedSlider.Value));
+            KeyboardPreview.LidColor = LogoColour(_logoColour);
+            KeyboardPreview.LidBrightness = Math.Clamp(LogoBrightnessSlider.Value / 100, 0, 1);
+            RefreshLightingPreview();
+            return;
+        }
         _light.ApplyLogo(effect, _logoColour,
             (int)Math.Round(LogoBrightnessSlider.Value),
             (int)Math.Round(LogoSpeedSlider.Value));
@@ -641,15 +718,25 @@ public sealed partial class LightPage : UserControl
             var global = LightGlobalTab.IsChecked == true;
             SettingsManager.Save("KbLightingSource", global ? "Global" : "Area");
 
-            if (global && GlobalBrightnessSlider.Value < 1)
+            _lightLoading = true;
+            try
             {
-                GlobalBrightnessSlider.Value = 100;
-                SettingsManager.Save("KbGlobal_Brightness", 100);
+                if (global && GlobalBrightnessSlider.Value < 1)
+                {
+                    GlobalBrightnessSlider.Value = 100;
+                    GlobalBrightnessText.Text = FormatBrightness(100);
+                    SettingsManager.Save("KbGlobal_Brightness", 100);
+                }
+                else if (!global && KbBrightnessSlider.Value < 1)
+                {
+                    KbBrightnessSlider.Value = 100;
+                    KbBrightnessText.Text = FormatBrightness(100);
+                    SettingsManager.Save("KbBrightness", 100);
+                }
             }
-            else if (!global && KbBrightnessSlider.Value < 1)
+            finally
             {
-                KbBrightnessSlider.Value = 100;
-                SettingsManager.Save("KbBrightness", 100);
+                _lightLoading = false;
             }
         }
 
@@ -669,15 +756,22 @@ public sealed partial class LightPage : UserControl
     {
         if (_lightLoading) return;
         _light.SetScreenPulse(TogScreenPulse.IsChecked == true);
+        UpdateSyncPanels();
     }
 
     private void UpdateSyncPanels()
     {
         var screen = SyncScreenTab.IsChecked == true;
         var sound = SyncSoundTab.IsChecked == true;
+        var pulse = TogScreenPulse.IsChecked == true;
         SyncOffNote.Visibility = !screen && !sound ? Visibility.Visible : Visibility.Collapsed;
+        SyncTargetRow.Visibility = screen || sound ? Visibility.Visible : Visibility.Collapsed;
         SaturationPanel.Visibility = screen ? Visibility.Visible : Visibility.Collapsed;
+        ScreenPulsePanel.Visibility = screen ? Visibility.Visible : Visibility.Collapsed;
+        FloorPanel.Visibility = screen && pulse ? Visibility.Visible : Visibility.Collapsed;
+        SensitivityPanel.Visibility = sound || (screen && pulse) ? Visibility.Visible : Visibility.Collapsed;
         SoundPanel.Visibility = sound ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLightingInteractivity();
     }
 
     private void UpdateLogoPanels()
@@ -709,6 +803,7 @@ public sealed partial class LightPage : UserControl
         SettingsManager.Save("KbSyncTarget", SyncTargetBox.SelectedIndex == 0
             ? LightingSync.TargetKeyboard
             : LightingSync.TargetBoth);
+        UpdateLightingInteractivity();
     }
 
     private const int LogoCheckRevision = 2;

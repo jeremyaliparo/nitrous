@@ -434,29 +434,17 @@
                         <StackPanel x:Name="SaturationPanel" Margin="0,10,0,0" Visibility="Collapsed">
                             <TextBlock Text="{loc:Tr S0409}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="16"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <Grid>
-                                        <TextBlock Text="{loc:Tr S0410}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
-                                        <TextBlock x:Name="SaturationText" Text="100%" HorizontalAlignment="Right"
-                                                   FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    </Grid>
-                                    <Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
-                                            TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="Saturation_Changed"/>
-                                </StackPanel>
-                                <StackPanel x:Name="SyncTargetRow" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{loc:Tr S0417}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"
-                                               VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <ComboBox x:Name="SyncTargetBox" Width="138" Style="{StaticResource DarkComboBox}"
-                                              SelectionChanged="SyncTarget_Changed"/>
-                                </StackPanel>
+                                <TextBlock Text="{loc:Tr S0410}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="SaturationText" Text="100%" HorizontalAlignment="Right"
+                                           FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8,0,7"/>
+                            <Slider x:Name="SaturationSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="200"
+                                    TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="Saturation_Changed"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="ScreenPulsePanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,0,0,7"/>
                             <Grid>
                                 <StackPanel Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0138}" FontSize="9.5" FontWeight="SemiBold"
@@ -469,43 +457,48 @@
                             </Grid>
                         </StackPanel>
 
+                        <StackPanel x:Name="FloorPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Grid>
+                                <TextBlock Text="{loc:Tr S0412}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="FloorText" Text="0%" HorizontalAlignment="Right"
+                                           FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+                            <Slider x:Name="FloorSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="10"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Floor_Changed"/>
+                            <TextBlock Text="{loc:Tr S0413}" FontSize="8" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="SensitivityPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Grid>
+                                <TextBlock Text="{loc:Tr S0629}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="SensitivityText" Text="4" HorizontalAlignment="Right"
+                                           FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+                            <Slider x:Name="SensitivitySlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="10"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Sensitivity_Changed"/>
+                        </StackPanel>
+
                         <!-- Sound sync settings -->
                         <StackPanel x:Name="SoundPanel" Margin="0,10,0,0" Visibility="Collapsed">
                             <TextBlock Text="{loc:Tr S0628}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="16"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <Grid>
-                                        <TextBlock Text="{loc:Tr S0412}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
-                                        <TextBlock x:Name="FloorText" Text="0%" HorizontalAlignment="Right"
-                                                   FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    </Grid>
-                                    <Slider x:Name="FloorSlider" Style="{StaticResource DiamondSlider}" Minimum="0" Maximum="10"
-                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Floor_Changed"/>
-                                    <TextBlock Text="{loc:Tr S0413}" FontSize="8" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <Grid>
-                                        <TextBlock Text="{loc:Tr S0629}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
-                                        <TextBlock x:Name="SensitivityText" Text="4" HorizontalAlignment="Right"
-                                                   FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    </Grid>
-                                    <Slider x:Name="SensitivitySlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="10"
-                                            TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Sensitivity_Changed"/>
-                                </StackPanel>
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8,0,7"/>
+                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,0,0,7"/>
                             <Grid>
                                 <TextBlock Text="{loc:Tr S0416}" FontSize="9.5" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                 <ComboBox x:Name="SoundModeBox" Width="136" HorizontalAlignment="Right"
                                           Style="{StaticResource DarkComboBox}" SelectionChanged="SoundMode_Changed"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel x:Name="SyncTargetRow" Margin="0,10,0,0" Visibility="Collapsed">
+                            <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,0,0,7"/>
+                            <Grid>
+                                <TextBlock Text="{loc:Tr S0417}" FontSize="9.5" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <ComboBox x:Name="SyncTargetBox" Width="138" HorizontalAlignment="Right"
+                                          Style="{StaticResource DarkComboBox}" SelectionChanged="SyncTarget_Changed"/>
                             </Grid>
                         </StackPanel>
                     </StackPanel>
