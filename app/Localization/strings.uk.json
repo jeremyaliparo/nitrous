@@ -1472,5 +1472,11 @@
   "Show/hide Temperature, Power, Display, Fans": "Показати/сховати температуру, потужність, дисплей, вентилятори",
   "Click-through overlay, 18 CPU/GPU/SYS/FPS sensors": "Прозорий оверлей, 18 датчиків CPU/GPU/SYS/FPS",
   "Profile toast design, position, tray icon style": "Дизайн сповіщень профілю, позиція, стиль значка трея",
-  "MIT licence, GitHub, Discord, zero telemetry": "Ліцензія MIT, GitHub, Discord, нуль телеметрії"
+  "MIT licence, GitHub, Discord, zero telemetry": "Ліцензія MIT, GitHub, Discord, нуль телеметрії",
+  "Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog.": "Nitrous керує частотами GPU та температурним лімітом. Значення за профілями застосовуються під час запуску, зміни профілю, AC/DC, виходу зі сну та сторожовим таймером на 30 секунд.",
+  "Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.": "Nitrous не керує частотами GPU. Зсуви нижче зчитуються з драйвера й ніколи не записуються. Увімкніть перемикач, щоб застосувати зсуви ядра, зсуви пам’яті та температурний ліміт за профілями.",
+  "{0}% · {1:0.0} Wh of {2:0.0} Wh when new": "{0}% · {1:0.0} Вт·год із {2:0.0} Вт·год у новому стані",
+  "The firmware refused the limit. Connect the charger with the battery below 80%, then try again.": "Прошивка відмовила в ліміті. Підключіть зарядний пристрій за заряду батареї нижче 80 % і повторіть спробу.",
+  "The firmware refused the change; the limit may still be in force.": "Прошивка відмовила в зміні; ліміт може досі діяти.",
+  "The GPU is powered but NVML stopped returning data. Deep GPU Telemetry was turned off automatically.": "GPU живиться, але NVML перестав повертати дані. Глибоку телеметрію GPU було вимкнено автоматично."
 }

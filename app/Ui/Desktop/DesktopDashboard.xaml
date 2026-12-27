@@ -325,26 +325,26 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <RadioButton x:Name="BtnPowerEco" GroupName="Power" Content="{loc:Tr S0026}"
                                                              Foreground="#34D399" Style="{StaticResource ProfileSegOption}"
-                                                             ToolTip="Eco · 0x06" Margin="0,0,2,0"
+                                                             Margin="0,0,2,0"
                                                              Visibility="{Binding IsEcoModeAllowed, Converter={StaticResource BoolToVis}}"
                                                              Command="{Binding SetPowerCommand}" CommandParameter="Eco"/>
                                                 <RadioButton x:Name="BtnPowerQuiet" GroupName="Power" Content="{loc:Tr S0027}"
                                                              Foreground="{DynamicResource QuietModeBrush}" IsChecked="True"
                                                              Style="{StaticResource ProfileSegOption}"
-                                                             ToolTip="Quiet · 0x00" Margin="0,0,2,0"
+                                                             Margin="0,0,2,0"
                                                              Command="{Binding SetPowerCommand}" CommandParameter="Quiet"/>
                                                 <RadioButton x:Name="BtnPowerBal" GroupName="Power" Content="{loc:Tr S0446}"
                                                              Foreground="#F59E0B" Style="{StaticResource ProfileSegOption}"
-                                                             ToolTip="Balanced · 0x01" Margin="0,0,2,0"
+                                                             Margin="0,0,2,0"
                                                              Command="{Binding SetPowerCommand}" CommandParameter="Balanced"/>
                                                 <RadioButton x:Name="BtnPowerPerf" GroupName="Power" Content="{loc:Tr S0453}"
                                                              Foreground="#F43F5E" Style="{StaticResource ProfileSegOption}"
-                                                             ToolTip="Performance · 0x04" Margin="0,0,2,0"
+                                                             Margin="0,0,2,0"
                                                              Visibility="{Binding IsPerformanceModeAllowed, Converter={StaticResource BoolToVis}}"
                                                              Command="{Binding SetPowerCommand}" CommandParameter="Performance"/>
                                                 <RadioButton x:Name="BtnPowerTurbo" GroupName="Power" Content="{loc:Tr S0030}"
                                                              Foreground="#A78BFA" Style="{StaticResource ProfileSegOption}"
-                                                             ToolTip="Turbo · 0x05"
+                                                             
                                                              Visibility="{Binding IsTurboModeAllowed, Converter={StaticResource BoolToVis}}"
                                                              Command="{Binding SetPowerCommand}" CommandParameter="Turbo"/>
                                             </StackPanel>

@@ -1472,5 +1472,11 @@
   "Show/hide Temperature, Power, Display, Fans": "Sıcaklık, Güç, Ekran, Fanları göster/gizle",
   "Click-through overlay, 18 CPU/GPU/SYS/FPS sensors": "Tıklama geçirgen katman, 18 CPU/GPU/SYS/FPS sensörü",
   "Profile toast design, position, tray icon style": "Profil bildirim tasarımı, konum, tepsi simgesi stili",
-  "MIT licence, GitHub, Discord, zero telemetry": "MIT lisansı, GitHub, Discord, sıfır telemetri"
+  "MIT licence, GitHub, Discord, zero telemetry": "MIT lisansı, GitHub, Discord, sıfır telemetri",
+  "Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog.": "Nitrous GPU saatlerini ve termal limiti yönetir. Profil başına değerler başlangıçta, profil değişikliklerinde, AC/DC'de, sürdürmede ve 30 saniyelik watchdog'da uygulanır.",
+  "Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.": "Nitrous GPU saatlerini yönetmiyor. Aşağıdaki offsetler sürücüden okunur ve asla yazılmaz. Çekirdek offsetlerini, bellek offsetlerini ve termal limiti profil başına uygulamak için anahtarı etkinleştirin.",
+  "{0}% · {1:0.0} Wh of {2:0.0} Wh when new": "{0}% · {1:0.0} Wh / yeni hâlinde {2:0.0} Wh",
+  "The firmware refused the limit. Connect the charger with the battery below 80%, then try again.": "Bellenim limiti reddetti. Pili %80'in altında şarj cihazını bağlayın ve yeniden deneyin.",
+  "The firmware refused the change; the limit may still be in force.": "Bellenim değişikliği reddetti; limit hâlâ yürürlükte olabilir.",
+  "The GPU is powered but NVML stopped returning data. Deep GPU Telemetry was turned off automatically.": "GPU güç altında ancak NVML veri döndürmeyi durdurdu. Derin GPU telemetrisi otomatik olarak kapatıldı."
 }

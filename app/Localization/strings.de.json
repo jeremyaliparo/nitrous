@@ -1472,5 +1472,11 @@
   "Show/hide Temperature, Power, Display, Fans": "Temperatur, Leistung, Anzeige, Lüfter ein-/ausblenden",
   "Click-through overlay, 18 CPU/GPU/SYS/FPS sensors": "Durchklickbares Overlay, 18 CPU/GPU/SYS/FPS-Sensoren",
   "Profile toast design, position, tray icon style": "Profil-Toast-Design, Position, Tray-Symbolstil",
-  "MIT licence, GitHub, Discord, zero telemetry": "MIT-Lizenz, GitHub, Discord, keine Telemetrie"
+  "MIT licence, GitHub, Discord, zero telemetry": "MIT-Lizenz, GitHub, Discord, keine Telemetrie",
+  "Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog.": "Nitrous verwaltet GPU-Takt und Temperaturlimit. Per-Profil-Werte gelten beim Start, bei Profilwechseln, bei AC/DC, nach dem Aufwachen und über den 30-Sekunden-Watchdog.",
+  "Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.": "Nitrous verwaltet keine GPU-Takte. Die Offsets unten werden vom Treiber gelesen und nie geschrieben. Aktiviere den Schalter, um Kernoffsets, Speicheroffsets und das Temperaturlimit pro Profil anzuwenden.",
+  "{0}% · {1:0.0} Wh of {2:0.0} Wh when new": "{0}% · {1:0.0} Wh von {2:0.0} Wh im Neuzustand",
+  "The firmware refused the limit. Connect the charger with the battery below 80%, then try again.": "Die Firmware hat das Limit abgelehnt. Schließe das Ladegerät bei unter 80 % Akkuladung an und versuche es erneut.",
+  "The firmware refused the change; the limit may still be in force.": "Die Firmware hat die Änderung abgelehnt; das Limit gilt möglicherweise weiterhin.",
+  "The GPU is powered but NVML stopped returning data. Deep GPU Telemetry was turned off automatically.": "Die GPU ist eingeschaltet, aber NVML liefert keine Daten mehr. Deep GPU Telemetry wurde automatisch deaktiviert."
 }

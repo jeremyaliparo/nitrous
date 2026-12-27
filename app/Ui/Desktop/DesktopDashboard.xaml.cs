@@ -257,12 +257,14 @@ public sealed partial class DesktopDashboard : Window
         if (Vm is { } vm) _ = vm.LoadBatteryHealthAsync();
 
         // The model name is a P/Invoke and a WMI query; keep it off the UI thread.
+        var unknownModel = Loc.T("Unknown System");
         _ = Task.Run(() =>
         {
             var model = SystemInfoManager.GetSystemModel();
             var title = string.IsNullOrWhiteSpace(model) ||
-                        model.Equals("Unknown System", StringComparison.OrdinalIgnoreCase)
-                ? model
+                        model.Equals("Unknown System", StringComparison.OrdinalIgnoreCase) ||
+                        model.Equals(unknownModel, StringComparison.OrdinalIgnoreCase)
+                ? unknownModel
                 : Loc.F("The {0}", model);
 
             Dispatcher.InvokeAsync(() => SystemModelText.Text = title);
@@ -900,6 +902,17 @@ public sealed partial class DesktopDashboard : Window
         _sound.Refresh();
     }
 
+    /// <summary>Shows the NVIDIA App hotkey next to its button on SILICON, as the compact page does.</summary>
+    private void RefreshNvidiaHotkeyText()
+    {
+        if (Vm is not { } vm) return;
+
+        var binding = SettingsManager.Get("Hotkey_NvidiaApp", "");
+        vm.NvidiaHotkeyText = string.IsNullOrWhiteSpace(binding)
+            ? string.Empty
+            : Loc.F("Hotkey: {0}", HotkeyBinding.Format(binding));
+    }
+
     private static void SelectRadio(System.Windows.Controls.RadioButton target)
     {
         if (target.IsChecked != true) target.IsChecked = true;
@@ -908,6 +921,8 @@ public sealed partial class DesktopDashboard : Window
     private void RefreshProfileState()
     {
         if (DashPowerPillBorder is null || Vm is not { } vm) return;
+
+        RefreshNvidiaHotkeyText();
 
         var online = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                      System.Windows.Forms.PowerLineStatus.Online;

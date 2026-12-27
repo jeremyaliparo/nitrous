@@ -490,8 +490,15 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public string TemperatureUnitText
     {
         get => _temperatureUnitText;
-        set => SetProperty(ref _temperatureUnitText, value);
+        set
+        {
+            if (!SetProperty(ref _temperatureUnitText, value)) return;
+            OnPropertyChanged(nameof(CpuTempWarnText));
+        }
     }
+
+    /// <summary>The SILICON vitals strip's warn threshold, in the user's unit (85 °C / 185 °F).</summary>
+    public string CpuTempWarnText => TemperatureDisplay.Short(85);
 
     private double _gpuArcPercent;
     public double GpuArcPercent
@@ -1468,23 +1475,31 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         ManageGpuClocks && GpuAwake && GpuClockMaximum > GpuClockMinimum;
 
     /// <summary>Reads a typed clock cap; zero means "no cap" because that is what the driver stores.</summary>
-    private bool TryParseClockLimit(string? text, out int cap)
+    private bool TryParseClockLimit(string? text, out int cap) =>
+        TryParseClockLimitText(text, GpuClockMinimum, GpuClockMaximum, out cap);
+
+    /// <summary>
+    /// Pure parser behind <see cref="GpuClockLimitText"/>: accepts a frequency, or "no cap" in
+    /// English or the current language (<see cref="Loc.T"/> of "No cap") plus none/off/max.
+    /// </summary>
+    internal static bool TryParseClockLimitText(string? text, int minimum, int maximum, out int cap)
     {
         cap = 0;
-        if (GpuClockMaximum <= 0 || string.IsNullOrWhiteSpace(text)) return false;
+        if (maximum <= 0 || string.IsNullOrWhiteSpace(text)) return false;
 
         var trimmed = text.Trim();
         if (trimmed.EndsWith("MHz", StringComparison.OrdinalIgnoreCase)) trimmed = trimmed[..^3].Trim();
         if (trimmed.StartsWith("+", StringComparison.Ordinal)) trimmed = trimmed[1..];
         if (trimmed.Length == 0) return false;
 
-        if (trimmed.Equals("no cap", StringComparison.OrdinalIgnoreCase)
+        if (trimmed.Equals(Loc.T("No cap"), StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("no cap", StringComparison.OrdinalIgnoreCase)
             || trimmed.Equals("nocap", StringComparison.OrdinalIgnoreCase)
             || trimmed.Equals("none", StringComparison.OrdinalIgnoreCase)
             || trimmed.Equals("off", StringComparison.OrdinalIgnoreCase)
             || trimmed.Equals("max", StringComparison.OrdinalIgnoreCase))
         {
-            cap = GpuClockMaximum;
+            cap = maximum;
             return true;
         }
 
@@ -1492,8 +1507,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             return false;
 
         cap = parsed <= 0
-            ? GpuClockMaximum
-            : Math.Clamp(parsed, GpuClockMinimum, GpuClockMaximum);
+            ? maximum
+            : Math.Clamp(parsed, minimum, maximum);
         return true;
     }
     private static string FormatOffset(int value) => NvidiaGpuManager.FormatOffset(value);
@@ -1669,7 +1684,15 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the firmware refuses Acer mode writes and modes only switch Nitrous settings.</summary>
     private bool _powerModesConfigurationOnly;
-    public bool PowerModesConfigurationOnly { get => _powerModesConfigurationOnly; set => SetProperty(ref _powerModesConfigurationOnly, value); }
+    public bool PowerModesConfigurationOnly
+    {
+        get => _powerModesConfigurationOnly;
+        set
+        {
+            if (!SetProperty(ref _powerModesConfigurationOnly, value)) return;
+            OnPropertyChanged(nameof(ActiveProfileHexText));
+        }
+    }
     public string PowerModeConfigurationNotice => Loc.T("This firmware does not expose Acer power modes; these modes change Nitrous settings only.");
 
     // What the current power source allows. The pills follow these, not just firmware support.
@@ -1749,7 +1772,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
     }
     public string ActivePowerProfileText => Loc.T(ActivePowerProfile.ToString());
-    public string ActiveProfileHexText => $"profile 0x{(ulong)ActivePowerProfile:X2}";
+    // On EC HID / configuration-only paths the WMI profile byte means nothing, so the status
+    // bar shows no code there; elsewhere it shows the localized profile name, never raw hex.
+    public string ActiveProfileHexText =>
+        PowerModesConfigurationOnly ? string.Empty : Loc.T(ActivePowerProfile.ToString());
 
     /// <summary>Eco keeps the fans on Auto, so the manual fan controls stand down.</summary>
     public bool FansLocked => AcerWmiManager.FansLockedForMode(ActivePowerProfile);
@@ -1970,9 +1996,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         // starts writing clocks on a machine that has been tuned by another tool.
         _manageGpuClocks = NvidiaGpuManager.IsClockManagementEnabled();
         _gpuClockStatusText = _manageGpuClocks
-            ? "Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog."
-            : "Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. " +
-              "Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.";
+            ? Loc.T("Nitrous manages GPU clocks and the thermal limit. Per-profile values apply at startup, profile switches, AC/DC, resume, and the 30-second watchdog.")
+            : Loc.T("Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.");
 
         _deepGpuTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
         if (!_deepGpuTelemetry) ClearDeepTelemetryUI();
@@ -2363,9 +2388,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var health = await Task.Run(SystemInfoManager.GetBatteryHealth);
         if (health is null) return;
 
-        var detail = $"{health.Percent}% \u00b7 " +
-                     $"{health.FullChargeCapacityMwh / 1000.0:0.0} Wh of " +
-                     $"{health.DesignCapacityMwh / 1000.0:0.0} Wh when new" +
+        var detail = Loc.F("{0}% · {1:0.0} Wh of {2:0.0} Wh when new",
+                           health.Percent, health.FullChargeCapacityMwh / 1000.0, health.DesignCapacityMwh / 1000.0) +
                      (health.CycleCount is { } cycles ? Loc.F(" · {0} cycles", cycles) : "");
 
         var brief = $"{health.Percent}%" +
@@ -2429,8 +2453,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             ChargeLimitStatus = ok
                 ? ""
                 : enable
-                    ? "The firmware refused the limit. Connect the charger with the battery below 80%, then try again."
-                    : "The firmware refused the change; the limit may still be in force.";
+                    ? Loc.T("The firmware refused the limit. Connect the charger with the battery below 80%, then try again.")
+                    : Loc.T("The firmware refused the change; the limit may still be in force.");
         }
         finally
         {
@@ -3824,8 +3848,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                                     DeepGpuTelemetry = false;
                                     GpuClockStatusText =
-                                        "The GPU is powered but NVML stopped returning data. Deep GPU Telemetry " +
-                                        "was turned off automatically.";
+                                        Loc.T("The GPU is powered but NVML stopped returning data. Deep GPU Telemetry was turned off automatically.");
                                     Logger.Info("GPU telemetry: dGPU is awake but NVML returned no data; telemetry turned off automatically.");
                                 });
                             }
