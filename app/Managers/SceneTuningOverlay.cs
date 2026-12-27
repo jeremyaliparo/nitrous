@@ -109,6 +109,25 @@ internal static class SceneTuningOverlay
         }
     }
 
+    /// <summary>
+    /// Clears the CPU overlay without restoring the snapshot: the caller already wrote the values
+    /// that should stay in force (a dashboard edit becomes the mode's own), so restoring would
+    /// resurrect the pre-scene caps over them.
+    /// </summary>
+    public static void CommitCpu()
+    {
+        lock (Gate)
+        {
+            if (Store.Get(CpuActiveKey, 0) != 1) return;
+
+            var profile = CpuProfile;
+            Store.Delete(CpuBaseKey(profile));
+            Store.Delete(AmdBaseKey(profile));
+            ClearCpuMarkers();
+            Logger.Info($"Scene tuning: scene ended; {profile} CPU limits committed.");
+        }
+    }
+
     /// <summary>Puts the mode's own CPU limits back and clears the overlay markers.</summary>
     public static void EndCpu()
     {
@@ -151,6 +170,27 @@ internal static class SceneTuningOverlay
             Store.Save(GpuActiveKey, 1);
 
             Logger.Info($"Scene tuning: {owner} scene took GPU tuning for {profile}.");
+        }
+    }
+
+    /// <summary>
+    /// Clears the GPU overlay without restoring the snapshot: the caller already wrote the values
+    /// that should stay in force (a dashboard edit becomes the mode's own), so restoring would
+    /// resurrect the pre-scene tuning over them.
+    /// </summary>
+    public static void CommitGpu()
+    {
+        lock (Gate)
+        {
+            if (Store.Get(GpuActiveKey, 0) != 1) return;
+
+            var profile = GpuProfile;
+            Store.Delete(Key("SceneTuningGpuCore_", profile));
+            Store.Delete(Key("SceneTuningGpuMemory_", profile));
+            Store.Delete(Key("SceneTuningGpuThermal_", profile));
+            Store.Delete(Key("SceneTuningGpuClock_", profile));
+            ClearGpuMarkers();
+            Logger.Info($"Scene tuning: scene ended; {profile} GPU tuning committed.");
         }
     }
 

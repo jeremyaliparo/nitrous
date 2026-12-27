@@ -1049,13 +1049,17 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     {
         if (_isApplyingClocks) return;
 
-        SceneTuningOverlay.EndGpu();
+        // Keep the overlay up until every write below has landed, then CommitGpu (not EndGpu,
+        // which would restore the pre-scene snapshot over the new values). Stamp SavedAt before
+        // and after so tray sync stands down while the keys are half-written.
+        SceneStore.TouchSavedAt();
         _isApplyingClocks = true;
         try
         {
             var currentProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
             _gpuManager.SaveCustomProfileOc(currentProfile, GpuCoreOffset, GpuMemoryOffset);
+            SceneStore.TouchSavedAt();
 
             if (GpuPowerState.IsAsleep)
             {
@@ -1063,12 +1067,14 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 {
                     var target = GpuThermalLimit >= GpuThermalMaximum ? 0 : GpuThermalLimit;
                     GpuThermalTarget.SaveFor(currentProfile, target);
+                    SceneStore.TouchSavedAt();
                 }
 
                 if (GpuClockEditable)
                 {
                     var cap = GpuClockCap >= GpuClockMaximum ? 0 : GpuClockCap;
                     GpuClockLimit.SaveFor(currentProfile, cap);
+                    SceneStore.TouchSavedAt();
                 }
 
                 ApplyBtnText = Loc.T("ERROR");
@@ -1105,6 +1111,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (result.Ok)
                 {
                     GpuThermalTarget.SaveFor(currentProfile, target);
+                    SceneStore.TouchSavedAt();
                     applied.Add(target == 0 ? Loc.T("the driver's temperature") : TemperatureDisplay.Short(target));
                 }
                 else
@@ -1120,6 +1127,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (result.Ok)
                 {
                     GpuClockLimit.SaveFor(currentProfile, cap);
+                    SceneStore.TouchSavedAt();
                     applied.Add(cap == 0 ? Loc.T("no clock cap") : Loc.F("{0} MHz cap", cap));
                 }
                 else
@@ -1151,6 +1159,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            SceneTuningOverlay.CommitGpu();
+            SceneStore.TouchSavedAt();
             _isApplyingClocks = false;
         }
     }

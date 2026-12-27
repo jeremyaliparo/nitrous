@@ -1103,7 +1103,7 @@ public sealed class TrayApplication : ApplicationContext
             var adapterRefresh = Task.Run(AcerCapabilitiesProvider.Refresh);
 
             var autoSwitch = SettingsManager.Get("AutoSwitch", 0) == 1;
-            var appOwned = _appRuleOwned || _appFanOwned || _appAudioOwned;
+            var appOwned = HasAnyAppRuleOwnership();
             Scene? targetScene = null;
             var targetOwner = SceneTuningOverlay.OwnerAuto;
 
@@ -1205,6 +1205,7 @@ public sealed class TrayApplication : ApplicationContext
             // and the rest of the bundle follows here. A rule's transient values are never overwritten.
             if (targetScene is not null)
             {
+                _activeSceneProfileApplied = modeApplied;
                 if (targetScene.SetCpu) await ApplySceneCpuAsync(targetScene, isOnline, targetOwner, targetScene.Id);
                 if (!SceneSetsCpuLimits(targetScene)) await RestoreSceneCpuAsync("scene without CPU limits");
                 if (targetScene.SetGpu) await ApplySceneGpuAsync(targetScene, targetOwner, targetScene.Id);
@@ -1304,7 +1305,7 @@ public sealed class TrayApplication : ApplicationContext
 
         if (!AppProfileStore.Enabled)
         {
-            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("app profiles disabled");
+            if (HasAnyAppRuleOwnership()) await RestoreAppRuleAsync("app profiles disabled");
             else ClearStaleRestore();
             return;
         }
@@ -1312,7 +1313,7 @@ public sealed class TrayApplication : ApplicationContext
         var rules = AppProfileStore.Load();
         if (!rules.Exists(r => r.Enabled))
         {
-            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("no enabled rules");
+            if (HasAnyAppRuleOwnership()) await RestoreAppRuleAsync("no enabled rules");
             else ClearStaleRestore();
             return;
         }
@@ -1404,7 +1405,7 @@ public sealed class TrayApplication : ApplicationContext
             !string.IsNullOrEmpty(rule.SceneId) && running.Contains(rule.MatchName));
         if (index < 0)
         {
-            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("app closed");
+            if (HasAnyAppRuleOwnership()) await RestoreAppRuleAsync("app closed");
             else ClearStaleRestore();
             return;
         }
@@ -1416,7 +1417,7 @@ public sealed class TrayApplication : ApplicationContext
         var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == rule.SceneId);
         if (scene is null)
         {
-            if (_appRuleOwned || _appFanOwned || _appAudioOwned) await RestoreAppRuleAsync("scene missing");
+            if (HasAnyAppRuleOwnership()) await RestoreAppRuleAsync("scene missing");
             else ClearStaleRestore();
             return;
         }
@@ -1425,7 +1426,7 @@ public sealed class TrayApplication : ApplicationContext
         var targetFan = scene.SetFan ? FanFor(scene.Fan) : null;
         var targetAudio = scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio) ? scene.Audio : null;
 
-        var newSession = !_appRuleOwned && !_appFanOwned && !_appAudioOwned;
+        var newSession = !HasAnyAppRuleOwnership();
         var winnerChanged = !newSession && _appRuleIndex != index;
 
         // Reading DTS costs a helper process; the base is captured while the power switch runs.
@@ -1437,6 +1438,7 @@ public sealed class TrayApplication : ApplicationContext
             _appManualOverride = false;
             _appManualFanOverride = false;
             _appManualAudioOverride = false;
+            SnapshotAppBoostCoolBoost(scene, isOnline);
         }
 
         if (newSession)
@@ -1472,27 +1474,9 @@ public sealed class TrayApplication : ApplicationContext
             var savedCoolBoost = SettingsManager.Get(AppProfileStore.CoolBoostRestoreKey, -1);
             _appRestoreCoolBoost = savedCoolBoost >= 0 ? savedCoolBoost == 1 : null;
 
-            if (scene is not null)
-            {
-                // Take the live values the scene is about to change, so leaving the app puts them back.
-                if (scene.SetCoolBoost && AcerWmiManager.CoolBoostSupported &&
-                    AcerWmiManager.GetCoolBoost() is { } coolBoost)
-                {
-                    _appRestoreCoolBoost ??= coolBoost;
-                    SettingsManager.Save(AppProfileStore.CoolBoostRestoreKey, coolBoost ? 1 : 0);
-                }
-
-                if (scene.SetCpu && scene.CpuBoost >= 0)
-                {
-                    var boostSnapshot = CpuPowerManager.GetBoostModeSnapshot();
-                    var currentBoost = isOnline ? boostSnapshot.AcValue : boostSnapshot.DcValue;
-                    if (currentBoost.HasValue)
-                    {
-                        _appRestoreBoost = currentBoost.Value;
-                        SettingsManager.Save(AppProfileStore.BoostRestoreKey, _appRestoreBoost);
-                    }
-                }
-            }
+            // Take the live values the scene is about to change, so leaving the app puts them back.
+            // Only when unset: a snapshot surviving a tray restart is the true pre-rule value.
+            SnapshotAppBoostCoolBoost(scene, isOnline);
 
             _appStartupSweepDone = true;
         }
@@ -1503,18 +1487,20 @@ public sealed class TrayApplication : ApplicationContext
         // --- power --------------------------------------------------------------------------]
         if (target is { } profileTarget)
         {
-            if (!_appManualOverride && (!_appRuleOwned || profileTarget != _appAppliedProfile))
+            var clampedTarget = AcerWmiManager.ClampModeForSource(profileTarget, isOnline);
+            if (!_appManualOverride && (!_appRuleOwned || clampedTarget != _appAppliedProfile))
             {
-                _appRuleOwned = true;
-                _appRuleProfileValue = (int)profileTarget;
-                _appAppliedProfile = profileTarget;
-
-                Logger.Info($"App profiles: {rule.Executable} -> {profileTarget}.");
+                Logger.Info($"App profiles: {rule.Executable} -> {clampedTarget}.");
                 _appProfileApplying = true;
                 try
                 {
-                    await ApplyAppRuleProfileAsync(profileTarget);
-                    if (newSession) ShowRuleOsd(rule.DisplayName, profileTarget);
+                    if (await ApplyAppRuleProfileAsync(clampedTarget))
+                    {
+                        _appRuleOwned = true;
+                        _appRuleProfileValue = (int)clampedTarget;
+                        _appAppliedProfile = clampedTarget;
+                        if (newSession) ShowRuleOsd(rule.DisplayName, clampedTarget);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -1535,12 +1521,12 @@ public sealed class TrayApplication : ApplicationContext
             _appManualOverride = false;
             SettingsManager.Delete(AppProfileStore.RestoreKey);
 
-            var baseProfile = GetBasePowerProfile(isOnline);
+            var baseProfile = AcerWmiManager.ClampModeForSource(GetBasePowerProfile(isOnline), isOnline);
             _appProfileApplying = true;
             try
             {
-                await ApplyAppRuleProfileAsync(baseProfile);
-                _appAppliedProfile = baseProfile;
+                if (await ApplyAppRuleProfileAsync(baseProfile))
+                    _appAppliedProfile = baseProfile;
             }
             catch (Exception ex)
             {
@@ -1570,7 +1556,8 @@ public sealed class TrayApplication : ApplicationContext
                     _appFanApplying = true;
                     try
                     {
-                        await ApplyAppRuleFanAsync(restoreFan);
+                        if (await ApplyAppRuleFanAsync(restoreFan))
+                            _appAppliedFan = EffectiveFanFor(restoreFan);
                     }
                     catch (Exception ex)
                     {
@@ -1598,15 +1585,18 @@ public sealed class TrayApplication : ApplicationContext
                 _appManualFanOverride = false;
             }
 
-            if (!_appManualFanOverride && (!_appAppliedFan.Equals(fan) || _appFanModeValue < 0))
+            var effectiveFan = EffectiveFanFor(fan);
+            if (!_appManualFanOverride && (!_appAppliedFan.Equals(effectiveFan) || _appFanModeValue < 0))
             {
-                _appFanModeValue = (int)fan;
-                _appAppliedFan = fan;
-                Logger.Info($"App profiles: fans -> {fan}.");
+                Logger.Info($"App profiles: fans -> {effectiveFan}.");
                 _appFanApplying = true;
                 try
                 {
-                    await ApplyAppRuleFanAsync(fan);
+                    if (await ApplyAppRuleFanAsync(effectiveFan))
+                    {
+                        _appFanModeValue = (int)effectiveFan;
+                        _appAppliedFan = effectiveFan;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -1676,14 +1666,15 @@ public sealed class TrayApplication : ApplicationContext
         // --- scene tuning --------------------------------------------------------------------]
         if (scene is not null && (newSession || winnerChanged))
         {
-            if (scene.SetCpu) await ApplySceneCpuAsync(scene, isOnline, SceneTuningOverlay.OwnerApp, scene.Id);
+            var cpuApplied = true;
+            if (scene.SetCpu) cpuApplied = await ApplySceneCpuAsync(scene, isOnline, SceneTuningOverlay.OwnerApp, scene.Id);
             if (!SceneSetsCpuLimits(scene)) await RestoreSceneCpuAsync("scene without CPU limits");
             if (scene.SetGpu) await ApplySceneGpuAsync(scene, SceneTuningOverlay.OwnerApp, scene.Id);
             if (!SceneSetsGpu(scene)) await RestoreSceneGpuAsync("scene without GPU tuning");
-            if (scene.SetCoolBoost) ApplySceneCoolBoost(scene);
+            var coolBoostApplied = !scene.SetCoolBoost || ApplySceneCoolBoost(scene);
 
-            _appAppliedBoost = scene.SetCpu && scene.CpuBoost >= 0 ? scene.CpuBoost : -1;
-            _appAppliedCoolBoost = scene.SetCoolBoost ? scene.CoolBoostOn : null;
+            _appAppliedBoost = scene.SetCpu && scene.CpuBoost >= 0 && cpuApplied ? scene.CpuBoost : -1;
+            _appAppliedCoolBoost = scene.SetCoolBoost && coolBoostApplied ? scene.CoolBoostOn : null;
         }
 
         // Keep the active label current for fan-only changes and name edits.
@@ -1709,6 +1700,31 @@ public sealed class TrayApplication : ApplicationContext
 
         Logger.Info($"App profiles: {source}: sound -> {message}.");
         return true;
+    }
+
+    /// <summary>
+    /// Snapshots the live boost/CoolBoost before a rule changes them, only when no snapshot is
+    /// already held (a restart survivor or the first rule's value is the restore target).
+    /// </summary>
+    private void SnapshotAppBoostCoolBoost(Scene scene, bool isOnline)
+    {
+        if (scene.SetCoolBoost && _appRestoreCoolBoost is null && AcerWmiManager.CoolBoostSupported &&
+            AcerWmiManager.GetCoolBoost() is { } coolBoost)
+        {
+            _appRestoreCoolBoost = coolBoost;
+            SettingsManager.Save(AppProfileStore.CoolBoostRestoreKey, coolBoost ? 1 : 0);
+        }
+
+        if (scene.SetCpu && scene.CpuBoost >= 0 && _appRestoreBoost < 0)
+        {
+            var boostSnapshot = CpuPowerManager.GetBoostModeSnapshot();
+            var currentBoost = isOnline ? boostSnapshot.AcValue : boostSnapshot.DcValue;
+            if (currentBoost.HasValue)
+            {
+                _appRestoreBoost = currentBoost.Value;
+                SettingsManager.Save(AppProfileStore.BoostRestoreKey, _appRestoreBoost);
+            }
+        }
     }
 
     private async Task RestoreAppRuleAsync(string reason)
@@ -1758,30 +1774,29 @@ public sealed class TrayApplication : ApplicationContext
 
         if (powerTarget is { } power)
         {
+            var clampedPower = AcerWmiManager.ClampModeForSource(power, isOnline);
             try
             {
-                await ApplyAppRuleProfileAsync(power);
+                if (await ApplyAppRuleProfileAsync(clampedPower))
+                    _appAppliedProfile = clampedPower;
             }
             catch (Exception ex)
             {
                 Logger.Error("App profiles: the mode restore failed.", ex);
             }
-
-            _appAppliedProfile = power;
         }
 
         if (fanTarget is { } fan)
         {
             try
             {
-                await ApplyAppRuleFanAsync(fan);
+                if (await ApplyAppRuleFanAsync(fan))
+                    _appAppliedFan = EffectiveFanFor(fan);
             }
             catch (Exception ex)
             {
                 Logger.Error("App profiles: the fan restore failed.", ex);
             }
-
-            _appAppliedFan = fan;
         }
 
         if (audioTarget is { } audio)
@@ -1817,16 +1832,25 @@ public sealed class TrayApplication : ApplicationContext
             await RestoreSceneGpuAsync("app rule closed");
     }
 
-    private async Task ApplyAppRuleFanAsync(FanProfile fan)
+    /// <summary>The fan a request actually lands on: a mode that locks fans (Eco) forces Auto.</summary>
+    internal static FanProfile EffectiveFanFor(FanProfile fan, bool fansLocked) =>
+        fansLocked ? FanProfile.Auto : fan;
+
+    private static FanProfile EffectiveFanFor(FanProfile fan)
+    {
+        var active = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        return EffectiveFanFor(fan, AcerWmiManager.FansLockedForMode(active));
+    }
+
+    private async Task<bool> ApplyAppRuleFanAsync(FanProfile fan)
     {
         await _powerGate.WaitAsync();
         try
         {
-            if (_shuttingDown) return;
+            if (_shuttingDown) return false;
 
             // Eco keeps the fans on Auto, whatever a scene or rule asked for.
-            var active = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
-            if (AcerWmiManager.FansLockedForMode(active)) fan = FanProfile.Auto;
+            fan = EffectiveFanFor(fan);
 
             if (fan == FanProfile.Medium)
             {
@@ -1846,6 +1870,7 @@ public sealed class TrayApplication : ApplicationContext
 
             SettingsManager.Save("LastFanMode", fan.ToString());
             ResetFanRamp();
+            return true;
         }
         finally
         {
@@ -1970,8 +1995,54 @@ public sealed class TrayApplication : ApplicationContext
     /// <summary>Reading processor boost costs a power-scheme query, so it is compared less often.</summary>
     private DateTime _lastSceneBoostSyncUtc = DateTime.MinValue;
 
+    /// <summary>
+    /// Whether the active scene's profile write actually succeeded in this session. A refused
+    /// apply leaves the firmware on its old mode, so sync must not record that stale mode as an
+    /// edit to the scene. False until a successful apply.
+    /// </summary>
+    private bool _activeSceneProfileApplied;
+
     /// <summary>An empty active id only means deleted once the startup/base/scene apply has finished writing it back; during the boot Auto-Switch apply it is still in flight.</summary>
     internal static bool ShouldEndDeletedScene(bool startupApplyDone, bool baseApplying, bool sceneApplying, string? activeId) => startupApplyDone && !baseApplying && !sceneApplying && string.IsNullOrEmpty(activeId);
+
+    /// <summary>Any app-rule ownership, including CPU/GPU overlay and boost/CoolBoost-only rules.</summary>
+    internal static bool HasAnyAppRuleOwnership(bool ruleOwned, bool fanOwned, bool audioOwned,
+        bool cpuAppOwned, bool gpuAppOwned, int appliedBoost, bool hasAppliedCoolBoost) =>
+        ruleOwned || fanOwned || audioOwned || cpuAppOwned || gpuAppOwned ||
+        appliedBoost >= 0 || hasAppliedCoolBoost;
+
+    private bool HasAnyAppRuleOwnership() => HasAnyAppRuleOwnership(
+        _appRuleOwned, _appFanOwned, _appAudioOwned,
+        SceneTuningOverlay.CpuOwner == SceneTuningOverlay.OwnerApp,
+        SceneTuningOverlay.GpuOwner == SceneTuningOverlay.OwnerApp,
+        _appAppliedBoost, _appAppliedCoolBoost is not null);
+
+    /// <summary>Sync the power mode only from a successful apply, compared with the clamped scene profile.</summary>
+    internal static bool ShouldSyncSceneProfile(bool setProfile, bool profileApplySucceeded, bool currentIsDefined,
+        PowerProfile current, PowerProfile expectedClamped) =>
+        setProfile && profileApplySucceeded && currentIsDefined && current != expectedClamped;
+
+    /// <summary>Fans locked by the mode (Eco) are forced to Auto; that forced value is not a scene edit.</summary>
+    internal static bool ShouldSyncSceneFan(bool setFan, bool fansLocked) => setFan && !fansLocked;
+
+    /// <summary>CPU limits sync only when CPU power is managed and the scene actually sets limits (boost-only scenes keep boost sync only).</summary>
+    internal static bool ShouldSyncCpuLimits(bool manageCpuPower, bool sceneSetsCpuLimits) =>
+        manageCpuPower && sceneSetsCpuLimits;
+
+    /// <summary>
+    /// GPU sync needs the overlay (so the tuning profile is the scene's) or, after a dashboard
+    /// commit cleared it, a tuning profile that still matches the active mode. Never when asleep:
+    /// sync reads only saved keys, but an asleep dGPU's saved tuning is left for the wake re-assert.
+    /// </summary>
+    internal static bool ShouldSyncGpuTuning(bool setGpu, bool clockManagementEnabled, bool gpuActive,
+        bool gpuAsleep, bool tuningProfileMatchesActiveMode) =>
+        setGpu && clockManagementEnabled && !gpuAsleep && (gpuActive || tuningProfileMatchesActiveMode);
+
+    /// <summary>Compares live GPU values with the scene's clamped offsets, so a stored negative is preserved when it is not allowed now.</summary>
+    internal static bool GpuTuningDiffersFromScene(int liveCore, int liveMemory, int liveThermal, int liveClock,
+        int clampedSceneCore, int clampedSceneMemory, int sceneThermal, int sceneClock) =>
+        liveCore != clampedSceneCore || liveMemory != clampedSceneMemory ||
+        liveThermal != sceneThermal || liveClock != sceneClock;
 
     internal enum ResumeSceneChoice
     {
@@ -2130,6 +2201,7 @@ public sealed class TrayApplication : ApplicationContext
                 : AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
 
             var profileApplied = !scene.SetProfile || await ApplyAppRuleProfileAsync(mode);
+            _activeSceneProfileApplied = profileApplied;
 
             // Eco keeps the fans on Auto even when the scene does not set a fan mode.
             if (AcerWmiManager.FansLockedForMode(mode))
@@ -2178,7 +2250,7 @@ public sealed class TrayApplication : ApplicationContext
         // the active scene would record them as a manual edit (this rewrote a scene's fan to Auto
         // whenever a tray started while that scene was marked active).
         if (_sceneApplying || _baseApplying || !_startupApplyDone || _shuttingDown) return;
-        if (_appRuleOwned || _appFanOwned || _appAudioOwned) return;
+        if (HasAnyAppRuleOwnership()) return;
         // An app rule's transient overlay is not a scene edit either; its close restores it.
         if (SceneTuningOverlay.CpuOwner == SceneTuningOverlay.OwnerApp ||
             SceneTuningOverlay.GpuOwner == SceneTuningOverlay.OwnerApp) return;
@@ -2203,17 +2275,16 @@ public sealed class TrayApplication : ApplicationContext
         var isOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
         var changed = false;
 
-        if (scene.SetProfile)
+        var currentMode = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)scene.Profile);
+        var expectedMode = AcerWmiManager.ClampModeForSource(
+            AppProfileStore.ClampForThisMachine(scene.Profile), isOnline);
+        if (ShouldSyncSceneProfile(scene.SetProfile, _activeSceneProfileApplied, Enum.IsDefined(currentMode), currentMode, expectedMode))
         {
-            var current = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)scene.Profile);
-            if (Enum.IsDefined(current) && current != scene.Profile)
-            {
-                scene.Profile = current;
-                changed = true;
-            }
+            scene.Profile = currentMode;
+            changed = true;
         }
 
-        if (scene.SetFan)
+        if (ShouldSyncSceneFan(scene.SetFan, AcerWmiManager.FansLockedForMode(currentMode)))
         {
             var current = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile fan)
                 ? fan
@@ -2236,15 +2307,23 @@ public sealed class TrayApplication : ApplicationContext
         // LastPowerMode here copied the switched-to mode's saved tuning into the active scene.
         var profile = NvidiaGpuManager.TuningProfile();
 
-        if (scene.SetGpu && NvidiaGpuManager.IsClockManagementEnabled())
+        // After a dashboard commit cleared the overlay, the tuning profile is the active mode;
+        // propagation is still wanted then, but only while that mode is the scene's expected mode.
+        var expectedSceneMode = scene.SetProfile ? expectedMode : currentMode;
+        if (ShouldSyncGpuTuning(scene.SetGpu, NvidiaGpuManager.IsClockManagementEnabled(),
+                SceneTuningOverlay.GpuActive, GpuPowerState.IsAsleep, profile == expectedSceneMode))
         {
             var core = SettingsManager.Get($"GpuCore_{profile}", 0);
             var memory = SettingsManager.Get($"GpuMemory_{profile}", 0);
             var thermal = GpuThermalTarget.SavedFor(profile);
             var clock = GpuClockLimit.SavedFor(profile);
 
-            if (core != scene.GpuCore || memory != scene.GpuMemory ||
-                thermal != scene.GpuThermal || clock != scene.GpuClock)
+            // Compare against the clamped scene offsets: when negative offsets are not allowed,
+            // a stored negative compares equal to the clamped live value and is preserved, rather
+            // than the clamped value being written back over it.
+            var clampedCore = NvidiaGpuManager.ClampOffsets(scene.GpuCore, scene.GpuMemory, out var clampedMemory);
+            if (GpuTuningDiffersFromScene(core, memory, thermal, clock,
+                    clampedCore, clampedMemory, scene.GpuThermal, scene.GpuClock))
             {
                 scene.GpuCore = core;
                 scene.GpuMemory = memory;
@@ -2254,7 +2333,8 @@ public sealed class TrayApplication : ApplicationContext
             }
         }
 
-        if (scene.SetCpu && PawnIo.HasAmdCpu)
+        var syncCpuLimits = ShouldSyncCpuLimits(SettingsManager.Get("ManageCpuPower", 0) == 1, SceneSetsCpuLimits(scene));
+        if (syncCpuLimits && PawnIo.HasAmdCpu)
         {
             var cap = CpuPowerCap.SavedAmdFor(CpuPowerCap.TuningProfile());
 
@@ -2266,7 +2346,7 @@ public sealed class TrayApplication : ApplicationContext
                 changed = true;
             }
         }
-        else if (scene.SetCpu && PawnIo.HasIntelCpu)
+        else if (syncCpuLimits && PawnIo.HasIntelCpu)
         {
             // The caps in force belong to the CPU tuning profile as well: a manual APPLY/RESET on the
             // card becomes the scene's new pair, while a mode change leaves the scene's pair alone.
@@ -2321,30 +2401,33 @@ public sealed class TrayApplication : ApplicationContext
     /// Intel (MSR 0x610) or AMD SMU (PPT/EDC/TDC) where PawnIO is present. The limits are overlaid on
     /// top of the active mode's own values, which are snapshotted so they return when the scene ends.
     /// </summary>
-    private async Task ApplySceneCpuAsync(Scene scene, bool isOnline, string owner, string sceneId)
+    /// <returns>True when the boost part applied (or none was asked for); false when CPU power is unmanaged or the boost write failed.</returns>
+    private async Task<bool> ApplySceneCpuAsync(Scene scene, bool isOnline, string owner, string sceneId)
     {
         if (SettingsManager.Get("ManageCpuPower", 0) != 1)
         {
             SceneTuningOverlay.EndCpu();
-            return;
+            return false;
         }
 
+        var boostApplied = true;
         if (scene.CpuBoost >= 0)
         {
             if (scene.CpuBoost == 0)
                 Logger.Warn($"Scene: '{scene.Name}' disables processor boost; the CPU stays at base clock.");
 
             var boost = await CpuPowerManager.ApplyBoostModeAsync(isOnline, scene.CpuBoost);
+            boostApplied = boost.Success;
             if (!boost.Success) Logger.Warn($"Scene: processor boost not applied: {boost.Message}");
         }
 
-        if (!PawnIo.HasSupportedCpu) return;
+        if (!PawnIo.HasSupportedCpu) return boostApplied;
 
         var profile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
 
         if (PawnIo.HasAmdCpu)
         {
-            if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0 && scene.CpuTdc <= 0) return;
+            if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0 && scene.CpuTdc <= 0) return boostApplied;
 
             SceneTuningOverlay.BeginCpu(profile, owner, sceneId);
             CpuPowerCap.SaveAmdFor(profile, scene.CpuPl1, scene.CpuPl2, scene.CpuTdc);
@@ -2355,16 +2438,17 @@ public sealed class TrayApplication : ApplicationContext
                 scene.CpuPl2 > 0 ? scene.CpuPl2 : null,
                 scene.CpuTdc > 0 ? scene.CpuTdc : null);
             if (!amdResult.Ok) Logger.Warn($"Scene: AMD CPU power limits not applied: {amdResult.Message}");
-            return;
+            return boostApplied;
         }
 
-        if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return;
+        if (scene.CpuPl1 <= 0 && scene.CpuPl2 <= 0) return boostApplied;
 
         SceneTuningOverlay.BeginCpu(profile, owner, sceneId);
         CpuPowerCap.SaveFor(profile, scene.CpuPl1, scene.CpuPl2);
 
         var result = CpuPowerCap.Apply(profile, scene.CpuPl1, scene.CpuPl2);
         if (!result.Ok) Logger.Warn($"Scene: CPU power limits not applied: {result.Message}");
+        return boostApplied;
     }
 
     /// <summary>
@@ -2461,17 +2545,19 @@ public sealed class TrayApplication : ApplicationContext
         Logger.Info($"Scene tuning: {reason}; {current} own GPU tuning restored.");
     }
 
-    /// <summary>CoolBoost where APGeAction function 7 is it; nothing on a model without the function.</summary>
-    private static void ApplySceneCoolBoost(Scene scene)
+    /// <summary>CoolBoost where APGeAction function 7 is it; nothing on a model without the function. False when unsupported or refused.</summary>
+    private static bool ApplySceneCoolBoost(Scene scene)
     {
         if (!AcerWmiManager.CoolBoostSupported)
         {
             Logger.Info("Scene: CoolBoost is not on this model; skipping.");
-            return;
+            return false;
         }
 
-        if (!AcerWmiManager.SetCoolBoost(scene.CoolBoostOn))
+        var applied = AcerWmiManager.SetCoolBoost(scene.CoolBoostOn);
+        if (!applied)
             Logger.Warn("Scene: the firmware refused the CoolBoost change.");
+        return applied;
     }
 
 
@@ -3920,7 +4006,7 @@ public sealed class TrayApplication : ApplicationContext
         }
     }
 
-    private void CleanupResources(bool killUiProcesses)
+    private void CleanupResources(bool killUiProcesses, int excludeProcessId = -1)
     {
         if (Interlocked.Exchange(ref _cleanupStarted, 1) != 0) return;
 
@@ -3948,7 +4034,7 @@ public sealed class TrayApplication : ApplicationContext
         // this for an update: the updater has already started the replacement Nitrous process,
         // and killing every Nitrous process here would kill it before it can take over.
         if (killUiProcesses)
-            KillOtherInstances();
+            KillOtherInstances(excludeProcessId);
 
         // Wait for an in-flight hardware apply so it cannot re-apply CPU limits after the
         // restore below. Then restore the exact original processor state synchronously.
@@ -4017,7 +4103,7 @@ public sealed class TrayApplication : ApplicationContext
         }
     }
 
-    internal static void KillOtherInstances()
+    internal static void KillOtherInstances(int excludeProcessId = -1)
     {
         try
         {
@@ -4030,7 +4116,7 @@ public sealed class TrayApplication : ApplicationContext
             {
                 try
                 {
-                    if (p.Id != currentId) p.Kill();
+                    if (p.Id != currentId && p.Id != excludeProcessId) p.Kill();
                 }
                 finally
                 {
@@ -4047,28 +4133,36 @@ public sealed class TrayApplication : ApplicationContext
 
     private void Restart(object? sender, EventArgs e)
     {
+        // Start the replacement before cleanup: cleanup sets _shuttingDown and tears the tray
+        // down, so a start failure after it would leave an invisible zombie holding the
+        // single-instance mutex. The old process still owns the mutex until it exits, so the
+        // new instance runs with --updated and waits for us instead of silently quitting.
+        Process? replacement;
         try
         {
-            CleanupResources(killUiProcesses: true);
+            replacement = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--updated") { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            // Same reasoning as ExitCore: a failed teardown must not cancel the restart.
-            Logger.Warn("Restart: cleanup failed; starting the new instance anyway.", ex);
+            // Never exit into nothing: cleanup has not run, so this instance is still alive.
+            Logger.Error("Restart: could not start the new instance; staying open.", ex);
+            ExplainMissingExecutable();
+            return;
         }
 
         try
         {
-            // The old process still owns the single-instance mutex until it exits. Start the new
-            // instance with --updated so it waits for us instead of silently quitting.
-            Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--updated") { UseShellExecute = true });
+            // Exclude the replacement (same process name) from the kill sweep below.
+            CleanupResources(killUiProcesses: true, excludeProcessId: replacement?.Id ?? -1);
         }
         catch (Exception ex)
         {
-            // Never exit into nothing: if the replacement cannot start, keep this instance alive.
-            Logger.Error("Restart: could not start the new instance; staying open.", ex);
-            ExplainMissingExecutable();
-            return;
+            // Same reasoning as ExitCore: a failed teardown must not cancel the restart.
+            Logger.Warn("Restart: cleanup failed; exiting anyway.", ex);
+        }
+        finally
+        {
+            replacement?.Dispose();
         }
 
         Application.Exit();

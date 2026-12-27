@@ -390,7 +390,9 @@ internal sealed class CpuPowerLimitsSection
     public async Task ResetAsync()
     {
         if (SettingsManager.Get("ManageCpuPower", 0) != 1) return;
-        SceneTuningOverlay.EndCpu();
+        // Overlay stays up until the hardware write and save below have landed; CommitCpu then
+        // keeps those values instead of EndCpu restoring the pre-scene snapshot over them.
+        SceneStore.TouchSavedAt();
 
         if (_updating) return;
 
@@ -436,6 +438,8 @@ internal sealed class CpuPowerLimitsSection
                 CpuPowerCap.SaveAmdFor(_profile, 0, 0, 0);
             }
 
+            SceneTuningOverlay.CommitCpu();
+            SceneStore.TouchSavedAt();
             FinishWrite(resetResult);
             return;
         }
@@ -466,7 +470,7 @@ internal sealed class CpuPowerLimitsSection
     private async Task ApplyCurrentAsync()
     {
         if (SettingsManager.Get("ManageCpuPower", 0) != 1) return;
-        SceneTuningOverlay.EndCpu();
+        SceneStore.TouchSavedAt();
 
         if (_updating) return;
 
@@ -488,8 +492,11 @@ internal sealed class CpuPowerLimitsSection
                     ppt == ceilings.FastWatts ? 0 : ppt,
                     edc is null || edc.Value == ceilings.EdcAmps ? 0 : edc.Value,
                     tdc is null || tdc.Value == ceilings.TdcAmps ? 0 : tdc.Value);
+                SceneStore.TouchSavedAt();
             }
 
+            SceneTuningOverlay.CommitCpu();
+            SceneStore.TouchSavedAt();
             FinishWrite(result);
             return;
         }
@@ -508,8 +515,11 @@ internal sealed class CpuPowerLimitsSection
             CpuPowerCap.SaveFor(_profile,
                 sustained == intelCeilings.Pl1 ? 0 : sustained,
                 burst == intelCeilings.Pl2 ? 0 : burst);
+            SceneStore.TouchSavedAt();
         }
 
+        SceneTuningOverlay.CommitCpu();
+        SceneStore.TouchSavedAt();
         FinishWrite(intelResult);
     }
 

@@ -236,11 +236,18 @@ public static class SceneStore
         Logger.Info($"Scenes: created the starter scenes ({string.Join(", ", scenes.Select(scene => scene.Name))}).");
     }
 
+    /// <summary>
+    /// Re-stamps <see cref="SavedAt"/> without writing the list. A dashboard multi-key write bumps
+    /// this before and after the writes so the tray's sync (which stands down for 2 s after a
+    /// save) never reads the live keys halfway through them.
+    /// </summary>
+    public static void TouchSavedAt() => SettingsManager.Save(SavedAtKey, DateTime.UtcNow.Ticks);
+
     public static void Save(IEnumerable<Scene> scenes)
     {
         // Stamped first: a tracker tick that lands between the stamp and the JSON sees the save
         // and stands down instead of reading the list mid-write.
-        SettingsManager.Save(SavedAtKey, DateTime.UtcNow.Ticks);
+        TouchSavedAt();
 
         var clean = Sanitize(scenes);
         SettingsManager.Save(ScenesKey, JsonSerializer.Serialize(clean, JsonOptions));
