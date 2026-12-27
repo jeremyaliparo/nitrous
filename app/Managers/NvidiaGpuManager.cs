@@ -794,6 +794,9 @@ public sealed class NvidiaGpuManager : IDisposable
                     var currentMemory = memoryEntry.FrequencyDeltaInkHz.DeltaValue / 1000;
                     if (currentCore == core && currentMemory == memory)
                     {
+                        // Already at target; a 0/0 target still clears any owned-offset record.
+                        if (core == 0 && memory == 0)
+                            RecordAppliedOffsets(0, 0);
                         return true; // idempotent
                     }
 

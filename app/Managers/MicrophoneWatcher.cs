@@ -31,7 +31,11 @@ internal sealed class MicrophoneWatcher : IDisposable
         _hub = new CallbackHub(this);
 
         var hr = _enumerator.RegisterEndpointNotificationCallback(_hub);
-        if (hr != 0) throw new InvalidOperationException($"Device notifications refused (0x{hr:X8}).");
+        if (hr != 0)
+        {
+            Marshal.ReleaseComObject(_enumerator);
+            throw new InvalidOperationException($"Device notifications refused (0x{hr:X8}).");
+        }
     }
 
     /// <summary>The registry changed or a device came/went; false when notifications are unavailable.</summary>
@@ -116,6 +120,8 @@ internal sealed class MicrophoneWatcher : IDisposable
 
             try
             {
+                if (_disposed) return;
+
                 Sync();
                 Changed?.Invoke();
             }

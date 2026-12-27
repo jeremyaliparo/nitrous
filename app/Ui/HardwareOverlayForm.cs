@@ -150,6 +150,7 @@ internal sealed class HardwareOverlayForm : Form
             if (sizeChanged)
             {
                 _surface?.Dispose();
+                _surface = null;
                 _surface = LayeredSurface.Create(width, height);
                 Size = new Size(width, height);
             }

@@ -146,6 +146,8 @@ public static class AcerWmiManager
 
     public static bool IsHardwareSupported()
     {
+        if (_hardwareSupported is { } cached) return cached;
+
         return TryWithWmiLock(() =>
         {
             if (_hardwareSupported.HasValue) return _hardwareSupported.Value;
@@ -1266,8 +1268,8 @@ public static class AcerWmiManager
                     var gpuRpm = ReadAcerSensor(instance, AcerWmiProtocol.GpuFanRpm, AcerWmiProtocol.WordMask);
 
                     var gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperaturePrimary, AcerWmiProtocol.ByteMask);
-                    if (gpuTemp == 0) gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackA, AcerWmiProtocol.ByteMask);
-                    if (gpuTemp == 0) gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackB, AcerWmiProtocol.ByteMask);
+                    if (IsMissingGpuTemp(gpuTemp)) gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackA, AcerWmiProtocol.ByteMask);
+                    if (IsMissingGpuTemp(gpuTemp)) gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackB, AcerWmiProtocol.ByteMask);
 
                     if (cpuTemp == null && cpuRpm == null && gpuTemp == null && gpuRpm == null)
                         throw new InvalidOperationException("All Acer sensor reads failed.");
@@ -1328,6 +1330,9 @@ public static class AcerWmiManager
         }, fallback: 0);
     }
 
+    /// <summary>A GPU temperature read is missing when the sensor returned nothing or zero.</summary>
+    internal static bool IsMissingGpuTemp(int? gpuTemp) => gpuTemp is null or 0;
+
     /// <summary>Reads only the GPU temperature sensor.</summary>
     public static int GetGpuTemperature()
     {
@@ -1341,9 +1346,9 @@ public static class AcerWmiManager
                     if (instance == null) return 0;
 
                     int? gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperaturePrimary, AcerWmiProtocol.ByteMask);
-                    if (gpuTemp is null or 0)
+                    if (IsMissingGpuTemp(gpuTemp))
                         gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackA, AcerWmiProtocol.ByteMask);
-                    if (gpuTemp is null or 0)
+                    if (IsMissingGpuTemp(gpuTemp))
                         gpuTemp = ReadAcerSensor(instance, AcerWmiProtocol.GpuTemperatureFallbackB, AcerWmiProtocol.ByteMask);
                     if (gpuTemp == null)
                         throw new InvalidOperationException("Acer GPU temperature read failed.");

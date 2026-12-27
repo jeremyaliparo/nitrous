@@ -45,6 +45,10 @@ internal static class GpuThermalTarget
     public static void SaveFor(PowerProfile profile, int celsius) =>
         SettingsManager.Save(KeyFor(profile), Math.Max(0, celsius));
 
+    /// <summary>Clamps a saved target into the driver's advertised range (below-min values rise to Min).</summary>
+    internal static int ClampTarget(int saved, Limits limits) =>
+        Math.Clamp(saved, limits.Min, limits.Default);
+
     private static string KeyFor(PowerProfile profile) => $"GpuThermal_{profile}";
 
     /// <summary>The policy's range and current value, or null when the GPU is asleep or exposes none.</summary>
@@ -136,7 +140,7 @@ internal static class GpuThermalTarget
         var saved = SavedFor(profile);
         if (Read() is not { } limits) return;
 
-        var target = saved == 0 ? limits.Default : Math.Min(saved, limits.Default);
+        var target = saved == 0 ? limits.Default : ClampTarget(saved, limits);
         if (limits.Current == target) return;
         if (GpuPowerState.IsAsleep) return;
 

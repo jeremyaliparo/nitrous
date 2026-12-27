@@ -1024,7 +1024,15 @@ public static partial class CpuPowerManager
         mutex = new Mutex(false, MutexName);
         try
         {
-            return mutex.WaitOne(timeout);
+            if (!mutex.WaitOne(timeout))
+            {
+                // Timed out without acquiring: dispose here so the handle does not leak.
+                mutex.Dispose();
+                mutex = null!;
+                return false;
+            }
+
+            return true;
         }
         catch (AbandonedMutexException)
         {

@@ -141,11 +141,15 @@ internal static class FirmwareEvents
 
     private static void OnStopped(object sender, StoppedEventArgs e)
     {
+        ManagementEventWatcher? stopped;
         lock (Gate)
         {
             if (_stopping) return;
+            stopped = _watcher;
             _watcher = null;
         }
+
+        try { stopped?.Dispose(); } catch { }
 
         _ = Task.Delay(RestartDelay).ContinueWith(_ =>
         {
