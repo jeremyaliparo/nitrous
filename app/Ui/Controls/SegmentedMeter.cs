@@ -89,7 +89,15 @@ public sealed class SegmentedMeter : FrameworkElement
         set => SetValue(CornerRadiusProperty, value);
     }
 
-    protected override Size MeasureOverride(Size availableSize) => new(120, 6);
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // Never report more than the parent offered: a fixed 120-wide desire overflows
+        // narrow cells and clips the rightmost segments. OnRender derives segment
+        // widths from RenderSize, so a clamped size just narrows each segment.
+        var width = double.IsInfinity(availableSize.Width) ? 120 : Math.Min(120, availableSize.Width);
+        var height = double.IsInfinity(availableSize.Height) ? 6 : Math.Min(6, availableSize.Height);
+        return new Size(Math.Max(0, width), Math.Max(0, height));
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
