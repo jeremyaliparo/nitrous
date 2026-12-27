@@ -175,6 +175,35 @@ internal static class LightingSync
         RestoreSavedPreset();
     }
 
+    internal static bool ShouldRestoreBrightnessOnStartup(
+        bool enabled, bool hasLightingController, bool workerRunning, bool brightnessAvailable) =>
+        enabled && !hasLightingController && !workerRunning && brightnessAvailable;
+
+    /// <summary>
+    /// Opt-in startup restore for brightness-only keyboards: writes the saved
+    /// <c>KbBrightLevel</c> once at startup when <c>KbBrightStartup</c> is on. Controller models
+    /// already restore their preset via <see cref="ReapplySavedPreset"/>; sync-owned sessions are
+    /// left to the worker.
+    /// </summary>
+    public static void ApplySavedBacklightAtStartup()
+    {
+        var enabled = SettingsManager.Get("KbBrightStartup", 0) == 1;
+        if (!enabled) return;
+        var hasLightingController = KeyboardLighting.IsAvailable();
+        if (hasLightingController) return;
+        if (_running) return;
+
+        AcerWmiManager.LoadKeyboardBrightnessLevels();
+        var path = AcerWmiManager.GetKeyboardBacklightPath();
+        var brightnessAvailable = path != AcerWmiManager.KeyboardBacklightPath.None
+            && !(path == AcerWmiManager.KeyboardBacklightPath.Wmi
+                 && AcerWmiManager.KeyboardBrightnessStepsReduced);
+
+        if (!ShouldRestoreBrightnessOnStartup(enabled, hasLightingController, _running, brightnessAvailable))
+            return;
+        RestoreBrightness();
+    }
+
     private static long _localPauseUntilTicks;
 
     /// <summary>

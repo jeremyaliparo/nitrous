@@ -334,7 +334,10 @@ public sealed class TrayApplication : ApplicationContext
             try
             {
                 if (SettingsManager.Get("KbSyncEnabled", -1) != 1)
+                {
                     LightingSync.ReapplySavedPreset();
+                    LightingSync.ApplySavedBacklightAtStartup();
+                }
             }
             catch (Exception ex)
             {
