@@ -13,6 +13,7 @@ published from the matching section of this file.
 ### Fixed
 
 - **Enabled toggle switches no longer render off on the first Setup category open.** On both dashboards, toggles in a Setup category panel that started collapsed (e.g. Setup > System and Setup > Theme on first reveal) applied their template after the first visibility/checked change, so the knob/checked overlays stayed at their off defaults until switching category and back; the toggle motion now applies the template before positioning the knob.
+- **74 audit fixes across Desktop UI, hardware safety and the tray.** Cross-process mutexes and the NVML clock guard now fail closed, FPS capture handles 32-bit WoW64 targets, CPU power writes respect the ManageCpuPower gate, and CoolBoost is guarded against re-entrancy; lighting key, lid-logo, effect and sync paths are corrected, and the scene editor handles auto-switch, its live diff, Intel PL caps and new scenes correctly. Hotkey capture now accepts Alt/F10 combinations and Tab, Setup search is localized across all 9 UI languages with 2-column row layouts, and Desktop/Tray scene and app-profile state stays in sync, including restart failure handling. Light mode gets contrast and surface fixes, plus medium/low races, layout, localization and disposal corrections throughout.
 
 ## 0.26.0 - 2026-12-25
 
