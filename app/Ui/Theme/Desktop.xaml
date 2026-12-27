@@ -137,7 +137,7 @@
 
     <!-- Horizontal SETUP category button inside SegmentedBar. -->
     <Style x:Key="SetupNavStyle" TargetType="RadioButton">
-        <Setter Property="Height" Value="26"/>
+        <Setter Property="Height" Value="29"/>
         <Setter Property="Padding" Value="11,0"/>
         <Setter Property="Margin" Value="0"/>
         <Setter Property="FontSize" Value="9.5"/>
@@ -148,8 +148,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Row" CornerRadius="{DynamicResource DesktopControlRadius}"
-                            Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
-                            Padding="{TemplateBinding Padding}">
+                            Background="Transparent" BorderThickness="0"
+                            Padding="{TemplateBinding Padding}" Margin="0,0,0,2"
+                            SnapsToDevicePixels="True">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path x:Name="Icon" Data="{TemplateBinding Tag}" Fill="{TemplateBinding Foreground}"
                                   Stretch="Uniform" Width="11.5" Height="11.5" Margin="0,0,6,0"/>
@@ -158,14 +159,22 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource DesktopPanelHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource DesktopPanelInnerBrush}"/>
-                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentDeepBrush}"/>
-                            <Setter TargetName="Icon" Property="Fill" Value="{DynamicResource AccentBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <Setter TargetName="Row" Property="Background" Value="Transparent"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            <Setter Property="FontWeight" Value="Bold"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True"/>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource DesktopPanelHoverBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

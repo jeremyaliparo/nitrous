@@ -39,7 +39,7 @@
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                         <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0423}"
                                                    Margin="0,0,12,0" VerticalAlignment="Center"/>
-                        <Border Style="{StaticResource SegmentedBar}" ui:SlidingTrack.Mode="BottomBar" Padding="3">
+                        <Border Style="{StaticResource SegmentedBar}" ui:SlidingTrack.Mode="BottomBar" Padding="3,3,3,0">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="{loc:Tr S0049}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconPower}"
