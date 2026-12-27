@@ -4857,6 +4857,7 @@ public sealed partial class NitrousDashboard : Window
         try
         {
             TogBrightnessSync.IsChecked = brightnessSyncOn;
+            TogBrightnessAtStartup.IsChecked = SettingsManager.Get("KbBrightStartup", 0) == 1;
 
             var brightnessMode = SettingsManager.Get(
                 "KbBrightSyncMode", LightingSync.SoundModeVibe);
@@ -5684,6 +5685,12 @@ public sealed partial class NitrousDashboard : Window
         KeyboardBrightnessStatus.Text = AcerWmiManager.SetKeyboardBrightness(level)
             ? string.Empty
             : Loc.T("Brightness refused");
+    }
+
+    private void BrightnessStartup_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_keyboardLoading || _brightnessSyncUpdating || !_keyboardBrightnessAvailable) return;
+        SettingsManager.Save("KbBrightStartup", TogBrightnessAtStartup.IsChecked == true ? 1 : 0);
     }
 
     /// <summary>

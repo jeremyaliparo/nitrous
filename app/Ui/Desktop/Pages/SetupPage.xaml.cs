@@ -2602,6 +2602,7 @@ public sealed partial class SetupPage : UserControl
                              StringComparison.OrdinalIgnoreCase);
 
             TogBrightnessSync.IsChecked = syncOn;
+            TogBrightnessAtStartup.IsChecked = SettingsManager.Get("KbBrightStartup", 0) == 1;
 
             var mode = SettingsManager.Get("KbBrightSyncMode", LightingSync.SoundModeVibe);
             BrightnessSyncModeBox.SelectedIndex =
@@ -2638,6 +2639,12 @@ public sealed partial class SetupPage : UserControl
 
         KeyboardBrightnessStatus.Text = Loc.T("Brightness refused");
         KeyboardBrightnessStatus.Visibility = Visibility.Visible;
+    }
+
+    private void BrightnessStartup_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_brightnessSyncUpdating) return;
+        SettingsManager.Save("KbBrightStartup", TogBrightnessAtStartup.IsChecked == true ? 1 : 0);
     }
 
     /// <summary>
