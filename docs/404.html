@@ -40,12 +40,15 @@
     <div>
       <svg class="notfound-mark" viewBox="0 0 64 64" aria-hidden="true">
         <defs>
-          <linearGradient id="g" x1="8" y1="56" x2="56" y2="8" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#ff8a1e"/><stop offset=".32" stop-color="#ef2b3f"/>
-            <stop offset=".62" stop-color="#b545e8"/><stop offset="1" stop-color="#4f8dff"/>
+          <linearGradient id="nitroGradViolet" x1="10" y1="54" x2="42" y2="12" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#7C5CFF"/><stop offset="60%" stop-color="#B388FF"/><stop offset="100%" stop-color="#D4B8FF"/>
+          </linearGradient>
+          <linearGradient id="nitroGradCyan" x1="54" y1="10" x2="22" y2="52" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#80F2FF"/><stop offset="55%" stop-color="#00E5FF"/><stop offset="100%" stop-color="#2588F5"/>
           </linearGradient>
         </defs>
-        <path d="M8 8h12l24 34V8h12v48H44L20 22v34H8z" fill="url(#g)"/>
+        <path d="M12 52 V16.2 L39.3 52" fill="none" stroke="url(#nitroGradViolet)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M52 12 V47.8 L24.7 12" fill="none" stroke="url(#nitroGradCyan)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <p class="notfound-code">Error 404</p>
       <h1>This page leaked.</h1>

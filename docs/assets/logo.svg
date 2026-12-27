@@ -1,13 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nitrous">
   <defs>
-    <linearGradient id="g" x1="12" y1="52" x2="52" y2="12" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ff8a1e"/>
-      <stop offset=".32" stop-color="#ef2b3f"/>
-      <stop offset=".62" stop-color="#b545e8"/>
-      <stop offset="1" stop-color="#4f8dff"/>
+    <linearGradient id="nitroGradViolet" x1="10" y1="54" x2="42" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C5CFF"/>
+      <stop offset="60%" stop-color="#B388FF"/>
+      <stop offset="100%" stop-color="#D4B8FF"/>
+    </linearGradient>
+    <linearGradient id="nitroGradCyan" x1="54" y1="10" x2="22" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#80F2FF"/>
+      <stop offset="55%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#2588F5"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="#08080c"/>
-  <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#ffffff" stroke-opacity=".12"/>
-  <path d="M13 13h10l19 27V13h9v38H42L23 24v27H13z" fill="url(#g)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.5" fill="#12121D" stroke="#2F2F4A" stroke-width="1.5"/>
+  <line x1="16" y1="1.5" x2="48" y2="1.5" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" stroke-linecap="round"/>
+  <path d="M15.5 48.5 V19 L38 48.5" fill="none" stroke="url(#nitroGradViolet)" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48.5 15.5 V45 L26 15.5" fill="none" stroke="url(#nitroGradCyan)" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
