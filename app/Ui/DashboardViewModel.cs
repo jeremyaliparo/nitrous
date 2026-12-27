@@ -965,6 +965,13 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     private int _deepTelemetryFailures;
     private bool _isApplyingClocks;
+    private int _applyFlashSeq;
+    private int _fanSwitchSeq;
+    private readonly SemaphoreSlim _fanModeGate = new(1, 1);
+    private int _chargeLimitSeq;
+    private readonly SemaphoreSlim _chargeLimitGate = new(1, 1);
+    private int _manageCpuPowerSeq;
+    private readonly SemaphoreSlim _manageCpuPowerGate = new(1, 1);
     private bool _disposed;
 
     private bool _loadingBoostModes;
@@ -1060,6 +1067,21 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     {
         if (_isApplyingClocks) return;
 
+        // A new apply invalidates any pending APPLIED-flash reset from the last one.
+        Interlocked.Increment(ref _applyFlashSeq);
+
+        // Capture every UI-bound input here; the driver writes below run off the UI thread.
+        var currentProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
+        var coreOffset = GpuCoreOffset;
+        var memoryOffset = GpuMemoryOffset;
+        var thermalEditable = GpuThermalEditable;
+        var thermalLimit = GpuThermalLimit;
+        var thermalMaximum = GpuThermalMaximum;
+        var clockEditable = GpuClockEditable;
+        var clockCap = GpuClockCap;
+        var clockMaximum = GpuClockMaximum;
+        var asleep = GpuPowerState.IsAsleep;
+
         // Keep the overlay up until every write below has landed, then CommitGpu (not EndGpu,
         // which would restore the pre-scene snapshot over the new values). Stamp SavedAt before
         // and after so tray sync stands down while the keys are half-written.
@@ -1067,102 +1089,117 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         _isApplyingClocks = true;
         try
         {
-            var currentProfile = (PowerProfile)SettingsManager.Get("LastPowerMode", (int)PowerProfile.Performance);
-
-            _gpuManager.SaveCustomProfileOc(currentProfile, GpuCoreOffset, GpuMemoryOffset);
-            SceneStore.TouchSavedAt();
-
-            if (GpuPowerState.IsAsleep)
+            var outcome = await Task.Run(() =>
             {
-                if (GpuThermalEditable)
+                _gpuManager.SaveCustomProfileOc(currentProfile, coreOffset, memoryOffset);
+                SceneStore.TouchSavedAt();
+
+                if (asleep)
                 {
-                    var target = GpuThermalLimit >= GpuThermalMaximum ? 0 : GpuThermalLimit;
-                    GpuThermalTarget.SaveFor(currentProfile, target);
-                    SceneStore.TouchSavedAt();
+                    if (thermalEditable)
+                    {
+                        var target = thermalLimit >= thermalMaximum ? 0 : thermalLimit;
+                        GpuThermalTarget.SaveFor(currentProfile, target);
+                        SceneStore.TouchSavedAt();
+                    }
+
+                    if (clockEditable)
+                    {
+                        var cap = clockCap >= clockMaximum ? 0 : clockCap;
+                        GpuClockLimit.SaveFor(currentProfile, cap);
+                        SceneStore.TouchSavedAt();
+                    }
+
+                    return (Asleep: true, Applied: new List<string>(), Refused: new List<string>());
                 }
 
-                if (GpuClockEditable)
+                var offsetsApplied = _gpuManager.TrySetClocks(coreOffset, memoryOffset, out var error, source);
+                var applied = new List<string>();
+                var refused = new List<string>();
+
+                if (offsetsApplied)
+                    applied.Add(Loc.F("{0} / {1} MHz offsets", FormatOffset(coreOffset), FormatOffset(memoryOffset)));
+                else if (_gpuManager.IsGpuSleeping)
+                    refused.Add(Loc.T("the GPU is asleep, so the offsets were saved but not written"));
+                else
+                    refused.Add(Loc.F("offsets ({0})", error));
+
+                if (thermalEditable)
                 {
-                    var cap = GpuClockCap >= GpuClockMaximum ? 0 : GpuClockCap;
-                    GpuClockLimit.SaveFor(currentProfile, cap);
-                    SceneStore.TouchSavedAt();
+                    var target = thermalLimit >= thermalMaximum ? 0 : thermalLimit;
+                    var result = GpuThermalTarget.Apply(target == 0 ? null : target);
+                    if (result.Ok)
+                    {
+                        GpuThermalTarget.SaveFor(currentProfile, target);
+                        SceneStore.TouchSavedAt();
+                        applied.Add(target == 0 ? Loc.T("the driver's temperature") : TemperatureDisplay.Short(target));
+                    }
+                    else
+                    {
+                        refused.Add(Loc.F("thermal target ({0})", result.Message));
+                    }
                 }
 
-                ApplyBtnText = Loc.T("ERROR");
-                ApplyBtnColor = ThemeManager.DangerHex;
-                GpuClockStatusText =
-                    Loc.F("{0}: the GPU is asleep, so tuning was saved and will apply when it wakes.", Loc.T(currentProfile.ToString()));
-                Logger.Info($"GPU tuning: {GpuClockStatusText}");
+                if (clockEditable)
+                {
+                    var cap = clockCap >= clockMaximum ? 0 : clockCap;
+                    var result = GpuClockLimit.Apply(cap == 0 ? null : cap, coreOffset);
+                    if (result.Ok)
+                    {
+                        GpuClockLimit.SaveFor(currentProfile, cap);
+                        SceneStore.TouchSavedAt();
+                        applied.Add(cap == 0 ? Loc.T("no clock cap") : Loc.F("{0} MHz cap", cap));
+                    }
+                    else
+                    {
+                        refused.Add(Loc.F("clock cap ({0})", result.Message));
+                    }
+                }
+
+                return (Asleep: false, Applied: applied, Refused: refused);
+            });
+
+            await RunOnUiAsync(() =>
+            {
+                if (outcome.Asleep)
+                {
+                    ApplyBtnText = Loc.T("ERROR");
+                    ApplyBtnColor = ThemeManager.DangerHex;
+                    GpuClockStatusText =
+                        Loc.F("{0}: the GPU is asleep, so tuning was saved and will apply when it wakes.", Loc.T(currentProfile.ToString()));
+                    Logger.Info($"GPU tuning: {GpuClockStatusText}");
+                }
+                else
+                {
+                    var ok = outcome.Refused.Count == 0;
+                    ApplyBtnText = ok ? (source == "reset" ? Loc.T("RESET!") : Loc.T("APPLIED!")) : Loc.T("ERROR");
+                    ApplyBtnColor = ok ? ThemeManager.SuccessHex : ThemeManager.DangerHex;
+                    GpuClockStatusText = ok
+                        ? Loc.F("Applied {0} to {1}.", string.Join(", ", outcome.Applied), Loc.T(currentProfile.ToString()))
+                        : Loc.F("{0}: {1}.", Loc.T(currentProfile.ToString()), string.Join("; ", outcome.Refused));
+                    if (!ok) Logger.Warn($"GPU tuning: {GpuClockStatusText}");
+                }
 
                 GpuTuningApplied?.Invoke();
+            });
 
+            // The hardware writes are done: release the busy gate now, not after the 2 s flash,
+            // so a Reset pressed during the flash is not swallowed.
+            SceneTuningOverlay.CommitGpu();
+            SceneStore.TouchSavedAt();
+            _isApplyingClocks = false;
+
+            var flashSeq = Interlocked.Increment(ref _applyFlashSeq);
+            _ = Task.Run(async () =>
+            {
                 await Task.Delay(2000);
-                ApplyBtnText = Loc.T("APPLY");
-                ApplyBtnColor = ThemeManager.AccentDeepHex;
-                return;
-            }
-
-            var offsetsApplied = _gpuManager.TrySetClocks(
-                GpuCoreOffset, GpuMemoryOffset, out var error, source);
-
-            var applied = new List<string>();
-            var refused = new List<string>();
-
-            if (offsetsApplied)
-                applied.Add(Loc.F("{0} / {1} MHz offsets", FormatOffset(GpuCoreOffset), FormatOffset(GpuMemoryOffset)));
-            else if (_gpuManager.IsGpuSleeping)
-                refused.Add(Loc.T("the GPU is asleep, so the offsets were saved but not written"));
-            else
-                refused.Add(Loc.F("offsets ({0})", error));
-
-            if (GpuThermalEditable)
-            {
-                var target = GpuThermalLimit >= GpuThermalMaximum ? 0 : GpuThermalLimit;
-                var result = GpuThermalTarget.Apply(target == 0 ? null : target);
-                if (result.Ok)
+                await RunOnUiAsync(() =>
                 {
-                    GpuThermalTarget.SaveFor(currentProfile, target);
-                    SceneStore.TouchSavedAt();
-                    applied.Add(target == 0 ? Loc.T("the driver's temperature") : TemperatureDisplay.Short(target));
-                }
-                else
-                {
-                    refused.Add(Loc.F("thermal target ({0})", result.Message));
-                }
-            }
-
-            if (GpuClockEditable)
-            {
-                var cap = GpuClockCap >= GpuClockMaximum ? 0 : GpuClockCap;
-                var result = GpuClockLimit.Apply(cap == 0 ? null : cap, GpuCoreOffset);
-                if (result.Ok)
-                {
-                    GpuClockLimit.SaveFor(currentProfile, cap);
-                    SceneStore.TouchSavedAt();
-                    applied.Add(cap == 0 ? Loc.T("no clock cap") : Loc.F("{0} MHz cap", cap));
-                }
-                else
-                {
-                    refused.Add(Loc.F("clock cap ({0})", result.Message));
-                }
-            }
-
-            var ok = refused.Count == 0;
-
-            ApplyBtnText = ok ? (source == "reset" ? Loc.T("RESET!") : Loc.T("APPLIED!")) : Loc.T("ERROR");
-            ApplyBtnColor = ok ? ThemeManager.SuccessHex : ThemeManager.DangerHex;
-
-            GpuClockStatusText = ok
-                ? Loc.F("Applied {0} to {1}.", string.Join(", ", applied), Loc.T(currentProfile.ToString()))
-                : Loc.F("{0}: {1}.", Loc.T(currentProfile.ToString()), string.Join("; ", refused));
-
-            if (!ok) Logger.Warn($"GPU tuning: {GpuClockStatusText}");
-
-            GpuTuningApplied?.Invoke();
-
-            await Task.Delay(2000);
-            ApplyBtnText = Loc.T("APPLY");
-            ApplyBtnColor = ThemeManager.AccentDeepHex;
+                    if (flashSeq != Volatile.Read(ref _applyFlashSeq)) return;
+                    ApplyBtnText = Loc.T("APPLY");
+                    ApplyBtnColor = ThemeManager.AccentDeepHex;
+                });
+            });
         }
         catch (Exception ex)
         {
@@ -1170,9 +1207,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            SceneTuningOverlay.CommitGpu();
-            SceneStore.TouchSavedAt();
-            _isApplyingClocks = false;
+            if (_isApplyingClocks)
+            {
+                SceneTuningOverlay.CommitGpu();
+                SceneStore.TouchSavedAt();
+                _isApplyingClocks = false;
+            }
         }
     }
 
@@ -2093,6 +2133,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         ResetGpuClocksCommand = new RelayCommand(async _ =>
         {
+            // Never zero the sliders while an apply is writing: the in-flight apply captured
+            // its inputs already, so resetting now would stage values nothing applies.
+            if (_isApplyingClocks) return;
+
             // All four go back to neutral: stock offsets, the driver's own temperature, no clock cap.
             GpuCoreOffset = 0;
             GpuMemoryOffset = 0;
@@ -2562,6 +2606,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     {
         return _gpuManager.GetDiagnosticsSnapshotAsync(cancellationToken);
     }
+
+    /// <summary>Re-reads the Windows boost modes; the SILICON page calls this when shown.</summary>
+    public Task RefreshBoostModesAsync() => LoadBoostModesAsync();
 
     private async Task LoadBoostModesAsync()
     {

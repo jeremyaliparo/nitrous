@@ -631,7 +631,39 @@ public sealed partial class DesktopDashboard : Window
     }
 
     private void OnPowerChanged(object? sender, PowerModeChangedEventArgs e) =>
-        Dispatcher.InvokeAsync(RefreshProfileState);
+        Dispatcher.InvokeAsync(() =>
+        {
+            RefreshProfileState();
+            RefreshCpuPowerCapText();
+            _sound.Refresh();
+
+            if (e.Mode == PowerModes.Resume)
+            {
+                Vm?.ResetCpuPowerSampler();
+                ScheduleResumeSettle();
+            }
+        });
+
+    /// <summary>After resume the firmware/PawnIO state settles late; force a fresh limits read then.</summary>
+    private void ScheduleResumeSettle()
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(1500);
+            try
+            {
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    if (Vm is { } vm) _silicon?.RefreshCpuLimitsForce(vm.ActivePowerProfile);
+                    RefreshCpuPowerCapText();
+                    _sound.Refresh();
+                });
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+    }
 
     private void OnDisplayChanged(object? sender, EventArgs e) =>
         Dispatcher.InvokeAsync(() =>
@@ -837,6 +869,8 @@ public sealed partial class DesktopDashboard : Window
         "M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z");
 
     private bool? _pillOnline;
+    private PowerProfile? _lastCpuPowerRefreshMode;
+    private bool? _lastCpuPowerRefreshOnline;
 
     private void OnVmGpuTuningApplied() => RefreshGpuThermal();
 
@@ -854,9 +888,16 @@ public sealed partial class DesktopDashboard : Window
     private void OnPowerModeSwitchCompleted()
     {
         if (Dispatcher.CheckAccess())
-            RefreshProfileState();
+            RefreshAfterModeChange();
         else if (!Dispatcher.HasShutdownStarted)
-            Dispatcher.InvokeAsync(RefreshProfileState);
+            Dispatcher.InvokeAsync(RefreshAfterModeChange);
+    }
+
+    private void RefreshAfterModeChange()
+    {
+        RefreshProfileState();
+        RefreshCpuPowerCapText();
+        _sound.Refresh();
     }
 
     private static void SelectRadio(System.Windows.Controls.RadioButton target)
@@ -900,6 +941,16 @@ public sealed partial class DesktopDashboard : Window
         });
         vm.ActivePowerProfile = mode;
         vm.RefreshPowerAvailability(online);
+
+        // Mode or AC/DC changed (this runs every tick): re-read the applied CPU cap and the
+        // audio preset, which both follow the power state.
+        if (_lastCpuPowerRefreshMode != mode || _lastCpuPowerRefreshOnline != online)
+        {
+            _lastCpuPowerRefreshMode = mode;
+            _lastCpuPowerRefreshOnline = online;
+            RefreshCpuPowerCapText();
+            _sound.Refresh();
+        }
 
         var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)
             ? parsed
@@ -1007,11 +1058,15 @@ public sealed partial class DesktopDashboard : Window
             SceneStore.SetActive("");
             _lastDashScenesKey = "";
             RefreshDashScenes();
+            RefreshCpuPowerCapText();
+            _sound.Refresh();
             return;
         }
         SceneStore.SetActive(id);
         _lastDashScenesKey = "";
         RefreshDashScenes();
+        RefreshCpuPowerCapText();
+        _sound.Refresh();
     }
 
     /// <summary>Fan-duty boxes commit on LostFocus/Enter only; reformatting shows the clamped value.</summary>

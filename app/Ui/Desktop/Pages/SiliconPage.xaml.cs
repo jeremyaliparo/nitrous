@@ -131,6 +131,9 @@ public sealed partial class SiliconPage : UserControl
 
     internal void RefreshCpuLimits(PowerProfile mode) => _cpuLimits.Refresh(mode);
 
+    /// <summary>Resume settle: bypass the section's cached key so limits are re-read.</summary>
+    internal void RefreshCpuLimitsForce(PowerProfile mode) => _cpuLimits.Refresh(mode, force: true);
+
     /// <summary>The limits card is greyed or shown by the master toggle; re-read it when it moves.</summary>
     private void ManageCpuPower_Changed(object sender, RoutedEventArgs e)
     {
@@ -444,6 +447,7 @@ public sealed partial class SiliconPage : UserControl
             vm.SetGpuPowerChartSize(GpuPowerPlot.ActualWidth, GpuPowerPlot.ActualHeight);
             vm.SetCpuChartSize(CpuClockPlot.ActualWidth, CpuClockPlot.ActualHeight);
             vm.RefreshSavedGpuTuningText();
+            _ = vm.RefreshBoostModesAsync();
         }
 
         LoadGpuLimits();
