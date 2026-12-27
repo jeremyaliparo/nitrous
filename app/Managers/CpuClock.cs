@@ -11,36 +11,38 @@ namespace Nitrous.Managers;
 /// Verified on the dev Ryzen AI 7 350, where CallNtPowerInformation reports a flat 2000 MHz and the
 /// PDH counter moves with load (135-188 % across idle and all-core). Intel reports the same counter.
 /// This is a speed, not a power reading: package power would need a vendor driver and is not read.
+/// Each owner holds its own instance so one consumer closing its query cannot break another's.
 /// </summary>
-internal static class CpuClock
+internal sealed class CpuClock : IDisposable
 {
     private const string CounterPath = @"\Processor Information(_Total)\% Processor Performance";
     private const uint PdhFmtDouble = 0x00000200;
     private const uint PdhFmtNoCap100 = 0x00008000;
 
-    private static readonly object Gate = new();
-    private static IntPtr _query;
-    private static IntPtr _counter;
-    private static int _nominalMhz;
-    private static bool _unavailable;
+    private readonly object _gate = new();
+    private IntPtr _query;
+    private IntPtr _counter;
+    private int _nominalMhz;
+    private bool _unavailable;
+    private bool _disposed;
 
     /// <summary>False once Windows has shown no counter or no nominal clock; unchanged until then.</summary>
-    public static bool Supported
+    public bool Supported
     {
-        get { lock (Gate) return !_unavailable && NominalMhz() > 0; }
+        get { lock (_gate) return !_disposed && !_unavailable && NominalMhz() > 0; }
     }
 
     /// <summary>
     /// One collect, then the formatted ratio. The first call after the query opens only records the
     /// baseline and returns false; the caller polls again on its next tick.
     /// </summary>
-    public static bool TryRead(out double megahertz)
+    public bool TryRead(out double megahertz)
     {
         megahertz = 0;
 
-        lock (Gate)
+        lock (_gate)
         {
-            if (_unavailable) return false;
+            if (_disposed || _unavailable) return false;
 
             var nominal = NominalMhz();
             if (nominal <= 0)
@@ -81,9 +83,9 @@ internal static class CpuClock
         }
     }
 
-    public static void Close()
+    public void Close()
     {
-        lock (Gate)
+        lock (_gate)
         {
             if (_query == IntPtr.Zero) return;
             PdhCloseQuery(_query);
@@ -92,7 +94,19 @@ internal static class CpuClock
         }
     }
 
-    private static int NominalMhz()
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _disposed = true;
+            if (_query == IntPtr.Zero) return;
+            PdhCloseQuery(_query);
+            _query = IntPtr.Zero;
+            _counter = IntPtr.Zero;
+        }
+    }
+
+    private int NominalMhz()
     {
         if (_nominalMhz != 0) return _nominalMhz;
 

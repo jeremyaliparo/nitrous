@@ -25,6 +25,7 @@ public sealed class TrayApplication : ApplicationContext
     private readonly NvidiaGpuManager _gpuManager = new();
     private bool? _wasOnAcPower;
     private int _powerEventId;
+    private int _resumeInFlight;
     private int _resumeEventId;
     private int _reassertGeneration;
     private int _displayEventId;
@@ -268,7 +269,7 @@ public sealed class TrayApplication : ApplicationContext
         _ = Task.Run(() => StartupManager.EnsureStartupPath(Application.ExecutablePath));
 
         _nitroHook = new NitroKeyHook();
-        _nitroHook.NitroKeyPressed += (s, e) => ShowDashboard();
+        _nitroHook.NitroKeyPressed += (s, e) => _uiInvoker.BeginInvoke((Action)ShowDashboard);
 
         // The power-mode key on models that send it over the Acer gaming collection instead of a
         // firmware event (the AN16S-61 does; measured). NitroSense applies the same key itself, so
@@ -817,17 +818,27 @@ public sealed class TrayApplication : ApplicationContext
             trayIcon.ShowBalloonTip(3000, "Nitrous", Loc.T("Dashboard position reset. It will open centered."), ToolTipIcon.Info);
     }
 
+    private void ResetTelemetryHistorySamplers()
+    {
+        TelemetryHistoryCollector? collector;
+        lock (_telemetryHistoryGate)
+            collector = _telemetryHistory;
+        try { collector?.ResetSamplers(); } catch { }
+    }
+
     private async void OnPowerStateChanged(object sender, PowerModeChangedEventArgs e)
     {
         try
         {
             if (e.Mode == PowerModes.StatusChange)
             {
+                if (Volatile.Read(ref _resumeInFlight) != 0) return;
                 var eventId = Interlocked.Increment(ref _powerEventId);
                 // 3.5 s, not 1.5: an Advanced Optimus machine flips the display between the dGPU and the
                 // iGPU on a source change, and applying sooner froze the screen (25 Aug). It also
                 // coalesces the repeated StatusChange events Windows sends for one plug.
                 await Task.Delay(3500);
+                if (Volatile.Read(ref _resumeInFlight) != 0) return;
                 if (eventId != Volatile.Read(ref _powerEventId) || _shuttingDown) return;
 
                 await ApplyPowerSettingsAsync(isStartup: false, force: false);
@@ -835,55 +846,68 @@ public sealed class TrayApplication : ApplicationContext
             else if (e.Mode == PowerModes.Suspend)
             {
                 // Keep suspend synchronous and fast: cancel pending resume/re-assert work and drop
-                // the RyzenSMU handle before driver state turns stale across S3/S4.
+                // the PawnIO handles before driver state turns stale across S3/S4.
+                Volatile.Write(ref _resumeInFlight, 0);
                 Interlocked.Increment(ref _reassertGeneration);
                 Interlocked.Increment(ref _resumeEventId);
-                PawnIo.CloseRyzenSmu();
+                PawnIo.CloseAll();
+                ResetTelemetryHistorySamplers();
             }
             else if (e.Mode == PowerModes.Resume)
             {
-                var resumeId = Interlocked.Increment(ref _resumeEventId);
-                // Cancel any coalesced StatusChange from the same wake burst so _wasOnAcPower
-                // still reflects the pre-suspend source and we do not apply twice.
-                Interlocked.Increment(ref _powerEventId);
-                Interlocked.Increment(ref _reassertGeneration);
-                var resumeUtc = DateTime.UtcNow;
-
-                Logger.Info("Power: resumed from sleep/hibernation; waiting to re-apply hardware state.");
-
-                // The dGPU driver and EC frequently reset offsets/limits across sleep. Give the
-                // driver a moment to come back, then force a full re-apply (including charge limit).
-                await Task.Delay(6000);
-                if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
-
-                PawnIo.CloseRyzenSmu();
-
-                var resumeKind = PowerResumeDetector.DetectLastResume(resumeUtc);
-                var resumeDescription = resumeKind switch
+                Volatile.Write(ref _resumeInFlight, 1);
+                try
                 {
-                    PowerResumeKind.Hibernation => "hibernation (S4)",
-                    PowerResumeKind.Sleep => "sleep (S3)",
-                    _ => "unknown; treating as full resume"
-                };
-                Logger.Info($"Power: resume classified as {resumeDescription}.");
+                    var resumeId = Interlocked.Increment(ref _resumeEventId);
+                    // Cancel any coalesced StatusChange from the same wake burst so _wasOnAcPower
+                    // still reflects the pre-suspend source and we do not apply twice.
+                    Interlocked.Increment(ref _powerEventId);
+                    Interlocked.Increment(ref _reassertGeneration);
+                    var resumeUtc = DateTime.UtcNow;
 
-                ResetFanRamp();
-                await ApplyPowerSettingsAsync(isStartup: false, force: true, isResume: true);
-                if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
+                    Logger.Info("Power: resumed from sleep/hibernation; waiting to re-apply hardware state.");
 
-                _ = ReassertSavedModeAsync(
-                    booted: resumeKind != PowerResumeKind.Sleep,
-                    reason: resumeKind == PowerResumeKind.Hibernation ? "post-hibernation" : "post-resume");
+                    // The dGPU driver and EC frequently reset offsets/limits across sleep. Give the
+                    // driver a moment to come back, then force a full re-apply (including charge limit).
+                    await Task.Delay(6000);
+                    if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
 
-                if (!GpuPowerState.IsAsleep)
-                    await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
-                else
-                    Logger.Info("GPU OC: resume: the dGPU is asleep; offsets will apply when it wakes.");
+                    // Cancel StatusChanges that arrived during the resume settle.
+                    Interlocked.Increment(ref _powerEventId);
+                    PawnIo.CloseAll();
+                    ResetTelemetryHistorySamplers();
 
-                // The dGPU/EC readback is back; reconcile the process set in case WMI events were
-                // missed while Windows was asleep.
-                if (_processWatcher is { IsRunning: true }) _processWatcher.Resync();
-                else _ = EvaluateAppProfilesAsync("resume", userChange: true);
+                    var resumeKind = PowerResumeDetector.DetectLastResume(resumeUtc);
+                    var resumeDescription = resumeKind switch
+                    {
+                        PowerResumeKind.Hibernation => "hibernation (S4)",
+                        PowerResumeKind.Sleep => "sleep (S3)",
+                        _ => "unknown; treating as full resume"
+                    };
+                    Logger.Info($"Power: resume classified as {resumeDescription}.");
+
+                    ResetFanRamp();
+                    await ApplyPowerSettingsAsync(isStartup: false, force: true, isResume: true);
+                    if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
+
+                    _ = ReassertSavedModeAsync(
+                        booted: resumeKind != PowerResumeKind.Sleep,
+                        reason: resumeKind == PowerResumeKind.Hibernation ? "post-hibernation" : "post-resume");
+
+                    if (!GpuPowerState.IsAsleep)
+                        await _gpuManager.ApplyOnBootAsync(NvidiaGpuManager.TuningProfile());
+                    else
+                        Logger.Info("GPU OC: resume: the dGPU is asleep; offsets will apply when it wakes.");
+
+                    // The dGPU/EC readback is back; reconcile the process set in case WMI events were
+                    // missed while Windows was asleep.
+                    if (_processWatcher is { IsRunning: true }) _processWatcher.Resync();
+                    else _ = EvaluateAppProfilesAsync("resume", userChange: true);
+                }
+                finally
+                {
+                    Volatile.Write(ref _resumeInFlight, 0);
+                }
             }
         }
         catch (OperationCanceledException) { }
@@ -1251,23 +1275,7 @@ public sealed class TrayApplication : ApplicationContext
             // values come from the tuning profile; the ceilings stay the active mode's own.
             // The GPU repair follows the tuning profile the same way: a mode change leaves tuning alone.
             // While CPU tuning is off nothing is written here: the restore already ran when the toggle went off.
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(1500);
-                if (_shuttingDown) return;
-                if (SettingsManager.Get("ManageCpuPower", 0) == 1)
-                    CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
-                if (isOnline)
-                {
-                    try { await adapterRefresh.ConfigureAwait(false); } catch { }
-                    if (_shuttingDown) return;
-                    CpuPowerCap.RestoreAcCeilingIfStale(profile, SettingsManager.Get("ManageCpuPower", 0) == 1);
-                }
-                if (GpuPowerState.IsAsleep) return;
-                GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
-                if (GpuPowerState.IsAsleep) return;
-                GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
-            });
+            SchedulePostModeReassert(profile, isOnline, adapterRefresh);
         }
         catch (Exception ex)
         {
@@ -1278,6 +1286,31 @@ public sealed class TrayApplication : ApplicationContext
             _baseApplying = false;
             _powerGate.Release();
         }
+    }
+
+    /// <summary>Schedules the settled 1.5s re-assert after a mode apply; awake dGPU only, never wakes it.</summary>
+    private void SchedulePostModeReassert(PowerProfile profile, bool isOnline, Task? adapterRefresh = null)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(1500);
+            if (_shuttingDown) return;
+            if (SettingsManager.Get("ManageCpuPower", 0) == 1)
+                CpuPowerCap.Reassert(profile, CpuPowerCap.TuningProfile(), modeChanged: true);
+            if (isOnline)
+            {
+                if (adapterRefresh is not null)
+                {
+                    try { await adapterRefresh.ConfigureAwait(false); } catch { }
+                }
+                if (_shuttingDown) return;
+                CpuPowerCap.RestoreAcCeilingIfStale(profile, SettingsManager.Get("ManageCpuPower", 0) == 1);
+            }
+            if (GpuPowerState.IsAsleep) return;
+            GpuThermalTarget.Reassert(NvidiaGpuManager.TuningProfile());
+            if (GpuPowerState.IsAsleep) return;
+            GpuClockLimit.Reassert(NvidiaGpuManager.TuningProfile());
+        });
     }
 
     /// <summary>
@@ -2998,10 +3031,17 @@ public sealed class TrayApplication : ApplicationContext
                     SettingsManager.Save(acDcKey, (int)nextProfile);
                     ShowProfileOsd(nextProfile);
 
+                    if (AcerWmiManager.FansLockedForMode(nextProfile))
+                    {
+                        SettingsManager.Save("LastFanMode", FanProfile.Auto.ToString());
+                        await AcerWmiManager.SetFansAsync(FanProfile.Auto).ConfigureAwait(false);
+                    }
+
                     if (SettingsManager.Get("ManageCpuPower", 0) == 1)
                         await CpuPowerManager.ApplyProfileLimitsAsync(nextProfile, isOnline).ConfigureAwait(false);
 
                     ResetFanRamp();
+                    SchedulePostModeReassert(nextProfile, isOnline);
                 }
             }
             catch (Exception ex)
@@ -3622,9 +3662,12 @@ public sealed class TrayApplication : ApplicationContext
 
                         var currentFanMode = SettingsManager.Get("LastFanMode", "Auto");
                         var isCurveEnabled = SettingsManager.Get("IsCurveModeEnabled", 0) == 1;
+                        var isOnlineNow = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
+                        var activeMode = GetActivePowerProfile(isOnlineNow);
 
                         if (string.Equals(currentFanMode, FanProfile.Medium.ToString(), StringComparison.OrdinalIgnoreCase) &&
-                            isCurveEnabled)
+                            isCurveEnabled &&
+                            !AcerWmiManager.FansLockedForMode(activeMode))
                         {
                             var telemetry = AcerWmiManager.GetSystemTelemetry();
                             RecordCpuTemp(telemetry.CpuTemp);
@@ -3640,8 +3683,6 @@ public sealed class TrayApplication : ApplicationContext
                                 if (smi.CoreTemp > 0) effectiveGpuTemp = smi.CoreTemp;
                             }
 
-                            var activeMode = GetActivePowerProfile(
-                                SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online);
                             var pName = activeMode.ToString();
 
                             var cpuCurve = FanCurveHelper.LoadCurveFromRegistry(
@@ -4090,6 +4131,7 @@ public sealed class TrayApplication : ApplicationContext
         SafeDispose(_overlaySampleGate, "overlay sample gate");
         SafeDispose(_monitorOverlay, "hardware overlay");
         _monitorOverlay = null;
+        SafeDispose(_overlaySampler, "overlay sampler");
         SafeDispose(_uiInvoker, "UI invoker");
         SafeDispose(_gpuManager, "GPU manager");
         SafeDispose(_engineCts, "engine cancellation source");

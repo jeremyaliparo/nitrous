@@ -37,8 +37,9 @@ internal readonly record struct OverlayTelemetrySnapshot(
 /// Only queries the hardware providers required by the user's selected metrics, never wakes a
 /// sleeping dGPU, and allocates no managed objects on steady-state ticks.
 /// </summary>
-internal sealed class OverlayTelemetrySampler
+internal sealed class OverlayTelemetrySampler : IDisposable
 {
+    private readonly CpuClock _cpuClock = new();
     private readonly object _stateGate = new();
     private bool _haveCpuSample;
     private ulong _cpuIdle;
@@ -93,13 +94,13 @@ internal sealed class OverlayTelemetrySampler
             if (needCpuClock)
             {
                 _cpuClockOpened = true;
-                if (CpuClock.TryRead(out var mhz))
+                if (_cpuClock.TryRead(out var mhz))
                     cpuClockMhz = (int)Math.Round(mhz);
             }
             else if (_cpuClockOpened)
             {
                 _cpuClockOpened = false;
-                CpuClock.Close();
+                _cpuClock.Close();
             }
         }
 
@@ -187,9 +188,15 @@ internal sealed class OverlayTelemetrySampler
             if (_cpuClockOpened)
             {
                 _cpuClockOpened = false;
-                CpuClock.Close();
+                _cpuClock.Close();
             }
         }
+    }
+
+    public void Dispose()
+    {
+        Reset();
+        _cpuClock.Dispose();
     }
 
     private int? ReadCpuUsageLocked()

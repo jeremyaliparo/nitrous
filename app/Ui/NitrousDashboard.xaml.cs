@@ -238,6 +238,9 @@ public sealed partial class NitrousDashboard : Window
     {
         if (e.Mode is not (PowerModes.StatusChange or PowerModes.Resume)) return;
 
+        if (e.Mode == PowerModes.Resume && DataContext is DashboardViewModel resumeVm)
+            resumeVm.ResetCpuPowerSampler();
+
         // Two passes: the first keeps the window current straight after wake, the second lands after the
         // tray has re-applied its hardware state (6 s settle plus its own 1.5 s), because reading before
         // that shows the firmware's value and then the cap appears later with no visible reason.

@@ -157,6 +157,13 @@ internal sealed class TelemetryHistoryCollector : IDisposable
         ScheduleCtsDisposal(cts, sampling, server);
     }
 
+    /// <summary>Re-primes the sampler-owned clocks and the RAPL sampler after suspend/resume.</summary>
+    public void ResetSamplers()
+    {
+        try { _sampler.Reset(); } catch { }
+        try { _cpuPowerSampler.Reset(); } catch { }
+    }
+
     public void Dispose()
     {
         lock (_gate)
@@ -168,6 +175,7 @@ internal sealed class TelemetryHistoryCollector : IDisposable
 
         // Do not block: Stop cancels and disposes the pipe; tasks unwind in the background.
         Stop();
+        try { _sampler.Dispose(); } catch { }
     }
 
     internal Task WaitForStopAsync()

@@ -11,8 +11,9 @@ namespace Nitrous.Managers;
 /// <c>deltaEnergy * unitJoules / dtSeconds</c>; only the low 32 bits of the energy MSR count.
 ///
 /// The unit MSR is read once and cached. A failed unit read latches the sampler unavailable
-/// (so a missing module does not retry and log every tick); a failed energy read is transient
-/// and leaves the baseline untouched. No MSR writes, no SMU mailboxes.
+/// (so a missing module does not retry and log every tick) unless PawnIO is installed, in which
+/// case it retries with backoff after a transient driver/sleep failure; a failed energy read is
+/// transient and leaves the baseline untouched. No MSR writes, no SMU mailboxes.
 /// </summary>
 internal sealed class CpuPowerSampler
 {
@@ -22,9 +23,12 @@ internal sealed class CpuPowerSampler
     private readonly Func<long> _timestamp;
     private readonly long _frequency;
     private readonly Registers? _registers;
+    private readonly Func<bool> _pawnIoInstalled;
 
     private double? _energyUnitJoules;
     private bool _unavailable;
+    private int _unitFailures;
+    private long _nextUnitRetryTimestamp;
     private bool _hasBaseline;
     private uint _lastCounter;
     private long _lastTimestamp;
@@ -39,7 +43,8 @@ internal sealed class CpuPowerSampler
         Func<uint, ulong?> readMsr,
         Func<long> timestamp,
         long frequency,
-        Registers? registers)
+        Registers? registers,
+        Func<bool>? pawnIoInstalled = null)
     {
         ArgumentNullException.ThrowIfNull(readMsr);
         ArgumentNullException.ThrowIfNull(timestamp);
@@ -50,6 +55,7 @@ internal sealed class CpuPowerSampler
         _timestamp = timestamp;
         _frequency = frequency;
         _registers = registers;
+        _pawnIoInstalled = pawnIoInstalled ?? (() => PawnIo.IsInstalled);
     }
 
     internal static Registers? RegistersFor(CpuVendorKind vendor, int family) => vendor switch
@@ -73,14 +79,29 @@ internal sealed class CpuPowerSampler
 
         if (_energyUnitJoules is null)
         {
+            var probeTimestamp = _timestamp();
+            if (probeTimestamp < _nextUnitRetryTimestamp) return false;
+
             var unit = _readMsr(registers.Unit);
             if (unit is null)
             {
-                _unavailable = true;
+                if (_pawnIoInstalled())
+                {
+                    // Driver may be stopped across sleep; retry with capped backoff, not every tick.
+                    _unitFailures++;
+                    var backoffSeconds = Math.Min(60.0, 5.0 * (1 << Math.Min(_unitFailures - 1, 3)));
+                    _nextUnitRetryTimestamp = probeTimestamp + (long)(backoffSeconds * _frequency);
+                }
+                else
+                {
+                    _unavailable = true;
+                }
                 return false;
             }
 
             _energyUnitJoules = EnergyUnitJoules(unit.Value);
+            _unitFailures = 0;
+            _nextUnitRetryTimestamp = 0;
         }
 
         var energy = _readMsr(registers.Energy);
@@ -104,7 +125,7 @@ internal sealed class CpuPowerSampler
         _lastCounter = counter;
         _lastTimestamp = timestamp;
 
-        if (dtSeconds <= 0 || dtSeconds > 65.0) return false;
+        if (dtSeconds <= 0 || dtSeconds > 10.0) return false;
 
         var sampled = delta * _energyUnitJoules.Value / dtSeconds;
         if (!double.IsFinite(sampled) || sampled < 0 || sampled > 2000) return false;
@@ -113,11 +134,15 @@ internal sealed class CpuPowerSampler
         return true;
     }
 
-    /// <summary>Clears the baseline so the next call only primes; an unavailable sampler stays unavailable.</summary>
+    /// <summary>Clears baseline, cached unit and the unavailable latch so the next call re-primes/re-reads.</summary>
     public void Reset()
     {
         _hasBaseline = false;
         _lastCounter = 0;
         _lastTimestamp = 0;
+        _energyUnitJoules = null;
+        _unavailable = false;
+        _unitFailures = 0;
+        _nextUnitRetryTimestamp = 0;
     }
 }

@@ -27,6 +27,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private readonly ActionDebouncer _fanDebouncer = new();
     private readonly NvidiaGpuManager _gpuManager = new();
     private readonly CpuPowerSampler _cpuPowerSampler = new();
+    private readonly CpuClock _cpuClock = new();
     private CancellationTokenSource? _pollingCts;
     private volatile bool _telemetryEnabled = true;
     private volatile bool _gpuTelemetryActive;
@@ -2542,6 +2543,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         if (!active) _cpuPowerSampler.Reset();
     }
 
+    /// <summary>Drops the RAPL baseline/unavailable latch after suspend/resume so the next tick re-primes.</summary>
+    public void ResetCpuPowerSampler() => _cpuPowerSampler.Reset();
+
     public void StopTelemetryPolling()
     {
         try { _pollingCts?.Cancel(); } catch { }
@@ -3658,7 +3662,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                         double cpuPower = 0;
                         if (DeepCpuTelemetry && _cpuTelemetryActive)
                         {
-                            if (CpuClock.TryRead(out var cpuMhz))
+                            if (_cpuClock.TryRead(out var cpuMhz))
                                 cpuClock = (int)Math.Round(cpuMhz);
                             if (_cpuPowerSampler.TrySample(out var watts))
                                 cpuPower = watts;
@@ -3763,7 +3767,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                             UpdateHistoryChart();
 
-                            if (DeepCpuTelemetry && _cpuTelemetryActive && !CpuClock.Supported)
+                            if (DeepCpuTelemetry && _cpuTelemetryActive && !_cpuClock.Supported)
                                 SetCpuClockNotice(Loc.T("Windows is not reporting an effective clock on this machine."));
 
                             GpuAsleep = gpuAsleep;
@@ -3869,6 +3873,6 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         else _fanDebouncer.Cancel();
         _fanDebouncer.Dispose();
         _gpuManager.Dispose();
-        CpuClock.Close();
+        _cpuClock.Dispose();
     }
 }
