@@ -122,6 +122,34 @@ Anything handed to testers is never a plain version number. Suffix it:
   the website keep pointing at the last stable build.
 - Promoting to a release drops the suffix and reuses the same changelog section.
 
+## Hardware sandbox
+
+`app/Sandbox/` emulates real laptops from sanitized profiles (`an16s-61`, `anv15-52`, `anv15-41`,
+`anv16-41`) so real pages and handlers run against deterministic hardware without touching real
+devices. It is **test-only**: `IncludeSandbox` defaults false in `app/Nitrous.csproj` (production
+builds strip `app/Sandbox/**`, the profile JSONs and every `#if SANDBOX` hook);
+`tests/Nitrous.Tests/Nitrous.Tests.csproj` passes `IncludeSandbox=true`, so test builds output to
+`bin\sandbox\...` and leave production `bin\...` outputs untouched.
+
+- Run sandbox tests: `dotnet test tests/Nitrous.Tests/Nitrous.Tests.csproj --filter "FullyQualifiedName~HardwareSandbox"`,
+  then the full suite.
+- In tests: `using var sandbox = HardwareSandbox.Use("anv15-52", seedSettings)` installs the profile,
+  `VirtualLaptop` state and an in-memory `SettingsManager` overlay; disposing restores everything
+  (never touches HKCU or real hardware). Use `StaUi.Run`/`StaUi.PumpUntil` to construct real WPF
+  pages and drive async handlers on the STA thread.
+- Profiles live in `app/Sandbox/Profiles/<id>.json`; source new models from
+  `nitrosense-reports-private\Reports` diagnostics and commit only sanitized hardware facts and
+  behaviour with provenance (no usernames, paths or raw reports). ANV15-41 is WMI brightness with
+  reduced `[0,50,100]` steps, so its keyboard backlight control stays hidden/disabled.
+- New hardware-dependent UI logic needs a manager method with sandboxable state and a `#if SANDBOX`
+  hook in the manager, plus a regression test using the matching profile (Intel vs AMD, EC HID vs
+  WMI, reduced steps, lighting controller). Reproduce the model-specific bug in the sandbox before
+  fixing it.
+- Production guard: `dotnet build app/Nitrous.csproj -c Release`; confirm
+  `bin\Release\net10.0-windows\Nitrous.dll` contains none of `HardwareSandbox`,
+  `Nitrous.Sandbox.Profiles.`, `VirtualLaptop`, `UseOverlay`. The sandbox emulates manager
+  behaviour, not firmware timing; still verify real hardware before release.
+
 ## Editing XAML
 
 The `edit` tool rewrites whole XAML files. For `app/Ui/NitrousDashboard.xaml`, splice by line index
