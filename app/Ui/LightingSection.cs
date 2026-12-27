@@ -116,9 +116,7 @@ internal sealed class LightingSection
             .Where(e => e.Effect == KeyboardEffect.Static || KeyboardLighting.SupportsEffect(e.Effect))
             .ToArray();
         LogoAvailable = KeyboardLighting.HasLidDevice && SettingsManager.Get("KbLogoAvailable", -1) == 1;
-        // Mirror compact: a controller that refuses the timeout is remembered, not retried each load.
-        _timeoutAvailable = SettingsManager.Get("KbTimeoutRefused", 0) != 1 &&
-                            AcerWmiManager.GetKeyboardBacklightTimeout() is not null;
+        _timeoutAvailable = AcerWmiManager.GetKeyboardBacklightTimeout() is not null;
         Status = string.Empty;
     }
 
