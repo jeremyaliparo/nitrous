@@ -481,6 +481,7 @@ public sealed partial class LightPage : UserControl
     {
         if (_lightLoading) return;
         UpdateLightingPanels();
+        UpdateLightingInteractivity();
         RefreshLightingPreview();
 
         var isStatic = KbStaticTab.IsChecked == true;
