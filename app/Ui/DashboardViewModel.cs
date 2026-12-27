@@ -1700,6 +1700,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(FansLocked));
             OnPropertyChanged(nameof(FansUnlocked));
             OnPropertyChanged(nameof(IsManualSliderEnabled));
+            OnPropertyChanged(nameof(IsCurveModeEnabled));
             OnPropertyChanged(nameof(CustomFanOpacity));
             OnPropertyChanged(nameof(ActivePowerProfileText));
             OnPropertyChanged(nameof(ActiveProfileHexText));
@@ -1728,7 +1729,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private bool _isCurveModeEnabled;
     public bool IsCurveModeEnabled
     {
-        get => _isCurveModeEnabled;
+        // Curve only runs in Custom with the fans unlocked; elsewhere it stands down
+        // without forgetting the toggle the user set.
+        get => _isCurveModeEnabled && !FansLocked && IsCustomFanEnabled;
         set
         {
             if (SetProperty(ref _isCurveModeEnabled, value))
@@ -2188,6 +2191,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
             OnPropertyChanged(nameof(CustomFanOpacity));
             OnPropertyChanged(nameof(IsManualSliderEnabled));
+            OnPropertyChanged(nameof(IsCurveModeEnabled));
         }
     }
 
@@ -3773,7 +3777,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             GpuAsleep = gpuAsleep;
                             GpuStateText = smi is { HasData: true } state
                                 ? Loc.F("{0} · awake", state.PState)
-                                : gpuAsleep ? Loc.T("Asleep · D3") : Loc.T("Waiting for the driver");
+                                : gpuAsleep ? Loc.T("Asleep · D3")
+                                : DeepGpuTelemetry ? Loc.T("Waiting for the driver")
+                                : Loc.T("Deep GPU telemetry is off");
 
                             if (smi is { HasData: true } gpuData)
                             {

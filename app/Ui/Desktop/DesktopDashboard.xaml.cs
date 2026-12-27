@@ -813,7 +813,7 @@ public sealed partial class DesktopDashboard : Window
         StatusLedText.Text = live ? Loc.T("LIVE") : Loc.T("PAUSED");
 
         var vm = Vm;
-        var nvml = live && _page is 0 or 1 && vm is { DeepGpuTelemetry: true };
+        var nvml = live && _page is 0 or 1 && vm is { DeepGpuTelemetry: true, GpuAsleep: false };
         StatusNvmlText.Text = nvml ? Loc.T("NVML active") : Loc.T("NVML idle");
 
         if (vm is null) return;
@@ -898,8 +898,8 @@ public sealed partial class DesktopDashboard : Window
             PowerProfile.Turbo => BtnPowerTurbo,
             _ => BtnPowerPerf
         });
-        vm.RefreshPowerAvailability(online);
         vm.ActivePowerProfile = mode;
+        vm.RefreshPowerAvailability(online);
 
         var fan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile parsed)
             ? parsed
@@ -926,14 +926,22 @@ public sealed partial class DesktopDashboard : Window
             : FanProfile.Auto;
 
         var custom = fan == FanProfile.Medium;
-        DashCpuFanDuty.Text = custom ? $"{vm.CpuFanSpeed}%" : (fan == FanProfile.Max ? "100%" : Loc.T("auto"));
-        DashGpuFanDuty.Text = custom ? $"{vm.GpuFanSpeed}%" : (fan == FanProfile.Max ? "100%" : Loc.T("auto"));
-        DashCpuFanDuty.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
-        DashGpuFanDuty.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
+        var curve = custom && vm.IsCurveModeEnabled;
+        var modeLabel = curve ? Loc.T("Curve")
+            : fan == FanProfile.Max ? Loc.T("Max")
+            : custom ? Loc.T("Custom")
+            : Loc.T("Auto");
+        DashCpuFanMode.Text = modeLabel;
+        DashGpuFanMode.Text = modeLabel;
+        DashCpuFanDuty.Text = curve ? Loc.T("Curve") : custom ? $"{vm.CpuFanSpeed}%" : (fan == FanProfile.Max ? "100%" : Loc.T("auto"));
+        DashGpuFanDuty.Text = curve ? Loc.T("Curve") : custom ? $"{vm.GpuFanSpeed}%" : (fan == FanProfile.Max ? "100%" : Loc.T("auto"));
+        var showDuty = !vm.IsManualSliderEnabled;
+        DashCpuFanDuty.Visibility = showDuty ? Visibility.Visible : Visibility.Collapsed;
+        DashGpuFanDuty.Visibility = showDuty ? Visibility.Visible : Visibility.Collapsed;
 
         // The ramp and the curve are Custom-mode settings; in Auto or Max they are not in use.
         DashRampText.Text = custom ? Loc.T(vm.FanRampDown) : "\u2014";
-        DashCurveText.Text = custom ? (vm.IsCurveModeEnabled ? Loc.T("On") : Loc.T("Off")) : "\u2014";
+        DashCurveText.Text = custom ? (curve ? Loc.T("On") : Loc.T("Off")) : "\u2014";
 
         RefreshDashScenes();
 
@@ -963,6 +971,13 @@ public sealed partial class DesktopDashboard : Window
         var key = activeId + "|" + string.Join(",", scenes.Select(s => s.Id + ":" + s.Name));
         if (string.Equals(key, _lastDashScenesKey, StringComparison.Ordinal)) return;
 
+        if (DashSceneBox.IsDropDownOpen)
+        {
+            _lastDashScenesKey = key;
+            _lastActiveSceneId = activeId;
+            return;
+        }
+
         _lastDashScenesKey = key;
         _lastActiveSceneId = activeId;
         _dashScenesLoading = true;
@@ -990,11 +1005,34 @@ public sealed partial class DesktopDashboard : Window
         if (string.IsNullOrEmpty(id))
         {
             SceneStore.SetActive("");
+            _lastDashScenesKey = "";
+            RefreshDashScenes();
             return;
         }
         SceneStore.SetActive(id);
         _lastDashScenesKey = "";
         RefreshDashScenes();
+    }
+
+    /// <summary>Fan-duty boxes commit on LostFocus/Enter only; reformatting shows the clamped value.</summary>
+    private void FanInput_LostFocus(object sender, RoutedEventArgs e) =>
+        ReformatFanInput(sender as System.Windows.Controls.TextBox);
+
+    private void FanInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        ReformatFanInput(sender as System.Windows.Controls.TextBox);
+        e.Handled = true;
+    }
+
+    private void ReformatFanInput(System.Windows.Controls.TextBox? box)
+    {
+        if (box is null || Vm is not { } vm) return;
+
+        box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+        box.Text = ReferenceEquals(box, CpuFanInput)
+            ? vm.CpuFanSpeed.ToString()
+            : vm.GpuFanSpeed.ToString();
     }
 
     private void RefreshCoolBoost()

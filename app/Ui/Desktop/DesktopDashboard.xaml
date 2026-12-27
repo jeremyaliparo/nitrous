@@ -749,7 +749,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="46"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{loc:Tr S0695}" FontSize="8.5"
+                                                <TextBlock x:Name="DashCpuFanMode" Grid.Column="0" FontSize="8.5"
                                                            VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
                                                 <Slider x:Name="CpuFanSlider" Grid.Column="1" Style="{StaticResource DiamondSlider}"
                                                         Minimum="1" Maximum="100" VerticalAlignment="Center"
@@ -761,7 +761,8 @@
                                                            FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
                                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                                 <TextBox x:Name="CpuFanInput" Grid.Column="2"
-                                                         Text="{Binding CpuFanSpeed, UpdateSourceTrigger=PropertyChanged}"
+                                                         Text="{Binding CpuFanSpeed, UpdateSourceTrigger=LostFocus}"
+                                                         LostFocus="FanInput_LostFocus" KeyDown="FanInput_KeyDown"
                                                          FontFamily="{DynamicResource NumFontFamily}" FontSize="9" FontWeight="Bold"
                                                          Foreground="{DynamicResource AccentBrush}"
                                                          Background="{DynamicResource DesktopBgBrush}"
@@ -791,7 +792,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="46"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{loc:Tr S0695}" FontSize="8.5"
+                                                <TextBlock x:Name="DashGpuFanMode" Grid.Column="0" FontSize="8.5"
                                                            VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
                                                 <Slider x:Name="GpuFanSlider" Grid.Column="1" Style="{StaticResource DiamondSlider}"
                                                         Minimum="1" Maximum="100" VerticalAlignment="Center"
@@ -803,7 +804,8 @@
                                                            FontFamily="{DynamicResource NumFontFamily}" FontSize="9"
                                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                                 <TextBox x:Name="GpuFanInput" Grid.Column="2"
-                                                         Text="{Binding GpuFanSpeed, UpdateSourceTrigger=PropertyChanged}"
+                                                         Text="{Binding GpuFanSpeed, UpdateSourceTrigger=LostFocus}"
+                                                         LostFocus="FanInput_LostFocus" KeyDown="FanInput_KeyDown"
                                                          FontFamily="{DynamicResource NumFontFamily}" FontSize="9" FontWeight="Bold"
                                                          Foreground="{DynamicResource SeriesGpuBrush}"
                                                          Background="{DynamicResource DesktopBgBrush}"
