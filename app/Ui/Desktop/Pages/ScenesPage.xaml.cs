@@ -476,6 +476,8 @@ public sealed partial class ScenesPage : UserControl
             ScenePl1Slider.Value = scene.CpuPl1 > 0 ? scene.CpuPl1 : ScenePl1Slider.Minimum;
             ScenePl2Slider.Value = scene.CpuPl2 > 0 ? scene.CpuPl2 : ScenePl2Slider.Minimum;
             SceneTdcSlider.Value = scene.CpuTdc > 0 ? scene.CpuTdc : SceneTdcSlider.Minimum;
+            SceneGpuThermalSlider.Value = scene.GpuThermal > 0 ? scene.GpuThermal : SceneGpuThermalSlider.Maximum;
+            SceneGpuClockSlider.Value = scene.GpuClock > 0 ? scene.GpuClock : SceneGpuClockSlider.Maximum;
         }
         finally
         {
@@ -486,8 +488,6 @@ public sealed partial class ScenesPage : UserControl
         UpdateCpuLimits();
         UpdateFanLock();
         UpdateGpuBounds();
-        SceneGpuThermalSlider.Value = scene.GpuThermal > 0 ? scene.GpuThermal : SceneGpuThermalSlider.Maximum;
-        SceneGpuClockSlider.Value = scene.GpuClock > 0 ? scene.GpuClock : SceneGpuClockSlider.Maximum;
         UpdateSliderLabels();
         BuildCards();
         _snapshot = DraftSignature();
@@ -573,7 +573,10 @@ public sealed partial class ScenesPage : UserControl
                     Dispatcher.InvokeAsync(() =>
                     {
                         if (requestId != _cpuLimitsRequestId) return;
+                        var wasDirty = WasDirty();
                         if (fetched is { FastWatts: > 0 } mode) ApplyAmdCpuLimits(mode);
+                        if (ShouldRebaseline(wasDirty)) _snapshot = DraftSignature();
+                        UpdateDiffAndDirty();
                     });
                 }
                 catch (InvalidOperationException) { }
@@ -659,6 +662,7 @@ public sealed partial class ScenesPage : UserControl
             {
                 Dispatcher.InvokeAsync(() =>
                 {
+                    var wasDirty = WasDirty();
                     _boostModes = options;
                     var prev = _loading;
                     _loading = true;
@@ -675,7 +679,7 @@ public sealed partial class ScenesPage : UserControl
                         SceneCpuToggle.IsEnabled = cpuAvailable;
                     }
                     finally { _loading = prev; }
-                    _snapshot = DraftSignature();
+                    if (ShouldRebaseline(wasDirty)) _snapshot = DraftSignature();
                     UpdateDiffAndDirty();
                 });
             }
@@ -710,6 +714,7 @@ public sealed partial class ScenesPage : UserControl
                 Dispatcher.InvokeAsync(() =>
                 {
                     if (requestId != _gpuBoundsRequestId) return;
+                    var wasDirty = WasDirty();
                     _loading = true;
                     try
                     {
@@ -739,6 +744,7 @@ public sealed partial class ScenesPage : UserControl
                         }
                     }
                     finally { _loading = false; }
+                    if (ShouldRebaseline(wasDirty)) _snapshot = DraftSignature();
                     UpdateSliderLabels();
                     UpdateDiffAndDirty();
                 });
@@ -754,6 +760,19 @@ public sealed partial class ScenesPage : UserControl
 
     private static bool AtSliderMaximum(Slider slider) =>
         Math.Abs(slider.Value - slider.Maximum) < 0.5;
+
+    internal static bool EditorActionsEnabled(bool dirty, bool unsaved) => dirty || unsaved;
+
+    internal static bool ShouldRebaseline(bool wasDirty) => !wasDirty;
+
+    internal static bool IsUnsavedScene(string? editingId, IEnumerable<string> savedIds) =>
+        editingId is not null && !savedIds.Contains(editingId);
+
+    private bool IsUnsavedEdit() =>
+        _editing is not null && IsUnsavedScene(_editing.Id, _scenes.Select(s => s.Id));
+
+    private bool WasDirty() =>
+        _snapshot is not null && !string.Equals(_snapshot, DraftSignature(), StringComparison.Ordinal);
 
     private void IncludeToggle_Changed(object sender, RoutedEventArgs e)
     {
@@ -797,7 +816,12 @@ public sealed partial class ScenesPage : UserControl
     private void SceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
     private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_sceneGpuClockStock > 0) SceneGpuClockSlider.Maximum = SceneClockCeiling();
+        if (_sceneGpuClockStock > 0)
+        {
+            var atMax = AtSliderMaximum(SceneGpuClockSlider);
+            SceneGpuClockSlider.Maximum = SceneClockCeiling();
+            if (atMax) SceneGpuClockSlider.Value = SceneGpuClockSlider.Maximum;
+        }
         UpdateSliderLabels();
         if (!_loading) UpdateDiffAndDirty();
     }
@@ -919,15 +943,17 @@ public sealed partial class ScenesPage : UserControl
         }
 
         var dirty = _snapshot is not null && !string.Equals(_snapshot, DraftSignature(), StringComparison.Ordinal);
-        SceneDirtyText.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
-        SceneSaveButton.IsEnabled = dirty;
-        SceneCancelButton.IsEnabled = dirty;
+        var unsaved = _editing is not null && _scenes.All(s => s.Id != _editing.Id);
+        var actionsEnabled = EditorActionsEnabled(dirty, unsaved);
+        SceneDirtyText.Visibility = actionsEnabled ? Visibility.Visible : Visibility.Collapsed;
+        SceneSaveButton.IsEnabled = actionsEnabled;
+        SceneCancelButton.IsEnabled = actionsEnabled;
     }
 
     private void EditorApply_Click(object sender, RoutedEventArgs e)
     {
         if (_editing is null) return;
-        if (SceneSaveButton.IsEnabled)
+        if (SceneSaveButton.IsEnabled || IsUnsavedEdit())
         {
             if (!SaveCurrent()) return;
         }
