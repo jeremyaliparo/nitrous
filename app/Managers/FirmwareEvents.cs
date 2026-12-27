@@ -114,6 +114,10 @@ internal static class FirmwareEvents
                 try { TouchpadChanged?.Invoke(enabled); }
                 catch (Exception ex) { Logger.Warn("Firmware event: touchpad handler failed.", ex); }
             }
+            else
+            {
+                Logger.Info($"Firmware event: unhandled detail {FormatDetail(detail)}.");
+            }
         }
         finally
         {
@@ -121,6 +125,9 @@ internal static class FirmwareEvents
             try { e.NewEvent?.Dispose(); } catch { }
         }
     }
+
+    internal static string FormatDetail(byte[]? detail) =>
+        detail is null ? "null" : Convert.ToHexString(detail.AsSpan(0, Math.Min(detail.Length, 16)));
 
     /// <summary>Kind 7 with value 4 or 5 is the Mode key; anything else is another event.</summary>
     internal static bool IsModeKey(byte[]? detail) =>

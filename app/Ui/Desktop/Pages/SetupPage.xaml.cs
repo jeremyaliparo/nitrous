@@ -2456,7 +2456,7 @@ public sealed partial class SetupPage : UserControl
 
     /// <summary>A transform, not a fade: 14 px of travel reads as a transition with no layer cost.</summary>
     private static void Slide(FrameworkElement? panel, double from) =>
-        UiTransitions.SlideY(panel, from, 150);
+        UiTransitions.SlideX(panel, from, 150);
 
     /// <summary>
     /// The auto-off lives on the embedded controller, not the lighting controller, so it can be
