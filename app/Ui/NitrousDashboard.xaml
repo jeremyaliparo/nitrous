@@ -1788,7 +1788,7 @@
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
 											<StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-												<TextBlock Text="{loc:Tr S0782}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12"/>
+												<TextBlock Text="{loc:Tr S0782}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="12" TextWrapping="Wrap"/>
 												<TextBlock Text="{loc:Tr S0783}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap"/>
 											</StackPanel>
 											<CheckBox Grid.Column="1" x:Name="TogBrightnessAtStartup" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernToggleStyle}" Checked="BrightnessStartup_Toggled" Unchecked="BrightnessStartup_Toggled"/>
