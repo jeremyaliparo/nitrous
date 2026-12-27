@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://jeremyaliparo.github.io/nitrous/">
-  <img src="assets/nitrous-hero.gif" alt="Nitrous logo and wordmark inside a subtle gauge bezel with a pulsing violet glow" width="800" />
+  <img src="assets/nitrous-hero.gif" alt="Nitrous logo and wordmark framed by dual violet and cyan radial gauge arcs, live thermal curve and fan meter cards, and a calm status pill" width="800" />
 </a>
 
 ### Pure, zero-bloat hardware control for Acer Nitro laptops.
