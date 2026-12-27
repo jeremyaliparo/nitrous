@@ -195,11 +195,11 @@ public sealed partial class ScenesPage : UserControl
                 GroupName = "SceneProfile",
                 Tag = profile,
                 Foreground = new SolidColorBrush(ProfileDotColor(profile)),
-                Style = (Style)FindResource("ProfileSegOption"),
                 Height = 24,
                 Padding = new Thickness(9, 0, 9, 0),
                 Margin = new Thickness(0, 0, 2, 0)
             };
+            rb.SetResourceReference(FrameworkElement.StyleProperty, "ProfileSegOption");
             rb.Checked += (_, _) =>
             {
                 if (_loading) return;
@@ -335,29 +335,30 @@ public sealed partial class ScenesPage : UserControl
 
             var card = new Border
             {
-                CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
-                Background = (Brush)FindResource("DesktopPanelInnerBrush"),
-                BorderBrush = (Brush)FindResource(isSelected ? "AccentDeepBrush" : "DesktopLineBrush"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(11, 10, 11, 10),
                 Margin = new Thickness(0, 0, 0, 8),
                 Cursor = System.Windows.Input.Cursors.Hand
             };
+            card.SetResourceReference(Border.CornerRadiusProperty, "DesktopInnerRadius");
+            card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, isSelected ? "AccentDeepBrush" : "DesktopLineBrush");
 
             var body = new StackPanel();
 
             var top = new Grid();
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            titleRow.Children.Add(new TextBlock
+            var titleText = new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(scene.Name) ? Loc.T("Untitled") : scene.Name,
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("TextPrimaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 115,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            titleText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            titleRow.Children.Add(titleText);
             if (autoOn && acId == scene.Id)
                 titleRow.Children.Add(MiniChip(Loc.T("AC")));
             if (autoOn && dcId == scene.Id)
@@ -369,28 +370,30 @@ public sealed partial class ScenesPage : UserControl
                 var badge = new Border
                 {
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                    CornerRadius = (CornerRadius)FindResource("DesktopControlRadius"),
                     Padding = new Thickness(7, 2, 7, 2),
-                    BorderThickness = new Thickness(1),
-                    Background = (Brush)FindResource("DesktopPanelBrush"),
-                    BorderBrush = (Brush)FindResource("SuccessSoftBorderBrush")
+                    BorderThickness = new Thickness(1)
                 };
+                badge.SetResourceReference(Border.CornerRadiusProperty, "DesktopControlRadius");
+                badge.SetResourceReference(Border.BackgroundProperty, "DesktopPanelBrush");
+                badge.SetResourceReference(Border.BorderBrushProperty, "SuccessSoftBorderBrush");
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
-                sp.Children.Add(new Ellipse
+                var activeDot = new Ellipse
                 {
                     Width = 5.5,
                     Height = 5.5,
                     Margin = new Thickness(0, 0, 4, 0),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Fill = (Brush)FindResource("SuccessBrush")
-                });
-                sp.Children.Add(new TextBlock
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                activeDot.SetResourceReference(Shape.FillProperty, "SuccessBrush");
+                sp.Children.Add(activeDot);
+                var activeLabel = new TextBlock
                 {
                     Text = Loc.T("Active"),
                     FontSize = 8,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = (Brush)FindResource("SuccessBrush")
-                });
+                    FontWeight = FontWeights.SemiBold
+                };
+                activeLabel.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
+                sp.Children.Add(activeLabel);
                 badge.Child = sp;
                 top.Children.Add(badge);
             }
@@ -399,11 +402,11 @@ public sealed partial class ScenesPage : UserControl
                 var apply = new Button
                 {
                     Content = Loc.T("Apply"),
-                    Style = (Style)FindResource("SmallButton"),
                     Height = 22,
                     Padding = new Thickness(8, 0, 8, 0),
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Right
                 };
+                apply.SetResourceReference(FrameworkElement.StyleProperty, "SmallButton");
                 apply.Click += (_, ev) =>
                 {
                     ev.Handled = true;
@@ -416,14 +419,15 @@ public sealed partial class ScenesPage : UserControl
 
             if (!string.IsNullOrWhiteSpace(scene.Description))
             {
-                body.Children.Add(new TextBlock
+                var descText = new TextBlock
                 {
                     Text = scene.Description,
                     FontSize = 8.5,
                     Margin = new Thickness(0, 4, 0, 0),
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = (Brush)FindResource("TextMutedBrush")
-                });
+                    TextWrapping = TextWrapping.Wrap
+                };
+                descText.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+                body.Children.Add(descText);
             }
 
             var chips = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
@@ -441,12 +445,15 @@ public sealed partial class ScenesPage : UserControl
                 chips.Children.Add(SettingChip(DtsTrueHarmony.LabelFor(scene.Audio), null));
 
             if (chips.Children.Count == 0)
-                chips.Children.Add(new TextBlock
+            {
+                var emptyChipText = new TextBlock
                 {
                     Text = Loc.T("Changes nothing yet"),
-                    FontSize = 8.5,
-                    Foreground = (Brush)FindResource("TextDimBrush")
-                });
+                    FontSize = 8.5
+                };
+                emptyChipText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+                chips.Children.Add(emptyChipText);
+            }
 
             body.Children.Add(chips);
             card.Child = body;
@@ -460,13 +467,15 @@ public sealed partial class ScenesPage : UserControl
         var b = new Border
         {
             CornerRadius = new CornerRadius(4),
-            BorderBrush = (Brush)FindResource("DesktopLine2Brush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(5, 1, 5, 1),
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        b.Child = new TextBlock { Text = text, FontSize = 7.5, Foreground = (Brush)FindResource("TextMutedBrush") };
+        b.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
+        var miniText = new TextBlock { Text = text, FontSize = 7.5 };
+        miniText.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+        b.Child = miniText;
         return b;
     }
 
@@ -475,12 +484,12 @@ public sealed partial class ScenesPage : UserControl
         var b = new Border
         {
             CornerRadius = new CornerRadius(5),
-            Background = (Brush)FindResource("DesktopPanelBrush"),
-            BorderBrush = (Brush)FindResource("DesktopLine2Brush"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(6, 2, 6, 2),
             Margin = new Thickness(0, 0, 4, 4)
         };
+        b.SetResourceReference(Border.BackgroundProperty, "DesktopPanelBrush");
+        b.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
         if (dotColor is { } c)
             sp.Children.Add(new Ellipse
@@ -491,12 +500,13 @@ public sealed partial class ScenesPage : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 Fill = new SolidColorBrush(c)
             });
-        sp.Children.Add(new TextBlock
+        var chipLabel = new TextBlock
         {
             Text = text,
-            FontSize = 8,
-            Foreground = (Brush)FindResource(dotColor.HasValue ? "TextPrimaryBrush" : "TextMutedBrush")
-        });
+            FontSize = 8
+        };
+        chipLabel.SetResourceReference(TextBlock.ForegroundProperty, dotColor.HasValue ? "TextPrimaryBrush" : "TextMutedBrush");
+        sp.Children.Add(chipLabel);
         b.Child = sp;
         return b;
     }
@@ -534,10 +544,9 @@ public sealed partial class ScenesPage : UserControl
         SceneEditorTitle.Text = "";
         SceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
         EditorActiveText.Text = isActive ? Loc.T("Active") : Loc.T("Not active");
-        var actBrush = (Brush)FindResource(isActive ? "SuccessBrush" : "TextMutedBrush");
-        EditorActiveDot.Fill = actBrush;
-        EditorActiveText.Foreground = actBrush;
-        EditorActiveBadge.BorderBrush = (Brush)FindResource(isActive ? "SuccessSoftBorderBrush" : "DesktopLine2Brush");
+        EditorActiveDot.SetResourceReference(Shape.FillProperty, isActive ? "SuccessBrush" : "TextMutedBrush");
+        EditorActiveText.SetResourceReference(TextBlock.ForegroundProperty, isActive ? "SuccessBrush" : "TextMutedBrush");
+        EditorActiveBadge.SetResourceReference(Border.BorderBrushProperty, isActive ? "SuccessSoftBorderBrush" : "DesktopLine2Brush");
         EditorApplyButton.Content = isActive ? Loc.T("Re-apply") : Loc.T("Apply");
 
         _loading = true;
@@ -608,12 +617,12 @@ public sealed partial class ScenesPage : UserControl
         var profOn = SceneProfileToggle.IsChecked == true;
         SceneProfileBody.Visibility = profOn ? Visibility.Visible : Visibility.Collapsed;
         SceneProfileLeave.Visibility = profOn ? Visibility.Collapsed : Visibility.Visible;
-        SceneProfileLabel.Foreground = (Brush)FindResource(profOn ? "TextPrimaryBrush" : "TextMutedBrush");
+        SceneProfileLabel.SetResourceReference(TextBlock.ForegroundProperty, profOn ? "TextPrimaryBrush" : "TextMutedBrush");
 
         var fanOn = SceneFanToggle.IsChecked == true;
         SceneFanBody.Visibility = fanOn ? Visibility.Visible : Visibility.Collapsed;
         SceneFanLeave.Visibility = fanOn ? Visibility.Collapsed : Visibility.Visible;
-        SceneFanLabel.Foreground = (Brush)FindResource(fanOn ? "TextPrimaryBrush" : "TextMutedBrush");
+        SceneFanLabel.SetResourceReference(TextBlock.ForegroundProperty, fanOn ? "TextPrimaryBrush" : "TextMutedBrush");
 
         var cbOn = SceneCoolBoostToggle.IsChecked == true;
         SceneCoolBoostBody.Visibility = cbOn ? Visibility.Visible : Visibility.Collapsed;
@@ -622,18 +631,18 @@ public sealed partial class ScenesPage : UserControl
         var audOn = SceneAudioToggle.IsChecked == true;
         SceneAudioBody.Visibility = audOn ? Visibility.Visible : Visibility.Collapsed;
         SceneAudioLeave.Visibility = audOn ? Visibility.Collapsed : Visibility.Visible;
-        SceneAudioLabel.Foreground = (Brush)FindResource(audOn ? "TextPrimaryBrush" : "TextMutedBrush");
+        SceneAudioLabel.SetResourceReference(TextBlock.ForegroundProperty, audOn ? "TextPrimaryBrush" : "TextMutedBrush");
 
         var cpuOn = SceneCpuToggle.IsChecked == true;
         SceneCpuFields.Visibility = cpuOn ? Visibility.Visible : Visibility.Collapsed;
         SceneCpuInherit.Visibility = cpuOn ? Visibility.Collapsed : Visibility.Visible;
-        SceneCpuLabel.Foreground = (Brush)FindResource(cpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
+        SceneCpuLabel.SetResourceReference(TextBlock.ForegroundProperty, cpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
         SceneCpuCapBox.Visibility = SceneLimCapBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
         var gpuOn = SceneGpuToggle.IsChecked == true;
         SceneGpuFields.Visibility = gpuOn ? Visibility.Visible : Visibility.Collapsed;
         SceneGpuInherit.Visibility = gpuOn ? Visibility.Collapsed : Visibility.Visible;
-        SceneGpuLabel.Foreground = (Brush)FindResource(gpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
+        SceneGpuLabel.SetResourceReference(TextBlock.ForegroundProperty, gpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
     }
 
     private void UpdateFanLock()
@@ -1159,23 +1168,31 @@ public sealed partial class ScenesPage : UserControl
 
         if (diffs.Count == 0)
         {
-            SceneDiffRows.Children.Add(new TextBlock
+            var diffEmpty = new TextBlock
             {
                 Text = Loc.T("Nothing. This scene already matches what the machine is running."),
-                FontSize = 9,
-                Foreground = (Brush)FindResource("TextMutedBrush")
-            });
+                FontSize = 9
+            };
+            diffEmpty.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            SceneDiffRows.Children.Add(diffEmpty);
         }
         else
         {
             foreach (var (field, from, to) in diffs)
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
-                row.Children.Add(new TextBlock { Text = field, Width = 86, FontSize = 9, Foreground = (Brush)FindResource("TextMutedBrush") });
-                var oldTb = new TextBlock { Text = from, FontSize = 9, Foreground = (Brush)FindResource("TextDimBrush"), TextDecorations = TextDecorations.Strikethrough };
+                var fieldTb = new TextBlock { Text = field, Width = 86, FontSize = 9 };
+                fieldTb.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+                row.Children.Add(fieldTb);
+                var oldTb = new TextBlock { Text = from, FontSize = 9, TextDecorations = TextDecorations.Strikethrough };
+                oldTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
                 row.Children.Add(oldTb);
-                row.Children.Add(new TextBlock { Text = "  →  ", FontSize = 9, Foreground = (Brush)FindResource("TextDimBrush") });
-                row.Children.Add(new TextBlock { Text = to, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextPrimaryBrush") });
+                var arrowTb = new TextBlock { Text = "  →  ", FontSize = 9 };
+                arrowTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+                row.Children.Add(arrowTb);
+                var newTb = new TextBlock { Text = to, FontSize = 9, FontWeight = FontWeights.SemiBold };
+                newTb.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+                row.Children.Add(newTb);
                 SceneDiffRows.Children.Add(row);
             }
         }

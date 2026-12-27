@@ -79,10 +79,10 @@ public sealed partial class LightPage : UserControl
             var ok = _light.Available;
             LightContent.IsEnabled = ok;
             LightStatusTag.Text = ok ? Loc.T("Controller ready") : Loc.T("No controller");
-            var statusBrush = (System.Windows.Media.Brush)FindResource(ok ? "SuccessBrush" : "WarnBrush");
-            LightStatusTag.Foreground = statusBrush;
-            LightStatusDot.Fill = statusBrush;
-            LightStatusBadge.BorderBrush = (System.Windows.Media.Brush)FindResource(ok ? "SuccessSoftBorderBrush" : "WarnBannerBorderBrush");
+            var statusKey = ok ? "SuccessBrush" : "WarnBrush";
+            LightStatusTag.SetResourceReference(TextBlock.ForegroundProperty, statusKey);
+            LightStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, statusKey);
+            LightStatusBadge.SetResourceReference(Border.BorderBrushProperty, ok ? "SuccessSoftBorderBrush" : "WarnBannerBorderBrush");
 
             var effects = _light.DynamicEffects;
             KbEffectBox.ItemsSource = effects.Select(e => Loc.T(e.Name)).ToList();
@@ -357,13 +357,13 @@ public sealed partial class LightPage : UserControl
         {
             LidBadgeBorder.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(lidLevel * 220, 20, 255), lidCol.R, lidCol.G, lidCol.B));
             LidBadgeBorder.BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(lidLevel * 255, 60, 255), lidCol.R, lidCol.G, lidCol.B));
-            LidBadgeText.Foreground = (System.Windows.Media.Brush)FindResource(lidLevel > 0.45 ? "DesktopBgBrush" : "TextPrimaryBrush");
+            LidBadgeText.SetResourceReference(TextBlock.ForegroundProperty, lidLevel > 0.45 ? "DesktopBgBrush" : "TextPrimaryBrush");
         }
         else
         {
-            LidBadgeBorder.Background = (System.Windows.Media.Brush)FindResource("DesktopBgBrush");
-            LidBadgeBorder.BorderBrush = (System.Windows.Media.Brush)FindResource("DesktopLine2Brush");
-            LidBadgeText.Foreground = (System.Windows.Media.Brush)FindResource("TextDimBrush");
+            LidBadgeBorder.SetResourceReference(Border.BackgroundProperty, "DesktopBgBrush");
+            LidBadgeBorder.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
+            LidBadgeText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
         }
 
         LightNowSummaryText.Text = summary;
@@ -393,14 +393,11 @@ public sealed partial class LightPage : UserControl
     {
         var buttons = new[] { Zone1Btn, Zone2Btn, Zone3Btn, Zone4Btn };
         var swatches = new[] { Zone1Swatch, Zone2Swatch, Zone3Swatch, Zone4Swatch };
-        var accent = (System.Windows.Media.Brush)FindResource("AccentBrush");
-        var line2 = (System.Windows.Media.Brush)FindResource("DesktopLine2Brush");
-
         for (var i = 0; i < buttons.Length; i++)
         {
             var zone = _light.Zone(i);
             swatches[i].Background = new SolidColorBrush(Color.FromRgb(zone.R, zone.G, zone.B));
-            buttons[i].BorderBrush = _selectedZone == i ? accent : line2;
+            buttons[i].SetResourceReference(Button.BorderBrushProperty, _selectedZone == i ? "AccentBrush" : "DesktopLine2Brush");
         }
 
         var grad = new LinearGradientBrush { StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(1, 0) };
@@ -410,23 +407,19 @@ public sealed partial class LightPage : UserControl
             grad.GradientStops.Add(new GradientStop(Color.FromRgb(z.R, z.G, z.B), i / 3.0));
         }
         ZoneAllSwatch.Background = grad;
-        ZoneAllBtn.BorderBrush = _selectedZone == 9 ? accent : line2;
+        ZoneAllBtn.SetResourceReference(Button.BorderBrushProperty, _selectedZone == 9 ? "AccentBrush" : "DesktopLine2Brush");
     }
 
     private void PaintZoneLabels()
     {
         var labels = new[] { ZoneLabel1, ZoneLabel2, ZoneLabel3, ZoneLabel4 };
-        var accent = (System.Windows.Media.Brush)FindResource("AccentBrush");
-        var line = (System.Windows.Media.Brush)FindResource("DesktopLineBrush");
-        var textPrimary = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush");
-        var textDim = (System.Windows.Media.Brush)FindResource("TextDimBrush");
         var picking = IsZonePicking;
 
         for (var i = 0; i < labels.Length; i++)
         {
             var active = picking && (_selectedZone == 9 || _selectedZone == i);
-            labels[i].BorderBrush = active ? accent : line;
-            labels[i].Foreground = active ? textPrimary : textDim;
+            labels[i].SetResourceReference(Button.BorderBrushProperty, active ? "AccentBrush" : "DesktopLineBrush");
+            labels[i].SetResourceReference(TextBlock.ForegroundProperty, active ? "TextPrimaryBrush" : "TextDimBrush");
         }
     }
 

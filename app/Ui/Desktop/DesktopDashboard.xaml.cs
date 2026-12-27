@@ -271,6 +271,17 @@ public sealed partial class DesktopDashboard : Window
         if (Vm is { GpuAwake: true, GpuThermalTargetNow: 0 } && !GpuPowerState.IsAsleep)
             RefreshGpuThermal();
 
+        ThemeManager.Changed += OnThemeChanged;
+        NavHost.SizeChanged += (_, _) => MoveNavIndicator();
+    }
+
+    private void OnThemeChanged()
+    {
+        ApplyWindowCaptionColor();
+        ApplyNavColours();
+        InvalidateDashPill();
+        RefreshProfileState();
+        Vm?.RefreshAccentColours();
     }
 
     // --- window geometry ----------------------------------------------------------------------
@@ -306,7 +317,6 @@ public sealed partial class DesktopDashboard : Window
         // The glass frame can expose DWM's default white fill before WPF presents a resized frame.
         // Keep immersive rendering enabled and let the Nitrous palette supply the caption color.
         ApplyWindowCaptionColor();
-        ThemeManager.Changed += ApplyWindowCaptionColor;
     }
 
     private static bool SupportsNativeCorners => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
@@ -473,7 +483,7 @@ public sealed partial class DesktopDashboard : Window
         _tick.Stop();
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
-        ThemeManager.Changed -= ApplyWindowCaptionColor;
+        ThemeManager.Changed -= OnThemeChanged;
         if (DataContext is DashboardViewModel vm)
         {
             vm.PowerModeSwitchCompleted -= OnPowerModeSwitchCompleted;
@@ -733,16 +743,13 @@ public sealed partial class DesktopDashboard : Window
         var labels = new[] { NavDashText, NavGpuText, NavKeyboardText, NavScenesText, NavSetText };
         var buttons = new[] { NavDashBtn, NavGpuBtn, NavKeyboardBtn, NavScenesBtn, NavSetBtn };
 
-        var activeBrush = (Brush)FindResource("AccentBrush");
-        var inactiveBrush = (Brush)FindResource("TextMutedBrush");
-
         for (var i = 0; i < icons.Length; i++)
         {
             var active = i == _page;
-            var brush = active ? activeBrush : inactiveBrush;
+            var key = active ? "AccentBrush" : "TextMutedBrush";
 
-            icons[i].Fill = brush;
-            labels[i].Foreground = brush;
+            icons[i].SetResourceReference(System.Windows.Shapes.Shape.FillProperty, key);
+            labels[i].SetResourceReference(Nitrous.Ui.Controls.TrackedTextBlock.ForegroundProperty, key);
 
             // Tag, not Background/BorderBrush: the style's hover trigger has to be able to win.
             buttons[i].Tag = active ? "active" : null;
@@ -763,7 +770,7 @@ public sealed partial class DesktopDashboard : Window
         if (_page < 0 || _page >= buttons.Length) return;
 
         var button = buttons[_page];
-        if (button.ActualHeight < 1)
+        if (button.ActualHeight < 1 || NavHost.ActualHeight < 1)
         {
             NavIndicator.Visibility = Visibility.Collapsed;
             return;
@@ -802,7 +809,7 @@ public sealed partial class DesktopDashboard : Window
         if (StatusLed is null) return;
 
         var live = IsVisible && WindowState != WindowState.Minimized;
-        StatusLed.Fill = (Brush)FindResource(live ? "SuccessBrush" : "TextDimBrush");
+        StatusLed.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, live ? "SuccessBrush" : "TextDimBrush");
         StatusLedText.Text = live ? Loc.T("LIVE") : Loc.T("PAUSED");
 
         var vm = Vm;
@@ -872,11 +879,11 @@ public sealed partial class DesktopDashboard : Window
             _pillOnline = online;
 
             // Calm semantic dot: green on AC power, amber on battery (no red alarm for AC).
-            var dotBrush = (Brush)FindResource(online ? "SuccessBrush" : "WarnBrush");
+            var dotKey = online ? "SuccessBrush" : "WarnBrush";
             var label = online ? Loc.T("AC power") : Loc.T("Battery");
-            DashPowerPillDot.Fill = dotBrush;
+            DashPowerPillDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dotKey);
             DashPowerPillText.Text = label;
-            if (DashBatteryPillDot is not null) DashBatteryPillDot.Fill = dotBrush;
+            if (DashBatteryPillDot is not null) DashBatteryPillDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dotKey);
             if (DashBatteryPillText is not null) DashBatteryPillText.Text = label;
             _ = changed;
         }

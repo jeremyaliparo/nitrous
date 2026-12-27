@@ -180,23 +180,29 @@ public sealed partial class SetupPage : UserControl
             ["ram"] = "42%", ["battery"] = "80%", ["power_mode"] = "PERF",
             ["fps"] = "—", ["frame_time"] = "—", ["average_fps"] = "—", ["low_fps_1"] = "—", ["low_fps_01"] = "—"
         };
-        var accent = (Brush)FindResource("AccentBrush");
-        var dim = (Brush)FindResource("TextDimBrush");
-        var numFont = (System.Windows.Media.FontFamily)FindResource("NumFontFamily");
-
         foreach (var cb in MetricCheckBoxes(MonitorMetricsGrid))
         {
             if (cb.IsChecked != true || cb.Tag is not string id) continue;
             var label = (cb.Content?.ToString() ?? id).Replace(' ', '·');
             var val = samples.TryGetValue(id, out var s) ? s : "—";
             var sp = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 1, 10, 1) };
-            sp.Children.Add(new TextBlock { Text = label + " ", FontSize = 8, FontFamily = numFont, Foreground = dim });
-            sp.Children.Add(new TextBlock { Text = val, FontSize = 8.5, FontWeight = FontWeights.Bold, FontFamily = numFont, Foreground = accent });
+            var labelTb = new TextBlock { Text = label + " ", FontSize = 8 };
+            labelTb.SetResourceReference(TextBlock.FontFamilyProperty, "NumFontFamily");
+            labelTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            sp.Children.Add(labelTb);
+            var valTb = new TextBlock { Text = val, FontSize = 8.5, FontWeight = FontWeights.Bold };
+            valTb.SetResourceReference(TextBlock.FontFamilyProperty, "NumFontFamily");
+            valTb.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            sp.Children.Add(valTb);
             HudPreviewWrap.Children.Add(sp);
         }
 
         if (HudPreviewWrap.Children.Count == 0)
-            HudPreviewWrap.Children.Add(new TextBlock { Text = Loc.T("Pick a sensor below"), FontSize = 8.5, Foreground = dim });
+        {
+            var emptyTb = new TextBlock { Text = Loc.T("Pick a sensor below"), FontSize = 8.5 };
+            emptyTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            HudPreviewWrap.Children.Add(emptyTb);
+        }
     }
 
     private PowerProfile _toastPreviewProfile = PowerProfile.Performance;
@@ -211,7 +217,10 @@ public sealed partial class SetupPage : UserControl
 
         var design = OsdDesignBox.SelectedIndex switch { 1 => "Compact", 2 => "Minimal", 3 => "Nitro", _ => "Card" };
         ToastPreviewSub.Visibility = design == "Minimal" ? Visibility.Collapsed : Visibility.Visible;
-        ToastPreviewBorder.BorderBrush = design == "Nitro" ? brush : (Brush)FindResource("DesktopLine2Brush");
+        if (design == "Nitro")
+            ToastPreviewBorder.BorderBrush = brush;
+        else
+            ToastPreviewBorder.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
         ToastPreviewBorder.Padding = design is "Compact" or "Minimal" ? new Thickness(10, 5, 10, 5) : new Thickness(12, 8, 12, 8);
     }
 
@@ -295,26 +304,32 @@ public sealed partial class SetupPage : UserControl
         {
             var card = new Border
             {
-                CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
-                Background = (Brush)FindResource("DesktopPanelInnerBrush"),
-                BorderBrush = (Brush)FindResource("DesktopLineBrush"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(11, 8, 11, 8),
                 Margin = new Thickness(0, 0, 8, 8),
                 Cursor = System.Windows.Input.Cursors.Hand
             };
+            card.SetResourceReference(Border.CornerRadiusProperty, "DesktopInnerRadius");
+            card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
             var g = new Grid();
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = Loc.T(hit.Title), FontSize = 9.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextPrimaryBrush") });
-            sp.Children.Add(new TextBlock { Text = Loc.T(hit.Desc), FontSize = 8, Foreground = (Brush)FindResource("TextDimBrush") });
+            var hitTitle = new TextBlock { Text = Loc.T(hit.Title), FontSize = 9.5, FontWeight = FontWeights.SemiBold };
+            hitTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            sp.Children.Add(hitTitle);
+            var hitDesc = new TextBlock { Text = Loc.T(hit.Desc), FontSize = 8 };
+            hitDesc.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            sp.Children.Add(hitDesc);
             g.Children.Add(sp);
             var tag = new Border
             {
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Style = (Style)FindResource("PillChip")
+                VerticalAlignment = VerticalAlignment.Center
             };
-            tag.Child = new TextBlock { Text = SearchCategoryLabel(hit.Cat).ToUpperInvariant() + " →", FontSize = 8, Foreground = (Brush)FindResource("TextMutedBrush") };
+            tag.SetResourceReference(FrameworkElement.StyleProperty, "PillChip");
+            var tagText = new TextBlock { Text = SearchCategoryLabel(hit.Cat).ToUpperInvariant() + " →", FontSize = 8 };
+            tagText.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            tag.Child = tagText;
             g.Children.Add(tag);
             card.Child = g;
             var targetCat = hit.Cat;
@@ -651,14 +666,13 @@ public sealed partial class SetupPage : UserControl
                 Margin = new Thickness(0, 0, 6, 4),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 BorderThickness = new Thickness(selected ? 2 : 1),
-                BorderBrush = selected
-                    ? (Brush)FindResource("TextPrimaryBrush")
-                    : (Brush)FindResource("DesktopLine2Brush"),
-                Background = choice == ThemeManager.Auto
-                    ? (Brush)FindResource("DesktopPanelInnerBrush")
-                    : new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice)),
                 ToolTip = Loc.T(label)
             };
+            swatch.SetResourceReference(Border.BorderBrushProperty, selected ? "TextPrimaryBrush" : "DesktopLine2Brush");
+            if (choice == ThemeManager.Auto)
+                swatch.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
+            else
+                swatch.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice));
 
             if (choice == ThemeManager.Auto)
             {
@@ -677,13 +691,14 @@ public sealed partial class SetupPage : UserControl
             swatch.MouseLeftButtonUp += (_, _) =>
             {
                 ThemeManager.Set(Application.Current, choice);
-                BuildAccentSwatches();
+                OnThemeShown();
             };
 
             AccentSwatches.Children.Add(swatch);
         }
 
         // A fixed spectrum rather than the current choice: this swatch opens a picker.
+        var customSelected = choices.All(c => !string.Equals(ThemeManager.Choice, c.Choice, StringComparison.OrdinalIgnoreCase));
         var custom = new Border
         {
             Width = 26,
@@ -691,8 +706,7 @@ public sealed partial class SetupPage : UserControl
             CornerRadius = new CornerRadius(6),
             Margin = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand,
-            BorderThickness = new Thickness(1),
-            BorderBrush = (Brush)FindResource("DesktopLine2Brush"),
+            BorderThickness = new Thickness(customSelected ? 2 : 1),
             Background = new LinearGradientBrush
             {
                 StartPoint = new System.Windows.Point(0, 0),
@@ -708,6 +722,7 @@ public sealed partial class SetupPage : UserControl
             },
             ToolTip = Loc.T("Pick any colour")
         };
+        custom.SetResourceReference(Border.BorderBrushProperty, customSelected ? "TextPrimaryBrush" : "DesktopLine2Brush");
 
         custom.MouseLeftButtonUp += (_, _) =>
         {
@@ -726,7 +741,7 @@ public sealed partial class SetupPage : UserControl
 
                 var chosen = Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B);
                 ThemeManager.Set(Application.Current, ThemePalette.Hex(chosen));
-                BuildAccentSwatches();
+                OnThemeShown();
             }
             finally
             {
@@ -1065,13 +1080,14 @@ public sealed partial class SetupPage : UserControl
                 Margin = new Thickness(0, 0, 6, 5),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 BorderThickness = new Thickness(1),
-                BorderBrush = isPreview
-                    ? modeBrush
-                    : (Brush)FindResource("DesktopLine2Brush"),
-                Background = (Brush)FindResource("DesktopPanelInnerBrush"),
                 Child = inner,
                 ToolTip = Loc.F("{0}: the colour its toast and tray icon use", display)
             };
+            if (isPreview)
+                swatch.BorderBrush = modeBrush;
+            else
+                swatch.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
+            swatch.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
 
             var picked = profile;
             var label = name;
@@ -1411,7 +1427,7 @@ public sealed partial class SetupPage : UserControl
         if (BatteryCalibrationChip is not null)
         {
             BatteryCalibrationChip.Text = calibration.Active ? Loc.T("Running") : Loc.T("Not running");
-            BatteryCalibrationChip.Foreground = (Brush)FindResource(calibration.Active ? "WarnBrush" : "TextMutedBrush");
+            BatteryCalibrationChip.SetResourceReference(TextBlock.ForegroundProperty, calibration.Active ? "WarnBrush" : "TextMutedBrush");
         }
         BatteryCalibrationStatus.Text = overrideStatus ?? (calibration.Active
             ? Loc.T("Running. The controller stops on its own once the pack is full.")
@@ -1498,11 +1514,11 @@ public sealed partial class SetupPage : UserControl
                 emptyText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
                 var emptyCard = new Border
                 {
-                    CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(12, 12, 12, 12),
                     Child = emptyText
                 };
+                emptyCard.SetResourceReference(Border.CornerRadiusProperty, "DesktopInnerRadius");
                 emptyCard.SetResourceReference(Border.BackgroundProperty, "DesktopBgBrush");
                 emptyCard.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
                 AppProfileList.Children.Add(emptyCard);
@@ -1526,7 +1542,6 @@ public sealed partial class SetupPage : UserControl
         var name = new TextBox
         {
             Text = rule.DisplayName,
-            Style = (Style)FindResource("DesktopTextBox"),
             FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(7, 3, 7, 3),
@@ -1537,18 +1552,19 @@ public sealed partial class SetupPage : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Click to rename this rule; the executable stays the same.")
         };
+        name.SetResourceReference(FrameworkElement.StyleProperty, "DesktopTextBox");
         name.LostFocus += AppRuleName_LostFocus;
 
         var executable = new TextBlock
         {
             Text = rule.Executable,
             FontSize = 8,
-            FontFamily = (System.Windows.Media.FontFamily)FindResource("NumFontFamily"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(2, 2, 0, 0)
         };
         executable.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+        executable.SetResourceReference(TextBlock.FontFamilyProperty, "NumFontFamily");
 
         var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         left.Children.Add(name);
@@ -1558,12 +1574,12 @@ public sealed partial class SetupPage : UserControl
         var scene = new ComboBox
         {
             Width = 148,
-            Style = (Style)FindResource("DarkComboBox"),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 6, 0),
             ToolTip = Loc.T("Apply a scene while this app runs. The scene carries the mode, fans, sound and any CPU/GPU tuning; the rule itself has none.")
         };
+        scene.SetResourceReference(FrameworkElement.StyleProperty, "DarkComboBox");
         foreach (var (id, label) in sceneChoices)
             scene.Items.Add(new ComboBoxItem { Content = label, Tag = id });
         scene.SelectedIndex = Math.Max(0, sceneChoices.FindIndex(c => c.Id == rule.SceneId));
@@ -1572,13 +1588,13 @@ public sealed partial class SetupPage : UserControl
         var remove = new Button
         {
             Content = "\u00d7",
-            Style = (Style)FindResource("DangerButton"),
             Height = 24,
             Padding = new Thickness(8, 0, 8, 0),
             Tag = index,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Remove this rule.")
         };
+        remove.SetResourceReference(FrameworkElement.StyleProperty, "DangerButton");
         remove.Click += AppRuleRemove_Click;
 
         var row = new Grid();
@@ -1592,12 +1608,12 @@ public sealed partial class SetupPage : UserControl
 
         var card = new Border
         {
-            CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(10, 7, 10, 7),
             Margin = new Thickness(0, 0, 0, 6),
             Child = row
         };
+        card.SetResourceReference(Border.CornerRadiusProperty, "DesktopInnerRadius");
         card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
         return card;
@@ -1928,11 +1944,11 @@ public sealed partial class SetupPage : UserControl
             Text = $"{device.Level * 100:0}%",
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,
-            FontFamily = (System.Windows.Media.FontFamily)FindResource("NumFontFamily"),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top
         };
         percent.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        percent.SetResourceReference(TextBlock.FontFamilyProperty, "NumFontFamily");
 
         var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1946,31 +1962,31 @@ public sealed partial class SetupPage : UserControl
             Minimum = 0,
             Maximum = 100,
             Value = Math.Round(device.Level * 100, 1),
-            Style = (Style)FindResource("DiamondSlider"),
             Tag = device.Id,
             Margin = new Thickness(0, 0, 0, 8)
         };
+        level.SetResourceReference(FrameworkElement.StyleProperty, "DiamondSlider");
         level.ValueChanged += MicrophoneLevel_Changed;
 
         var mute = new CheckBox
         {
-            Style = (Style)FindResource("ToggleSwitch"),
             IsChecked = device.Muted,
             Tag = device.Id,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Mutes this input at the Windows level.")
         };
+        mute.SetResourceReference(FrameworkElement.StyleProperty, "ToggleSwitch");
         mute.Checked += MicrophoneMute_Toggled;
         mute.Unchecked += MicrophoneMute_Toggled;
 
         var keep = new CheckBox
         {
-            Style = (Style)FindResource("ToggleSwitch"),
             IsChecked = isPinned,
             Tag = device.Id,
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = Loc.T("Puts this level back if another program moves it, and logs the change.")
         };
+        keep.SetResourceReference(FrameworkElement.StyleProperty, "ToggleSwitch");
         keep.Checked += MicrophoneKeep_Toggled;
         keep.Unchecked += MicrophoneKeep_Toggled;
 
@@ -2011,12 +2027,12 @@ public sealed partial class SetupPage : UserControl
 
         var card = new Border
         {
-            CornerRadius = (CornerRadius)FindResource("DesktopInnerRadius"),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 10, 12, 10),
             Margin = new Thickness(0, 0, 0, 8),
             Child = body
         };
+        card.SetResourceReference(Border.CornerRadiusProperty, "DesktopInnerRadius");
         card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
         card.SetResourceReference(Border.BorderBrushProperty, isPinned ? "AccentDeepBrush" : "DesktopLineBrush");
 

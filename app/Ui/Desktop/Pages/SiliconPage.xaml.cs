@@ -422,10 +422,10 @@ public sealed partial class SiliconPage : UserControl
 
         var pawnIo = PawnIo.Answers;
         PawnIoTag.Text = pawnIo ? Loc.T("PAWNIO READY") : Loc.T("PAWNIO OFF");
-        var pawnBrush = (Brush)FindResource(pawnIo ? "SuccessBrush" : "WarnBrush");
-        PawnIoTag.Foreground = pawnBrush;
-        PawnIoDot.Fill = pawnBrush;
-        PawnIoBadge.BorderBrush = (Brush)FindResource(pawnIo ? "SuccessSoftBorderBrush" : "WarnBannerBorderBrush");
+        var pawnKey = pawnIo ? "SuccessBrush" : "WarnBrush";
+        PawnIoTag.SetResourceReference(TextBlock.ForegroundProperty, pawnKey);
+        PawnIoDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, pawnKey);
+        PawnIoBadge.SetResourceReference(Border.BorderBrushProperty, pawnIo ? "SuccessSoftBorderBrush" : "WarnBannerBorderBrush");
 
         if (CpuVendor.Kind == CpuVendorKind.Amd && !string.IsNullOrEmpty(AmdSmuPowerLimit.ChipName))
         {

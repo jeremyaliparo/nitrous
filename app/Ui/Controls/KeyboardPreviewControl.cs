@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
+using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
 using Pen = System.Windows.Media.Pen;
@@ -49,8 +50,21 @@ public sealed class KeyboardPreviewControl : FrameworkElement
 
     public KeyboardPreviewControl()
     {
-        Loaded += (_, _) => UpdateAnimationState();
-        Unloaded += (_, _) => Stop();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ThemeManager.Changed -= InvalidateVisual;
+        ThemeManager.Changed += InvalidateVisual;
+        UpdateAnimationState();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ThemeManager.Changed -= InvalidateVisual;
+        Stop();
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)
