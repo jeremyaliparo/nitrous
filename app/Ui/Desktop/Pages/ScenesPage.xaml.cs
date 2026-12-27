@@ -37,7 +37,8 @@ public sealed partial class ScenesPage : UserControl
     private List<Scene> _scenes = new();
     private Scene? _editing;
     private string? _snapshot;
-    private bool _loading;
+    // Sliders raise ValueChanged while XAML is parsed, before named fields exist.
+    private bool _loading = true;
     private bool _autoLoading;
     private List<CpuPowerManager.BoostModeOption> _boostModes = new();
     private readonly Dictionary<PowerProfile, RadioButton> _profileButtons = new();
@@ -66,6 +67,7 @@ public sealed partial class ScenesPage : UserControl
         ScenesScroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
+        _loading = false;
     }
 
     internal void SetScrollbars(ScrollBarVisibility mode) => ScenesScroller.VerticalScrollBarVisibility = mode;
