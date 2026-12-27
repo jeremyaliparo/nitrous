@@ -1796,6 +1796,10 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _manageCpuPower, value)) return;
             OnPropertyChanged(nameof(IsBoostEditable));
 
+            // Every toggle supersedes a queued ON write: the background task re-checks this
+            // sequence (and the toggle itself) before touching the hardware.
+            var seq = Interlocked.Increment(ref _manageCpuPowerSeq);
+
             SettingsManager.Save("ManageCpuPower", value ? 1 : 0);
             var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                            System.Windows.Forms.PowerLineStatus.Online;
@@ -1829,22 +1833,33 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
             _ = Task.Run(async () =>
             {
+                await _manageCpuPowerGate.WaitAsync();
                 try
                 {
-                    await CpuPowerManager.ApplyProfileLimitsAsync(ActivePowerProfile, isOnline);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn("CPU power: toggle failed.", ex);
-                }
-            });
+                    // ON->OFF race: a toggle-off since this queued (or while it was gated)
+                    // must not let the cap be applied or reasserted after the OFF restore.
+                    if (seq != Volatile.Read(ref _manageCpuPowerSeq) || !ManageCpuPower) return;
 
-            // Turning the domain back on re-applies the cap saved for the tuning profile; the profile
-            // apply above may have restored the mode's own request first.
-            _ = Task.Run(() =>
-            {
-                try { CpuPowerCap.Reassert(ActivePowerProfile, CpuPowerCap.TuningProfile(), modeChanged: true); }
-                catch (Exception ex) { Logger.Warn("CPU power: re-applying the saved CPU cap failed.", ex); }
+                    try
+                    {
+                        await CpuPowerManager.ApplyProfileLimitsAsync(ActivePowerProfile, isOnline);
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Warn("CPU power: toggle failed.", ex);
+                    }
+
+                    if (seq != Volatile.Read(ref _manageCpuPowerSeq) || !ManageCpuPower) return;
+
+                    // Turning the domain back on re-applies the cap saved for the tuning profile;
+                    // the profile apply above may have restored the mode's own request first.
+                    try { CpuPowerCap.Reassert(ActivePowerProfile, CpuPowerCap.TuningProfile(), modeChanged: true); }
+                    catch (Exception ex) { Logger.Warn("CPU power: re-applying the saved CPU cap failed.", ex); }
+                }
+                finally
+                {
+                    _manageCpuPowerGate.Release();
+                }
             });
         }
     }
@@ -2114,7 +2129,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (!Enum.TryParse(param?.ToString(), out FanProfile mode)) return;
                 if (FansLocked && mode != FanProfile.Auto) return;
 
-                await ApplyFanModeAsync(mode);
+                var seq = ++_fanSwitchSeq;
+                await ApplyFanModeAsync(mode, seq);
             }
             catch (Exception ex)
             {
@@ -2242,22 +2258,36 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public double CustomFanOpacity => FansLocked ? 0.35 : IsCustomFanEnabled ? 1.0 : 0.4;
 
     /// <summary>One fan write path for the buttons and for Quiet/Eco forcing Auto.</summary>
-    private async Task ApplyFanModeAsync(FanProfile mode)
+    private async Task ApplyFanModeAsync(FanProfile mode, int seq = 0)
     {
-        if (mode != FanProfile.Medium) _fanDebouncer.Cancel();
-        IsCustomFanEnabled = mode == FanProfile.Medium;
+        // Serialized like SetPower's sequencing: rapid clicks queue behind the gate and a
+        // click superseded while queued drops out instead of writing out of order.
+        if (seq != 0 && seq != Volatile.Read(ref _fanSwitchSeq)) return;
 
-        // Persist the choice before the WMI calls: the dashboard is a separate process
-        // and may be closed while the async hardware write is still in flight.
-        SettingsManager.Save("LastFanMode", mode.ToString());
-        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
-                       System.Windows.Forms.PowerLineStatus.Online;
-        SettingsManager.Save(isOnline ? "LastAcFanMode" : "LastDcFanMode", mode.ToString());
+        await _fanModeGate.WaitAsync();
+        try
+        {
+            if (seq != 0 && seq != Volatile.Read(ref _fanSwitchSeq)) return;
 
-        if (mode == FanProfile.Medium)
-            await AcerWmiManager.SetCustomFansAsync(CpuFanSpeed, GpuFanSpeed);
-        else
-            await AcerWmiManager.SetFansAsync(mode);
+            if (mode != FanProfile.Medium) _fanDebouncer.Cancel();
+            IsCustomFanEnabled = mode == FanProfile.Medium;
+
+            // Persist the choice before the WMI calls: the dashboard is a separate process
+            // and may be closed while the async hardware write is still in flight.
+            SettingsManager.Save("LastFanMode", mode.ToString());
+            var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                           System.Windows.Forms.PowerLineStatus.Online;
+            SettingsManager.Save(isOnline ? "LastAcFanMode" : "LastDcFanMode", mode.ToString());
+
+            if (mode == FanProfile.Medium)
+                await AcerWmiManager.SetCustomFansAsync(CpuFanSpeed, GpuFanSpeed);
+            else
+                await AcerWmiManager.SetFansAsync(mode);
+        }
+        finally
+        {
+            _fanModeGate.Release();
+        }
     }
 
     private void TriggerFanSave()
@@ -2384,12 +2414,28 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task ApplyChargeLimitAsync(bool enable)
     {
-        var ok = await AcerWmiManager.SetChargeLimitAsync(enable);
-        ChargeLimitStatus = ok
-            ? ""
-            : enable
-                ? "The firmware refused the limit. Connect the charger with the battery below 80%, then try again."
-                : "The firmware refused the change; the limit may still be in force.";
+        var seq = Interlocked.Increment(ref _chargeLimitSeq);
+
+        await _chargeLimitGate.WaitAsync();
+        try
+        {
+            if (seq != Volatile.Read(ref _chargeLimitSeq)) return;
+
+            var ok = await AcerWmiManager.SetChargeLimitAsync(enable);
+
+            // A rapid re-toggle superseded this write while it was in flight; drop its status.
+            if (seq != Volatile.Read(ref _chargeLimitSeq)) return;
+
+            ChargeLimitStatus = ok
+                ? ""
+                : enable
+                    ? "The firmware refused the limit. Connect the charger with the battery below 80%, then try again."
+                    : "The firmware refused the change; the limit may still be in force.";
+        }
+        finally
+        {
+            _chargeLimitGate.Release();
+        }
     }
 
     private bool _autoSwitch;

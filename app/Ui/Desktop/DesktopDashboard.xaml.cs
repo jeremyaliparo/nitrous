@@ -1240,10 +1240,11 @@ public sealed partial class DesktopDashboard : Window
 
         var wanted = TogLcdOverdrive.IsChecked == true;
         _overdriveBusy = true;
+        TogLcdOverdrive.IsEnabled = false;
 
         try
         {
-            if (!AcerWmiManager.SetLcdOverdrive(wanted))
+            if (!await Task.Run(() => AcerWmiManager.SetLcdOverdrive(wanted)))
             {
                 Logger.Warn("LCD overdrive: the firmware refused the change.");
                 SetOverdriveToggle(!wanted);
@@ -1254,7 +1255,7 @@ public sealed partial class DesktopDashboard : Window
             for (var attempt = 0; attempt < 3; attempt++)
             {
                 await Task.Delay(120);
-                var applied = AcerWmiManager.GetLcdOverdrive();
+                var applied = await Task.Run(() => AcerWmiManager.GetLcdOverdrive());
 
                 if (applied is { Supported: true, On: var on } && on == wanted)
                     return;
@@ -1272,6 +1273,10 @@ public sealed partial class DesktopDashboard : Window
                     LcdOverdriveRow.Visibility = Visibility.Collapsed;
                 }
             }
+
+            // Every read came back empty: never leave the toggle claiming a state the
+            // firmware never confirmed.
+            if (_overdriveAvailable) SetOverdriveToggle(!wanted);
         }
         catch (Exception ex)
         {
@@ -1281,6 +1286,7 @@ public sealed partial class DesktopDashboard : Window
         finally
         {
             _overdriveBusy = false;
+            TogLcdOverdrive.IsEnabled = _overdriveAvailable;
         }
     }
 

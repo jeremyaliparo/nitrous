@@ -38,6 +38,8 @@ public sealed partial class SiliconPage : UserControl
     private readonly CpuPowerLimitsSection _cpuLimits;
     private DashboardViewModel? _hookedVm;
     private bool _wasAsleep;
+    private int _gpuMuxRequestId;
+    private int _gpuLimitsRequestId;
 
     public SiliconPage()
     {
@@ -148,6 +150,8 @@ public sealed partial class SiliconPage : UserControl
     /// </summary>
     private void RefreshGpuMux()
     {
+        var requestId = ++_gpuMuxRequestId;
+
         _ = Task.Run(async () =>
         {
             GpuMuxState? state = null;
@@ -172,6 +176,7 @@ public sealed partial class SiliconPage : UserControl
             {
                 _ = Dispatcher.InvokeAsync(() =>
                 {
+                    if (requestId != _gpuMuxRequestId) return;
                     if (Vm is { } vm) vm.LoadGpuMux(state, dds);
                 });
             }
@@ -214,8 +219,19 @@ public sealed partial class SiliconPage : UserControl
         if (answer != MessageBoxResult.Yes) return;
 
         vm.GpuMuxBusy = true;
-        var result = await GpuMux.ApplyAsync(mode);
-        vm.ShowGpuMuxResult(result);
+        try
+        {
+            var result = await GpuMux.ApplyAsync(mode);
+            vm.ShowGpuMuxResult(result);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("GPU MUX: apply failed.", ex);
+        }
+        finally
+        {
+            vm.GpuMuxBusy = false;
+        }
     }
 
     private void GpuMuxRestart_Click(object sender, RoutedEventArgs e)
@@ -487,6 +503,8 @@ public sealed partial class SiliconPage : UserControl
     {
         if (Vm is not { } vm) return;
 
+        var requestId = ++_gpuLimitsRequestId;
+
         // The saved values follow the tuning pointer, not the active power mode.
         var mode = NvidiaGpuManager.TuningProfile();
 
@@ -524,7 +542,11 @@ public sealed partial class SiliconPage : UserControl
 
             try
             {
-                Dispatcher.InvokeAsync(() => ApplyGpuLimits(vm, thermal, savedThermal, maximumMhz, currentCapMhz, savedCap));
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (requestId != _gpuLimitsRequestId) return;
+                    ApplyGpuLimits(vm, thermal, savedThermal, maximumMhz, currentCapMhz, savedCap);
+                });
             }
             catch (InvalidOperationException)
             {
