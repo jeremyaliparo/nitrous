@@ -2044,6 +2044,16 @@ public sealed class TrayApplication : ApplicationContext
         liveCore != clampedSceneCore || liveMemory != clampedSceneMemory ||
         liveThermal != sceneThermal || liveClock != sceneClock;
 
+    /// <summary>
+    /// The offsets to record back into a scene: live values, except a stored negative is kept
+    /// when negative offsets are not allowed now, so a thermal/clock-only sync cannot overwrite
+    /// it with the clamped live value.
+    /// </summary>
+    internal static (int Core, int Memory) GpuOffsetsToRecord(int sceneCore, int sceneMemory,
+        int liveCore, int liveMemory, bool negativeAdvancedAllowed) =>
+        (!negativeAdvancedAllowed && sceneCore < 0 ? sceneCore : liveCore,
+         !negativeAdvancedAllowed && sceneMemory < 0 ? sceneMemory : liveMemory);
+
     internal enum ResumeSceneChoice
     {
         None,
@@ -2319,14 +2329,15 @@ public sealed class TrayApplication : ApplicationContext
             var clock = GpuClockLimit.SavedFor(profile);
 
             // Compare against the clamped scene offsets: when negative offsets are not allowed,
-            // a stored negative compares equal to the clamped live value and is preserved, rather
-            // than the clamped value being written back over it.
+            // a stored negative compares equal to the clamped live value. And when another field
+            // (thermal/clock) does differ, record the stored negatives back rather than the
+            // clamped live offsets, so they survive the write.
             var clampedCore = NvidiaGpuManager.ClampOffsets(scene.GpuCore, scene.GpuMemory, out var clampedMemory);
             if (GpuTuningDiffersFromScene(core, memory, thermal, clock,
                     clampedCore, clampedMemory, scene.GpuThermal, scene.GpuClock))
             {
-                scene.GpuCore = core;
-                scene.GpuMemory = memory;
+                (scene.GpuCore, scene.GpuMemory) = GpuOffsetsToRecord(
+                    scene.GpuCore, scene.GpuMemory, core, memory, NvidiaGpuManager.NegativeOffsetsAllowed);
                 scene.GpuThermal = thermal;
                 scene.GpuClock = clock;
                 changed = true;

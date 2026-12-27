@@ -125,6 +125,33 @@ public sealed class Wave1TraySyncTests
             clampedSceneCore: 0, clampedSceneMemory: 0, sceneThermal: 80, sceneClock: 2400));
     }
 
+    [Fact]
+    public void GpuOffsetsToRecord_PreservesStoredNegativesWhenDisallowed_EvenWhenThermalDiffers()
+    {
+        // Thermal differs (80 -> 75) while offsets are stored-negative and live-clamped to 0:
+        // the recorded offsets must keep the stored negatives, not the clamped live values.
+        Assert.True(TrayApplication.GpuTuningDiffersFromScene(
+            liveCore: 0, liveMemory: 0, liveThermal: 75, liveClock: 2400,
+            clampedSceneCore: 0, clampedSceneMemory: 0, sceneThermal: 80, sceneClock: 2400));
+
+        var recorded = TrayApplication.GpuOffsetsToRecord(
+            sceneCore: -100, sceneMemory: -500, liveCore: 0, liveMemory: 0, negativeAdvancedAllowed: false);
+        Assert.Equal(-100, recorded.Core);
+        Assert.Equal(-500, recorded.Memory);
+
+        // Per-field: only the negative side is preserved; a genuine live edit still records.
+        var mixed = TrayApplication.GpuOffsetsToRecord(
+            sceneCore: -100, sceneMemory: 200, liveCore: 0, liveMemory: 300, negativeAdvancedAllowed: false);
+        Assert.Equal(-100, mixed.Core);
+        Assert.Equal(300, mixed.Memory);
+
+        // When negative offsets are allowed, live values record as-is.
+        var allowed = TrayApplication.GpuOffsetsToRecord(
+            sceneCore: -100, sceneMemory: -500, liveCore: -50, liveMemory: -250, negativeAdvancedAllowed: true);
+        Assert.Equal(-50, allowed.Core);
+        Assert.Equal(-250, allowed.Memory);
+    }
+
     // --- overlay commit (H03) ---------------------------------------------------------------
 
     private sealed class FakeStore : SceneTuningOverlay.IOverlayStore
