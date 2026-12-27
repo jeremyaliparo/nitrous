@@ -256,7 +256,19 @@ public static class SceneStore
         var active = SettingsManager.Get(ActiveKey, "");
         if (!string.IsNullOrEmpty(active) && clean.All(scene => scene.Id != active))
             SettingsManager.Save(ActiveKey, "");
+
+        // A deleted Auto-Switch scene must not linger in the AC/DC slots, or the
+        // dropdowns keep selecting a scene that no longer exists.
+        var ids = clean.Select(scene => scene.Id).ToList();
+        if (IsDanglingAutoSwitchId(SettingsManager.Get(AutoSwitchAcKey, ""), ids))
+            SettingsManager.Delete(AutoSwitchAcKey);
+        if (IsDanglingAutoSwitchId(SettingsManager.Get(AutoSwitchDcKey, ""), ids))
+            SettingsManager.Delete(AutoSwitchDcKey);
     }
+
+    /// <summary>True when a stored Auto-Switch id no longer belongs to any saved scene.</summary>
+    internal static bool IsDanglingAutoSwitchId(string? storedId, IEnumerable<string> sceneIds) =>
+        !string.IsNullOrEmpty(storedId) && !sceneIds.Contains(storedId);
 
     public static string ActiveId => SettingsManager.Get(ActiveKey, "");
 

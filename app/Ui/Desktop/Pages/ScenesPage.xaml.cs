@@ -46,6 +46,9 @@ public sealed partial class ScenesPage : UserControl
     private int _cpuLimitsRequestId;
     private bool _gpuThermalTouched;
     private bool _gpuClockTouched;
+    private bool _cpuLimitsTouched;
+    private bool _limSegTouched;
+    private bool _couplingPl;
 
     public ScenesPage()
     {
@@ -171,7 +174,7 @@ public sealed partial class ScenesPage : UserControl
                 ? ProfileDotColor(active.Profile)
                 : Color.FromRgb(0x88, 0x88, 0x99));
 
-            var autoOn = SettingsManager.Get("AutoSwitch", 0) == 1;
+            var autoOn = AutoSwitchOn();
             ScenesAutoSwitchToggle.IsChecked = autoOn;
             ScenesAutoMapPanel.Opacity = autoOn ? 1.0 : 0.38;
             ScenesAutoMapPanel.IsEnabled = autoOn;
@@ -197,11 +200,17 @@ public sealed partial class ScenesPage : UserControl
         if (box.Items.Count > 0) box.SelectedIndex = selected;
     }
 
+    private bool AutoSwitchOn() =>
+        DataContext is Nitrous.Ui.DashboardViewModel vm
+            ? vm.AutoSwitch
+            : SettingsManager.Get("AutoSwitch", 0) == 1;
+
     private void ScenesAutoSwitch_Toggled(object sender, RoutedEventArgs e)
     {
         if (_autoLoading) return;
         var on = ScenesAutoSwitchToggle.IsChecked == true;
-        SettingsManager.Save("AutoSwitch", on ? 1 : 0);
+        if (DataContext is Nitrous.Ui.DashboardViewModel vm) vm.AutoSwitch = on;
+        else SettingsManager.Save("AutoSwitch", on ? 1 : 0);
         ScenesAutoMapPanel.Opacity = on ? 1.0 : 0.38;
         ScenesAutoMapPanel.IsEnabled = on;
         BuildCards();
@@ -210,10 +219,19 @@ public sealed partial class ScenesPage : UserControl
     private void ScenesAutoMap_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_autoLoading) return;
-        if (ScenesAcBox.SelectedItem is ComboBoxItem { Tag: string ac })
-            SettingsManager.Save(SceneStore.AutoSwitchAcKey, ac);
-        if (ScenesDcBox.SelectedItem is ComboBoxItem { Tag: string dc })
-            SettingsManager.Save(SceneStore.AutoSwitchDcKey, dc);
+        var isAc = ReferenceEquals(sender, ScenesAcBox);
+        var box = isAc ? ScenesAcBox : ScenesDcBox;
+        if (box.SelectedItem is not ComboBoxItem { Tag: string chosen } || chosen.Length == 0) return;
+
+        SettingsManager.Save(isAc ? SceneStore.AutoSwitchAcKey : SceneStore.AutoSwitchDcKey, chosen);
+
+        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                       System.Windows.Forms.PowerLineStatus.Online;
+        if (AutoSwitchOn() && isAc == isOnline)
+        {
+            SceneStore.SetActive(chosen);
+            RefreshAutoSwitchBar();
+        }
         BuildCards();
     }
 
@@ -222,7 +240,7 @@ public sealed partial class ScenesPage : UserControl
         SceneCards.Children.Clear();
         var active = SceneStore.ActiveId;
         var selectedId = _editing?.Id ?? "";
-        var autoOn = SettingsManager.Get("AutoSwitch", 0) == 1;
+        var autoOn = AutoSwitchOn();
         var acId = SceneStore.AutoSwitchId(online: true);
         var dcId = SceneStore.AutoSwitchId(online: false);
 
@@ -427,6 +445,8 @@ public sealed partial class ScenesPage : UserControl
         _editing = scene;
         _gpuThermalTouched = false;
         _gpuClockTouched = false;
+        _cpuLimitsTouched = false;
+        _limSegTouched = false;
         var saved = _scenes.Any(candidate => candidate.Id == scene.Id);
         var isActive = scene.Id == SceneStore.ActiveId;
 
@@ -473,9 +493,9 @@ public sealed partial class ScenesPage : UserControl
             SceneGpuMemorySlider.Minimum = NvidiaGpuManager.MinMemoryOffset;
             SceneGpuCoreSlider.Value = scene.GpuCore;
             SceneGpuMemorySlider.Value = scene.GpuMemory;
-            ScenePl1Slider.Value = scene.CpuPl1 > 0 ? scene.CpuPl1 : ScenePl1Slider.Minimum;
-            ScenePl2Slider.Value = scene.CpuPl2 > 0 ? scene.CpuPl2 : ScenePl2Slider.Minimum;
-            SceneTdcSlider.Value = scene.CpuTdc > 0 ? scene.CpuTdc : SceneTdcSlider.Minimum;
+            ScenePl1Slider.Value = ClampLimitValue(scene.CpuPl1, ScenePl1Slider.Minimum, ScenePl1Slider.Maximum);
+            ScenePl2Slider.Value = ClampLimitValue(scene.CpuPl2, ScenePl2Slider.Minimum, ScenePl2Slider.Maximum);
+            SceneTdcSlider.Value = ClampLimitValue(scene.CpuTdc, SceneTdcSlider.Minimum, SceneTdcSlider.Maximum);
             SceneGpuThermalSlider.Value = scene.GpuThermal > 0 ? scene.GpuThermal : SceneGpuThermalSlider.Maximum;
             SceneGpuClockSlider.Value = scene.GpuClock > 0 ? scene.GpuClock : SceneGpuClockSlider.Maximum;
         }
@@ -604,9 +624,29 @@ public sealed partial class ScenesPage : UserControl
             ScenePl1Slider.Maximum = Math.Max(CpuPowerCap.FloorWatts + 1, intel.Pl1);
             ScenePl2Slider.Minimum = CpuPowerCap.FloorWatts;
             ScenePl2Slider.Maximum = Math.Max(intel.Pl1 + 1, intel.Pl2);
+            ScenePl1Slider.Value = ClampLimitValue(_editing?.CpuPl1 ?? 0, ScenePl1Slider.Minimum, ScenePl1Slider.Maximum);
+            ScenePl2Slider.Value = ClampLimitValue(_editing?.CpuPl2 ?? 0, ScenePl2Slider.Minimum, ScenePl2Slider.Maximum);
         }
         finally { _loading = false; }
+        UpdateSliderLabels();
     }
+
+    /// <summary>A saved cap clamped into the slider range; uncapped (0) sits at Maximum, i.e. no cap.</summary>
+    internal static double ClampLimitValue(int saved, double minimum, double maximum) =>
+        saved > 0 ? Math.Clamp(saved, minimum, maximum) : maximum;
+
+    /// <summary>
+    /// PL1 &lt;= PL2 while dragging: raising PL1 past PL2 pushes PL2 up, lowering PL2 below PL1 pulls PL1 down.
+    /// </summary>
+    internal static (int Pl1, int Pl2) CouplePl1Pl2(bool changedPl1, int pl1, int pl2) =>
+        pl1 <= pl2 ? (pl1, pl2) : changedPl1 ? (pl1, pl1) : (pl2, pl2);
+
+    /// <summary>
+    /// Existing caps survive a save unless the user picked limit mode or dragged a limit, or CPU
+    /// tuning is off entirely (then caps are cleared with it).
+    /// </summary>
+    internal static bool ShouldPreserveCaps(bool setCpu, bool limitsTouched) =>
+        setCpu && !limitsTouched;
 
     private void ApplyAmdCpuLimits(CpuPowerCap.AmdCeiling mode)
     {
@@ -807,13 +847,41 @@ public sealed partial class ScenesPage : UserControl
     }
 
     private void SceneCoolBoostSeg_Changed(object sender, RoutedEventArgs e) { if (!_loading) UpdateDiffAndDirty(); }
-    private void SceneLimSeg_Changed(object sender, RoutedEventArgs e) { if (!_loading) { UpdateIncludeStates(); UpdateDiffAndDirty(); } }
+    private void SceneLimSeg_Changed(object sender, RoutedEventArgs e) { if (!_loading) { _limSegTouched = true; UpdateIncludeStates(); UpdateDiffAndDirty(); } }
     private void EditorField_Changed(object sender, TextChangedEventArgs e) { if (!_loading) UpdateDiffAndDirty(); }
     private void EditorCombo_Changed(object sender, SelectionChangedEventArgs e) { if (!_loading) UpdateDiffAndDirty(); }
 
-    private void ScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
-    private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
-    private void SceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
+    private void ScenePl1_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading && !_couplingPl && !PawnIo.HasAmdCpu)
+        {
+            _cpuLimitsTouched = true;
+            var (pl1, pl2) = CouplePl1Pl2(true, (int)Math.Round(ScenePl1Slider.Value), (int)Math.Round(ScenePl2Slider.Value));
+            if (pl2 != (int)Math.Round(ScenePl2Slider.Value))
+            {
+                _couplingPl = true;
+                try { ScenePl2Slider.Value = pl2; } finally { _couplingPl = false; }
+            }
+        }
+        UpdateSliderLabels();
+        if (!_loading) UpdateDiffAndDirty();
+    }
+    private void ScenePl2_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading && !_couplingPl && !PawnIo.HasAmdCpu)
+        {
+            _cpuLimitsTouched = true;
+            var (pl1, _) = CouplePl1Pl2(false, (int)Math.Round(ScenePl1Slider.Value), (int)Math.Round(ScenePl2Slider.Value));
+            if (pl1 != (int)Math.Round(ScenePl1Slider.Value))
+            {
+                _couplingPl = true;
+                try { ScenePl1Slider.Value = pl1; } finally { _couplingPl = false; }
+            }
+        }
+        UpdateSliderLabels();
+        if (!_loading) UpdateDiffAndDirty();
+    }
+    private void SceneTdc_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_loading) _cpuLimitsTouched = true; UpdateSliderLabels(); if (!_loading) UpdateDiffAndDirty(); }
     private void SceneGpuCore_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_sceneGpuClockStock > 0)
@@ -1003,7 +1071,13 @@ public sealed partial class ScenesPage : UserControl
             : "";
 
         var capOn = _editing.SetCpu && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible;
-        if (PawnIo.HasAmdCpu && capOn)
+        var limitsTouched = _cpuLimitsTouched || _limSegTouched;
+        if (ShouldPreserveCaps(_editing.SetCpu, limitsTouched) && !capOn)
+        {
+            // Limits fields hidden (or mode untouched) and nothing edited: keep the saved caps
+            // rather than zeroing them just because the sliders were never shown.
+        }
+        else if (PawnIo.HasAmdCpu && capOn)
         {
             _editing.CpuPl1 = AtSliderMaximum(ScenePl1Slider) ? 0 : (int)Math.Round(ScenePl1Slider.Value);
             _editing.CpuPl2 = ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider) ? (int)Math.Round(ScenePl2Slider.Value) : 0;
