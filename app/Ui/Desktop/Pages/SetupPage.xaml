@@ -217,10 +217,14 @@
                                         BorderBrush="{DynamicResource WarnBannerBorderBrush}"
                                         Visibility="{Binding ChargeLimit, Converter={StaticResource BoolToVis}}">
                                     <Grid>
-                                        <TextBlock Text="{loc:Tr S0772}" FontSize="8.5" TextWrapping="Wrap"
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{loc:Tr S0772}" FontSize="8.5" TextWrapping="Wrap"
                                                    Margin="0,0,8,0" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource WarnBannerTextBrush}"/>
-                                        <Button HorizontalAlignment="Right" Content="{loc:Tr S0773}"
+                                        <Button Grid.Column="1" HorizontalAlignment="Right" Content="{loc:Tr S0773}"
                                                 Style="{StaticResource SmallButton}" Height="22"
                                                 BorderBrush="{DynamicResource WarnBannerBorderBrush}"
                                                 Foreground="{DynamicResource WarnBannerTextBrush}"
@@ -230,10 +234,14 @@
 
                                 <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,10,0,8"/>
                                 <Grid>
-                                    <TextBlock x:Name="BatteryCalibrationStatus" FontSize="8.5" TextWrapping="Wrap"
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" x:Name="BatteryCalibrationStatus" FontSize="8.5" TextWrapping="Wrap"
                                                VerticalAlignment="Center" Margin="0,0,10,0"
                                                Foreground="{DynamicResource TextDimBrush}"/>
-                                    <Button x:Name="BatteryCalibrationButton" HorizontalAlignment="Right"
+                                    <Button Grid.Column="1" x:Name="BatteryCalibrationButton" HorizontalAlignment="Right"
                                             Content="{loc:Tr S0495}" Style="{StaticResource SmallButton}"
                                             Click="BatteryCalibration_Click"/>
                                 </Grid>
@@ -418,9 +426,13 @@
                                            Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
                                 <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,10,0,8"/>
                                 <Grid>
-                                    <TextBlock Text="{loc:Tr S0522}" FontSize="8.5" VerticalAlignment="Center"
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{loc:Tr S0522}" FontSize="8.5" VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
                                         <Button Content="{loc:Tr S0518}" Style="{StaticResource SmallButton}"
                                                 Command="{Binding DisableAcerServicesCommand}" IsEnabled="{Binding CanDisableAcerServices}"
                                                 ToolTip="{loc:Tr S0519}" ToolTipService.ShowOnDisabled="True"/>
@@ -516,93 +528,137 @@
                             <controls:TrackedTextBlock Text="{loc:Tr S0111}" Tracking="0.14" FontSize="8" FontWeight="Bold"
                                                        Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0112}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0113}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0113}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_Dashboard" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_Dashboard" HorizontalAlignment="Right"/>
                             </Grid>
 
                             <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
                             <controls:TrackedTextBlock Text="{loc:Tr S0114}" Tracking="0.14" FontSize="8" FontWeight="Bold"
                                                        Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0115}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <TextBlock Text="{loc:Tr S0530}" FontSize="8" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_CyclePower" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_CyclePower" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0663}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0664}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0664}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_CycleScene" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_CycleScene" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0117}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0531}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0531}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_CycleFan" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_CycleFan" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0119}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0120}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0120}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_AppProfiles" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_AppProfiles" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Margin="0,4" Visibility="{Binding IsNvidiaToolAvailable, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0121}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0122}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0122}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_NvidiaApp" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_NvidiaApp" HorizontalAlignment="Right"/>
                             </Grid>
 
                             <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
                             <controls:TrackedTextBlock Text="{loc:Tr S0083}" Tracking="0.14" FontSize="8" FontWeight="Bold"
                                                        Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0123}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0124}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0124}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_MuteMic" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_MuteMic" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0532}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0126}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0126}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_ToggleOverlay" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_ToggleOverlay" HorizontalAlignment="Right"/>
                             </Grid>
 
                             <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
                             <controls:TrackedTextBlock Text="{loc:Tr S0127}" Tracking="0.14" FontSize="8" FontWeight="Bold"
                                                        Foreground="{DynamicResource TextDimBrush}" Margin="0,0,0,4"/>
-                            <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                            <Grid x:Name="HotkeyScreenSyncRow" Visibility="Collapsed" Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0128}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0533}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0533}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_ScreenSync" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_ScreenSync" HorizontalAlignment="Right"/>
                             </Grid>
-                            <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                            <Grid x:Name="HotkeySoundSyncRow" Visibility="Collapsed" Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0130}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0534}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0534}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_SoundSync" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_SoundSync" HorizontalAlignment="Right"/>
                             </Grid>
-                            <Grid Margin="0,4">
-                                <StackPanel Margin="0,0,12,0">
+                            <Grid x:Name="HotkeyNextEffectRow" Visibility="Collapsed" Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{loc:Tr S0132}" FontSize="9.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <TextBlock Text="{loc:Tr S0535}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr S0535}" FontSize="8" Foreground="{DynamicResource TextDimBrush}"/>
                                 </StackPanel>
-                                <controls:HotkeyCaptureBox Width="168" SettingKey="Hotkey_NextEffect" HorizontalAlignment="Right"/>
+                                <controls:HotkeyCaptureBox Grid.Column="1" Width="168" SettingKey="Hotkey_NextEffect" HorizontalAlignment="Right"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -666,25 +722,33 @@
                             <StackPanel>
                                 <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0776}" Margin="0,0,0,8"/>
                                 <Grid>
-                                    <StackPanel Margin="0,0,12,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                         <TextBlock Text="{loc:Tr S0538}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                         <TextBlock Text="{loc:Tr S0137}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
                                         <TextBlock x:Name="KeyboardBrightnessStatus" FontSize="8" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="KeyboardBrightnessBox" Width="96" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    <ComboBox Grid.Column="1" x:Name="KeyboardBrightnessBox" Width="96" HorizontalAlignment="Right" VerticalAlignment="Center"
                                               Style="{StaticResource DarkComboBox}" SelectionChanged="KeyboardBrightness_Changed"/>
                                 </Grid>
 
                                 <Border Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8"/>
                                 <Grid>
-                                    <StackPanel Margin="0,0,12,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                         <TextBlock Text="{loc:Tr S0138}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                         <TextBlock Text="{loc:Tr S0139}" FontSize="8" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextDimBrush}"/>
                                         <TextBlock x:Name="BrightnessSyncStatus" FontSize="8" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"/>
                                         <TextBlock x:Name="BrightnessSyncLatencyHint" FontSize="8" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource WarnBannerTextBrush}" Text="{loc:Tr S0140}" Visibility="Collapsed"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="TogBrightnessSync" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    <CheckBox Grid.Column="1" x:Name="TogBrightnessSync" HorizontalAlignment="Right" VerticalAlignment="Center"
                                               Style="{StaticResource ToggleSwitch}"
                                               Checked="BrightnessSync_Toggled" Unchecked="BrightnessSync_Toggled"/>
                                 </Grid>

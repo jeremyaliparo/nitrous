@@ -63,6 +63,7 @@ public sealed partial class SetupPage : UserControl
         Unloaded += (_, _) =>
         {
             _overlayOpacityDebouncer.Flush();
+            _overlayOpacityDebouncer.Dispose();
             _windowsKeyLockWait?.Unregister(null);
             _windowsKeyLockWait = null;
             _windowsKeyLockSignal?.Dispose();
@@ -313,11 +314,14 @@ public sealed partial class SetupPage : UserControl
             card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
             card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
             var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var sp = new StackPanel();
-            var hitTitle = new TextBlock { Text = Loc.T(hit.Title), FontSize = 9.5, FontWeight = FontWeights.SemiBold };
+            Grid.SetColumn(sp, 0);
+            var hitTitle = new TextBlock { Text = Loc.T(hit.Title), FontSize = 9.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
             hitTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
             sp.Children.Add(hitTitle);
-            var hitDesc = new TextBlock { Text = Loc.T(hit.Desc), FontSize = 8 };
+            var hitDesc = new TextBlock { Text = Loc.T(hit.Desc), FontSize = 8, TextWrapping = TextWrapping.Wrap };
             hitDesc.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
             sp.Children.Add(hitDesc);
             g.Children.Add(sp);
@@ -330,6 +334,7 @@ public sealed partial class SetupPage : UserControl
             var tagText = new TextBlock { Text = SearchCategoryLabel(hit.Cat).ToUpperInvariant() + " →", FontSize = 8 };
             tagText.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             tag.Child = tagText;
+            Grid.SetColumn(tag, 1);
             g.Children.Add(tag);
             card.Child = g;
             var targetCat = hit.Cat;
@@ -2311,6 +2316,7 @@ public sealed partial class SetupPage : UserControl
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
         if (keys) RefreshKeyboardTimeout();
+        if (keys) RefreshLightHotkeyRows();
         if (keys) RefreshWindowsKeyLock();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
@@ -2395,6 +2401,36 @@ public sealed partial class SetupPage : UserControl
         }
 
         RefreshKeyboardFirmware();
+        RefreshLightHotkeyRows();
+    }
+
+    /// <summary>Whether the keyboard has RGB zones, which screen sync and effects need (mirrors the tray).</summary>
+    private static bool LightingZoned() =>
+        KeyboardLighting.IsAvailable() &&
+        AcerCapabilitiesProvider.Current.Smbios.KeyboardColor is not 1;
+
+    /// <summary>Whether sound sync has a path: RGB zones or a backlight with all five steps (mirrors the tray).</summary>
+    private static bool SoundSyncAvailable()
+    {
+        if (LightingZoned()) return true;
+
+        var path = AcerWmiManager.GetKeyboardBacklightPath();
+        if (path == AcerWmiManager.KeyboardBacklightPath.None) return false;
+
+        AcerWmiManager.LoadKeyboardBrightnessLevels();
+        return path != AcerWmiManager.KeyboardBacklightPath.Wmi
+            || !AcerWmiManager.KeyboardBrightnessStepsReduced;
+    }
+
+    /// <summary>The tray never registers these hotkeys where sync/effects cannot work, so hide their rows too.</summary>
+    internal void RefreshLightHotkeyRows()
+    {
+        if (HotkeyScreenSyncRow is null || HotkeySoundSyncRow is null || HotkeyNextEffectRow is null) return;
+
+        var zoned = LightingZoned();
+        HotkeyScreenSyncRow.Visibility = zoned ? Visibility.Visible : Visibility.Collapsed;
+        HotkeyNextEffectRow.Visibility = zoned ? Visibility.Visible : Visibility.Collapsed;
+        HotkeySoundSyncRow.Visibility = SoundSyncAvailable() ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -2574,15 +2610,17 @@ public sealed partial class SetupPage : UserControl
 
             // This model keeps the setting as a firmware timeout over APGeAction, which only offers
             // 30 seconds or never. The write is read back, so a refusal is reported, not claimed.
-            if (AcerWmiManager.SetKeyboardAutoOff(seconds != 0)) KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
+            if (AcerWmiManager.SetKeyboardAutoOff(seconds != 0, _brightnessAvailable ? _brightnessLevel : null)) KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
             else ShowTimeoutStatus(Loc.T("Auto-off refused"));
             return;
         }
 
         try
         {
-            if (!AcerWmiManager.SetKeyboardBacklightTimeout(seconds))
+            if (!AcerWmiManager.SetKeyboardBacklightTimeout(
+                    seconds, _brightnessAvailable ? _brightnessLevel : null))
             {
+                SettingsManager.Save("KbTimeoutRefused", 1);
                 ShowTimeoutStatus(Loc.T("Auto-off refused"));
                 return;
             }
@@ -2594,6 +2632,16 @@ public sealed partial class SetupPage : UserControl
             {
                 KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
                 return;
+            }
+
+            // Mirror Compact: a read-back mismatch means the controller cannot store an auto-off,
+            // so persist the refusal (read at RefreshKeyboardTimeout) and disable the box.
+            if (applied is not null)
+            {
+                SettingsManager.Save("KbTimeoutRefused", 1);
+                _timeoutAvailable = false;
+                KeyboardTimeoutBox.IsEnabled = false;
+                KeyboardTimeoutBox.ToolTip = Loc.T("This keyboard controller does not store an auto-off.");
             }
 
             ShowTimeoutStatus(Loc.T("This controller did not store the value."));
