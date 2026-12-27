@@ -406,24 +406,6 @@ public sealed partial class ScenesPage : UserControl
                 badge.Child = sp;
                 top.Children.Add(badge);
             }
-            else
-            {
-                var apply = new Button
-                {
-                    Content = Loc.T("Apply"),
-                    Height = 22,
-                    Padding = new Thickness(8, 0, 8, 0),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right
-                };
-                apply.SetResourceReference(FrameworkElement.StyleProperty, "SmallButton");
-                apply.Click += (_, ev) =>
-                {
-                    ev.Handled = true;
-                    SceneStore.SetActive(scene.Id);
-                    Reload(preserveSelection: true);
-                };
-                top.Children.Add(apply);
-            }
             body.Children.Add(top);
 
             if (!string.IsNullOrWhiteSpace(scene.Description))
@@ -913,6 +895,9 @@ public sealed partial class ScenesPage : UserControl
 
     internal static bool EditorActionsEnabled(bool dirty, bool unsaved) => dirty || unsaved;
 
+    internal static bool ShouldShowApplied(bool isActive, bool dirty, bool unsaved, int diffCount) =>
+        isActive && !dirty && !unsaved && diffCount == 0;
+
     internal static bool ShouldRebaseline(bool wasDirty) => !wasDirty;
 
     internal static bool IsUnsavedScene(string? editingId, IEnumerable<string> savedIds) =>
@@ -1219,6 +1204,17 @@ public sealed partial class ScenesPage : UserControl
         SceneDirtyText.Visibility = actionsEnabled ? Visibility.Visible : Visibility.Collapsed;
         SceneSaveButton.IsEnabled = actionsEnabled;
         SceneCancelButton.IsEnabled = actionsEnabled;
+
+        if (ShouldShowApplied(isActive, dirty, unsaved, diffs.Count))
+        {
+            EditorApplyButton.Content = Loc.T("Applied");
+            EditorApplyButton.IsEnabled = false;
+        }
+        else
+        {
+            EditorApplyButton.IsEnabled = true;
+            EditorApplyButton.Content = Loc.T(isActive ? "Re-apply" : "Apply");
+        }
     }
 
     private void EditorApply_Click(object sender, RoutedEventArgs e)

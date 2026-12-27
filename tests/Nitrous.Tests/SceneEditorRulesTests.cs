@@ -84,6 +84,16 @@ public sealed class SceneEditorRulesTests
         Assert.Equal(expected, ScenesPage.FormatIntelLimits(pl1, pl2));
 
     [Theory]
+    [InlineData(true, false, false, 0, true)]    // active, clean, saved, no drift -> Applied
+    [InlineData(false, false, false, 0, false)]  // inactive
+    [InlineData(true, true, false, 0, false)]    // dirty
+    [InlineData(true, false, true, 0, false)]    // unsaved
+    [InlineData(true, false, false, 1, false)]   // drift
+    [InlineData(true, true, true, 2, false)]
+    public void ShouldShowApplied_OnlyActiveCleanSavedNoDiffs(bool isActive, bool dirty, bool unsaved, int diffCount, bool expected) =>
+        Assert.Equal(expected, ScenesPage.ShouldShowApplied(isActive, dirty, unsaved, diffCount));
+
+    [Theory]
     [InlineData(60, 80, 40, "60 W PPT · 80 A EDC · 40 A TDC")]
     [InlineData(0, 80, 0, "80 A EDC")]
     [InlineData(0, 0, 0, "")]

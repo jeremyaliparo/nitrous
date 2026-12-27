@@ -911,6 +911,7 @@
   "Scales the whole dashboard. 125% needs a screen at least 850 px tall.": "Tüm gösterge panelini ölçekler. %125 en az 850 px yüksekliğinde bir ekran gerektirir.",
   "Scanning Acer services...": "Acer hizmetleri taranıyor...",
   "Scene": "Sahne",
+  "Scene description...": "Sahne açıklaması...",
   "Scene {0}": "Sahne {0}",
   "Scenes": "Sahneler",
   "Screen Sync": "Ekran Eşitleme",
