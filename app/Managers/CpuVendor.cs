@@ -57,23 +57,39 @@ internal static class CpuVendor
         }
     }
 
+#if SANDBOX
     public static CpuVendorKind Kind =>
         HardwareSandbox.Active ? HardwareSandbox.Laptop.CpuVendor : _kind;
+#else
+    public static CpuVendorKind Kind => _kind;
+#endif
 
     /// <summary>
     /// The CPU's own name, e.g. "13th Gen Intel(R) Core(TM) i9-13900H", or empty when the key did
     /// not answer.
     /// </summary>
+#if SANDBOX
     public static string Name =>
         HardwareSandbox.Active ? HardwareSandbox.Profile.Cpu.Name : _name;
+#else
+    public static string Name => _name;
+#endif
 
     /// <summary>CPUID family: 23 is Zen / Zen+, 25 Zen 3 and Zen 4, 26 Zen 5. 0 when unread.</summary>
+#if SANDBOX
     public static int Family =>
         HardwareSandbox.Active ? HardwareSandbox.Profile.Cpu.Family : _family;
+#else
+    public static int Family => _family;
+#endif
 
     /// <summary>CPUID model, the second half of the pair that names the chip.</summary>
+#if SANDBOX
     public static int Model =>
         HardwareSandbox.Active ? HardwareSandbox.Profile.Cpu.Model : _model;
+#else
+    public static int Model => _model;
+#endif
 
     /// <summary>Parses a kernel processor Identifier string into CPUID Family and Model.</summary>
     internal static (int Family, int Model) ParseIdentifier(string? identifier)

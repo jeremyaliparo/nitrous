@@ -24,7 +24,15 @@
 		<RepositoryUrl>https://github.com/jeremyaliparo/nitrous</RepositoryUrl>
 		<DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
 		<DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+		<!-- The hardware sandbox is test-only: production builds exclude app/Sandbox and the
+		     SANDBOX symbol; tests opt in via AdditionalProperties on the ProjectReference. -->
+		<IncludeSandbox Condition="'$(IncludeSandbox)' == ''">false</IncludeSandbox>
+		<DefineConstants Condition="'$(IncludeSandbox)' == 'true'">$(DefineConstants);SANDBOX</DefineConstants>
 	</PropertyGroup>
+
+	<ItemGroup Condition="'$(IncludeSandbox)' != 'true'">
+		<Compile Remove="Sandbox\**\*.cs" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<AssemblyMetadata Include="Author" Value="Jeremy Aliparo" />
@@ -58,6 +66,9 @@
 		<EmbeddedResource Include="Localization\strings.*.json"
 		                  LogicalName="Nitrous.Localization.%(Filename)%(Extension)"
 		                  WithCulture="false" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(IncludeSandbox)' == 'true'">
 		<EmbeddedResource Include="Sandbox\Profiles\*.json"
 		                  LogicalName="Nitrous.Sandbox.Profiles.%(Filename)%(Extension)"
 		                  WithCulture="false" />

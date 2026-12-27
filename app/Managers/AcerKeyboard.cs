@@ -87,7 +87,9 @@ internal static class AcerKeyboard
     /// <summary>True when this machine exposes the keyboard's lighting interface.</summary>
     public static bool IsAvailable()
     {
+        #if SANDBOX
         if (HardwareSandbox.Active) return false;
+        #endif
         using var device = HidDevice.Open(VendorId, ProductId, UsagePage, Usage);
         return device != null;
     }

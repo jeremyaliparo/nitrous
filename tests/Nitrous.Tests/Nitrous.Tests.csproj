@@ -16,7 +16,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\app\Nitrous.csproj" />
+		<ProjectReference Include="..\..\app\Nitrous.csproj" AdditionalProperties="IncludeSandbox=true" />
 	</ItemGroup>
 	<ItemGroup>
 		<!-- Test the actual source metric grids, not a duplicate list of UI options. -->

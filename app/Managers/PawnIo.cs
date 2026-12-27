@@ -46,16 +46,22 @@ internal static class PawnIo
     public static bool HasAmdCpu => CpuVendor.Kind == CpuVendorKind.Amd;
 
     /// <summary>Whether this CPU has a supported power-limit route (Intel MSR or mapped AMD SMU).</summary>
+#if SANDBOX
     public static bool HasSupportedCpu => HardwareSandbox.Active
         ? HardwareSandbox.Laptop.CpuSupported
         : HasIntelCpu || AmdSmuPowerLimit.IsChipSupported;
+#else
+    public static bool HasSupportedCpu => HasIntelCpu || AmdSmuPowerLimit.IsChipSupported;
+#endif
 
     /// <summary>Whether the PawnIO service is registered. Says nothing about whether it answers.</summary>
     public static bool IsInstalled
     {
         get
         {
+            #if SANDBOX
             if (HardwareSandbox.Active) return false;
+            #endif
             if (_installed is { } known) return known;
 
             try
@@ -81,7 +87,9 @@ internal static class PawnIo
     {
         get
         {
+            #if SANDBOX
             if (HardwareSandbox.Active) return false;
+            #endif
             lock (Gate)
             {
                 if (!IsInstalled) return false;
@@ -154,7 +162,9 @@ internal static class PawnIo
 
     private static ulong? Execute(Channel channel, string function, int outputCells, params ulong[] arguments)
     {
+        #if SANDBOX
         if (HardwareSandbox.Active) return null;
+        #endif
         lock (Gate)
         {
             // Vendor gating lives in the callers (ReadMsr picks the channel; WriteMsr/ReadMchbar are Intel-only).
@@ -172,7 +182,9 @@ internal static class PawnIo
         bool closeOnAllErrors,
         params ulong[] arguments)
     {
+        #if SANDBOX
         if (HardwareSandbox.Active) return null;
+        #endif
         if (!channel.EnsureOpen()) return null;
 
         var input = new byte[FunctionNameLength + sizeof(ulong) * arguments.Length];

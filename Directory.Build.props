@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
-    <BaseOutputPath>$(MSBuildThisFileDirectory)bin\</BaseOutputPath>
+    <!-- Sandbox-enabled (test) app builds go under bin\sandbox\ so they never overwrite/share
+         the production output path; obj stays put so restore is unaffected. -->
+    <BaseOutputPath Condition="'$(IncludeSandbox)' != 'true'">$(MSBuildThisFileDirectory)bin\</BaseOutputPath>
+    <BaseOutputPath Condition="'$(IncludeSandbox)' == 'true'">$(MSBuildThisFileDirectory)bin\sandbox\</BaseOutputPath>
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\</BaseIntermediateOutputPath>
   </PropertyGroup>
 </Project>

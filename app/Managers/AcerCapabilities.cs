@@ -185,15 +185,21 @@ internal static class AcerCapabilitiesProvider
     /// The EC's adapter status from the last probe, or null before one has run. Read without the
     /// lock and without probing, so a 2 s telemetry tick cannot block on a probe.
     /// </summary>
+#if SANDBOX
     public static int? CachedAdapterStatus => HardwareSandbox.Active
         ? (HardwareSandbox.Laptop.EcHid?.Adapter is { } adapter ? (int)adapter : null)
         : _adapterStatus < 0 ? null : _adapterStatus;
+#else
+    public static int? CachedAdapterStatus => _adapterStatus < 0 ? null : _adapterStatus;
+#endif
 
     public static AcerCapabilities Current
     {
         get
         {
+            #if SANDBOX
             if (HardwareSandbox.Active) return HardwareSandbox.Laptop.Capabilities;
+            #endif
             lock (Gate)
             {
                 return _cached ??= Probe();
@@ -203,7 +209,9 @@ internal static class AcerCapabilitiesProvider
 
     public static AcerCapabilities Refresh()
     {
+        #if SANDBOX
         if (HardwareSandbox.Active) return HardwareSandbox.Laptop.Capabilities;
+        #endif
         lock (Gate)
         {
             _cached = Probe();
@@ -213,7 +221,9 @@ internal static class AcerCapabilitiesProvider
 
     public static void Invalidate()
     {
+#if SANDBOX
         if (HardwareSandbox.Active) return;
+#endif
         lock (Gate) _cached = null;
     }
 
