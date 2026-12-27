@@ -4,6 +4,7 @@ using System.Linq;
 using Nitrous.Diagnostics;
 using Nitrous.Enums;
 using Nitrous.Localization;
+using System.Windows.Threading;
 using Nitrous.Managers;
 
 namespace Nitrous.Ui;
@@ -20,6 +21,13 @@ namespace Nitrous.Ui;
 internal sealed class LightingSection
 {
     public const int LogoMaxSpeed = 5;
+
+    /// <summary>Debounce for the auto-off re-arm, mirroring the compact dashboard's 600 ms timer.</summary>
+    internal const int AutoOffRearmDelayMs = 600;
+
+    /// <summary>True when a lighting write should re-arm the EC auto-off countdown.</summary>
+    internal static bool ShouldRearmAutoOff(bool timeoutAvailable, int timeoutSeconds) =>
+        timeoutAvailable && timeoutSeconds > 0;
 
     /// <summary>Five global steps, matched pairs: keyboard 1/3/5/7/9 with the lid 1/2/3/4/5.</summary>
     public static int KeyboardSpeedFor(int step) => Math.Clamp(((step - 1) * 2) + 1, 1, 9);
@@ -53,6 +61,14 @@ internal sealed class LightingSection
         AllEffects.FirstOrDefault(e => e.Effect == effect).Name ?? effect.ToString();
 
     private readonly List<KeyboardColor> _zones = new(4);
+
+    // The auto-off lives on the EC (AcerWmiManager.Get/SetKeyboardBacklightTimeout); a lighting
+    // write switches the backlight on but only a write carrying the timeout re-arms its countdown.
+    private bool _timeoutAvailable;
+    private DispatcherTimer? _rearmTimer;
+    private int _pendingRearmBrightness = 100;
+
+    public bool TimeoutAvailable => _timeoutAvailable;
 
     public bool Available { get; private set; }
     public bool Zoned { get; private set; }
@@ -100,6 +116,9 @@ internal sealed class LightingSection
             .Where(e => e.Effect == KeyboardEffect.Static || KeyboardLighting.SupportsEffect(e.Effect))
             .ToArray();
         LogoAvailable = KeyboardLighting.HasLidDevice && SettingsManager.Get("KbLogoAvailable", -1) == 1;
+        // Mirror compact: a controller that refuses the timeout is remembered, not retried each load.
+        _timeoutAvailable = SettingsManager.Get("KbTimeoutRefused", 0) != 1 &&
+                            AcerWmiManager.GetKeyboardBacklightTimeout() is not null;
         Status = string.Empty;
     }
 
@@ -111,6 +130,16 @@ internal sealed class LightingSection
     public bool SetZone(int index, KeyboardColor colour, int brightness)
     {
         if (!PersistZone(index, colour)) return false;
+
+        return ApplyZones(brightness);
+    }
+
+    /// <summary>Sets every zone to one colour with a single hardware write (not one per zone).</summary>
+    public bool SetAllZones(KeyboardColor colour, int brightness)
+    {
+        if (!Available) return false;
+        for (var i = 0; i < _zones.Count; i++)
+            if (!PersistZone(i, colour)) return false;
 
         return ApplyZones(brightness);
     }
@@ -142,39 +171,45 @@ internal sealed class LightingSection
     {
         if (!Available) return false;
 
+        bool applied;
         try
         {
-            var applied = KeyboardLighting.SetZoneColors(_zones, brightness);
+            applied = KeyboardLighting.SetZoneColors(_zones, brightness);
             Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
             SettingsManager.Save("KbLightingSource", "Area");
-            return applied;
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the zone colours could not be written.", ex);
             Status = Loc.T("Lighting change failed.");
-            return false;
+            applied = false;
         }
+
+        ScheduleAutoOffRearm(brightness);
+        return applied;
     }
 
     public bool ApplyEffect(KeyboardEffect effect, int brightness, int speed)
     {
         if (!Available) return false;
 
+        bool applied;
         try
         {
-            var applied = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, _zones[0]);
+            applied = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, _zones[0]);
             Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
             SettingsManager.Save("KbEffect", EffectName(effect));
             SettingsManager.Save("KbLightingSource", "Area");
-            return applied;
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the effect could not be written.", ex);
             Status = Loc.T("Lighting change failed.");
-            return false;
+            applied = false;
         }
+
+        ScheduleAutoOffRearm(brightness);
+        return applied;
     }
 
     // --- global ------------------------------------------------------------------------------
@@ -187,6 +222,7 @@ internal sealed class LightingSection
     {
         if (!Available) return false;
 
+        bool appliedAll;
         try
         {
             var keyboardSpeed = KeyboardSpeedFor(step);
@@ -210,14 +246,17 @@ internal sealed class LightingSection
             SettingsManager.Save("KbGlobal_Brightness", brightness);
             SettingsManager.Save("KbGlobal_Speed", Math.Clamp(step, 1, LogoMaxSpeed));
             SettingsManager.Save("KbLightingSource", "Global");
-            return keyboardApplied && logoApplied;
+            appliedAll = keyboardApplied && logoApplied;
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the global preset could not be written.", ex);
             Status = Loc.T("Lighting change failed.");
-            return false;
+            appliedAll = false;
         }
+
+        ScheduleAutoOffRearm(brightness);
+        return appliedAll;
     }
 
     /// <summary>Static keeps the picker; Breathing and Neon cycle their own palette.</summary>
@@ -254,6 +293,45 @@ internal sealed class LightingSection
             Logger.Warn("Keyboard: the cover-logo change failed.", ex);
             Status = Loc.T("Cover-logo change failed.");
             return false;
+        }
+    }
+
+    /// <summary>Debounced re-arm of the EC auto-off after a keyboard lighting write (not ApplyLogo).</summary>
+    private void ScheduleAutoOffRearm(int brightness)
+    {
+        if (!_timeoutAvailable) return;
+        _pendingRearmBrightness = brightness;
+        _rearmTimer ??= CreateRearmTimer();
+        _rearmTimer.Stop();
+        _rearmTimer.Start();
+    }
+
+    private DispatcherTimer CreateRearmTimer()
+    {
+        var timer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(AutoOffRearmDelayMs)
+        };
+        timer.Tick += (_, _) => RearmKeyboardAutoOff();
+        return timer;
+    }
+
+    private void RearmKeyboardAutoOff()
+    {
+        _rearmTimer?.Stop();
+        var seconds = SettingsManager.Get("KbBacklightTimeout", 0);
+        if (!ShouldRearmAutoOff(_timeoutAvailable, seconds)) return;
+
+        try
+        {
+            if (AcerWmiManager.SetKeyboardBacklightTimeout(seconds, _pendingRearmBrightness))
+                Logger.Info($"Keyboard: auto-off re-armed for {seconds}s at {_pendingRearmBrightness}% after a lighting change.");
+            else
+                Logger.Warn("Keyboard: could not re-arm the auto-off after a lighting change.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: could not re-arm the auto-off.", ex);
         }
     }
 

@@ -448,7 +448,8 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         {
             var shift = (_clock * 40 * speed / 4) % 360;
             var hsl = ToHsl(zone);
-            zone = FromHsl((hsl.H + shift) % 360, hsl.S, hsl.L);
+            var (s, l) = NeonPalette(hsl.S, hsl.L);
+            zone = FromHsl((hsl.H + shift) % 360, s, l);
         }
 
         return Color.FromRgb(
@@ -478,6 +479,10 @@ public sealed class KeyboardPreviewControl : FrameworkElement
         var value = Math.Abs(Math.Sin(seed * 12.9898) * 43758.5453) % 1.0;
         return value;
     }
+
+    /// <summary>A near-white/grey/black base has no hue to walk, so Neon forces a vivid palette.</summary>
+    internal static (double S, double L) NeonPalette(double saturation, double lightness) =>
+        saturation < 0.25 ? (0.85, 0.55) : (saturation, lightness);
 
     private static (double H, double S, double L) ToHsl(Color colour)
     {

@@ -152,6 +152,8 @@ public sealed partial class LightPage : UserControl
             Zone2Btn.Visibility = zonedVisibility;
             Zone3Btn.Visibility = zonedVisibility;
             Zone4Btn.Visibility = zonedVisibility;
+            ZoneAllBtn.Visibility = zonedVisibility;
+            ZoneAllBtn.IsEnabled = _light.Zoned;
             ZoneLabelsGrid.Visibility = zonedVisibility;
             ZoneHint.Text = _light.Zoned
                 ? Loc.T("This keyboard reports four zones, so each takes its own colour.")
@@ -228,7 +230,7 @@ public sealed partial class LightPage : UserControl
         GlobalColourButton.IsEnabled = available && gStatic && !screenSync;
         GlobalColourReason.Text = gStatic ? "" : Loc.F("{0} cycles its own palette", Loc.T(gName));
         GlobalSpeedRow.Opacity = gStatic ? 0.35 : 1.0;
-        GlobalSpeedSlider.IsEnabled = available && !gStatic && (!sync || soundSync);
+        GlobalSpeedSlider.IsEnabled = available && !gStatic && (!sync || soundSync) && KeyboardLighting.EffectsWritable;
         GlobalSpeedText.Text = gStatic ? Loc.T("not used by Static") : $"{GlobalSpeedSlider.Value:0}";
 
         var lName = SelectedEffectName(LogoEffectBox, LightingSection.LogoEffects);
@@ -249,11 +251,14 @@ public sealed partial class LightPage : UserControl
             LightingSync.NormalizeTarget(SettingsManager.Get("KbSyncTarget", LightingSync.TargetBoth)) ==
             LightingSync.TargetBoth;
 
-        GlobalEffectBox.IsEnabled = available && !screenSync;
-        KbEffectBox.IsEnabled = available && !screenSync;
+        // A WMI BIOS that takes zone colours only has no byte for effect/brightness/speed.
+        GlobalEffectBox.IsEnabled = available && !screenSync && KeyboardLighting.EffectsWritable;
+        GlobalEffectBox.ToolTip = KeyboardLighting.EffectsWritable ? null : Loc.T("This model's lighting takes zone colours only.");
+        KbEffectBox.IsEnabled = available && !screenSync && KeyboardLighting.EffectsWritable;
+        KbEffectBox.ToolTip = KeyboardLighting.EffectsWritable ? null : Loc.T("This model's lighting takes zone colours only.");
         KbStaticTab.IsEnabled = available && !screenSync;
         KbDynamicTab.IsEnabled = available && !screenSync;
-        KbSpeedSlider.IsEnabled = available && KbDynamicTab.IsChecked == true && !screenSync;
+        KbSpeedSlider.IsEnabled = available && KbDynamicTab.IsChecked == true && !screenSync && KeyboardLighting.EffectsWritable;
 
         var zonesEnabled = available && KbStaticTab.IsChecked == true && !screenSync;
         Zone1Btn.IsEnabled = Zone2Btn.IsEnabled = Zone3Btn.IsEnabled = Zone4Btn.IsEnabled = zonesEnabled;
@@ -262,16 +267,17 @@ public sealed partial class LightPage : UserControl
         LogoEffectBox.IsEnabled = available && _light.LogoAvailable && !logoOwnedBySync;
         LogoBrightnessSlider.IsEnabled = available && _light.LogoAvailable && !logoOwnedBySync;
 
-        // Brightness is the sync cap, so it stays editable while sync runs.
-        GlobalBrightnessSlider.IsEnabled = available;
-        KbBrightnessSlider.IsEnabled = available;
+        // Brightness is the sync cap (stays editable while sync runs), but not writable on
+        // zone-colours-only models - mirror Compact.
+        GlobalBrightnessSlider.IsEnabled = available && KeyboardLighting.EffectsWritable;
+        KbBrightnessSlider.IsEnabled = available && KeyboardLighting.EffectsWritable;
 
         UpdateEffectControlStates();
     }
 
     private bool IsZonePicking =>
         LightAreaTab.IsChecked == true && AreaKeyboardTab.IsChecked == true && KbStaticTab.IsChecked == true &&
-        !(_light.SyncEnabled && SyncScreenTab.IsChecked == true);
+        _light.Zoned && !_light.SyncEnabled;
 
     private void RefreshLightingPreview()
     {
@@ -332,8 +338,7 @@ public sealed partial class LightPage : UserControl
         }
         else
         {
-            var keyboard = AreaKeyboardTab.IsChecked == true;
-            var animated = keyboard && KbDynamicTab.IsChecked == true;
+            var animated = KbDynamicTab.IsChecked == true;
             var effectName = animated ? SelectedEffectName(KbEffectBox, _light.DynamicEffects) : "Static";
             kbBright = KbBrightnessSlider.Value;
             KeyboardPreview.ZoneColors = zoned;
@@ -511,7 +516,7 @@ public sealed partial class LightPage : UserControl
                 _light.PersistZone(target, colour);
         }
         else if (all)
-            for (var i = 0; i < 4; i++) _light.SetZone(i, colour, brightness);
+            _light.SetAllZones(colour, brightness);
         else
             _light.SetZone(target, colour, brightness);
 
@@ -759,7 +764,7 @@ public sealed partial class LightPage : UserControl
         var sound = SyncSoundTab.IsChecked == true;
         var pulse = TogScreenPulse.IsChecked == true;
         SyncOffNote.Visibility = !screen && !sound ? Visibility.Visible : Visibility.Collapsed;
-        SyncTargetRow.Visibility = screen || sound ? Visibility.Visible : Visibility.Collapsed;
+        SyncTargetRow.Visibility = (screen || sound) && _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
         SaturationPanel.Visibility = screen ? Visibility.Visible : Visibility.Collapsed;
         ScreenPulsePanel.Visibility = screen ? Visibility.Visible : Visibility.Collapsed;
         FloorPanel.Visibility = screen && pulse ? Visibility.Visible : Visibility.Collapsed;
@@ -770,6 +775,8 @@ public sealed partial class LightPage : UserControl
 
     private void UpdateLogoPanels()
     {
+        if (LidBadgePanel is not null)
+            LidBadgePanel.Visibility = _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
         LogoRecheckBtn.Visibility = KeyboardLighting.HasLidDevice ? Visibility.Visible : Visibility.Collapsed;
         LogoRecheckBtn.Content = Loc.X(SettingsManager.Get("KbLogoAvailable", -1) < 0 ? "S0623" : "S0404");
         if (LightAreaTab.IsChecked == true && AreaLogoTab.IsChecked == true)

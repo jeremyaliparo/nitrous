@@ -147,7 +147,7 @@
                         </UniformGrid>
 
                         <!-- Lid logo badge -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,2">
+                        <StackPanel x:Name="LidBadgePanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,2">
                             <TextBlock Text="{loc:Tr S0732}" FontSize="8.5" Foreground="{DynamicResource TextDimBrush}"
                                        VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Border x:Name="LidBadgeBorder" Width="54" Height="20" CornerRadius="4"
@@ -380,9 +380,10 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock x:Name="LightingStatusText" Margin="0,6,0,0" FontSize="8.5" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
                         </StackPanel>
+
+                        <TextBlock x:Name="LightingStatusText" Margin="0,6,0,0" FontSize="8.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
             </Grid>
