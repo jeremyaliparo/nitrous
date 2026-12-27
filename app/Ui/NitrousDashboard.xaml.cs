@@ -4749,10 +4749,10 @@ public sealed partial class NitrousDashboard : Window
         KeyboardBrightnessText.Text = $"{_keyboardBrightness}%";
 
         // The auto-off lives on the embedded controller, not the lighting controller, so it can be
-        // missing even where the zones work. A controller that answers but stores nothing is
-        // remembered as not supporting it, so the box does not look usable on every launch.
-        var timeoutRefused = SettingsManager.Get("KbTimeoutRefused", 0) == 1;
-        var controllerTimeout = timeoutRefused ? null : AcerWmiManager.GetKeyboardBacklightTimeout();
+        // missing even where the zones work.
+        if (SettingsManager.GetValueNames().Contains("KbTimeoutRefused"))
+            SettingsManager.Delete("KbTimeoutRefused");
+        var controllerTimeout = AcerWmiManager.GetKeyboardBacklightTimeout();
         _keyboardTimeoutAvailable = controllerTimeout is not null;
 
         // Where there is no EC HID, the same setting is a firmware timeout reachable over
@@ -4802,9 +4802,7 @@ public sealed partial class NitrousDashboard : Window
         KeyboardTimeoutBox.IsEnabled = usable;
         KeyboardTimeoutBox.ToolTip = usable
             ? null
-            : timeoutRefused
-                ? Loc.T("This keyboard controller does not store an auto-off.")
-                : Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
+            : Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
 
         // Brightness on a model with no lighting controller. The EC HID keeps it on the newer units;
         // APGeAction keeps it on the WMI-only ones. ENEK models already have it on the LIGHT page.
@@ -5771,7 +5769,8 @@ public sealed partial class NitrousDashboard : Window
         if (_keyboardLoading || KeyboardTimeoutBox.SelectedIndex < 0) return;
 
         var seconds = KeyboardTimeouts[KeyboardTimeoutBox.SelectedIndex].Seconds;
-        SettingsManager.Save("KbBacklightTimeout", seconds);
+        var previous = SettingsManager.Get("KbBacklightTimeout", 0);
+        if (!Array.Exists(KeyboardTimeouts, t => t.Seconds == previous)) previous = 0;
 
         if (!_keyboardTimeoutAvailable)
         {
@@ -5780,10 +5779,17 @@ public sealed partial class NitrousDashboard : Window
             // This model keeps the setting as a firmware timeout reachable over APGeAction, and it
             // only offers 30 seconds or never. SetKeyboardAutoOff reads the value back, so a write
             // the firmware ignores is reported rather than shown as applied.
-            KeyboardTimeoutStatus.Text = AcerWmiManager.SetKeyboardAutoOff(
-                seconds != 0, _keyboardBrightnessAvailable ? _keyboardBrightnessLevel : null)
-                ? string.Empty
-                : Loc.T("Auto-off refused");
+            if (AcerWmiManager.SetKeyboardAutoOff(
+                    seconds != 0, _keyboardBrightnessAvailable ? _keyboardBrightnessLevel : null))
+            {
+                SettingsManager.Save("KbBacklightTimeout", seconds);
+                KeyboardTimeoutStatus.Text = string.Empty;
+            }
+            else
+            {
+                KeyboardTimeoutStatus.Text = Loc.T("Auto-off refused");
+                RestoreKeyboardTimeoutSelection(null, previous);
+            }
 
             return;
         }
@@ -5794,6 +5800,7 @@ public sealed partial class NitrousDashboard : Window
                     seconds, _keyboardBrightnessAvailable ? _keyboardBrightnessLevel : null))
             {
                 KeyboardTimeoutStatus.Text = Loc.T("Auto-off refused");
+                RestoreKeyboardTimeoutSelection(null, previous);
                 return;
             }
 
@@ -5803,30 +5810,39 @@ public sealed partial class NitrousDashboard : Window
 
             if (applied is { } state && state.TimeoutSeconds == seconds)
             {
+                SettingsManager.Save("KbBacklightTimeout", seconds);
                 KeyboardTimeoutStatus.Text = string.Empty;
                 return;
             }
 
-            if (applied == null)
-            {
+            if (applied is { } reported)
+                Logger.Warn($"Keyboard: auto-off write mismatch: attempted {seconds}s, controller reports {reported.TimeoutSeconds}s.");
+            else
                 Logger.Warn("Keyboard: could not read the auto-off back.");
-                return;
-            }
 
-            Logger.Warn($"Keyboard: wrote {seconds}s, controller reports " +
-                        $"{applied.Value.TimeoutSeconds}s.");
-
-            SettingsManager.Save("KbTimeoutRefused", 1);
-            _keyboardTimeoutAvailable = false;
-            KeyboardTimeoutBox.IsEnabled = false;
-            KeyboardTimeoutBox.ToolTip = Loc.T("This keyboard controller does not store an auto-off.");
-            KeyboardTimeoutStatus.Text = Loc.T("Auto-off not supported");
+            KeyboardTimeoutStatus.Text = Loc.T("This controller did not store the value.");
+            RestoreKeyboardTimeoutSelection(applied?.TimeoutSeconds, previous);
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: could not set the backlight auto-off.", ex);
             KeyboardTimeoutStatus.Text = Loc.T("Auto-off change failed");
+            RestoreKeyboardTimeoutSelection(null, previous);
         }
+    }
+
+    private void RestoreKeyboardTimeoutSelection(int? reportedSeconds, int previousSeconds)
+    {
+        var target = reportedSeconds is { } reported &&
+            Array.Exists(KeyboardTimeouts, t => t.Seconds == reported)
+                ? reported
+                : previousSeconds;
+        var index = Array.FindIndex(KeyboardTimeouts, t => t.Seconds == target);
+        if (index < 0 || index >= KeyboardTimeoutBox.Items.Count) index = 0;
+
+        _keyboardLoading = true;
+        try { KeyboardTimeoutBox.SelectedIndex = index; }
+        finally { _keyboardLoading = false; }
     }
 
     /// <summary>

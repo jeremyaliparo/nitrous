@@ -2471,8 +2471,9 @@ public sealed partial class SetupPage : UserControl
         _timeoutLoading = true;
         try
         {
-            var refused = SettingsManager.Get("KbTimeoutRefused", 0) == 1;
-            var controller = refused ? null : AcerWmiManager.GetKeyboardBacklightTimeout();
+            if (SettingsManager.GetValueNames().Contains("KbTimeoutRefused"))
+                SettingsManager.Delete("KbTimeoutRefused");
+            var controller = AcerWmiManager.GetKeyboardBacklightTimeout();
             _timeoutAvailable = controller is not null;
 
             // Where there is no EC HID, the same setting is a firmware timeout reachable over
@@ -2725,7 +2726,8 @@ public sealed partial class SetupPage : UserControl
         if (_timeoutLoading || KeyboardTimeoutBox.SelectedIndex < 0) return;
 
         var seconds = KeyboardTimeouts[KeyboardTimeoutBox.SelectedIndex].Seconds;
-        SettingsManager.Save("KbBacklightTimeout", seconds);
+        var previous = SettingsManager.Get("KbBacklightTimeout", 0);
+        if (!Array.Exists(KeyboardTimeouts, t => t.Seconds == previous)) previous = 0;
 
         if (!_timeoutAvailable)
         {
@@ -2733,8 +2735,16 @@ public sealed partial class SetupPage : UserControl
 
             // This model keeps the setting as a firmware timeout over APGeAction, which only offers
             // 30 seconds or never. The write is read back, so a refusal is reported, not claimed.
-            if (AcerWmiManager.SetKeyboardAutoOff(seconds != 0, _brightnessAvailable ? _brightnessLevel : null)) KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
-            else ShowTimeoutStatus(Loc.T("Auto-off refused"));
+            if (AcerWmiManager.SetKeyboardAutoOff(seconds != 0, _brightnessAvailable ? _brightnessLevel : null))
+            {
+                SettingsManager.Save("KbBacklightTimeout", seconds);
+                KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                ShowTimeoutStatus(Loc.T("Auto-off refused"));
+                RestoreKeyboardTimeoutSelection(null, previous);
+            }
             return;
         }
 
@@ -2743,8 +2753,8 @@ public sealed partial class SetupPage : UserControl
             if (!AcerWmiManager.SetKeyboardBacklightTimeout(
                     seconds, _brightnessAvailable ? _brightnessLevel : null))
             {
-                SettingsManager.Save("KbTimeoutRefused", 1);
                 ShowTimeoutStatus(Loc.T("Auto-off refused"));
+                RestoreKeyboardTimeoutSelection(null, previous);
                 return;
             }
 
@@ -2753,27 +2763,39 @@ public sealed partial class SetupPage : UserControl
             var applied = await ReadKeyboardTimeoutAsync(seconds);
             if (applied is { } state && state.TimeoutSeconds == seconds)
             {
+                SettingsManager.Save("KbBacklightTimeout", seconds);
                 KeyboardTimeoutStatus.Visibility = Visibility.Collapsed;
                 return;
             }
 
-            // Mirror Compact: a read-back mismatch means the controller cannot store an auto-off,
-            // so persist the refusal (read at RefreshKeyboardTimeout) and disable the box.
-            if (applied is not null)
-            {
-                SettingsManager.Save("KbTimeoutRefused", 1);
-                _timeoutAvailable = false;
-                KeyboardTimeoutBox.IsEnabled = false;
-                KeyboardTimeoutBox.ToolTip = Loc.T("This keyboard controller does not store an auto-off.");
-            }
+            if (applied is { } reported)
+                Logger.Warn($"Keyboard: auto-off write mismatch: attempted {seconds}s, controller reports {reported.TimeoutSeconds}s.");
+            else
+                Logger.Warn("Keyboard: could not read the auto-off back.");
 
             ShowTimeoutStatus(Loc.T("This controller did not store the value."));
+            RestoreKeyboardTimeoutSelection(applied?.TimeoutSeconds, previous);
         }
         catch (Exception ex)
         {
             Logger.Warn("Keyboard: the auto-off could not be applied.", ex);
             ShowTimeoutStatus(Loc.T("Auto-off failed. See the log."));
+            RestoreKeyboardTimeoutSelection(null, previous);
         }
+    }
+
+    private void RestoreKeyboardTimeoutSelection(int? reportedSeconds, int previousSeconds)
+    {
+        var target = reportedSeconds is { } reported &&
+            Array.Exists(KeyboardTimeouts, t => t.Seconds == reported)
+                ? reported
+                : previousSeconds;
+        var index = Array.FindIndex(KeyboardTimeouts, t => t.Seconds == target);
+        if (index < 0 || index >= KeyboardTimeoutBox.Items.Count) index = 0;
+
+        _timeoutLoading = true;
+        try { KeyboardTimeoutBox.SelectedIndex = index; }
+        finally { _timeoutLoading = false; }
     }
 
     private static async Task<(int Brightness, int TimeoutSeconds)?> ReadKeyboardTimeoutAsync(int wanted)
