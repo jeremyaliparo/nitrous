@@ -167,12 +167,36 @@ public static class SceneStore
         ["gaming-occasion"] = "Gaming occasion"
     };
 
+    private static readonly Dictionary<string, string> CanonicalDefaultDescriptions = new(StringComparer.Ordinal)
+    {
+        ["quiet-occasion"] = "Quiet profile for light work",
+        ["daily-occasion"] = "Balanced profile for everyday tasks",
+        ["gaming-occasion"] = "Performance profile for gaming"
+    };
+
+    private const string DescriptionsRevisionKey = "SceneDescriptionsRevision";
+
     public static List<Scene> Defaults() =>
     [
-        new() { Id = "quiet-occasion", Name = CanonicalDefaultNames["quiet-occasion"], Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
-        new() { Id = "daily-occasion", Name = CanonicalDefaultNames["daily-occasion"], Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
-        new() { Id = "gaming-occasion", Name = CanonicalDefaultNames["gaming-occasion"], Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
+        new() { Id = "quiet-occasion", Name = CanonicalDefaultNames["quiet-occasion"], Description = CanonicalDefaultDescriptions["quiet-occasion"], Profile = PowerProfile.Quiet, Fan = AppFanMode.Auto },
+        new() { Id = "daily-occasion", Name = CanonicalDefaultNames["daily-occasion"], Description = CanonicalDefaultDescriptions["daily-occasion"], Profile = PowerProfile.Balanced, Fan = AppFanMode.Auto },
+        new() { Id = "gaming-occasion", Name = CanonicalDefaultNames["gaming-occasion"], Description = CanonicalDefaultDescriptions["gaming-occasion"], Profile = PowerProfile.Performance, Fan = AppFanMode.Max }
     ];
+
+    internal static bool FillStarterDescriptions(List<Scene> scenes)
+    {
+        var changed = false;
+        foreach (var scene in scenes)
+        {
+            if (CanonicalDefaultDescriptions.TryGetValue(scene.Id, out var description)
+                && string.IsNullOrWhiteSpace(scene.Description))
+            {
+                scene.Description = description;
+                changed = true;
+            }
+        }
+        return changed;
+    }
 
     /// <summary>
     /// Maps a default scene's localized seeded name back to its canonical English name. A custom name
@@ -208,10 +232,18 @@ public static class SceneStore
                 }
             }
 
-            if (repaired)
+            var filled = false;
+            if (SettingsManager.Get(DescriptionsRevisionKey, 0) < 1)
+            {
+                filled = FillStarterDescriptions(scenes);
+                SettingsManager.Save(DescriptionsRevisionKey, 1);
+            }
+
+            if (repaired || filled)
             {
                 SettingsManager.Save(ScenesKey, JsonSerializer.Serialize(scenes, JsonOptions));
-                Logger.Info("Scenes: repaired localized default scene names to canonical English.");
+                if (repaired)
+                    Logger.Info("Scenes: repaired localized default scene names to canonical English.");
             }
 
             return scenes;
