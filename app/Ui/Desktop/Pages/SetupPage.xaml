@@ -276,7 +276,7 @@
                                         <Grid>
                                             <TextBlock Text="{loc:Tr S0748}" FontSize="9.5" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="AutoSwitchAcSceneBox" MinWidth="104" HorizontalAlignment="Right"
+                                            <ComboBox x:Name="AutoSwitchAcSceneBox" Tag="1" MinWidth="104" HorizontalAlignment="Right"
                                                       Style="{StaticResource DarkComboBox}" SelectionChanged="AutoSwitchScene_Changed"/>
                                         </Grid>
                                     </Border>
@@ -284,7 +284,7 @@
                                         <Grid>
                                             <TextBlock Text="{loc:Tr S0749}" FontSize="9.5" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="AutoSwitchDcSceneBox" MinWidth="104" HorizontalAlignment="Right"
+                                            <ComboBox x:Name="AutoSwitchDcSceneBox" Tag="0" MinWidth="104" HorizontalAlignment="Right"
                                                       Style="{StaticResource DarkComboBox}" SelectionChanged="AutoSwitchScene_Changed"/>
                                         </Grid>
                                     </Border>
@@ -313,7 +313,7 @@
 
                                 <Border Style="{StaticResource InnerCard}" Padding="9,8">
                                     <WrapPanel VerticalAlignment="Center">
-                                        <ComboBox x:Name="AppRunningBox" MinWidth="170" MaxWidth="230" Margin="0,0,6,4"
+                                        <ComboBox x:Name="AppRunningBox" DropDownOpened="AppRunningBox_DropDownOpened" MinWidth="170" MaxWidth="230" Margin="0,0,6,4"
                                                   Style="{StaticResource DarkComboBox}" ToolTip="{loc:Tr S0078}"/>
                                         <TextBlock Text="→" FontSize="9.5" Foreground="{DynamicResource TextDimBrush}"
                                                    VerticalAlignment="Center" Margin="0,0,6,4"/>

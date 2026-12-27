@@ -1166,7 +1166,8 @@ public sealed partial class SetupPage : UserControl
     {
         if (_themeLoading || ThemeUnitBox.SelectedIndex < 0) return;
 
-        SettingsManager.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
+        SettingsProfile.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
+        Vm?.RefreshTemperatureLabels();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1436,6 +1437,16 @@ public sealed partial class SetupPage : UserControl
             foreach (var scene in SceneStore.Load())
                 NewAppSceneBox.Items.Add(new ComboBoxItem { Content = scene.Name, Tag = scene.Id });
             NewAppSceneBox.SelectedIndex = NewAppSceneBox.Items.Count > 1 ? 1 : 0;
+
+            if (AppRunningBox.Items.Count == 0)
+            {
+                AppRunningBox.Items.Add(new ComboBoxItem
+                {
+                    Content = Loc.T("Choose a running app"),
+                    IsEnabled = false
+                });
+                AppRunningBox.SelectedIndex = 0;
+            }
 
             AppEnabledToggle.IsChecked = AppProfileStore.Enabled;
         }
@@ -2090,40 +2101,46 @@ public sealed partial class SetupPage : UserControl
 
     private void InitializeUsbCharging()
     {
-        // Re-read every time the category opens (the tray can change it), so the list is rebuilt.
-        UsbChargingFloorBox.Items.Clear();
-        foreach (var floor in AcerWmiProtocol.UsbChargingFloors)
-            UsbChargingFloorBox.Items.Add($"{floor}%");
-
-        var state = AcerWmiManager.GetUsbCharging();
-        _usbChargingAvailable = state.HasValue;
-
-        TogUsbCharging.IsEnabled = _usbChargingAvailable;
-        UsbChargingFloorBox.IsEnabled = _usbChargingAvailable;
-
-        if (state is { } current)
+        _usbChargingLoading = true;
+        try
         {
-            _usbChargingFloor = current.Floor ?? 30;
-            TogUsbCharging.IsChecked = current.On;
-            UsbChargingFloorBox.SelectedIndex =
-                Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, _usbChargingFloor));
-        }
-        else
-        {
-            UsbChargingFloorBox.SelectedIndex =
-                Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, 30));
-            TogUsbCharging.ToolTip =
-                Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
-        }
+            // Re-read every time the category opens (the tray can change it), so the list is rebuilt.
+            UsbChargingFloorBox.Items.Clear();
+            foreach (var floor in AcerWmiProtocol.UsbChargingFloors)
+                UsbChargingFloorBox.Items.Add($"{floor}%");
 
-        if (UsbFloorWrap is not null)
-        {
-            var floorActive = _usbChargingAvailable && TogUsbCharging.IsChecked == true;
-            UsbFloorWrap.Opacity = floorActive ? 1.0 : 0.38;
-            UsbChargingFloorBox.IsEnabled = floorActive;
-        }
+            var state = AcerWmiManager.GetUsbCharging();
+            _usbChargingAvailable = state.HasValue;
 
-        _usbChargingLoading = false;
+            TogUsbCharging.IsEnabled = _usbChargingAvailable;
+            UsbChargingFloorBox.IsEnabled = _usbChargingAvailable;
+
+            if (state is { } current)
+            {
+                _usbChargingFloor = current.Floor ?? 30;
+                TogUsbCharging.IsChecked = current.On;
+                UsbChargingFloorBox.SelectedIndex =
+                    Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, _usbChargingFloor));
+            }
+            else
+            {
+                UsbChargingFloorBox.SelectedIndex =
+                    Math.Max(0, Array.IndexOf(AcerWmiProtocol.UsbChargingFloors, 30));
+                TogUsbCharging.ToolTip =
+                    Loc.T("Nitrous cannot reach this setting on this model; the OEM software may still offer it.");
+            }
+
+            if (UsbFloorWrap is not null)
+            {
+                var floorActive = _usbChargingAvailable && TogUsbCharging.IsChecked == true;
+                UsbFloorWrap.Opacity = floorActive ? 1.0 : 0.38;
+                UsbChargingFloorBox.IsEnabled = floorActive;
+            }
+        }
+        finally
+        {
+            _usbChargingLoading = false;
+        }
     }
 
     private void UsbCharging_Toggled(object sender, RoutedEventArgs e)
