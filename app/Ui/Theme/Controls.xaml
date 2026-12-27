@@ -148,7 +148,7 @@
                                 <TranslateTransform x:Name="KnobShift"/>
                             </Grid.RenderTransform>
                             <Border CornerRadius="6" Background="{DynamicResource TextMutedBrush}"/>
-                            <Border x:Name="KnobOn" CornerRadius="6" Background="#FFFFFF" Opacity="0"/>
+                            <Border x:Name="KnobOn" CornerRadius="6" Background="{DynamicResource OnAccentBrush}" Opacity="0"/>
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -185,7 +185,7 @@
                                 BorderBrush="{DynamicResource DesktopLine2Brush}" BorderThickness="1">
                             <Grid>
                                 <Path x:Name="Check" Data="M2.5,7 L5.8,10.2 L10.8,3.2"
-                                      Stroke="#FFFFFF" StrokeThickness="1.8"
+                                      Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="1.8"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       StrokeLineJoin="Round"
                                       Visibility="Collapsed"/>
@@ -233,7 +233,7 @@
                                     Background="{DynamicResource DesktopPanelBrush}"
                                     BorderBrush="{DynamicResource DesktopLine2Brush}" BorderThickness="1">
                                 <Path x:Name="Check" Data="M2,5.5 L4.5,8 L8.5,2.5"
-                                      Stroke="#FFFFFF" StrokeThickness="1.6"
+                                      Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="1.6"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Visibility="Collapsed"/>
                             </Border>

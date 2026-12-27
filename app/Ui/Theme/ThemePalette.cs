@@ -516,15 +516,17 @@ internal static class ThemePalette
         Add(d, "AccentDeepBrush", accentDeep);
         Add(d, "AccentWashBrush", accentWash);
         Add(d, "AccentSoftBrush", Color.FromArgb(41, accent.R, accent.G, accent.B));
-        Add(d, "OnAccentBrush", Luminance(accent) > 0.55 ? Parse("#0A0B0E") : Colors.White);
+        // Text sits on AccentDeepBrush, so pick ink by WCAG contrast against that fill.
+        var onAccentInk = Parse("#0A0B0E");
+        Add(d, "OnAccentBrush", Contrast(onAccentInk, accentDeep) > Contrast(Colors.White, accentDeep) ? onAccentInk : Colors.White);
 
         // --- fixed status -------------------------------------------------------------------
         Add(d, "DangerBrush", display.Danger);
         Add(d, "WarnBrush", display.Warn);
         Add(d, "SuccessBrush", display.Success);
         Add(d, "HotBrush", hot);
-        Add(d, "CyanBrush", Parse("#00E5FF"));
-        var seriesGpu = SeriesGpu(accent);
+        Add(d, "CyanBrush", light ? Parse("#0E7490") : Parse("#00E5FF"));
+        var seriesGpu = ClampLuminance(SeriesGpu(accent), display.AccentMin, display.AccentMax);
         Add(d, "SeriesGpuBrush", seriesGpu);
         Add(d, "SeriesGpuSoftBrush", Color.FromArgb(36, seriesGpu.R, seriesGpu.G, seriesGpu.B));
         Add(d, "CyanSoftBrush", Color.FromArgb(light ? (byte)22 : (byte)26, 0x00, 0xE5, 0xFF));
@@ -546,8 +548,8 @@ internal static class ThemePalette
         var isMidnightDefault = !light && surface == ThemeSurface.Midnight && card == ThemeCard.Default;
         var desktopBg = isMidnightDefault ? Parse("#0C0C13") : (light ? canvas.Bg1 : Shade(canvas.Bg1, 4));
         var desktopPanel = isMidnightDefault ? Parse("#13131D") : (light ? canvas.CardTop : Nudge(canvas.CardBottom, 2));
-        var desktopPanelInner = isMidnightDefault ? Parse("#191926") : (light ? canvas.Well : Lift(desktopPanel, 6));
-        var desktopPanelHover = isMidnightDefault ? Parse("#1B1B29") : (light ? Nudge(desktopPanel, -4) : Lift(desktopPanel, 8));
+        var desktopPanelInner = isMidnightDefault ? Parse("#191926") : (light ? Shade(desktopPanel, 9) : Lift(desktopPanel, 6));
+        var desktopPanelHover = isMidnightDefault ? Parse("#1B1B29") : (light ? Nudge(desktopPanel, -12) : Lift(desktopPanel, 8));
         var desktopLine = isMidnightDefault ? Parse("#24243A") : canvas.Line;
         var desktopLine2 = isMidnightDefault ? Parse("#2F2F4A") : canvas.Line2;
         var accentActiveBg = light
@@ -636,6 +638,14 @@ internal static class ThemePalette
         }
 
         return (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
+    }
+
+    /// <summary>WCAG contrast ratio between two colours.</summary>
+    private static double Contrast(Color a, Color b)
+    {
+        var la = Luminance(a);
+        var lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     public static Color Blend(Color from, Color to, double t)
