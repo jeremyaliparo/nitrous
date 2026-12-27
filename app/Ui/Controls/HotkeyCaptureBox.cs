@@ -98,23 +98,27 @@ public sealed class HotkeyCaptureBox : Control
             return;
         }
 
+        var key = HotkeyBinding.ResolveKey(e.Key, e.SystemKey);
+
+        // Tab/Shift+Tab navigate; pass through without marking handled.
+        if (HotkeyBinding.IsTabKey(key))
+            return;
+
         e.Handled = true;
 
         // A modifier on its own is not a combination.
-        if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
-            or Key.LeftAlt or Key.RightAlt or Key.System or Key.LWin or Key.RWin)
+        if (HotkeyBinding.IsBareModifier(key))
         {
             return;
         }
 
-        if (e.Key == Key.Escape)
+        if (key == Key.Escape)
         {
             Combo = string.Empty;
             Keyboard.ClearFocus();
             return;
         }
 
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
 
         // Reading the modifiers off the keyboard keeps Ctrl held down while a key is pressed and

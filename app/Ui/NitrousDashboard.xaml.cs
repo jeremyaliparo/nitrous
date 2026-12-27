@@ -6985,19 +6985,23 @@ public sealed partial class NitrousDashboard : Window
 
     private void Hotkey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        var key = HotkeyBinding.ResolveKey(e.Key, e.SystemKey);
+
+        // Tab/Shift+Tab navigate; pass through without marking handled.
+        if (HotkeyBinding.IsTabKey(key)) return;
+
         e.Handled = true; // Prevent standard typing
 
         if (sender is not TextBox txt || txt.Tag == null) return;
 
         // Ignore modifier keys pressed on their own.
-        if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
-            or Key.LeftAlt or Key.RightAlt or Key.System)
+        if (HotkeyBinding.IsBareModifier(key))
             return;
 
         var settingKey = (string)txt.Tag;
 
         // ESC clears the hotkey.
-        if (e.Key == Key.Escape)
+        if (key == Key.Escape)
         {
             txt.Text = Loc.T("None");
             SettingsManager.Save(settingKey, "");
@@ -7006,7 +7010,6 @@ public sealed partial class NitrousDashboard : Window
             return;
         }
 
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
 
         uint modifiers = 0;
