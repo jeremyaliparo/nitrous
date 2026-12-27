@@ -245,6 +245,21 @@ public sealed partial class SetupPage : UserControl
         ("About, licence & privacy", "MIT licence, GitHub, Discord, zero telemetry", "about", "")
     ];
 
+    // Localized tab labels (S0049 Power, S0051 System, S0053 Keyboard, S0055 Sound, S0057 Theme, S0059 About);
+    // S0423 is "SETUP" itself, so no category tag needs a new key.
+    private static string SearchCategoryLabel(string cat) => cat switch
+    {
+        "power" => Loc.X("S0049"),
+        "system" => Loc.X("S0051"),
+        "keys" => Loc.X("S0053"),
+        "sound" => Loc.X("S0055"),
+        "theme" => Loc.X("S0057"),
+        "about" => Loc.X("S0059"),
+        _ => cat
+    };
+
+    private bool _clearingSearch;
+
     private void SetupSearch_Changed(object sender, TextChangedEventArgs e)
     {
         if (SetupSearchPanel is null || SetupSearchHits is null) return;
@@ -254,7 +269,7 @@ public sealed partial class SetupPage : UserControl
         if (q.Length == 0)
         {
             SetupSearchPanel.Visibility = Visibility.Collapsed;
-            ShowCategory();
+            if (!_clearingSearch) ShowCategory();
             return;
         }
 
@@ -267,7 +282,12 @@ public sealed partial class SetupPage : UserControl
         SetupSearchPanel.Visibility = Visibility.Visible;
 
         var hits = SearchIndex.Where(x =>
-            (x.Title + " " + x.Desc + " " + x.Cat).Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        {
+            var raw = x.Title + " " + x.Desc + " " + x.Cat + " " + SearchCategoryLabel(x.Cat);
+            var localized = Loc.T(x.Title) + " " + Loc.T(x.Desc) + " " + Loc.T(x.Cat) + " " + SearchCategoryLabel(x.Cat);
+            return raw.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || localized.Contains(q, StringComparison.OrdinalIgnoreCase);
+        }).ToList();
         SetupSearchCount.Text = hits.Count == 1 ? Loc.T("1 match") : Loc.F("{0} matches", hits.Count);
         SetupSearchHits.Children.Clear();
 
@@ -294,7 +314,7 @@ public sealed partial class SetupPage : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 Style = (Style)FindResource("PillChip")
             };
-            tag.Child = new TextBlock { Text = hit.Cat.ToUpperInvariant() + " →", FontSize = 8, Foreground = (Brush)FindResource("TextMutedBrush") };
+            tag.Child = new TextBlock { Text = SearchCategoryLabel(hit.Cat).ToUpperInvariant() + " →", FontSize = 8, Foreground = (Brush)FindResource("TextMutedBrush") };
             g.Children.Add(tag);
             card.Child = g;
             var targetCat = hit.Cat;
@@ -324,12 +344,14 @@ public sealed partial class SetupPage : UserControl
 
         _ = Task.Run(() =>
         {
+            if (!BootLogo.IsSupported) return;
             var current = BootLogo.Read();
             var preview = current?.Data is { } data ? LoadLogoImage(data) : null;
             try
             {
                 Dispatcher.InvokeAsync(() =>
                 {
+                    BootLogoCard.Visibility = Visibility.Visible;
                     BootLogoPreview.Source = preview;
                     BootLogoRemoveButton.IsEnabled = current is not null;
                     BootLogoStatus.Text = overrideStatus ?? (current is null
@@ -1099,6 +1121,7 @@ public sealed partial class SetupPage : UserControl
     {
         ModeColors.Reset();
         BuildOsdColourSwatches();
+        UpdateToastPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1369,7 +1392,7 @@ public sealed partial class SetupPage : UserControl
     /// to a model that does not implement it cannot be verified. The mode runs in the controller:
     /// it drains the pack to empty and charges it back to full, then clears the flag itself.
     /// </summary>
-    private void RefreshBatteryCalibration()
+    private void RefreshBatteryCalibration(string? overrideStatus = null)
     {
         if (BatteryCalibrationCard is null) return;
 
@@ -1390,11 +1413,11 @@ public sealed partial class SetupPage : UserControl
             BatteryCalibrationChip.Text = calibration.Active ? Loc.T("Running") : Loc.T("Not running");
             BatteryCalibrationChip.Foreground = (Brush)FindResource(calibration.Active ? "WarnBrush" : "TextMutedBrush");
         }
-        BatteryCalibrationStatus.Text = calibration.Active
+        BatteryCalibrationStatus.Text = overrideStatus ?? (calibration.Active
             ? Loc.T("Running. The controller stops on its own once the pack is full.")
             : onAc
                 ? Loc.T("Not running. Start it when the machine can be left alone.")
-                : Loc.T("Not running. Plug in the adapter to start a calibration.");
+                : Loc.T("Not running. Plug in the adapter to start a calibration."));
     }
 
     private async void BatteryCalibration_Click(object sender, RoutedEventArgs e)
@@ -1412,8 +1435,9 @@ public sealed partial class SetupPage : UserControl
         BatteryCalibrationButton.IsEnabled = false;
         BatteryCalibrationStatus.Text = calibration.Active ? Loc.T("Stopping...") : Loc.T("Starting...");
         if (!await AcerWmiManager.SetBatteryCalibrationAsync(!calibration.Active))
-            BatteryCalibrationStatus.Text = Loc.T("The controller refused the request.");
-        RefreshBatteryCalibration();
+            RefreshBatteryCalibration(Loc.T("The controller refused the request."));
+        else
+            RefreshBatteryCalibration();
     }
     /// <summary>Power modes the firmware exposes, in Acer's order; matches the mode buttons.</summary>
     private static PowerProfile[] AppProfileChoices() => AcerWmiManager.SupportedProfileChoices().ToArray();
@@ -1785,7 +1809,7 @@ public sealed partial class SetupPage : UserControl
 
     // --- setup: sound -------------------------------------------------------------------------
 
-    private sealed record MicRow(Slider Level, TextBlock Percent, CheckBox Mute, CheckBox Keep, TextBlock Status);
+    private sealed record MicRow(Slider Level, TextBlock Percent, CheckBox Mute, CheckBox Keep, TextBlock Status, Border Card, WrapPanel Chips);
 
     private readonly Dictionary<string, MicRow> _micRows = new(StringComparer.OrdinalIgnoreCase);
     private bool _micLoading;
@@ -1831,6 +1855,7 @@ public sealed partial class SetupPage : UserControl
                 row.Mute.IsChecked = device.Muted;
                 row.Keep.IsChecked = MicrophoneManager.PinLevel(device.Id) >= 0;
                 row.Status.Text = MicrophoneStatus(device, defaultId);
+                UpdateMicRowBadges(row, device, defaultId);
             }
         }
         finally
@@ -1883,9 +1908,6 @@ public sealed partial class SetupPage : UserControl
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
 
         var chips = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-        if (isDefault) chips.Children.Add(BuildMicChip(Loc.T("Default"), "TextMutedBrush", "DesktopLineBrush"));
-        if (isPinned) chips.Children.Add(BuildMicChip(Loc.T("Pinned"), "AccentBrush", "AccentDeepBrush"));
-        if (device.Muted) chips.Children.Add(BuildMicChip(Loc.T("Muted"), "WarnBannerTextBrush", "WarnBannerBorderBrush"));
 
         var status = new TextBlock
         {
@@ -1898,7 +1920,7 @@ public sealed partial class SetupPage : UserControl
 
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         titleStack.Children.Add(name);
-        if (chips.Children.Count > 0) titleStack.Children.Add(chips);
+        titleStack.Children.Add(chips);
         titleStack.Children.Add(status);
 
         var percent = new TextBlock
@@ -1998,8 +2020,23 @@ public sealed partial class SetupPage : UserControl
         card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
         card.SetResourceReference(Border.BorderBrushProperty, isPinned ? "AccentDeepBrush" : "DesktopLineBrush");
 
-        _micRows[device.Id] = new MicRow(level, percent, mute, keep, status);
+        var row = new MicRow(level, percent, mute, keep, status, card, chips);
+        _micRows[device.Id] = row;
+        UpdateMicRowBadges(row, device, defaultId);
         return card;
+    }
+
+    private void UpdateMicRowBadges(MicRow row, MicrophoneManager.State device, string defaultId)
+    {
+        var isDefault = string.Equals(device.Id, defaultId, StringComparison.OrdinalIgnoreCase);
+        var isPinned = MicrophoneManager.PinLevel(device.Id) >= 0;
+        row.Chips.Children.Clear();
+        if (isDefault) row.Chips.Children.Add(BuildMicChip(Loc.T("Default"), "TextMutedBrush", "DesktopLineBrush"));
+        if (isPinned) row.Chips.Children.Add(BuildMicChip(Loc.T("Pinned"), "AccentBrush", "AccentDeepBrush"));
+        if (device.Muted) row.Chips.Children.Add(BuildMicChip(Loc.T("Muted"), "WarnBannerTextBrush", "WarnBannerBorderBrush"));
+        row.Chips.Margin = row.Chips.Children.Count > 0 ? new Thickness(0, 4, 0, 0) : new Thickness(0);
+        row.Card.SetResourceReference(Border.BorderBrushProperty, isPinned ? "AccentDeepBrush" : "DesktopLineBrush");
+        row.Status.Text = MicrophoneStatus(device, defaultId);
     }
 
     private static Border BuildMicChip(string text, string fgKey, string borderKey)
@@ -2071,6 +2108,8 @@ public sealed partial class SetupPage : UserControl
         if (_micLoading || sender is not CheckBox { Tag: string id } check) return;
         if (!MicrophoneManager.SetMute(id, check.IsChecked == true))
             Logger.Warn("Microphone: the mute switch did not take.");
+        if (_micRows.TryGetValue(id, out var row) && MicrophoneManager.Read(id) is { } device)
+            UpdateMicRowBadges(row, device, MicrophoneManager.Read()?.Id ?? "");
     }
 
     private void MicrophoneKeep_Toggled(object sender, RoutedEventArgs e)
@@ -2090,7 +2129,7 @@ public sealed partial class SetupPage : UserControl
         }
 
         if (MicrophoneManager.Read(id) is { } device)
-            row.Status.Text = MicrophoneStatus(device, MicrophoneManager.Read()?.Id ?? "");
+            UpdateMicRowBadges(row, device, MicrophoneManager.Read()?.Id ?? "");
     }
 
     // --- setup: power -------------------------------------------------------------------------
@@ -2184,6 +2223,13 @@ public sealed partial class SetupPage : UserControl
 
     private void SetupNav_Checked(object sender, RoutedEventArgs e) => ShowCategory();
 
+    // Clicking the already-checked tab fires no Checked, so Click re-shows the category (clearing search).
+    private void SetupNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (SetupSearchPanel?.Visibility == Visibility.Visible || (SetupSearchBox?.Text?.Length > 0))
+            ShowCategory();
+    }
+
     /// <summary>
     /// One SETUP category at a time. The Theme category is filled from settings when it opens, not
     /// on every visit to SETUP, because building the preset list and the swatches costs a frame.
@@ -2217,6 +2263,14 @@ public sealed partial class SetupPage : UserControl
     internal void ShowCategory()
     {
         if (SetupPowerPanel is null) return;
+
+        if (SetupSearchBox is not null && (SetupSearchBox.Text?.Length > 0))
+        {
+            _clearingSearch = true;
+            try { SetupSearchBox.Text = ""; }
+            finally { _clearingSearch = false; }
+        }
+        if (SetupSearchPanel is not null) SetupSearchPanel.Visibility = Visibility.Collapsed;
 
         var power = SetupPowerTab.IsChecked == true;
         var system = SetupSystemTab.IsChecked == true;

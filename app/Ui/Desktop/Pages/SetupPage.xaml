@@ -43,22 +43,22 @@
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="SetupPowerTab" GroupName="SetupNav" Content="{loc:Tr S0049}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconPower}"
-                                             IsChecked="True" Checked="SetupNav_Checked"/>
+                                             IsChecked="True" Checked="SetupNav_Checked" Click="SetupNav_Click"/>
                                 <RadioButton x:Name="SetupSystemTab" GroupName="SetupNav" Content="{loc:Tr S0051}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconChip}"
-                                             Checked="SetupNav_Checked"/>
+                                             Checked="SetupNav_Checked" Click="SetupNav_Click"/>
                                 <RadioButton x:Name="SetupKeysTab" GroupName="SetupNav" Content="{loc:Tr S0053}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconKeyboard}"
-                                             Checked="SetupNav_Checked"/>
+                                             Checked="SetupNav_Checked" Click="SetupNav_Click"/>
                                 <RadioButton x:Name="SetupSoundTab" GroupName="SetupNav" Content="{loc:Tr S0055}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconSound}"
-                                             Checked="SetupNav_Checked"/>
+                                             Checked="SetupNav_Checked" Click="SetupNav_Click"/>
                                 <RadioButton x:Name="SetupThemeTab" GroupName="SetupNav" Content="{loc:Tr S0057}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconScreen}"
-                                             Checked="SetupNav_Checked"/>
+                                             Checked="SetupNav_Checked" Click="SetupNav_Click"/>
                                 <RadioButton x:Name="SetupAboutTab" GroupName="SetupNav" Content="{loc:Tr S0059}"
                                              Style="{StaticResource SetupNavStyle}" Tag="{StaticResource IconInfo}"
-                                             Checked="SetupNav_Checked"/>
+                                             Checked="SetupNav_Checked" Click="SetupNav_Click"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -422,9 +422,11 @@
                                                Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <Button Content="{loc:Tr S0518}" Style="{StaticResource SmallButton}"
-                                                Command="{Binding DisableAcerServicesCommand}" ToolTip="{loc:Tr S0519}"/>
+                                                Command="{Binding DisableAcerServicesCommand}" IsEnabled="{Binding CanDisableAcerServices}"
+                                                ToolTip="{loc:Tr S0519}" ToolTipService.ShowOnDisabled="True"/>
                                         <Button Content="{loc:Tr S0520}" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
-                                                Command="{Binding RestoreAcerServicesCommand}" ToolTip="{loc:Tr S0521}"/>
+                                                Command="{Binding RestoreAcerServicesCommand}" IsEnabled="{Binding CanRestoreAcerServices}"
+                                                ToolTip="{loc:Tr S0521}" ToolTipService.ShowOnDisabled="True"/>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -432,7 +434,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
-                        <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                        <Border x:Name="BootLogoCard" Style="{StaticResource CardPanel}" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
                                     <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0514}"/>
@@ -461,7 +463,7 @@
                                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                             <Button x:Name="BootLogoChooseButton" Content="{loc:Tr S0516}"
                                                     Style="{StaticResource SmallButton}" Click="BootLogoChoose_Click"/>
-                                            <Button x:Name="BootLogoRemoveButton" Content="{loc:Tr S0517}"
+                                            <Button x:Name="BootLogoRemoveButton" Content="{loc:Tr S0517}" IsEnabled="False"
                                                     Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="BootLogoRemove_Click"/>
                                         </StackPanel>
                                     </StackPanel>
