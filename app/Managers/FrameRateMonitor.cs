@@ -166,7 +166,7 @@ internal sealed class FrameRateMonitor
     }
 
     internal static bool TryDecodePresent(Guid provider, int eventId, ReadOnlySpan<byte> payload,
-        out DecodedPresent decoded)
+        out DecodedPresent decoded, bool is32Bit = false)
     {
         decoded = default;
         bool dxgi = provider == Dxgi;
@@ -177,10 +177,14 @@ internal sealed class FrameRateMonitor
 
         if (isStart)
         {
-            // pIDXGISwapChain / pSwapchain (ulong @0), Flags (uint @8); min 12 bytes.
-            if (payload.Length < 12) return false;
-            ulong chain = BinaryPrimitives.ReadUInt64LittleEndian(payload);
-            uint flags = BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(8, 4));
+            // pIDXGISwapChain / pSwapchain (pointer @0), Flags (uint after pointer);
+            // 32-bit WoW64 events carry 4-byte pointers (EVENT_HEADER_FLAG_32_BIT_HEADER).
+            int ptrSize = is32Bit ? 4 : 8;
+            if (payload.Length < ptrSize + 4) return false;
+            ulong chain = is32Bit
+                ? BinaryPrimitives.ReadUInt32LittleEndian(payload)
+                : BinaryPrimitives.ReadUInt64LittleEndian(payload);
+            uint flags = BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(ptrSize, 4));
             // DXGI_PRESENT_TEST (bit 1) / D3DPRESENT_DONOTFLIP (bit 4) are not presented frames.
             bool ignore = chain == 0 || (dxgi ? (flags & 1) != 0 : (flags & 4) != 0);
             decoded = new DecodedPresent(true, provider, chain, flags, ignore);
@@ -387,7 +391,8 @@ internal sealed class FrameRateMonitor
                     ? ReadOnlySpan<byte>.Empty
                     : new ReadOnlySpan<byte>((void*)record->UserData, record->UserDataLength);
 
-                if (!TryDecodePresent(provider, id, payload, out var decoded))
+                if (!TryDecodePresent(provider, id, payload, out var decoded,
+                    is32Bit: (header.Flags & 0x0020) != 0))
                 {
                     if (isStart) capture.Pending.Remove(thread);
                     else if (capture.Pending.TryGetValue(thread, out var stale) &&

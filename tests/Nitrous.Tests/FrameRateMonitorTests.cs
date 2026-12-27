@@ -18,6 +18,14 @@ public sealed class FrameRateMonitorTests
         return bytes;
     }
 
+    private static byte[] Start32Payload(uint chain, uint flags, int length = 8)
+    {
+        var bytes = new byte[length];
+        if (length >= 4) BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(), chain);
+        if (length >= 8) BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), flags);
+        return bytes;
+    }
+
     private static byte[] StopPayload(uint result, int length = 4)
     {
         var bytes = new byte[length];
@@ -112,6 +120,51 @@ public sealed class FrameRateMonitorTests
         Assert.False(FrameRateMonitor.TryDecodePresent(Dxgi, 1, StartPayload(1, 0), out _));
         Assert.False(FrameRateMonitor.TryDecodePresent(D3d9, 3, StopPayload(0), out _));
         Assert.False(FrameRateMonitor.TryDecodePresent(D3d9, 42, StartPayload(1, 0), out _));
+    }
+
+    [Fact]
+    public void Dxgi32BitStartDecodesSwapChainAndFlags()
+    {
+        Assert.True(FrameRateMonitor.TryDecodePresent(Dxgi, 42,
+            Start32Payload(0x12345678, 0), out var decoded, is32Bit: true));
+        Assert.True(decoded.IsStart);
+        Assert.Equal(Dxgi, decoded.Provider);
+        Assert.Equal(0x12345678UL, decoded.SwapChain);
+        Assert.Equal(0u, decoded.FlagsOrResult);
+        Assert.False(decoded.Ignore);
+    }
+
+    [Fact]
+    public void Dxgi32BitPresentTestFlagIsIgnored()
+    {
+        Assert.True(FrameRateMonitor.TryDecodePresent(Dxgi, 42,
+            Start32Payload(0x12345678, 1), out var d, is32Bit: true));
+        Assert.True(d.Ignore);
+    }
+
+    [Fact]
+    public void D3d9_32BitDoNotFlipFlagIsIgnored()
+    {
+        Assert.True(FrameRateMonitor.TryDecodePresent(D3d9, 1,
+            Start32Payload(0x12345678, 4), out var d, is32Bit: true));
+        Assert.True(d.Ignore);
+    }
+
+    [Fact]
+    public void D3d9_32BitNonDoNotFlipFlagsAreNotIgnored()
+    {
+        Assert.True(FrameRateMonitor.TryDecodePresent(D3d9, 1,
+            Start32Payload(0x12345678, 2), out var d, is32Bit: true));
+        Assert.False(d.Ignore);
+    }
+
+    [Fact]
+    public void Truncated32BitPayloadsAreRejected()
+    {
+        Assert.False(FrameRateMonitor.TryDecodePresent(Dxgi, 42,
+            Start32Payload(0x12345678, 0, 7), out _, is32Bit: true));
+        Assert.False(FrameRateMonitor.TryDecodePresent(D3d9, 1,
+            Start32Payload(0x12345678, 0, 7), out _, is32Bit: true));
     }
 
     [Fact]
