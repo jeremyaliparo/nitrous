@@ -1,0 +1,54 @@
+{
+  "id": "anv15-41",
+  "displayName": "Acer Nitro ANV15-41",
+  "manufacturer": "Acer",
+  "model": "ANV15-41",
+  "bios": "V1.18",
+  "cpu": {
+    "vendor": "Amd",
+    "name": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "family": 25,
+    "model": 68,
+    "supported": true
+  },
+  "smbios": {
+    "gamingMajor": 2,
+    "gamingMinor": 92,
+    "keyboardColor": 1,
+    "keyboardType": 4,
+    "operatingModes": 1,
+    "lightBars": 0,
+    "customBootLogo": 0
+  },
+  "wmi": {
+    "gamingClass": true,
+    "actionClass": true,
+    "methods": ["GetGamingMiscSetting", "SetGamingMiscSetting", "GetGamingKBBacklight", "SetGamingKBBacklight"],
+    "supportedProfiles": ["Quiet", "Balanced", "Performance", "Turbo"],
+    "actionFunction": "OperatingMode",
+    "modeRegisterUnsupported": false
+  },
+  "ecHid": {
+    "present": false,
+    "modes": null,
+    "capability": null,
+    "adapter": null,
+    "batteryBoost": null,
+    "overclockProfiles": null,
+    "modeLimit": null,
+    "usbCAdapter": null,
+    "version": null
+  },
+  "keyboard": {
+    "lightingController": false,
+    "zoned": false,
+    "brightnessPath": "Wmi",
+    "brightnessLevels": [0, 50, 100],
+    "brightnessStored": 100,
+    "timeoutSupported": false,
+    "timeoutStored": 0,
+    "timeoutAccepted": [],
+    "timeoutIgnored": [],
+    "wmiAutoOff": null
+  }
+}

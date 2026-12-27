@@ -1,0 +1,54 @@
+{
+  "id": "an16s-61",
+  "displayName": "Acer Nitro AN16S-61",
+  "manufacturer": "Acer",
+  "model": "AN16S-61",
+  "bios": "V1.16",
+  "cpu": {
+    "vendor": "Amd",
+    "name": "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics",
+    "family": 25,
+    "model": 116,
+    "supported": true
+  },
+  "smbios": {
+    "gamingMajor": 2,
+    "gamingMinor": 92,
+    "keyboardColor": 2,
+    "keyboardType": 4,
+    "operatingModes": 1,
+    "lightBars": 0,
+    "customBootLogo": 0
+  },
+  "wmi": {
+    "gamingClass": true,
+    "actionClass": true,
+    "methods": ["GetGamingMiscSetting", "SetGamingMiscSetting", "GetGamingProfile"],
+    "supportedProfiles": ["Quiet", "Balanced", "Performance", "Turbo"],
+    "actionFunction": "Unknown",
+    "modeRegisterUnsupported": false
+  },
+  "ecHid": {
+    "present": true,
+    "modes": ["Quiet", "Balanced", "Performance", "Turbo"],
+    "capability": null,
+    "adapter": 1,
+    "batteryBoost": null,
+    "overclockProfiles": null,
+    "modeLimit": null,
+    "usbCAdapter": null,
+    "version": null
+  },
+  "keyboard": {
+    "lightingController": true,
+    "zoned": true,
+    "brightnessPath": "EcHid",
+    "brightnessLevels": [0, 25, 50, 75, 100],
+    "brightnessStored": 100,
+    "timeoutSupported": true,
+    "timeoutStored": 0,
+    "timeoutAccepted": [0, 30, 60, 300],
+    "timeoutIgnored": [],
+    "wmiAutoOff": null
+  }
+}

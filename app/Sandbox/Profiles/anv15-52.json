@@ -1,0 +1,55 @@
+{
+  "id": "anv15-52",
+  "displayName": "Acer Nitro ANV15-52",
+  "manufacturer": "Acer",
+  "model": "ANV15-52",
+  "bios": "V1.60",
+  "cpu": {
+    "vendor": "Intel",
+    "name": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "family": 6,
+    "model": 186,
+    "supported": true
+  },
+  "smbios": {
+    "gamingMajor": 2,
+    "gamingMinor": 92,
+    "keyboardColor": 1,
+    "keyboardType": 4,
+    "operatingModes": 1,
+    "lightBars": 0,
+    "customBootLogo": 0
+  },
+  "wmi": {
+    "gamingClass": true,
+    "actionClass": true,
+    "methods": ["GetGamingMiscSetting", "SetGamingMiscSetting", "GetGamingKBBacklight", "SetGamingKBBacklight"],
+    "supportedProfiles": ["Quiet", "Balanced", "Performance", "Turbo"],
+    "actionFunction": "Unknown",
+    "modeRegisterUnsupported": false
+  },
+  "ecHid": {
+    "present": true,
+    "modes": ["Quiet", "Balanced", "Performance", "Turbo"],
+    "capability": null,
+    "adapter": 1,
+    "batteryBoost": null,
+    "overclockProfiles": null,
+    "modeLimit": null,
+    "usbCAdapter": null,
+    "version": null
+  },
+  "keyboard": {
+    "lightingController": false,
+    "zoned": false,
+    "brightnessPath": "EcHid",
+    "brightnessLevels": [0, 25, 50, 75, 100],
+    "brightnessStored": 50,
+    "timeoutSupported": true,
+    "timeoutStored": 60,
+    "timeoutAccepted": [0, 30, 60],
+    "timeoutIgnored": [300],
+    "wmiAutoOff": null
+  },
+  "provenance": "Reports + reporter evidence (300 ignored, 0/30/60 stored)."
+}

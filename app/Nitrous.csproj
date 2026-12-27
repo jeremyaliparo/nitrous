@@ -58,6 +58,9 @@
 		<EmbeddedResource Include="Localization\strings.*.json"
 		                  LogicalName="Nitrous.Localization.%(Filename)%(Extension)"
 		                  WithCulture="false" />
+		<EmbeddedResource Include="Sandbox\Profiles\*.json"
+		                  LogicalName="Nitrous.Sandbox.Profiles.%(Filename)%(Extension)"
+		                  WithCulture="false" />
 	</ItemGroup>
 </Project>
 

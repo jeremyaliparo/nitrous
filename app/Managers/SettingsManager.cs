@@ -13,8 +13,47 @@ public static class SettingsManager
 
     public static bool SuppressWrites { get; set; }
 
+    private static readonly object OverlayGate = new();
+    private static Dictionary<string, object?>? _overlay;
+
+    /// <summary>In-memory overlay scope: while active, settings read/write the overlay only.</summary>
+    internal static IDisposable UseOverlay(IReadOnlyDictionary<string, object?>? seed = null)
+    {
+        lock (OverlayGate)
+        {
+            var previous = _overlay;
+            _overlay = seed is null
+                ? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, object?>(seed, StringComparer.OrdinalIgnoreCase);
+            return new OverlayScope(previous);
+        }
+    }
+
+    private sealed class OverlayScope : IDisposable
+    {
+        private Dictionary<string, object?>? _previous;
+        private bool _disposed;
+
+        public OverlayScope(Dictionary<string, object?>? previous) => _previous = previous;
+
+        public void Dispose()
+        {
+            lock (OverlayGate)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _overlay = _previous;
+                _previous = null;
+            }
+        }
+    }
+
     public static bool TrySave(string key, object value)
     {
+        lock (OverlayGate)
+        {
+            if (_overlay is not null) { _overlay[key] = value; return true; }
+        }
         if (SuppressWrites) return true;
         try
         {
@@ -35,6 +74,19 @@ public static class SettingsManager
 
     public static bool TryGet<T>(string key, out T value)
     {
+        lock (OverlayGate)
+        {
+            if (_overlay is not null)
+            {
+                if (_overlay.TryGetValue(key, out var overlayValue) && overlayValue != null)
+                {
+                    try { value = (T)Convert.ChangeType(overlayValue, typeof(T))!; return true; }
+                    catch (Exception ex) { Logger.Warn($"Settings: failed to read '{key}'.", ex); }
+                }
+                value = default!;
+                return false;
+            }
+        }
         try
         {
             using RegistryKey? regKey = Registry.CurrentUser.OpenSubKey(RegPath);
@@ -55,6 +107,10 @@ public static class SettingsManager
 
     public static string[] GetValueNames()
     {
+        lock (OverlayGate)
+        {
+            if (_overlay is not null) return _overlay.Keys.ToArray();
+        }
         try
         {
             using RegistryKey? regKey = Registry.CurrentUser.OpenSubKey(RegPath);
@@ -73,6 +129,11 @@ public static class SettingsManager
     /// </summary>
     public static Dictionary<string, object?> GetAllValues()
     {
+        lock (OverlayGate)
+        {
+            if (_overlay is not null)
+                return new Dictionary<string, object?>(_overlay, StringComparer.OrdinalIgnoreCase);
+        }
         var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -95,6 +156,10 @@ public static class SettingsManager
 
     public static void Delete(string key)
     {
+        lock (OverlayGate)
+        {
+            if (_overlay is not null) { _overlay.Remove(key); return; }
+        }
         if (SuppressWrites) return;
         try
         {
