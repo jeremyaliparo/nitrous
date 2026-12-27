@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave1TraySyncTests
+public sealed class TraySceneSyncTests
 {
     // --- app-rule ownership (H05) -----------------------------------------------------------
 

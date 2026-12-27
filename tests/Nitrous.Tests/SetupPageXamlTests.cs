@@ -3,11 +3,11 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave1SetupTests
+public sealed class SetupPageXamlTests
 {
     private static XDocument LoadSetupPage()
     {
-        using var stream = typeof(Wave1SetupTests).Assembly
+        using var stream = typeof(SetupPageXamlTests).Assembly
             .GetManifestResourceStream("Nitrous.Tests.DesktopSetupPage.xaml");
         Assert.NotNull(stream);
         return XDocument.Load(stream!);

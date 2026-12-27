@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave2ScenesTests
+public sealed class SceneEditorRulesTests
 {
     [Theory]
     [InlineData("gone", new[] { "a", "b" }, true)]

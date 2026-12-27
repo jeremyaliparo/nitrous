@@ -7,11 +7,11 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave2SetupTests
+public sealed class SetupSearchTests
 {
     private static XDocument LoadSetupPage()
     {
-        using var stream = typeof(Wave2SetupTests).Assembly
+        using var stream = typeof(SetupSearchTests).Assembly
             .GetManifestResourceStream("Nitrous.Tests.DesktopSetupPage.xaml");
         Assert.NotNull(stream);
         return XDocument.Load(stream!);
@@ -77,7 +77,7 @@ public sealed class Wave2SetupTests
         Assert.Equal("AppRunningBox_DropDownOpened", Attr(box, "DropDownOpened"));
     }
 
-    // Every SearchIndex Title/Desc key missing before Wave 2 (14 Titles + 26 Descs);
+    // Every SearchIndex Title/Desc key missing from the SearchIndex (14 Titles + 26 Descs);
     // raw-English keys as passed to Loc.T in SetupPage.xaml.cs.
     private static readonly string[] SearchKeys =
     [

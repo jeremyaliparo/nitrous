@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave3DashTests
+public sealed class ClockLimitTextTests
 {
     [Fact]
     public void TryParseClockLimitText_LocalizedNoCap()

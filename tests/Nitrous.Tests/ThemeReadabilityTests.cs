@@ -6,7 +6,7 @@ using Color = System.Windows.Media.Color;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave3PolishTests
+public sealed class ThemeReadabilityTests
 {
     private static Color Get(System.Windows.ResourceDictionary dict, string key) =>
         Assert.IsType<SolidColorBrush>(dict[key]).Color;

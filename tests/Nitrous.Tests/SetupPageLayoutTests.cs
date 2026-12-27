@@ -8,11 +8,11 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave3SetupTests
+public sealed class SetupPageLayoutTests
 {
     private static XDocument LoadSetupPage()
     {
-        using var stream = typeof(Wave3SetupTests).Assembly
+        using var stream = typeof(SetupPageLayoutTests).Assembly
             .GetManifestResourceStream("Nitrous.Tests.DesktopSetupPage.xaml");
         Assert.NotNull(stream);
         return XDocument.Load(stream!);
@@ -20,7 +20,7 @@ public sealed class Wave3SetupTests
 
     private static XDocument LoadDesktop()
     {
-        using var stream = typeof(Wave3SetupTests).Assembly
+        using var stream = typeof(SetupPageLayoutTests).Assembly
             .GetManifestResourceStream("Nitrous.Tests.DesktopDashboard.xaml");
         Assert.NotNull(stream);
         return XDocument.Load(stream!);

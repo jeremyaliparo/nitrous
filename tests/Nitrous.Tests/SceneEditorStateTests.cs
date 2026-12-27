@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave1ScenesTests
+public sealed class SceneEditorStateTests
 {
     [Theory]
     [InlineData(false, false, false)]

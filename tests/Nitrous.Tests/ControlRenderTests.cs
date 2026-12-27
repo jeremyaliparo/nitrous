@@ -11,7 +11,7 @@ using Size = System.Windows.Size;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave3ControlsTests
+public sealed class ControlRenderTests
 {
     private static Color Get(System.Windows.ResourceDictionary dict, string key) =>
         Assert.IsType<SolidColorBrush>(dict[key]).Color;

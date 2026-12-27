@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave3ManagersTests
+public sealed class ManagerGuardTests
 {
     private static readonly GpuThermalTarget.Limits Limits = new(50, 85, 70);
 

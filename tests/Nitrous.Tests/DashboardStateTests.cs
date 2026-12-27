@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave2DashTests
+public sealed class DashboardStateTests
 {
     [Fact]
     public async Task ActionDebouncer_CancelDropsPendingAction()

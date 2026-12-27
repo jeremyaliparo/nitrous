@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave3TrayPowerTests
+public sealed class TrayPowerRecoveryTests
 {
     private static readonly CpuPowerSampler.Registers Intel = new(0x606, 0x611);
 

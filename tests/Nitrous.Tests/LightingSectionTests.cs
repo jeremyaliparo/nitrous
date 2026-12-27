@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public class Wave1LightingTests
+public class LightingSectionTests
 {
     [Fact]
     public void Zone_BeforeLoad_DoesNotThrow()

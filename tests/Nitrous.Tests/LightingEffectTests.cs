@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public class Wave2LightTests
+public class LightingEffectTests
 {
     [Fact]
     public void EveryAllEffect_RoundTripsThroughSavedName()

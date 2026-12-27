@@ -5,7 +5,7 @@ using Xunit;
 namespace Nitrous.Tests;
 
 // H19: Alt+<key> arrives as Key.System; Tab must never be captured as a hotkey.
-public sealed class Wave2HotkeyTests
+public sealed class HotkeyCaptureTests
 {
     [Fact]
     public void ResolveKey_System_UnpacksSystemKey()

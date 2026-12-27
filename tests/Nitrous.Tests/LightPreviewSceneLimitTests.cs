@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public class Wave3LightScenesTests
+public class LightPreviewSceneLimitTests
 {
     // L07: a near-white/grey/black base has no hue for Neon to walk.
     [Theory]

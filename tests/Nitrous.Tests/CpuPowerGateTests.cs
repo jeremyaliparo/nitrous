@@ -3,12 +3,12 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave1CpuPowerGateTests
+public sealed class CpuPowerGateTests
 {
     [Fact]
     public void FooterButtonsPanelBindsIsEnabledToManageCpuPower()
     {
-        using var stream = typeof(Wave1CpuPowerGateTests).Assembly
+        using var stream = typeof(CpuPowerGateTests).Assembly
             .GetManifestResourceStream("Nitrous.Tests.DesktopSiliconPage.xaml");
         Assert.NotNull(stream);
         var doc = XDocument.Load(stream!);

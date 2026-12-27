@@ -5,7 +5,7 @@ using Size = System.Windows.Size;
 
 namespace Nitrous.Tests;
 
-public sealed class Wave2MeterTests
+public sealed class SegmentedMeterTests
 {
     [Fact]
     public void MeasureClampsToFiniteAvailableSize()
