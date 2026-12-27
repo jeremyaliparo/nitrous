@@ -360,12 +360,13 @@
                                     <Slider x:Name="LogoSpeedSlider" Style="{StaticResource DiamondSlider}" Minimum="1" Maximum="5"
                                             TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="LogoSpeed_Changed"/>
                                 </StackPanel>
-                                <Grid Margin="0,7,0,0">
-                                    <TextBlock Text="{loc:Tr S0624}" FontSize="8" TextWrapping="Wrap" Margin="0,0,10,0"
-                                               VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
-                                    <Button Content="{loc:Tr S0623}" Style="{StaticResource SmallButton}"
+                                <!-- Stacked, not side-by-side in one Grid cell: the button would paint over the helper text's last line. -->
+                                <StackPanel Margin="0,7,0,0">
+                                    <TextBlock Text="{loc:Tr S0624}" FontSize="8" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextDimBrush}"/>
+                                    <Button Content="{loc:Tr S0623}" Style="{StaticResource SmallButton}" Margin="0,6,0,0"
                                             HorizontalAlignment="Right" Click="LogoCheck_Click" ToolTip="{loc:Tr S0624}"/>
-                                </Grid>
+                                </StackPanel>
                             </StackPanel>
 
                             <Border x:Name="LogoUnavailablePanel" Visibility="Collapsed" Margin="0,6,0,0"
