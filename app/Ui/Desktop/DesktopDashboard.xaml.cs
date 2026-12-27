@@ -1137,8 +1137,11 @@ public sealed partial class DesktopDashboard : Window
         }
 
         UpdateCoolBoostVisibility();
+        var footnoteVisibility = _coolBoostAvailable ? Visibility.Collapsed : Visibility.Visible;
         if (DashCoolBoostFootnote is not null)
-            DashCoolBoostFootnote.Visibility = _coolBoostAvailable ? Visibility.Collapsed : Visibility.Visible;
+            DashCoolBoostFootnote.Visibility = footnoteVisibility;
+        if (DashCoolBoostDivider is not null)
+            DashCoolBoostDivider.Visibility = footnoteVisibility;
     }
 
     private void UpdateCoolBoostVisibility()
@@ -1574,6 +1577,22 @@ public sealed partial class DesktopDashboard : Window
             RowBSpacer2.Width = showDisplay ? new GridLength(10) : new GridLength(0);
         }
     }
+
+    /// <summary>Normal-window size to show: live bounds when Normal, restore bounds when maximised, else saved.</summary>
+    internal static (int Width, int Height) ResolveNormalSize(
+        bool isNormal, double width, double height, double restoreWidth, double restoreHeight, int savedWidth, int savedHeight)
+    {
+        if (isNormal && width >= 100 && height >= 100)
+            return ((int)Math.Round(width), (int)Math.Round(height));
+        if (restoreWidth >= 100 && restoreHeight >= 100)
+            return ((int)Math.Round(restoreWidth), (int)Math.Round(restoreHeight));
+        return (savedWidth, savedHeight);
+    }
+
+    internal (int Width, int Height) LiveNormalSize() => ResolveNormalSize(
+        WindowState == WindowState.Normal, Width, Height,
+        RestoreBounds.Width, RestoreBounds.Height,
+        SettingsManager.Get("DesktopWidth", 1280), SettingsManager.Get("DesktopHeight", 820));
 
     internal void ResetWindowSize()
     {

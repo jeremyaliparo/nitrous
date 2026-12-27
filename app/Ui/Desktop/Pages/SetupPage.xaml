@@ -66,7 +66,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Grid Width="196">
                             <TextBox x:Name="SetupSearchBox" Style="{StaticResource DesktopTextBox}"
-                                     Height="26" Padding="8,0" TextChanged="SetupSearch_Changed"/>
+                                     Height="26" Padding="8,0" TextChanged="SetupSearch_Changed"
+                                     PreviewKeyDown="SetupSearchBox_PreviewKeyDown"/>
                             <TextBlock Text="{loc:Tr S0768}" FontSize="9" Foreground="{DynamicResource TextDimBrush}"
                                        Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
                                 <TextBlock.Style>
@@ -115,8 +116,17 @@
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
                                     <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0488}"/>
-                                    <Border HorizontalAlignment="Right" Style="{StaticResource PillChip}">
-                                        <TextBlock Text="{Binding BatteryCyclesText}" FontSize="8.5"
+                                    <Border x:Name="BatteryCyclesChip" HorizontalAlignment="Right">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource PillChip}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=BatteryCyclesValue}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock x:Name="BatteryCyclesValue" Text="{Binding BatteryCyclesText}" FontSize="8.5"
                                                    FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextMutedBrush}"/>
                                     </Border>
                                 </Grid>
@@ -182,7 +192,7 @@
                                                    Foreground="{DynamicResource TextDimBrush}"/>
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" x:Name="TogUsbCharging" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                              Style="{StaticResource ToggleSwitch}"
+                                              Style="{StaticResource ToggleSwitch}" ToolTipService.ShowOnDisabled="True"
                                               Checked="UsbCharging_Toggled" Unchecked="UsbCharging_Toggled"/>
                                 </Grid>
 
@@ -199,7 +209,7 @@
                         </Border>
 
                         <!-- Battery calibration -->
-                        <Border x:Name="BatteryCalibrationCard" Style="{StaticResource CardPanel}">
+                        <Border x:Name="BatteryCalibrationCard" Style="{StaticResource CardPanel}" Visibility="Collapsed">
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
                                     <controls:TrackedTextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr S0493}"/>
@@ -262,7 +272,7 @@
                                                 <TextBlock Text="{Binding ActivePowerProfileText}" FontSize="8.5"
                                                            Foreground="{DynamicResource TextPrimaryBrush}"/>
                                                 <TextBlock Text=" · " FontSize="8.5" Foreground="{DynamicResource TextDimBrush}"/>
-                                                <TextBlock x:Name="SetupChargeLimitValue" Text="Off" FontSize="8.5"
+                                                <TextBlock x:Name="SetupChargeLimitValue" FontSize="8.5"
                                                            FontFamily="{DynamicResource NumFontFamily}"
                                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                             </StackPanel>
@@ -464,7 +474,7 @@
                                             Background="{DynamicResource DesktopBgBrush}"
                                             BorderBrush="{DynamicResource DesktopLine2Brush}" BorderThickness="1">
                                         <Grid>
-                                            <TextBlock Text="ACER" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"
+                                            <TextBlock x:Name="BootLogoMonogram" Text="ACER" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
                                             <Image x:Name="BootLogoPreview" Stretch="Uniform" Margin="6"/>
                                         </Grid>
@@ -680,7 +690,7 @@
                                         <TextBlock x:Name="KeyboardTimeoutStatus" FontSize="8" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed"/>
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" x:Name="KeyboardTimeoutBox" Width="110" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                              Style="{StaticResource DarkComboBox}" SelectionChanged="KeyboardTimeout_Changed"/>
+                                              Style="{StaticResource DarkComboBox}" ToolTipService.ShowOnDisabled="True" SelectionChanged="KeyboardTimeout_Changed"/>
                                 </Grid>
 
                                 <Border x:Name="WindowsKeyLockCard" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DesktopLineBrush}" Padding="0,8">

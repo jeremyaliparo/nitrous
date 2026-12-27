@@ -58,12 +58,19 @@ public sealed partial class SetupPage : UserControl
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
 
+        SetupChargeLimitValue.Text = Loc.T("Off");
         AboutVersionText.Text = Loc.F("Nitrous {0}", UpdateManager.CurrentVersion);
         AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : Loc.F("Build {0}", AppVersion.Commit);
         Unloaded += (_, _) =>
         {
             _overlayOpacityDebouncer.Flush();
             _overlayOpacityDebouncer.Dispose();
+            foreach (var debouncer in _micPinDebouncers.Values)
+            {
+                debouncer.Flush();
+                debouncer.Dispose();
+            }
+            _micPinDebouncers.Clear();
             _windowsKeyLockWait?.Unregister(null);
             _windowsKeyLockWait = null;
             _windowsKeyLockSignal?.Dispose();
@@ -173,10 +180,32 @@ public sealed partial class SetupPage : UserControl
         HudPreviewWrap.Orientation = layoutVert ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
         HudPreviewWrap.MaxHeight = layoutVert ? 132 : double.PositiveInfinity;
 
+        // Read the actual HUD settings (not the theme): opacity and Dark/Light/match-theme mode
+        // resolve through the same palette the overlay form uses, fonts through its resolver,
+        // and thermal alerts use its thresholds (85/78 C, 95/80 %).
+        var opacityPercent = MonitorOpacitySlider is not null
+            ? Math.Clamp((int)Math.Round(MonitorOpacitySlider.Value), 0, 100)
+            : MonitorOverlayPreferences.OpacityPercent;
+        var themeMode = MonitorThemeBox?.SelectedIndex is >= 0
+            ? (OverlayThemeMode)Math.Clamp(MonitorThemeBox.SelectedIndex, 0, MonitorOverlayPreferences.ThemeModes.Length - 1)
+            : MonitorOverlayPreferences.ThemeMode;
+        var fontChoice = MonitorFontBox?.SelectedItem is ComboBoxItem { Tag: string fontTag }
+            ? fontTag
+            : MonitorOverlayPreferences.FontChoice;
+        var thermalOn = TogMonitorThermalColor is not null
+            ? TogMonitorThermalColor.IsChecked == true
+            : MonitorOverlayPreferences.ThermalColor;
+        var palette = MonitorOverlayPreferences.ResolveThemePalette(themeMode, opacityPercent);
+        var (labelFont, valueFont) = MonitorOverlayPreferences.ResolveFontFamilies(fontChoice);
+        var fahrenheit = TemperatureDisplay.UseFahrenheit;
+
+        HudPreviewBorder.Background = new SolidColorBrush(WpfColor(palette.Background));
+        HudPreviewBorder.BorderBrush = new SolidColorBrush(WpfColor(palette.Border));
+
         HudPreviewWrap.Children.Clear();
         var samples = new Dictionary<string, string>
         {
-            ["cpu_temp"] = "60°C", ["cpu_load"] = "12%", ["cpu_clock"] = "3.76G", ["cpu_fan"] = "2430",
+            ["cpu_temp"] = HudTempSample(82, fahrenheit), ["cpu_load"] = "12%", ["cpu_clock"] = "3.76G", ["cpu_fan"] = "2430",
             ["gpu_temp"] = "D3", ["gpu_load"] = "—", ["gpu_clock"] = "—", ["gpu_power"] = "—", ["gpu_vram"] = "—", ["gpu_fan"] = "2409",
             ["ram"] = "42%", ["battery"] = "80%", ["power_mode"] = "PERF",
             ["fps"] = "—", ["frame_time"] = "—", ["average_fps"] = "—", ["low_fps_1"] = "—", ["low_fps_01"] = "—"
@@ -187,13 +216,22 @@ public sealed partial class SetupPage : UserControl
             var label = (cb.Content?.ToString() ?? id).Replace(' ', '·');
             var val = samples.TryGetValue(id, out var s) ? s : "—";
             var sp = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 1, 10, 1) };
-            var labelTb = new TextBlock { Text = label + " ", FontSize = 8 };
-            labelTb.SetResourceReference(TextBlock.FontFamilyProperty, "NumFontFamily");
-            labelTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            var labelTb = new TextBlock
+            {
+                Text = label + " ",
+                FontSize = 8,
+                FontFamily = new System.Windows.Media.FontFamily(labelFont),
+                Foreground = new SolidColorBrush(WpfColor(palette.TextMuted))
+            };
             sp.Children.Add(labelTb);
-            var valTb = new TextBlock { Text = val, FontSize = 8.5, FontWeight = FontWeights.Bold };
-            valTb.SetResourceReference(TextBlock.FontFamilyProperty, "NumFontFamily");
-            valTb.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            var valTb = new TextBlock
+            {
+                Text = val,
+                FontSize = 8.5,
+                FontWeight = FontWeights.Bold,
+                FontFamily = new System.Windows.Media.FontFamily(valueFont),
+                Foreground = new SolidColorBrush(WpfColor(HudValueColor(id, palette, thermalOn, 82, 12)))
+            };
             sp.Children.Add(valTb);
             HudPreviewWrap.Children.Add(sp);
         }
@@ -204,6 +242,25 @@ public sealed partial class SetupPage : UserControl
             emptyTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
             HudPreviewWrap.Children.Add(emptyTb);
         }
+    }
+
+    private static Color WpfColor(System.Drawing.Color color) =>
+        Color.FromArgb(color.A, color.R, color.G, color.B);
+
+    /// <summary>A preview temperature in the chosen unit; storage stays Celsius.</summary>
+    internal static string HudTempSample(int celsius, bool fahrenheit) =>
+        fahrenheit ? $"{(int)Math.Round(celsius * 9.0 / 5.0 + 32.0)}\u00b0F" : $"{celsius}\u00b0C";
+
+    /// <summary>Thermal-alert colour for a preview value, mirroring HardwareOverlayForm thresholds.</summary>
+    internal static System.Drawing.Color HudValueColor(string id, OverlayPalette palette, bool thermalOn, int tempCelsius, int loadPercent)
+    {
+        if (!thermalOn) return palette.TextPrimary;
+        return id switch
+        {
+            "cpu_temp" or "gpu_temp" => tempCelsius >= 85 ? palette.Danger : tempCelsius >= 78 ? palette.Warn : palette.TextPrimary,
+            "cpu_load" or "gpu_load" or "ram" => loadPercent >= 95 ? palette.Danger : loadPercent >= 80 ? palette.Warn : palette.TextPrimary,
+            _ => palette.TextPrimary
+        };
     }
 
     private PowerProfile _toastPreviewProfile = PowerProfile.Performance;
@@ -351,6 +408,13 @@ public sealed partial class SetupPage : UserControl
     }
 
     private void SetupClearSearch_Click(object sender, RoutedEventArgs e) => SetupSearchBox.Text = "";
+
+    private void SetupSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        SetupSearchBox.Text = "";
+        e.Handled = true;
+    }
     // --- setup: system ------------------------------------------------------------------------
 
     private bool _isDiagnosticsExporting;
@@ -373,6 +437,8 @@ public sealed partial class SetupPage : UserControl
                 {
                     BootLogoCard.Visibility = Visibility.Visible;
                     BootLogoPreview.Source = preview;
+                    if (BootLogoMonogram is not null)
+                        BootLogoMonogram.Visibility = preview is null ? Visibility.Visible : Visibility.Collapsed;
                     BootLogoRemoveButton.IsEnabled = current is not null;
                     BootLogoStatus.Text = overrideStatus ?? (current is null
                         ? Loc.T("Acer's splash is showing. A change appears at the next power-on.")
@@ -989,6 +1055,7 @@ public sealed partial class SetupPage : UserControl
 
         var percent = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
         MonitorOpacityText.Text = $"{percent}%";
+        UpdateHudPreview();
         _overlayOpacityDebouncer.Debounce(50, () =>
         {
             SettingsManager.Save(MonitorOverlayPreferences.OpacityKey, percent);
@@ -1002,6 +1069,7 @@ public sealed partial class SetupPage : UserControl
 
         var mode = (OverlayThemeMode)Math.Clamp(MonitorThemeBox.SelectedIndex, 0, MonitorOverlayPreferences.ThemeModes.Length - 1);
         SettingsManager.Save(MonitorOverlayPreferences.ThemeKey, MonitorOverlayPreferences.ThemeModeLabel(mode));
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1010,6 +1078,7 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading || MonitorFontBox.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
 
         SettingsManager.Save(MonitorOverlayPreferences.FontKey, tag);
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1027,6 +1096,7 @@ public sealed partial class SetupPage : UserControl
         if (_themeLoading) return;
 
         SettingsManager.Save(MonitorOverlayPreferences.ThermalColorKey, TogMonitorThermalColor.IsChecked == true ? 1 : 0);
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1304,8 +1374,8 @@ public sealed partial class SetupPage : UserControl
     {
         if (ThemeWindowSizeText is null) return;
 
-        var width = SettingsManager.Get("DesktopWidth", 1280);
-        var height = SettingsManager.Get("DesktopHeight", 820);
+        var (width, height) = Shell?.LiveNormalSize()
+            ?? (SettingsManager.Get("DesktopWidth", 1280), SettingsManager.Get("DesktopHeight", 820));
         ThemeWindowSizeText.Text = Shell?.WindowState == WindowState.Maximized
             ? Loc.F("{0} x {1} · full screen", width, height)
             : $"{width} x {height}";
@@ -1654,7 +1724,7 @@ public sealed partial class SetupPage : UserControl
 
     private void AppRuleName_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (sender is TextBox field) field.SetResourceReference(TextBox.BorderBrushProperty, "BorderSubtleBrush");
+        if (sender is TextBox field) field.SetResourceReference(TextBox.BorderBrushProperty, "DesktopLine2Brush");
         if (_appLoading || sender is not TextBox { Tag: int index } box) return;
         if (index < 0 || index >= _appRules.Count) return;
 
@@ -1833,6 +1903,7 @@ public sealed partial class SetupPage : UserControl
     private sealed record MicRow(Slider Level, TextBlock Percent, CheckBox Mute, CheckBox Keep, TextBlock Status, Border Card, WrapPanel Chips);
 
     private readonly Dictionary<string, MicRow> _micRows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Nitrous.Mvvm.ActionDebouncer> _micPinDebouncers = new(StringComparer.OrdinalIgnoreCase);
     private bool _micLoading;
     private DateTime _micLastRefresh = DateTime.MinValue;
 
@@ -2116,21 +2187,56 @@ public sealed partial class SetupPage : UserControl
         if (_micLoading || sender is not Slider { Tag: string id } slider) return;
         if (!_micRows.TryGetValue(id, out var row)) return;
 
-        row.Percent.Text = $"{slider.Value:0}%";
         if (!MicrophoneManager.SetLevel(id, slider.Value / 100.0)) return;
 
-        // A moved slider on a pinned device is the new target: the pin follows the user.
+        row.Percent.Text = $"{slider.Value:0}%";
+        if (MicrophoneManager.Read(id) is { } device)
+            UpdateMicRowBadges(row, device, MicrophoneManager.Read()?.Id ?? "");
+
+        // A moved slider on a pinned device is the new target: the pin follows the user, but
+        // debounced per device so a drag does not rewrite the JSON pin on every pixel.
         if (MicrophoneManager.PinLevel(id) >= 0)
-            MicrophoneManager.SavePin(id, slider.Value / 100.0);
+        {
+            var level = slider.Value / 100.0;
+            if (!_micPinDebouncers.TryGetValue(id, out var debouncer))
+            {
+                debouncer = new Nitrous.Mvvm.ActionDebouncer();
+                _micPinDebouncers[id] = debouncer;
+            }
+
+            debouncer.Debounce(300, () =>
+            {
+                MicrophoneManager.SavePin(id, level);
+                try
+                {
+                    slider.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (_micRows.TryGetValue(id, out var pinnedRow) && MicrophoneManager.Read(id) is { } pinned)
+                            UpdateMicRowBadges(pinnedRow, pinned, MicrophoneManager.Read()?.Id ?? "");
+                    }));
+                }
+                catch (InvalidOperationException) { }
+            });
+        }
     }
 
     private void MicrophoneMute_Toggled(object sender, RoutedEventArgs e)
     {
         if (_micLoading || sender is not CheckBox { Tag: string id } check) return;
         if (!MicrophoneManager.SetMute(id, check.IsChecked == true))
+        {
             Logger.Warn("Microphone: the mute switch did not take.");
-        if (_micRows.TryGetValue(id, out var row) && MicrophoneManager.Read(id) is { } device)
-            UpdateMicRowBadges(row, device, MicrophoneManager.Read()?.Id ?? "");
+            var actual = MicrophoneManager.Read(id);
+            _micLoading = true;
+            try { check.IsChecked = actual?.Muted == true; }
+            finally { _micLoading = false; }
+            if (actual is { } device && _micRows.TryGetValue(id, out var row))
+                UpdateMicRowBadges(row, device, MicrophoneManager.Read()?.Id ?? "");
+            return;
+        }
+
+        if (_micRows.TryGetValue(id, out var okRow) && MicrophoneManager.Read(id) is { } okDevice)
+            UpdateMicRowBadges(okRow, okDevice, MicrophoneManager.Read()?.Id ?? "");
     }
 
     private void MicrophoneKeep_Toggled(object sender, RoutedEventArgs e)
@@ -2281,6 +2387,17 @@ public sealed partial class SetupPage : UserControl
         _entrySlidePending = true;
     }
 
+    /// <summary>Slide-direction index in XAML tab order: Power, System, Keyboard, Sound, Theme, About.</summary>
+    internal static int CategorySlideIndex(string category) => category switch
+    {
+        "power" => 0,
+        "system" => 1,
+        "keys" => 2,
+        "sound" => 3,
+        "theme" => 4,
+        _ => 5
+    };
+
     internal void ShowCategory()
     {
         if (SetupPowerPanel is null) return;
@@ -2309,7 +2426,7 @@ public sealed partial class SetupPage : UserControl
 
         // The category that just appeared eases in from the direction of travel. Horizontal, to
         // match the page slides: the rail is static, so only the content reads as moving.
-        var category = power ? 0 : system ? 1 : keys ? 2 : theme ? 3 : sound ? 4 : 5;
+        var category = CategorySlideIndex(power ? "power" : system ? "system" : keys ? "keys" : sound ? "sound" : theme ? "theme" : "about");
         var from = _categoryIndex < 0 || category >= _categoryIndex ? 14 : -14;
         _categoryIndex = category;
 

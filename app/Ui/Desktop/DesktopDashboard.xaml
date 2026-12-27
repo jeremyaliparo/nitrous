@@ -875,7 +875,7 @@
                                                    Text="{loc:Tr S0700}" FontSize="8.5"
                                                    Foreground="{DynamicResource TextDimBrush}"
                                                    Margin="0,6,0,0" Padding="0,6,0,0"/>
-                                        <Border DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8,0,0"/>
+                                        <Border x:Name="DashCoolBoostDivider" DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource DesktopLineBrush}" Margin="0,8,0,0"/>
                                         <TextBlock DockPanel.Dock="Bottom" FontSize="8.5" LineHeight="12" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextDimBrush}" Margin="0,6,0,0"
                                                    Text="{loc:Tr S0701}"/>
