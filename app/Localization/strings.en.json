@@ -645,6 +645,7 @@
   "NVIDIA GPU (NO DATA)": "NVIDIA GPU (NO DATA)",
   "NVML active": "NVML active",
   "NVML idle": "NVML idle",
+  "NVML does not report a maximum clock.": "NVML does not report a maximum clock.",
   "NVML refused the change ({0}).": "NVML refused the change ({0}).",
   "NVML reports no device.": "NVML reports no device.",
   "NVML would not initialise.": "NVML would not initialise.",

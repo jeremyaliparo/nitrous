@@ -245,6 +245,9 @@ internal static class GpuClockLimit
 
             var stock = NvmlGetMaxClock(handle, ClockGraphics, out var max) == 0 ? (int)max : 0;
             var ceiling = stock > 0 ? CeilingFor(stock, coreOffset) : 0;
+            if (mhz is > 0 && ceiling <= 0)
+                return new NvmlHost.ApplyReply(false, 0, 0, 0, Loc.T("NVML does not report a maximum clock."));
+
             var target = mhz is { } wanted ? Math.Clamp(wanted, FloorMhz, Math.Max(ceiling, FloorMhz)) : 0;
 
             if (ceiling > 0 && target >= ceiling) target = 0;

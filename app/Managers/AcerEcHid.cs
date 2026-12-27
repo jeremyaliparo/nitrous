@@ -382,6 +382,7 @@ internal sealed class AcerEcHid : IDisposable
             try
             {
                 locked = _lock?.WaitOne(LockTimeout) ?? false;
+                if (!locked) continue;
                 if (!HidInterop.SetFeature(_handle, request)) continue;
 
                 Thread.Sleep(AnswerDelay);

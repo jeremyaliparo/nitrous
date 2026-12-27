@@ -645,6 +645,7 @@
   "NVIDIA GPU (NO DATA)": "NVIDIA GPU (TIDAK ADA DATA)",
   "NVML active": "NVML aktif",
   "NVML idle": "NVML diam",
+  "NVML does not report a maximum clock.": "NVML tidak melaporkan frekuensi clock maksimum.",
   "NVML refused the change ({0}).": "NVML menolak perubahan ({0}).",
   "NVML reports no device.": "NVML melaporkan tidak ada perangkat.",
   "NVML would not initialise.": "NVML tidak dapat diinisialisasi.",

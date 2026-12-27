@@ -645,6 +645,7 @@
   "NVIDIA GPU (NO DATA)": "NVIDIA GPU (VERİ YOK)",
   "NVML active": "NVML etkin",
   "NVML idle": "NVML boşta",
+  "NVML does not report a maximum clock.": "NVML maksimum saat frekansı bildirmiyor.",
   "NVML refused the change ({0}).": "NVML değişikliği reddetti ({0}).",
   "NVML reports no device.": "NVML hiç cihaz bildirmiyor.",
   "NVML would not initialise.": "NVML başlatılamadı.",

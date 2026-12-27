@@ -645,6 +645,7 @@
   "NVIDIA GPU (NO DATA)": "NVIDIA GPU (НЕМАЄ ДАНИХ)",
   "NVML active": "NVML активний",
   "NVML idle": "NVML простоює",
+  "NVML does not report a maximum clock.": "NVML не повідомляє максимальну тактову частоту.",
   "NVML refused the change ({0}).": "NVML відхилив зміну ({0}).",
   "NVML reports no device.": "NVML не повідомляє про пристрій.",
   "NVML would not initialise.": "NVML не ініціалізувався.",

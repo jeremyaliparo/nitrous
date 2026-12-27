@@ -645,6 +645,7 @@
   "NVIDIA GPU (NO DATA)": "NVIDIA GPU (KEINE DATEN)",
   "NVML active": "NVML aktiv",
   "NVML idle": "NVML inaktiv",
+  "NVML does not report a maximum clock.": "NVML meldet keine maximale Taktfrequenz.",
   "NVML refused the change ({0}).": "NVML hat die Änderung abgelehnt ({0}).",
   "NVML reports no device.": "NVML meldet kein Gerät.",
   "NVML would not initialise.": "NVML konnte nicht initialisiert werden.",

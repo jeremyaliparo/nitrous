@@ -447,6 +447,12 @@ internal static class AmdSmuPowerLimit
 
         try
         {
+            if (!locked)
+            {
+                error = Loc.T("Could not acquire the power settings lock.");
+                return false;
+            }
+
             if (!WaitForAnswer(mailbox.Response, out _, out error)) return false;
             if (!Write32(mailbox.Response, 0, out error)) return false;
 
