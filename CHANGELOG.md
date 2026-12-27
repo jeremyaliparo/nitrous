@@ -14,7 +14,7 @@ published from the matching section of this file.
 ### Changed
 
 - **Reimagined Nitrous logo (Twin Conduit).** Replaced the legacy mark with the v0.27 Violet–Cyan Twin Conduit design across the app icon (`icon.ico`), tray, Desktop and Compact dashboard title bars, OSD, favicons, docs site inline SVGs, social previews, and README hero. Acer's separate Nitro OSD glyph (`osd-nitro-n.png`) is unchanged.
-- **Underline highlight for Compact Setup category tabs.** Active tabs in **Setup** now highlight their label in the accent colour with the 2 px sliding bottom underline bar (matching the main bottom navigation bar) instead of a full box outline and wash fill.
+- **Underline highlight for Setup category tabs.** Active category tabs in **Setup** on both dashboards now highlight in the accent colour with the 2 px sliding bottom underline bar (matching the Compact bottom navigation bar) instead of a full box outline and wash fill.
 
 ### Fixed
 
