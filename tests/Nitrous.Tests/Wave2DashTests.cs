@@ -40,6 +40,23 @@ public sealed class Wave2DashTests
     }
 
     [Fact]
+    public void ClampOffsets_NegativesClampedToZeroWhenNotAllowed()
+    {
+        var wasAllowed = NvidiaGpuManager.NegativeOffsetsAllowed;
+        try
+        {
+            SettingsManager.Save(NvidiaGpuManager.NegativeOffsetsKey, 0);
+            var core = NvidiaGpuManager.ClampOffsets(-50, -200, out var memory);
+            Assert.Equal(0, core);
+            Assert.Equal(0, memory);
+        }
+        finally
+        {
+            SettingsManager.Save(NvidiaGpuManager.NegativeOffsetsKey, wasAllowed ? 1 : 0);
+        }
+    }
+
+    [Fact]
     public void ClampOffsets_ClampsToCeilings()
     {
         var core = NvidiaGpuManager.ClampOffsets(9999, 9999, out var memory);

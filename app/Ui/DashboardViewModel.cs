@@ -701,7 +701,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     /// <summary>Asleep notice: saved values only apply when Nitrous manages GPU clocks; otherwise say so.</summary>
     public string GpuAsleepSavedNoticeText => ManageGpuClocks
         ? Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; these saved values apply then.")
-        : Loc.T("Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.");
+        : Loc.T("GPU clock management is off. Nitrous will not write GPU clocks. Current offsets are left as they are.");
 
     /// <summary>The driver's current core-clock cap as last read on the GPU page; 0 when none.</summary>
     private int _gpuClockCapNow;
@@ -2983,7 +2983,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         GpuClockStatusText = ManageGpuClocks
             ? Loc.T("The GPU is asleep (D3). Tuning is read-only until it wakes; the saved values apply then.")
-            : Loc.T("Nitrous is not managing GPU clocks. Offsets below are read from the driver and are never written. Enable the switch to apply per-profile core offsets, memory offsets and the thermal limit.");
+            : Loc.T("GPU clock management is off. Nitrous will not write GPU clocks. Current offsets are left as they are.");
         OnPropertyChanged(nameof(GpuAsleepSavedNoticeText));
     }
     private bool ConfirmEnableGpuClockManagement()
