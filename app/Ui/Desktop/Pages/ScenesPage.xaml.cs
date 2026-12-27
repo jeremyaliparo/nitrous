@@ -10,6 +10,7 @@ using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
@@ -241,7 +242,7 @@ public sealed partial class ScenesPage : UserControl
     private static Color ProfileDotColor(PowerProfile p) => p switch
     {
         PowerProfile.Eco => Color.FromRgb(0x34, 0xD3, 0x99),
-        PowerProfile.Quiet => Color.FromRgb(0xE5, 0xE7, 0xEB),
+        PowerProfile.Quiet => ThemePalette.Parse(ThemeManager.IsLight ? "#64748B" : "#E2E8F0"),
         PowerProfile.Balanced => Color.FromRgb(0xF5, 0x9E, 0x0B),
         PowerProfile.Performance => Color.FromRgb(0xF4, 0x3F, 0x5E),
         PowerProfile.Turbo => Color.FromRgb(0xA7, 0x8B, 0xFA),

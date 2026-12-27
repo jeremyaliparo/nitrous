@@ -21,7 +21,6 @@ using Nitrous.Ui.Theme;
 
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
-using ColorConverter = System.Windows.Media.ColorConverter;
 using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
 using Brushes = System.Windows.Media.Brushes;
@@ -743,7 +742,7 @@ public sealed partial class SetupPage : UserControl
             if (choice == ThemeManager.Auto)
                 swatch.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
             else
-                swatch.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(choice));
+                swatch.Background = new SolidColorBrush(ThemeManager.DisplayAccent(choice));
 
             if (choice == ThemeManager.Auto)
             {

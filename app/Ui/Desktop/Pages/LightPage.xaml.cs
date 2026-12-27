@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui.Theme;
 
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
@@ -362,7 +363,9 @@ public sealed partial class LightPage : UserControl
         {
             LidBadgeBorder.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(lidLevel * 220, 20, 255), lidCol.R, lidCol.G, lidCol.B));
             LidBadgeBorder.BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(lidLevel * 255, 60, 255), lidCol.R, lidCol.G, lidCol.B));
-            LidBadgeText.SetResourceReference(TextBlock.ForegroundProperty, lidLevel > 0.45 ? "DesktopBgBrush" : "TextPrimaryBrush");
+            // Foreground follows the badge colour's luminance, not brightness: on Light a bright
+            // lid colour would otherwise get dark-theme assumptions and read dark-on-dark.
+            LidBadgeText.Foreground = new SolidColorBrush(ThemePalette.ReadableForeground(lidCol));
         }
         else
         {
@@ -383,12 +386,12 @@ public sealed partial class LightPage : UserControl
 
     private void PaintColourButtons()
     {
-        var global = new SolidColorBrush(LogoColour(_globalColour));
+        var global = new SolidColorBrush(ThemePalette.ReadableLabel(LogoColour(_globalColour), ThemeManager.IsLight));
         GlobalColourButton.Content = _globalColour.ToHex();
         GlobalColourButton.Foreground = global;
         GlobalColourButton.BorderBrush = global;
 
-        var logo = new SolidColorBrush(LogoColour(_logoColour));
+        var logo = new SolidColorBrush(ThemePalette.ReadableLabel(LogoColour(_logoColour), ThemeManager.IsLight));
         LogoColourButton.Content = _logoColour.ToHex();
         LogoColourButton.Foreground = logo;
         LogoColourButton.BorderBrush = logo;

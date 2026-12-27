@@ -648,6 +648,19 @@ internal static class ThemePalette
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
+    /// <summary>Dark ink or white, whichever contrasts more with <paramref name="bg"/>
+    /// (chosen by luminance, so it is safe against any badge/fill colour in either theme).</summary>
+    public static Color ReadableForeground(Color bg) =>
+        Contrast(Parse("#0A0B0E"), bg) >= Contrast(Colors.White, bg) ? Parse("#0A0B0E") : Colors.White;
+
+    /// <summary>Pulls a user colour into the display accent luminance window for the current
+    /// light/dark mode, so it stays readable as a label/border on the button surface.</summary>
+    public static Color ReadableLabel(Color raw, bool light)
+    {
+        var display = Display(light);
+        return ClampLuminance(raw, display.AccentMin, display.AccentMax);
+    }
+
     public static Color Blend(Color from, Color to, double t)
     {
         t = Math.Clamp(t, 0, 1);
