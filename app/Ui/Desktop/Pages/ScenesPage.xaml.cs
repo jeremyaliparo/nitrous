@@ -67,7 +67,12 @@ public sealed partial class ScenesPage : UserControl
             : ScrollBarVisibility.Hidden;
     }
 
+    internal void SetScrollbars(ScrollBarVisibility mode) => ScenesScroller.VerticalScrollBarVisibility = mode;
+
     internal void OnShown() => Reload(preserveSelection: true);
+
+    /// <summary>True while another scene may be created without hitting the store's cap.</summary>
+    internal static bool CanCreateScene(int savedCount) => SceneStore.CanAdd(savedCount, editingExisting: false);
 
     /// <summary>Called once a second by the dashboard tick while this page is open.</summary>
     internal void Tick()
@@ -326,6 +331,7 @@ public sealed partial class ScenesPage : UserControl
         var dcId = SceneStore.AutoSwitchId(online: false);
 
         ScenesCountText.Text = _scenes.Count == 1 ? Loc.T("1 scene") : Loc.F("{0} scenes", _scenes.Count);
+        NewSceneButton.IsEnabled = CanCreateScene(_scenes.Count);
         ScenesEmptyText.Visibility = _scenes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var scene in _scenes)
@@ -513,6 +519,7 @@ public sealed partial class ScenesPage : UserControl
 
     private void NewScene_Click(object sender, RoutedEventArgs e)
     {
+        if (!CanCreateScene(_scenes.Count)) return;
         var created = new Scene { Name = NextName() };
         SceneEditor.Visibility = Visibility.Visible;
         OpenEditor(created);
@@ -558,7 +565,13 @@ public sealed partial class ScenesPage : UserControl
             SceneProfileToggle.IsChecked = scene.SetProfile;
             _selectedProfile = scene.Profile;
             if (_profileButtons.TryGetValue(scene.Profile, out var pBtn)) pBtn.IsChecked = true;
-            else if (_profileButtons.Values.FirstOrDefault() is { } first) first.IsChecked = true;
+            else if (_profileButtons.Values.FirstOrDefault() is { Tag: PowerProfile fallback } first)
+            {
+                // Unsupported profile: the fallback button is what the editor shows, so keep
+                // _selectedProfile in step or a later save/diff reads the stale profile.
+                _selectedProfile = fallback;
+                first.IsChecked = true;
+            }
 
             SceneFanToggle.IsChecked = scene.SetFan;
             SceneFanAuto.IsChecked = scene.Fan is AppFanMode.Auto or AppFanMode.Leave;
@@ -1210,7 +1223,7 @@ public sealed partial class ScenesPage : UserControl
         if (_editing is null) return;
         if (SceneSaveButton.IsEnabled || IsUnsavedEdit())
         {
-            if (!SaveCurrent()) return;
+            if (!SaveCurrent(reapplyIfActive: false)) return;
         }
         SceneStore.SetActive(_editing.Id);
         Reload(preserveSelection: true);
@@ -1218,7 +1231,7 @@ public sealed partial class ScenesPage : UserControl
 
     private void SaveScene_Click(object sender, RoutedEventArgs e) => SaveCurrent();
 
-    private bool SaveCurrent()
+    private bool SaveCurrent(bool reapplyIfActive = true)
     {
         if (_editing is null) return false;
 
@@ -1235,6 +1248,15 @@ public sealed partial class ScenesPage : UserControl
         {
             SceneEditorTitle.Text = Loc.T("That name is already taken");
             SceneNameBox.Focus();
+            return false;
+        }
+
+        // Reject a new scene at the cap here, before Save() would silently truncate it away
+        // (leaving a phantom activation for a scene that was never stored).
+        var isNewScene = _scenes.All(scene => scene.Id != _editing.Id);
+        if (isNewScene && !CanCreateScene(_scenes.Count))
+        {
+            SceneEditorTitle.Text = Loc.T("Scene limit reached");
             return false;
         }
 
@@ -1302,8 +1324,12 @@ public sealed partial class ScenesPage : UserControl
 
         var wasActive = string.Equals(_editing.Id, SceneStore.ActiveId, StringComparison.Ordinal);
         SceneStore.Save(_scenes);
-        Reload(preserveSelection: true);
-        if (wasActive) SceneStore.SetActive(SceneStore.ActiveId);
+        // EditorApply re-applies and reloads itself; doing both here would double-apply.
+        if (reapplyIfActive)
+        {
+            Reload(preserveSelection: true);
+            if (wasActive) SceneStore.SetActive(SceneStore.ActiveId);
+        }
         return true;
     }
 

@@ -56,6 +56,7 @@ public sealed partial class DesktopDashboard : Window
     private ScenesPage? _scenes;
 
     private int _page;
+    private bool _wasMinimized;
 
     private string _lastActiveSceneId = "";
     private bool _keyboardAvailable;
@@ -616,10 +617,17 @@ public sealed partial class DesktopDashboard : Window
         {
             _tick.Stop();
             Vm?.SetTelemetryEnabled(false);
+            _wasMinimized = true;
+            if (_page == 2) _light?.OnHidden();
             return;
         }
 
         if (!_tick.IsEnabled) _tick.Start();
+        if (_wasMinimized)
+        {
+            _wasMinimized = false;
+            if (_page == 2) _light?.OnShown();
+        }
         Vm?.SetTelemetryEnabled(IsVisible);
         UpdateStatusBar();
     }
@@ -1385,6 +1393,7 @@ public sealed partial class DesktopDashboard : Window
         DashPage.VerticalScrollBarVisibility = mode;
         _silicon?.SetScrollbars(mode);
         _light?.SetScrollbars(mode);
+        _scenes?.SetScrollbars(mode);
         _setup?.SetScrollbars(mode);
     }
 

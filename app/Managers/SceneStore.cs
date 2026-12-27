@@ -145,7 +145,11 @@ public static class SceneStore
     private const string SavedAtKey = "SceneSavedAt";
 
     private const string SeededKey = "ScenesSeeded";
-    private const int MaxScenes = 24;
+    public const int MaxScenes = 24;
+
+    /// <summary>True when a new scene may be added; editing an existing one always may.</summary>
+    public static bool CanAdd(int existingCount, bool editingExisting) =>
+        editingExisting || existingCount < MaxScenes;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
