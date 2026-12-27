@@ -121,6 +121,7 @@ public sealed partial class DesktopDashboard : Window
 
             // The SETUP categories that follow state another process can change (the microphone
             // guard and the app rule the tray applied) are refreshed only while they are open.
+            if (_page == 3) _scenes?.Tick();
             if (_page == 4) _setup?.Tick();
         };
 

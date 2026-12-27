@@ -41,4 +41,52 @@ public sealed class Wave2ScenesTests
     [InlineData(false, true, false)]
     public void ShouldPreserveCaps_OnlyWhenCpuOnAndUntouched(bool setCpu, bool touched, bool expected) =>
         Assert.Equal(expected, ScenesPage.ShouldPreserveCaps(setCpu, touched));
+
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    public void GpuToggleState_FollowsManageGpuClocks(bool manage, bool enabled, bool showNote)
+    {
+        var (gotEnabled, gotShowNote) = ScenesPage.GpuToggleState(manage);
+        Assert.Equal((enabled, showNote), (gotEnabled, gotShowNote));
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void ShouldShowGpuDiff_RequiresToggleAndManagement(bool toggleOn, bool manage, bool expected) =>
+        Assert.Equal(expected, ScenesPage.ShouldShowGpuDiff(toggleOn, manage));
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(null, true, false)]   // unknown live state never fabricates a diff
+    public void CoolBoostDiffers_OnlyWhenKnownAndDifferent(bool? current, bool desired, bool expected) =>
+        Assert.Equal(expected, ScenesPage.CoolBoostDiffers(current, desired));
+
+    [Theory]
+    [InlineData(2, 1, true)]
+    [InlineData(2, 2, false)]
+    [InlineData(null, 1, false)]
+    [InlineData(2, -1, false)]        // "leave unchanged" never differs
+    public void BoostDiffers_OnlyWhenTargetSetAndDifferent(int? current, int target, bool expected) =>
+        Assert.Equal(expected, ScenesPage.BoostDiffers(current, target));
+
+    [Theory]
+    [InlineData(45, 90, "45 W PL1 · 90 W PL2")]
+    [InlineData(45, 0, "45 W PL1")]
+    [InlineData(0, 0, "")]
+    public void FormatIntelLimits_IncludesPl2(int pl1, int pl2, string expected) =>
+        Assert.Equal(expected, ScenesPage.FormatIntelLimits(pl1, pl2));
+
+    [Theory]
+    [InlineData(60, 80, 40, "60 W PPT · 80 A EDC · 40 A TDC")]
+    [InlineData(0, 80, 0, "80 A EDC")]
+    [InlineData(0, 0, 0, "")]
+    public void FormatAmdLimits_IncludesEdc(int ppt, int edc, int tdc, string expected) =>
+        Assert.Equal(expected, ScenesPage.FormatAmdLimits(ppt, edc, tdc));
 }

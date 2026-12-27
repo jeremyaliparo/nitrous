@@ -49,6 +49,14 @@ public sealed partial class ScenesPage : UserControl
     private bool _cpuLimitsTouched;
     private bool _limSegTouched;
     private bool _couplingPl;
+    private int? _liveBoostAc;
+    private int? _liveBoostDc;
+    private CpuPowerCap.AmdLimits? _liveAmdLimits;
+    private bool _liveRefreshInFlight;
+    private DateTime _lastLiveRefresh = DateTime.MinValue;
+    private int? _liveGpuThermal;
+    private int? _liveGpuClockCap;
+    private DateTime _lastGpuLiveRead = DateTime.MinValue;
 
     public ScenesPage()
     {
@@ -61,14 +69,89 @@ public sealed partial class ScenesPage : UserControl
 
     internal void OnShown() => Reload(preserveSelection: true);
 
+    /// <summary>Called once a second by the dashboard tick while this page is open.</summary>
+    internal void Tick()
+    {
+        if (_editing is null || SceneDiffRows is null) return;
+        UpdateDiffAndDirty();
+        RefreshLiveValuesAsync();
+    }
+
+    /// <summary>Boost mode and AMD live limits come from powercfg / the SMU table: read them off-thread, throttled.</summary>
+    private void RefreshLiveValuesAsync()
+    {
+        if (_liveRefreshInFlight || DateTime.UtcNow - _lastLiveRefresh < TimeSpan.FromSeconds(10)) return;
+        _liveRefreshInFlight = true;
+        _lastLiveRefresh = DateTime.UtcNow;
+        var profile = _selectedProfile;
+        _ = Task.Run(() =>
+        {
+            CpuPowerManager.BoostModeSnapshot? snapshot = null;
+            CpuPowerCap.AmdLimits? amd = null;
+            try { snapshot = CpuPowerManager.GetBoostModeSnapshot(); } catch { }
+            try { if (PawnIo.HasAmdCpu) amd = CpuPowerCap.ReadAmdSnapshot(profile)?.Live; } catch { }
+            try
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    _liveRefreshInFlight = false;
+                    if (snapshot is not null) { _liveBoostAc = snapshot.AcValue; _liveBoostDc = snapshot.DcValue; }
+                    _liveAmdLimits = amd;
+                    UpdateDiffAndDirty();
+                });
+            }
+            catch (InvalidOperationException) { _liveRefreshInFlight = false; }
+        });
+    }
+
     internal void ShowEditorForCapture()
     {
         Reload(preserveSelection: false);
         if (_scenes.Count > 0) OpenEditor(_scenes[0]);
     }
 
+    /// <summary>GPU toggle enabled strictly follows "Manage GPU tuning"; the note explains it when off.</summary>
+    internal static (bool Enabled, bool ShowNote) GpuToggleState(bool manageGpuClocks) =>
+        (manageGpuClocks, !manageGpuClocks);
+
+    /// <summary>GPU diff rows only make sense (and only apply) while GPU management is on.</summary>
+    internal static bool ShouldShowGpuDiff(bool gpuToggleOn, bool manageGpuClocks) =>
+        gpuToggleOn && manageGpuClocks;
+
+    internal static bool CoolBoostDiffers(bool? current, bool desired) =>
+        current is { } now && now != desired;
+
+    internal static bool BoostDiffers(int? current, int target) =>
+        target >= 0 && current is { } now && now != target;
+
+    internal static string FormatIntelLimits(int pl1, int pl2)
+    {
+        var parts = new List<string>();
+        if (pl1 > 0) parts.Add($"{pl1} W PL1");
+        if (pl2 > 0) parts.Add($"{pl2} W PL2");
+        return string.Join(" · ", parts);
+    }
+
+    internal static string FormatAmdLimits(int pptWatts, int edcAmps, int tdcAmps)
+    {
+        var parts = new List<string>();
+        if (pptWatts > 0) parts.Add($"{pptWatts} W PPT");
+        if (edcAmps > 0) parts.Add($"{edcAmps} A EDC");
+        if (tdcAmps > 0) parts.Add($"{tdcAmps} A TDC");
+        return string.Join(" · ", parts);
+    }
+
+    private void RefreshGpuToggleState()
+    {
+        if (SceneGpuToggle is null || SceneGpuNote is null) return;
+        var (enabled, showNote) = GpuToggleState(NvidiaGpuManager.IsClockManagementEnabled());
+        SceneGpuToggle.IsEnabled = enabled;
+        SceneGpuNote.Visibility = showNote ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void Reload(bool preserveSelection)
     {
+        RefreshGpuToggleState();
         _scenes = SceneStore.Load();
         RefreshAutoSwitchBar();
         BuildCards();
@@ -141,9 +224,7 @@ public sealed partial class ScenesPage : UserControl
         SceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu;
         LoadBoostModesAsync();
 
-        var gpuReady = NvidiaGpuManager.IsClockManagementEnabled();
-        SceneGpuToggle.IsEnabled = gpuReady;
-        SceneGpuNote.Visibility = gpuReady ? Visibility.Collapsed : Visibility.Visible;
+        RefreshGpuToggleState();
 
         SceneAudioBox.Items.Clear();
         foreach (var (key, label) in DtsTrueHarmony.Presets)
@@ -697,13 +778,17 @@ public sealed partial class ScenesPage : UserControl
     {
         _ = Task.Run(() =>
         {
-            var options = CpuPowerManager.GetBoostModeSnapshot().Options.ToList();
+            var snapshot = CpuPowerManager.GetBoostModeSnapshot();
+            var options = snapshot.Options.ToList();
             try
             {
                 Dispatcher.InvokeAsync(() =>
                 {
                     var wasDirty = WasDirty();
                     _boostModes = options;
+                    _liveBoostAc = snapshot.AcValue;
+                    _liveBoostDc = snapshot.DcValue;
+                    _lastLiveRefresh = DateTime.UtcNow;
                     var prev = _loading;
                     _loading = true;
                     try
@@ -938,6 +1023,24 @@ public sealed partial class ScenesPage : UserControl
             (int)Math.Round(SceneGpuThermalSlider.Value), (int)Math.Round(SceneGpuClockSlider.Value));
     }
 
+    /// <summary>
+    /// Live GPU thermal target / clock cap for the diff, cached for 2 s. Never reads the dGPU
+    /// while it is asleep - that would wake it just to decide whether a scene differs.
+    /// </summary>
+    private (int? Thermal, int? ClockCap) ReadGpuLiveCached()
+    {
+        if (GpuPowerState.IsAsleep) return (null, null);
+
+        if (DateTime.UtcNow - _lastGpuLiveRead >= TimeSpan.FromSeconds(2))
+        {
+            _lastGpuLiveRead = DateTime.UtcNow;
+            _liveGpuThermal = GpuPowerState.IsAsleep ? null : GpuThermalTarget.Read()?.Current;
+            _liveGpuClockCap = GpuPowerState.IsAsleep ? null : GpuClockLimit.CurrentCapMhz();
+        }
+
+        return (_liveGpuThermal, _liveGpuClockCap);
+    }
+
     private void UpdateDiffAndDirty()
     {
         if (_editing is null || SceneDiffRows is null) return;
@@ -950,7 +1053,9 @@ public sealed partial class ScenesPage : UserControl
         var curFan = Enum.TryParse(SettingsManager.Get("LastFanMode", "Auto"), out FanProfile fp)
             ? (fp == FanProfile.Medium ? AppFanMode.Custom : fp == FanProfile.Max ? AppFanMode.Max : AppFanMode.Auto)
             : AppFanMode.Auto;
-        var curAudio = DtsTrueHarmony.LabelFor(SettingsManager.Get("DtsLastPreset", ""));
+        var curAudio = DtsTrueHarmony.LabelFor(DtsTrueHarmony.ReadCached()?.CurrentBase ?? "");
+        var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
+                       System.Windows.Forms.PowerLineStatus.Online;
 
         var diffs = new List<(string Field, string From, string To)>();
 
@@ -966,6 +1071,31 @@ public sealed partial class ScenesPage : UserControl
                 diffs.Add((Loc.T("Fans"), Loc.T(curFan.ToString()), Loc.T(targetFan.ToString())));
         }
 
+        if (SceneCoolBoostToggle.IsChecked == true && AcerWmiManager.CoolBoostSupported)
+        {
+            var desiredCool = SceneCoolBoostOn.IsChecked == true;
+            var curCool = AcerWmiManager.GetCoolBoost();
+            if (CoolBoostDiffers(curCool, desiredCool))
+            {
+                diffs.Add((Loc.T("CoolBoost"),
+                    curCool == true ? Loc.T("On") : Loc.T("Off"),
+                    desiredCool ? Loc.T("On") : Loc.T("Off")));
+            }
+        }
+
+        if (SceneCpuToggle.IsChecked == true)
+        {
+            var targetBoost = TagOf<int>(SceneCpuBoostBox);
+            var liveBoost = isOnline ? _liveBoostAc : _liveBoostDc;
+            if (BoostDiffers(liveBoost, targetBoost))
+            {
+                var targetName = SceneCpuBoostBox.SelectedItem is ComboBoxItem { Content: string s } ? s : "";
+                diffs.Add((Loc.T("CPU boost"),
+                    CpuPowerManager.BoostModeDisplayName(liveBoost!.Value, ""),
+                    CpuPowerManager.BoostModeDisplayName(targetBoost, targetName)));
+            }
+        }
+
         if (SceneAudioToggle.IsChecked == true && TagOf<string>(SceneAudioBox) is { Length: > 0 } audKey)
         {
             var toLabel = DtsTrueHarmony.LabelFor(audKey);
@@ -976,15 +1106,55 @@ public sealed partial class ScenesPage : UserControl
         if (SceneCpuToggle.IsChecked == true && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible)
         {
             var parts = new List<string>();
-            if (!AtSliderMaximum(ScenePl1Slider)) parts.Add(PawnIo.HasAmdCpu ? $"{ScenePl1Slider.Value:0} W PPT" : $"{ScenePl1Slider.Value:0} W PL1");
-            if (SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider)) parts.Add($"{SceneTdcSlider.Value:0} A TDC");
-            if (parts.Count > 0) diffs.Add((Loc.T("CPU limits"), Loc.T("Mode"), string.Join(" · ", parts)));
+            string fromText;
+            if (PawnIo.HasAmdCpu)
+            {
+                if (!AtSliderMaximum(ScenePl1Slider)) parts.Add($"{ScenePl1Slider.Value:0} W PPT");
+                if (ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider)) parts.Add($"{ScenePl2Slider.Value:0} A EDC");
+                if (SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider)) parts.Add($"{SceneTdcSlider.Value:0} A TDC");
+                fromText = _liveAmdLimits is { } live
+                    ? FormatAmdLimits(live.PptWatts, live.EdcAmps, live.TdcAmps)
+                    : "";
+            }
+            else
+            {
+                if (!AtSliderMaximum(ScenePl1Slider)) parts.Add($"{ScenePl1Slider.Value:0} W PL1");
+                if (!AtSliderMaximum(ScenePl2Slider)) parts.Add($"{ScenePl2Slider.Value:0} W PL2");
+                fromText = CpuPowerCap.Applied() is { } applied
+                    ? FormatIntelLimits(applied.Pl1, applied.Pl2)
+                    : "";
+            }
+            if (parts.Count > 0)
+                diffs.Add((Loc.T("CPU limits"),
+                    string.IsNullOrEmpty(fromText) ? Loc.T("Mode") : fromText,
+                    string.Join(" · ", parts)));
         }
 
-        if (SceneGpuToggle.IsChecked == true)
+        if (ShouldShowGpuDiff(SceneGpuToggle.IsChecked == true, NvidiaGpuManager.IsClockManagementEnabled()))
         {
-            var gText = $"GPU {NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value))}/{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value))}";
-            diffs.Add((Loc.T("GPU tuning"), Loc.T("Current"), gText));
+            var gParts = new List<string>
+            {
+                $"GPU {NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuCoreSlider.Value))}/{NvidiaGpuManager.FormatOffset((int)Math.Round(SceneGpuMemorySlider.Value))}"
+            };
+            if (!GpuPowerState.IsAsleep)
+            {
+                var (thermalNow, capNow) = ReadGpuLiveCached();
+                if (SceneGpuThermalSlider.IsEnabled && !AtSliderMaximum(SceneGpuThermalSlider))
+                    gParts.Add($"{SceneGpuThermalSlider.Value:0} °C thermal");
+                if (SceneGpuClockSlider.IsEnabled && !AtSliderMaximum(SceneGpuClockSlider))
+                    gParts.Add($"{SceneGpuClockSlider.Value:0} MHz cap");
+                var fromParts = new List<string>();
+                if (thermalNow is { } tc) fromParts.Add($"{tc} °C thermal");
+                if (capNow is > 0) fromParts.Add($"{capNow} MHz cap");
+                diffs.Add((Loc.T("GPU tuning"),
+                    fromParts.Count > 0 ? string.Join(" · ", fromParts) : Loc.T("Current"),
+                    string.Join(" · ", gParts)));
+            }
+            else
+            {
+                // Asleep: show the intended offsets only - no dGPU read may wake it for a diff.
+                diffs.Add((Loc.T("GPU tuning"), Loc.T("Current"), string.Join(" · ", gParts)));
+            }
         }
 
         if (diffs.Count == 0)
