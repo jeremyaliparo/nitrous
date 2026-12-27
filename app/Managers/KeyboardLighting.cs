@@ -14,7 +14,9 @@ namespace Nitrous.Managers;
 internal static class KeyboardLighting
 {
     /// <summary>Whether a lighting controller Nitrous can drive is present at all.</summary>
-    public static bool IsAvailable() => AcerKeyboard.IsAvailable() || WmiKeyboard.IsAvailable();
+    public static bool IsAvailable() => HardwareSandbox.Active
+        ? HardwareSandbox.Laptop.LightingAvailable
+        : AcerKeyboard.IsAvailable() || WmiKeyboard.IsAvailable();
 
     /// <summary>Whether the lid logo and the mode-key blink can be driven, which is ENEK only.</summary>
     public static bool HasLidDevice => AcerKeyboard.IsAvailable();

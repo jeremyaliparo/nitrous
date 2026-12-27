@@ -110,6 +110,7 @@ public sealed record AcerSmbios(
     /// <summary>Reads the tables Windows was given at boot; empty when they are unavailable.</summary>
     public static AcerSmbios Read()
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.Smbios;
         try
         {
             var size = GetSystemFirmwareTable(RawSmbios, 0, null, 0);

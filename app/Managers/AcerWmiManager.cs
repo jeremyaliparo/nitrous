@@ -492,6 +492,7 @@ public static class AcerWmiManager
     /// </summary>
     public static (int Brightness, int TimeoutSeconds)? GetKeyboardBacklightTimeout()
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.ReadKeyboardTimeout();
         try
         {
             using var hid = AcerEcHid.Open();
@@ -510,6 +511,7 @@ public static class AcerWmiManager
     /// </summary>
     public static bool SetKeyboardBacklightTimeout(int timeoutSeconds, int? brightness = null)
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.WriteKeyboardTimeout(timeoutSeconds, brightness);
         try
         {
             using var hid = AcerEcHid.Open();
@@ -577,6 +579,7 @@ public static class AcerWmiManager
     /// </summary>
     public static bool? GetKeyboardAutoOff()
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.GetKeyboardAutoOff();
         var hotkey = KeyboardAutoOffHotkey();
         if (!TryReadActionFunction((uint)((hotkey << 8) | 0x80001), out var raw))
             return null;
@@ -590,6 +593,7 @@ public static class AcerWmiManager
     /// </summary>
     public static bool SetKeyboardAutoOff(bool enabled, int? brightness = null)
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.SetKeyboardAutoOff(enabled, brightness);
         var hotkey = KeyboardAutoOffHotkey();
         var level = NearestKeyboardBrightness(brightness ?? GetWmiKeyboardBacklight()?.Brightness ?? 100);
         var seconds = enabled ? 30 : 0;
@@ -614,14 +618,15 @@ public static class AcerWmiManager
     /// takes off, 50 and 100 and refuses 25 and 75, which made the box offer values that silently
     /// did nothing and made sound sync write levels the firmware rejected.
     /// </summary>
-    public static IReadOnlyList<int> KeyboardBrightnessLevels => _keyboardBrightnessLevels;
+    public static IReadOnlyList<int> KeyboardBrightnessLevels =>
+        HardwareSandbox.Active ? HardwareSandbox.Laptop.BrightnessLevels : _keyboardBrightnessLevels;
 
     /// <summary>
     /// True when this keyboard keeps fewer than five steps; the Fn key already covers that reduced
     /// set, so Nitrous offers no brightness control there.
     /// </summary>
     public static bool KeyboardBrightnessStepsReduced =>
-        _keyboardBrightnessLevels.Count < DefaultKeyboardBrightnessLevels.Length;
+        KeyboardBrightnessLevels.Count < DefaultKeyboardBrightnessLevels.Length;
 
     /// <summary>The nearest level the firmware keeps; anything else is discarded or coerced.</summary>
     public static int NearestKeyboardBrightness(int percent) =>
@@ -633,6 +638,7 @@ public static class AcerWmiManager
     /// </summary>
     public static IReadOnlyList<int> LoadKeyboardBrightnessLevels()
     {
+        if (HardwareSandbox.Active) return KeyboardBrightnessLevels;
         if (_keyboardBrightnessLevelsProbed) return _keyboardBrightnessLevels;
 
         // The dashboard runs the sweep and saves the result; the tray only reads it. Carry the
@@ -665,6 +671,7 @@ public static class AcerWmiManager
     /// </summary>
     public static IReadOnlyList<int> ProbeKeyboardBrightnessLevels()
     {
+        if (HardwareSandbox.Active) return KeyboardBrightnessLevels;
         LoadKeyboardBrightnessLevels();
         if (_keyboardBrightnessLevelsProbed)
             return _keyboardBrightnessLevels;
@@ -769,15 +776,21 @@ public static class AcerWmiManager
     }
 
     /// <summary>The first path that answers, in the order Nitrous prefers.</summary>
-    public static KeyboardBacklightPath GetKeyboardBacklightPath() =>
-        GetKeyboardBacklightTimeout() is not null ? KeyboardBacklightPath.EcHid
-        : GetWmiKeyboardBacklight() is not null ? KeyboardBacklightPath.Wmi
-        : KeyboardBacklightPath.None;    /// <summary>
+    public static KeyboardBacklightPath GetKeyboardBacklightPath()
+    {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.BrightnessPath;
+        return GetKeyboardBacklightTimeout() is not null ? KeyboardBacklightPath.EcHid
+            : GetWmiKeyboardBacklight() is not null ? KeyboardBacklightPath.Wmi
+            : KeyboardBacklightPath.None;
+    }
+
+    /// <summary>
     /// The brightness and timeout <c>APGeAction</c> keeps (byte 4 and byte 5 of the answer), or null
     /// when this model does not answer. Powers the WMI-only models (ANV15-41 and similar).
     /// </summary>
     public static (int Brightness, int TimeoutSeconds)? GetWmiKeyboardBacklight()
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.GetWmiKeyboardBacklight();
         var hotkey = KeyboardAutoOffHotkey();
         if (!TryReadActionFunction((uint)((hotkey << 8) | 0x80001), out var raw))
             return null;
@@ -826,6 +839,7 @@ public static class AcerWmiManager
     /// </summary>
     public static bool SetKeyboardBrightness(int brightness, bool verify = true)
     {
+        if (HardwareSandbox.Active) return HardwareSandbox.Laptop.SetKeyboardBrightness(NearestKeyboardBrightness(brightness));
         var level = NearestKeyboardBrightness(brightness);
 
         try
@@ -1050,6 +1064,7 @@ public static class AcerWmiManager
     /// </summary>
     public static (bool Supported, bool Locked)? GetWindowsKeyLock()
     {
+        if (HardwareSandbox.Active) return null;
         return TryWithWmiLock<(bool Supported, bool Locked)?>(() =>
         {
             if (ReadGamingMethodLocked(AcerWmiProtocol.GetGamingProfile, AcerWmiProtocol.ProfileQuery)
@@ -1070,6 +1085,7 @@ public static class AcerWmiManager
     /// </summary>
     public static bool SetWindowsKeyLock(bool locked)
     {
+        if (HardwareSandbox.Active) return false;
         return TryWithWmiLock(() => InvokeGamingLocked(
             AcerWmiProtocol.SetGamingProfile,
             AcerWmiProtocol.WindowsKeyPayload(!locked).ToString()), fallback: false);

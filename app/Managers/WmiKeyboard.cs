@@ -65,6 +65,7 @@ internal static class WmiKeyboard
     /// </summary>
     public static bool IsAvailable()
     {
+        if (HardwareSandbox.Active) return false;
         if (_available is { } known) return known;
 
         _available = Probe();
