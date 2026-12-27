@@ -65,6 +65,7 @@ public sealed partial class DesktopDashboard : Window
     private bool _overdriveAvailable;
     private bool _coolBoostAvailable;
     private bool? _coolBoostOn;
+    private bool _coolBoostLoading;
 
     private double _temperatureHoverX = double.NaN;
     private int _opacity;
@@ -242,10 +243,10 @@ public sealed partial class DesktopDashboard : Window
         _display.Sync();
         SyncOverdrive();
         _sound.Initialize();
-        RefreshCoolBoost();
 
         ShowPage(0);
         RefreshProfileState();
+        RefreshCoolBoost();
         RefreshCpuPowerCapText();
         UpdateStatusBar();
 
@@ -885,6 +886,7 @@ public sealed partial class DesktopDashboard : Window
         });
         vm.IsCustomFanEnabled = fan == FanProfile.Medium;
         vm.WhisperModeActive = WhisperMode.IsActiveFor(mode);
+        UpdateCoolBoostVisibility();
     }
 
     /// <summary>Fills the DASH page's read-only rows from values Nitrous already holds.</summary>
@@ -981,12 +983,26 @@ public sealed partial class DesktopDashboard : Window
             _coolBoostOn = null;
         }
 
-        TogCoolBoost.IsChecked = _coolBoostOn == true;
+        _coolBoostLoading = true;
+        try
+        {
+            TogCoolBoost.IsChecked = _coolBoostOn == true;
+        }
+        finally
+        {
+            _coolBoostLoading = false;
+        }
+
+        UpdateCoolBoostVisibility();
+        if (DashCoolBoostFootnote is not null)
+            DashCoolBoostFootnote.Visibility = _coolBoostAvailable ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void UpdateCoolBoostVisibility()
+    {
         CoolBoostCard.Visibility = _coolBoostAvailable && BtnFanMax.IsChecked != true
             ? Visibility.Visible
             : Visibility.Collapsed;
-        if (DashCoolBoostFootnote is not null)
-            DashCoolBoostFootnote.Visibility = _coolBoostAvailable ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void RefreshCpuPowerCapText()
@@ -1162,6 +1178,7 @@ public sealed partial class DesktopDashboard : Window
 
     private void CoolBoost_Toggled(object sender, RoutedEventArgs e)
     {
+        if (_coolBoostLoading) return;
         if (CoolBoostCard.Visibility != Visibility.Visible) return;
 
         var on = TogCoolBoost.IsChecked == true;
