@@ -694,8 +694,8 @@ internal static class ThemePalette
     /// original hand-picked wash (#1A1225) was made. A plain blend does not reproduce it.</summary>
     private static Color Tint(Color accent, double saturation, double lightness)
     {
-        var (h, _, _) = ToHsl(accent);
-        return FromHsl(h, saturation, lightness);
+        var (h, s, _) = ToHsl(accent);
+        return FromHsl(h, Math.Min(s, saturation), lightness);
     }
 
     private static (double H, double S, double L) ToHsl(Color c)

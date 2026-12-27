@@ -132,10 +132,15 @@ public sealed class TrackedTextBlock : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (!TryMeasure(Text, out var width, out var height))
+        if (TryMeasure(Text, out var width, out var height))
+            return new Size(width, height);
+
+        if (string.IsNullOrEmpty(Text))
             return new Size(0, 0);
 
-        return new Size(width, height);
+        // Glyph fallback is what OnRender draws, so measure that instead of collapsing to 0x0.
+        var formatted = BuildFallback(Text);
+        return new Size(formatted.Width, formatted.Height);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -218,16 +223,18 @@ public sealed class TrackedTextBlock : FrameworkElement
             null);
     }
 
+    private FormattedText BuildFallback(string text) => new(
+        text,
+        CultureInfo.CurrentUICulture,
+        System.Windows.FlowDirection.LeftToRight,
+        Typeface,
+        FontSize,
+        Foreground,
+        VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
     private void DrawFallback(DrawingContext dc, string text)
     {
-        var formatted = new FormattedText(
-            text,
-            CultureInfo.CurrentUICulture,
-            System.Windows.FlowDirection.LeftToRight,
-            Typeface,
-            FontSize,
-            Foreground,
-            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var formatted = BuildFallback(text);
 
         dc.DrawText(
             formatted,

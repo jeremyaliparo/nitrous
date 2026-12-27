@@ -157,6 +157,7 @@ public sealed class RadialArcGauge : FrameworkElement
     private Brush? _cachedValueBrush;
     private double _cachedValueStroke;
     private bool _cachedRoundedCaps;
+    private bool _cachedShowTicks;
     private double _cachedStrokeScale;
     private Pen? _cachedTrackPen;
     private Pen? _cachedTickPen;
@@ -192,6 +193,7 @@ public sealed class RadialArcGauge : FrameworkElement
             !Equals(_cachedStartAngle, startAngle) ||
             !Equals(_cachedSweepAngle, sweepAngle) ||
             _cachedRoundedCaps != roundedCaps ||
+            _cachedShowTicks != showTicks ||
             Math.Abs(_cachedStrokeScale - StrokeScale) > 0.001 ||
             !ReferenceEquals(_cachedTrackBrush, trackBrush) ||
             !ReferenceEquals(_cachedTickBrush, tickBrush) ||
@@ -213,6 +215,7 @@ public sealed class RadialArcGauge : FrameworkElement
             _cachedStartAngle = startAngle;
             _cachedSweepAngle = sweepAngle;
             _cachedRoundedCaps = roundedCaps;
+            _cachedShowTicks = showTicks;
             _cachedStrokeScale = StrokeScale;
             _cachedTrackBrush = trackBrush;
             _cachedTickBrush = tickBrush;
