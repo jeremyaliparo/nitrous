@@ -410,11 +410,17 @@ public sealed partial class SiliconPage : UserControl
     private void CpuPowerCapTdcSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         _cpuLimits.OnTdcChanged();
 
-    private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e) =>
+    private async void CpuPowerCapApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { ManageCpuPower: true }) return;
         await _cpuLimits.ApplyAsync();
+    }
 
-    private async void CpuPowerCapReset_Click(object sender, RoutedEventArgs e) =>
+    private async void CpuPowerCapReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { ManageCpuPower: true }) return;
         await _cpuLimits.ResetAsync();
+    }
 
     /// <summary>
     /// Reads the GPU's thermal and clock ranges so the tuning sliders describe a real interval.

@@ -389,6 +389,7 @@ internal sealed class CpuPowerLimitsSection
     /// </summary>
     public async Task ResetAsync()
     {
+        if (SettingsManager.Get("ManageCpuPower", 0) != 1) return;
         SceneTuningOverlay.EndCpu();
 
         if (_updating) return;
@@ -464,6 +465,7 @@ internal sealed class CpuPowerLimitsSection
 
     private async Task ApplyCurrentAsync()
     {
+        if (SettingsManager.Get("ManageCpuPower", 0) != 1) return;
         SceneTuningOverlay.EndCpu();
 
         if (_updating) return;

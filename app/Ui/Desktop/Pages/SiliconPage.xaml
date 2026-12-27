@@ -455,7 +455,7 @@
                                     </StackPanel>
                                 </Expander>
 
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" IsEnabled="{Binding ManageCpuPower}">
                                     <Button x:Name="CpuPowerCapResetButton" Content="{loc:Tr S0596}"
                                             Style="{StaticResource SmallButton}" Click="CpuPowerCapReset_Click"/>
                                     <Button x:Name="CpuPowerCapApplyButton" Content="{loc:Tr S0597}"
