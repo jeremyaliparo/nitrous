@@ -95,13 +95,14 @@ internal sealed class LightingSection
         EffectChoices = AllEffects
             .Where(e => e.Effect == KeyboardEffect.Static || KeyboardLighting.SupportsEffect(e.Effect))
             .ToArray();
-        LogoAvailable = SettingsManager.Get("KbLogoAvailable", -1) == 1;
+        LogoAvailable = KeyboardLighting.HasLidDevice && SettingsManager.Get("KbLogoAvailable", -1) == 1;
         Status = string.Empty;
     }
 
     // --- area: keyboard ----------------------------------------------------------------------
 
-    public KeyboardColor Zone(int index) => _zones[Math.Clamp(index, 0, _zones.Count - 1)];
+    public KeyboardColor Zone(int index) =>
+        _zones.Count == 0 ? KeyboardColor.FromHex("#B388FF") : _zones[Math.Clamp(index, 0, _zones.Count - 1)];
 
     public bool SetZone(int index, KeyboardColor colour, int brightness)
     {
@@ -133,7 +134,7 @@ internal sealed class LightingSection
         {
             var applied = KeyboardLighting.SetZoneColors(_zones, brightness);
             Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
-            SettingsManager.Save("KbEquipmentSource", "Area");
+            SettingsManager.Save("KbLightingSource", "Area");
             return applied;
         }
         catch (Exception ex)
@@ -153,7 +154,7 @@ internal sealed class LightingSection
             var applied = KeyboardLighting.SetEffect(effect, brightness, speed, leftwards: false, _zones[0]);
             Status = applied ? string.Empty : Loc.T("The keyboard refused the change.");
             SettingsManager.Save("KbEffect", effect.ToString());
-            SettingsManager.Save("KbEquipmentSource", "Area");
+            SettingsManager.Save("KbLightingSource", "Area");
             return applied;
         }
         catch (Exception ex)

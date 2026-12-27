@@ -77,6 +77,7 @@ public sealed partial class LightPage : UserControl
         try
         {
             var ok = _light.Available;
+            LightContent.IsEnabled = ok;
             LightStatusTag.Text = ok ? Loc.T("Controller ready") : Loc.T("No controller");
             var statusBrush = (System.Windows.Media.Brush)FindResource(ok ? "SuccessBrush" : "WarnBrush");
             LightStatusTag.Foreground = statusBrush;
@@ -193,6 +194,8 @@ public sealed partial class LightPage : UserControl
 
     private void UpdateLightingPanels()
     {
+        LogoRecheckBtn.Visibility = KeyboardLighting.HasLidDevice ? Visibility.Visible : Visibility.Collapsed;
+        LogoRecheckBtn.Content = Loc.X(SettingsManager.Get("KbLogoAvailable", -1) < 0 ? "S0623" : "S0404");
         var area = LightAreaTab.IsChecked == true;
         LightGlobalPanel.Visibility = area ? Visibility.Collapsed : Visibility.Visible;
         LightAreaPanel.Visibility = area ? Visibility.Visible : Visibility.Collapsed;
@@ -431,7 +434,7 @@ public sealed partial class LightPage : UserControl
         UpdateLightingPanels();
         RefreshLightingPreview();
         var isKeyboard = AreaKeyboardTab.IsChecked == true;
-        UiTransitions.SlideX(isKeyboard ? AreaKeyboardPanel : AreaLogoPanel, isKeyboard ? -12 : 12, 140);
+        UiTransitions.SlideX(isKeyboard ? AreaKeyboardPanel : _light.LogoAvailable ? AreaLogoPanel : LogoUnavailablePanel, isKeyboard ? -12 : 12, 140);
     }
 
     private void KbMode_Checked(object sender, RoutedEventArgs e)
@@ -679,6 +682,8 @@ public sealed partial class LightPage : UserControl
 
     private void UpdateLogoPanels()
     {
+        LogoRecheckBtn.Visibility = KeyboardLighting.HasLidDevice ? Visibility.Visible : Visibility.Collapsed;
+        LogoRecheckBtn.Content = Loc.X(SettingsManager.Get("KbLogoAvailable", -1) < 0 ? "S0623" : "S0404");
         if (LightAreaTab.IsChecked == true && AreaLogoTab.IsChecked == true)
         {
             AreaLogoPanel.Visibility = _light.LogoAvailable ? Visibility.Visible : Visibility.Collapsed;
@@ -710,7 +715,7 @@ public sealed partial class LightPage : UserControl
 
     private void LogoCheck_Click(object sender, RoutedEventArgs e)
     {
-        if (!_light.Available) return;
+        if (!_light.Available || !KeyboardLighting.HasLidDevice) return;
         AcerKeyboard.SetEffect(
             KeyboardEffect.Static, 100, 0, leftwards: false,
             new KeyboardColor(0, 255, 0), AcerKeyboard.LidDevice);
