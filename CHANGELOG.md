@@ -11,6 +11,10 @@ published from the matching section of this file.
 - **FPS overlay diagnostics.** The overlay FPS monitor now logs which foreground process it tracks or ignores, the first accepted frame, and a present-starts / accepted-frames summary when the target changes or monitoring stops, so a diagnostics bundle shows where frame capture stops on games that stay at `--`; FPS measurement behavior is unchanged.
 - **Opt-in saved backlight brightness at startup for brightness-only keyboards.** A new **Apply saved backlight brightness at startup** toggle (off by default) under **Setup > Keyboard** on both dashboards writes the saved backlight level once when the tray starts, so single-colour models such as the ANV15-52 no longer return to 100% on a cold boot; manual Fn-key changes still stick afterwards, while power-mode switches, post-boot re-sends and Scene switches keep the 0.26.0 behaviour of leaving brightness alone. The label and description are translated across all 9 UI languages.
 
+### Changed
+
+- **Reimagined Nitrous logo (Twin Conduit).** Replaced the legacy mark with the v0.27 Violet–Cyan Twin Conduit design across the app icon (`icon.ico`), tray, Desktop and Compact dashboard title bars, OSD, favicons, docs site inline SVGs, social previews, and README hero. Acer's separate Nitro OSD glyph (`osd-nitro-n.png`) is unchanged.
+
 ### Fixed
 
 - **Enabled toggle switches no longer render off on the first Setup category open.** On both dashboards, toggles in a Setup category panel that started collapsed (e.g. Setup > System and Setup > Theme on first reveal) applied their template after the first visibility/checked change, so the knob/checked overlays stayed at their off defaults until switching category and back; the toggle motion now applies the template before positioning the knob.
