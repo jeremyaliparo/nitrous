@@ -136,6 +136,7 @@ public sealed class TrayApplication : ApplicationContext
     // Microphone level guard: Core Audio notifications for the endpoints, the coalescing flag for a
     // burst of them, and the last correction per device (a repeated fight logs once a minute).
     private MicrophoneWatcher? _microphoneWatcher;
+    private BatteryPowerWatcher? _batteryWatcher;
     private int _micReconcilePending;
     private readonly Dictionary<string, (double From, DateTime At)> _micRestoreLog = new();
     private readonly object _micLogGate = new();
@@ -283,6 +284,9 @@ public sealed class TrayApplication : ApplicationContext
         FirmwareEvents.TouchpadChanged += OnTouchpadChanged;
         FirmwareEvents.Start();
 
+        _batteryWatcher = new BatteryPowerWatcher();
+        _batteryWatcher.BatteryChanged += OnBatteryPowerChanged;
+
         _hotkeys.HotkeyPressed += OnCustomHotkeyPressed;
         ReloadHotkeys();
 
@@ -299,6 +303,7 @@ public sealed class TrayApplication : ApplicationContext
             CpuPowerCap.MigrateLegacyCap(GetActivePowerProfile(
                 SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online));
             await ApplyPowerSettingsAsync(isStartup: true, force: true);
+            try { await ChargeOnce.EvaluateAsync(); } catch (Exception ex) { Logger.Warn("Battery charge once: startup evaluation failed.", ex); }
             _startupApplyDone = true;
             _ = ReassertSavedModeAsync(justBooted);
             if (_shuttingDown) return;
@@ -829,6 +834,16 @@ public sealed class TrayApplication : ApplicationContext
         try { collector?.ResetSamplers(); } catch { }
     }
 
+    private void OnBatteryPowerChanged()
+    {
+        if (!ChargeOnce.IsActive) return;
+        _ = Task.Run(async () =>
+        {
+            try { await ChargeOnce.EvaluateAsync(); }
+            catch (Exception ex) { Logger.Warn("Battery charge once: evaluation failed.", ex); }
+        });
+    }
+
     private async void OnPowerStateChanged(object sender, PowerModeChangedEventArgs e)
     {
         try
@@ -845,6 +860,7 @@ public sealed class TrayApplication : ApplicationContext
                 if (eventId != Volatile.Read(ref _powerEventId) || _shuttingDown) return;
 
                 await ApplyPowerSettingsAsync(isStartup: false, force: false);
+                if (ChargeOnce.IsActive) { try { await ChargeOnce.EvaluateAsync(); } catch (Exception ex) { Logger.Warn("Battery charge once: power-event evaluation failed.", ex); } }
             }
             else if (e.Mode == PowerModes.Suspend)
             {
@@ -891,6 +907,7 @@ public sealed class TrayApplication : ApplicationContext
 
                     ResetFanRamp();
                     await ApplyPowerSettingsAsync(isStartup: false, force: true, isResume: true);
+                    if (ChargeOnce.IsActive) { try { await ChargeOnce.EvaluateAsync(); } catch (Exception ex) { Logger.Warn("Battery charge once: power-event evaluation failed.", ex); } }
                     if (resumeId != Volatile.Read(ref _resumeEventId) || _shuttingDown) return;
 
                     _ = ReassertSavedModeAsync(
@@ -1269,7 +1286,11 @@ public sealed class TrayApplication : ApplicationContext
             // setting, not what the EC holds. Re-assert it on every power event (startup, resume
             // and AC/DC), because an EC reset on a charger change otherwise leaves it off while
             // the setup page still says on. The write is cheap and idempotent.
-            var chargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
+            var configuredChargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
+            var chargeOnceActive = ChargeOnce.IsActive;
+            var chargeLimit = ChargeOnce.EffectiveLimitEnabled(configuredChargeLimit, chargeOnceActive);
+            if (chargeOnceActive && configuredChargeLimit)
+                Logger.Info("Battery charge once: 80% limit released while charge-once is active.");
             await AcerWmiManager.SetChargeLimitAsync(chargeLimit);
 
             ResetFanRamp();
@@ -4117,6 +4138,12 @@ public sealed class TrayApplication : ApplicationContext
         _microphoneWatcher = null;
         LightingSync.Stop();
         FirmwareEvents.Stop();
+        if (_batteryWatcher is not null)
+        {
+            _batteryWatcher.BatteryChanged -= OnBatteryPowerChanged;
+            _batteryWatcher.Dispose();
+            _batteryWatcher = null;
+        }
         FirmwareEvents.TouchpadChanged -= OnTouchpadChanged;
         _nitroHook.WindowsKeyLockPressed -= OnWindowsKeyLockPressed;
         _nitroHook.ModeKeyPressed -= OnHidModeKeyPressed;
