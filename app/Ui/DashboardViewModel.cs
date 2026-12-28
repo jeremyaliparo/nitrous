@@ -2447,10 +2447,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             if (!SetProperty(ref _chargeOnceActive, value)) return;
             OnPropertyChanged(nameof(ChargeOnceButtonText));
+            OnPropertyChanged(nameof(ChargeOnceToolTip));
         }
     }
 
     public string ChargeOnceButtonText => ChargeOnceActive ? Loc.T("Cancel") : Loc.T("Charge to 100% once");
+    public string ChargeOnceToolTip => ChargeOnceActive ? Loc.T("Cancel the one-time charge and turn the 80% charge limit back on.") : Loc.T("Temporarily charges to 100%, then automatically turns the 80% charge limit back on.");
 
     private string _chargeOnceStatus = "";
     public string ChargeOnceStatus

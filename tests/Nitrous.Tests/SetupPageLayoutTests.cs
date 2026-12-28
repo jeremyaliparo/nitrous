@@ -254,6 +254,7 @@ public sealed class SetupPageLayoutTests
         var doc = LoadSetupPage();
         var button = ByName(doc, "Button", "ChargeOnceButton");
         Assert.Equal("{Binding ChargeOnceButtonText}", Attr(button, "Content"));
+        Assert.Equal("{Binding ChargeOnceToolTip}", Attr(button, "ToolTip"));
         Assert.Equal("ChargeOnce_Click", Attr(button, "Click"));
 
         var wrapper = button.Parent;
@@ -270,6 +271,7 @@ public sealed class SetupPageLayoutTests
         var doc = LoadDesktop();
         var button = ByName(doc, "Button", "DashChargeOnceButton");
         Assert.Equal("{Binding ChargeOnceButtonText}", Attr(button, "Content"));
+        Assert.Equal("{Binding ChargeOnceToolTip}", Attr(button, "ToolTip"));
         Assert.Equal("ChargeOnce_Click", Attr(button, "Click"));
         Assert.Contains("ChargeLimit", Attr(button, "Visibility") ?? "");
         Assert.Contains("BoolToVis", Attr(button, "Visibility") ?? "");
@@ -286,6 +288,7 @@ public sealed class SetupPageLayoutTests
         var doc = LoadCompact();
         var button = ByName(doc, "Button", "ChargeOnceButton");
         Assert.Equal("{Binding ChargeOnceButtonText}", Attr(button, "Content"));
+        Assert.Equal("{Binding ChargeOnceToolTip}", Attr(button, "ToolTip"));
         Assert.Equal("ChargeOnce_Click", Attr(button, "Click"));
 
         var wrapper = button.Parent;
