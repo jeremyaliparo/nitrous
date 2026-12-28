@@ -101,14 +101,19 @@ public sealed class SceneEditorRulesTests
         Assert.Equal(expected, ScenesPage.FormatIntelLimits(pl1, pl2));
 
     [Theory]
-    [InlineData(true, false, false, 0, true)]    // active, clean, saved, no drift -> Applied
-    [InlineData(false, false, false, 0, false)]  // inactive
-    [InlineData(true, true, false, 0, false)]    // dirty
-    [InlineData(true, false, true, 0, false)]    // unsaved
-    [InlineData(true, false, false, 1, false)]   // drift
-    [InlineData(true, true, true, 2, false)]
-    public void ShouldShowApplied_OnlyActiveCleanSavedNoDiffs(bool isActive, bool dirty, bool unsaved, int diffCount, bool expected) =>
-        Assert.Equal(expected, ScenesPage.ShouldShowApplied(isActive, dirty, unsaved, diffCount));
+    [InlineData(true, false, false, 0, false, true)]    // active, clean, saved, no drift -> Applied
+    [InlineData(false, false, false, 0, false, false)]  // inactive
+    [InlineData(true, true, false, 0, false, false)]    // dirty
+    [InlineData(true, false, true, 0, false, false)]    // unsaved
+    [InlineData(true, false, false, 1, false, false)]   // drift
+    [InlineData(true, true, true, 2, false, false)]
+    [InlineData(true, false, false, 1, true, true)]     // pending apply masks stale live diffs
+    [InlineData(true, false, false, 0, true, true)]     // active/clean/diff0 with pending
+    [InlineData(false, false, false, 1, true, false)]   // inactive with pending
+    [InlineData(true, true, false, 1, true, false)]     // dirty with pending
+    [InlineData(true, false, true, 1, true, false)]     // unsaved with pending
+    public void ShouldShowApplied_OnlyActiveCleanSavedNoDiffs(bool isActive, bool dirty, bool unsaved, int diffCount, bool pendingApply, bool expected) =>
+        Assert.Equal(expected, ScenesPage.ShouldShowApplied(isActive, dirty, unsaved, diffCount, pendingApply));
 
     [Theory]
     [InlineData(60, 80, 40, "60 W PPT · 80 A EDC · 40 A TDC")]

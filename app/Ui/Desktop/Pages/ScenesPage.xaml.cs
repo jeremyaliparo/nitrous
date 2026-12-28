@@ -59,6 +59,8 @@ public sealed partial class ScenesPage : UserControl
     private int? _liveGpuThermal;
     private int? _liveGpuClockCap;
     private DateTime _lastGpuLiveRead = DateTime.MinValue;
+    private string? _pendingApplyRequest;
+    private DateTime _pendingApplyUntil;
 
     public ScenesPage()
     {
@@ -919,8 +921,14 @@ public sealed partial class ScenesPage : UserControl
 
     internal static bool EditorActionsEnabled(bool dirty, bool unsaved) => dirty || unsaved;
 
-    internal static bool ShouldShowApplied(bool isActive, bool dirty, bool unsaved, int diffCount) =>
-        isActive && !dirty && !unsaved && diffCount == 0;
+    internal static bool ShouldShowApplied(bool isActive, bool dirty, bool unsaved, int diffCount, bool pendingApply = false) =>
+        isActive && !dirty && !unsaved && (diffCount == 0 || pendingApply);
+
+    private void MarkPendingApply()
+    {
+        _pendingApplyRequest = SceneStore.Request;
+        _pendingApplyUntil = DateTime.UtcNow.AddSeconds(3);
+    }
 
     internal static bool ShouldRebaseline(bool wasDirty) => !wasDirty;
 
@@ -1230,7 +1238,11 @@ public sealed partial class ScenesPage : UserControl
         SceneSaveButton.IsEnabled = actionsEnabled;
         SceneCancelButton.IsEnabled = actionsEnabled;
 
-        if (ShouldShowApplied(isActive, dirty, unsaved, diffs.Count))
+        if (_pendingApplyRequest is null || _pendingApplyRequest != SceneStore.Request || diffs.Count == 0 || DateTime.UtcNow >= _pendingApplyUntil)
+            _pendingApplyRequest = null;
+        var pendingApply = _pendingApplyRequest is not null && isActive && !dirty && !unsaved;
+
+        if (ShouldShowApplied(isActive, dirty, unsaved, diffs.Count, pendingApply))
         {
             EditorApplyButton.Content = Loc.T("Applied");
             EditorApplyButton.IsEnabled = false;
@@ -1250,6 +1262,7 @@ public sealed partial class ScenesPage : UserControl
             if (!SaveCurrent(reapplyIfActive: false)) return;
         }
         SceneStore.SetActive(_editing.Id);
+        MarkPendingApply();
         Reload(preserveSelection: true);
     }
 
@@ -1356,7 +1369,12 @@ public sealed partial class ScenesPage : UserControl
         if (reapplyIfActive)
         {
             Reload(preserveSelection: true);
-            if (wasActive) SceneStore.SetActive(SceneStore.ActiveId);
+            if (wasActive)
+            {
+                SceneStore.SetActive(SceneStore.ActiveId);
+                MarkPendingApply();
+                UpdateDiffAndDirty();
+            }
         }
         return true;
     }
