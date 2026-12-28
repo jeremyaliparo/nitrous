@@ -2014,6 +2014,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
         // Initialize settings state.
         _chargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
+        _chargeOnceActive = ChargeOnce.IsActive;
         _autoSwitch = SettingsManager.Get("AutoSwitch", 0) == 1;
         _refreshAutoSwitch = SettingsManager.Get("RefreshAutoSwitch", 0) == 1;
 
@@ -2420,6 +2421,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _chargeLimit, value)) return;
 
             SettingsManager.Save("ChargeLimit", value ? 1 : 0);
+            if (!value)
+            {
+                ChargeOnce.ClearActive("80% limit turned off");
+                ChargeOnceActive = false;
+                ChargeOnceStatus = "";
+            }
             _ = ApplyChargeLimitAsync(value);
         }
     }
@@ -2429,6 +2436,87 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     {
         get => _chargeLimitStatus;
         set => SetProperty(ref _chargeLimitStatus, value);
+    }
+
+    private bool _chargeOnceActive;
+    public bool ChargeOnceActive
+    {
+        get => _chargeOnceActive;
+        private set
+        {
+            if (!SetProperty(ref _chargeOnceActive, value)) return;
+            OnPropertyChanged(nameof(ChargeOnceButtonText));
+        }
+    }
+
+    public string ChargeOnceButtonText => ChargeOnceActive ? Loc.T("Cancel") : Loc.T("Charge to 100% once");
+
+    private string _chargeOnceStatus = "";
+    public string ChargeOnceStatus
+    {
+        get => _chargeOnceStatus;
+        private set => SetProperty(ref _chargeOnceStatus, value);
+    }
+
+    public async Task StartChargeOnceAsync()
+    {
+        ChargeOnceStatus = "";
+        var result = await ChargeOnce.StartAsync();
+        switch (result)
+        {
+            case ChargeOnce.StartResult.Started:
+            case ChargeOnce.StartResult.AlreadyActive:
+                ChargeOnceActive = true;
+                ChargeOnceStatus = Loc.T("Charging once to 100% — the 80% limit returns automatically.");
+                break;
+            case ChargeOnce.StartResult.NotOnAc:
+                ChargeOnceStatus = Loc.T("Connect the charger to charge to 100%.");
+                break;
+            case ChargeOnce.StartResult.AlreadyFull:
+                ChargeOnceStatus = Loc.T("The battery is already full.");
+                break;
+            case ChargeOnce.StartResult.CalibrationActive:
+                ChargeOnceStatus = Loc.T("Battery calibration is running. The one-time charge is unavailable until it finishes.");
+                break;
+            case ChargeOnce.StartResult.BatteryUnavailable:
+                ChargeOnceStatus = Loc.T("Could not read the battery status.");
+                break;
+            case ChargeOnce.StartResult.FirmwareRefused:
+                ChargeOnceStatus = Loc.T("The firmware refused the change; the limit may still be in force.");
+                break;
+            case ChargeOnce.StartResult.LimitOff:
+                ChargeOnceStatus = "";
+                break;
+        }
+    }
+
+    public async Task CancelChargeOnceAsync()
+    {
+        var ok = await ChargeOnce.CancelAsync();
+        ChargeOnceActive = ChargeOnce.IsActive;
+        ChargeOnceStatus = ok ? "" : Loc.T("The firmware refused the change; the limit may still be in force.");
+    }
+
+    public Task ToggleChargeOnceAsync() => ChargeOnceActive ? CancelChargeOnceAsync() : StartChargeOnceAsync();
+
+    public void SyncChargeOnceFromSettings()
+    {
+        var active = ChargeOnce.IsActive;
+        if (active == _chargeOnceActive) return;
+        var wasActive = _chargeOnceActive;
+        ChargeOnceActive = active;
+        if (!active && wasActive)
+        {
+            var state = ChargeOnce.ReadBatteryState();
+            if (state is { Percent: >= 100 } && SettingsManager.Get("ChargeLimit", 0) == 1)
+                ChargeOnceStatus = Loc.T("Battery reached 100%; the 80% limit is back on.");
+            else if (SettingsManager.Get("ChargeLimit", 0) != 1)
+                ChargeOnceStatus = "";
+        }
+        else if (active)
+        {
+            ChargeOnceStatus = Loc.T("Charging once to 100% — the 80% limit returns automatically.");
+        }
     }
 
     /// <summary>

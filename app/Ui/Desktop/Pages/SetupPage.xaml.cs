@@ -148,6 +148,11 @@ public sealed partial class SetupPage : UserControl
         if (Vm is { } vm) vm.ChargeLimit = false;
     }
 
+    private async void ChargeOnce_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is DashboardViewModel vm) await vm.ToggleChargeOnceAsync();
+    }
+
     private static IEnumerable<CheckBox> MetricCheckBoxes(DependencyObject root)
     {
         if (root is not System.Windows.Controls.Panel panel) yield break;

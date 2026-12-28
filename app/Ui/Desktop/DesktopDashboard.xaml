@@ -1004,9 +1004,10 @@
                                             </Grid>
                                         </StackPanel>
 
-                                        <Button DockPanel.Dock="Bottom" Content="{loc:Tr S0705}" Style="{StaticResource SmallButton}"
-                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,8,0,0"
-                                                Click="GotoBattery_Click" ToolTip="{loc:Tr S0470}"/>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                            <Button x:Name="DashChargeOnceButton" Content="{Binding ChargeOnceButtonText}" Style="{StaticResource SmallButton}" Visibility="{Binding ChargeLimit, Converter={StaticResource BoolToVis}}" Margin="0,0,6,0" Click="ChargeOnce_Click" ToolTip="{Binding ChargeOnceStatus}"/>
+                                            <Button Content="{loc:Tr S0705}" Style="{StaticResource SmallButton}" Click="GotoBattery_Click" ToolTip="{loc:Tr S0470}"/>
+                                        </StackPanel>
                                     </DockPanel>
                                 </Border>
 

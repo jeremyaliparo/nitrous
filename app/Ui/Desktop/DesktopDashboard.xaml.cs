@@ -117,6 +117,8 @@ public sealed partial class DesktopDashboard : Window
             UpdateStatusBar();
             RefreshDashStatus();
 
+            if (Vm is { } syncVm) syncVm.SyncChargeOnceFromSettings();
+
             // Keyed on mode and power source, so this only re-reads when one of them changes.
             if (Vm is { } profileVm) _silicon?.RefreshCpuLimits(profileVm.ActivePowerProfile);
 
@@ -697,6 +699,11 @@ public sealed partial class DesktopDashboard : Window
     {
         ShowPage(4);
         _setup?.SelectCategory("power");
+    }
+
+    private async void ChargeOnce_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is { } vm) await vm.ToggleChargeOnceAsync();
     }
 
     private UIElement PageAt(int index) => index switch

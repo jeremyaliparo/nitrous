@@ -291,6 +291,8 @@ public sealed partial class NitrousDashboard : Window
         if (DataContext is DashboardViewModel whisperVm && whisperVm.WhisperModeActive != whisperActive)
             whisperVm.WhisperModeActive = whisperActive;
 
+        if (DataContext is DashboardViewModel chargeVm) chargeVm.SyncChargeOnceFromSettings();
+
         UpdateAppProfileActiveText();
         UpdateActiveSceneRow();
 
@@ -449,6 +451,11 @@ public sealed partial class NitrousDashboard : Window
     }
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
+
+    private async void ChargeOnce_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is DashboardViewModel vm) await vm.ToggleChargeOnceAsync();
+    }
 
     private double _temperatureHoverX = double.NaN;
 

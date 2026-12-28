@@ -26,6 +26,14 @@ public sealed class SetupPageLayoutTests
         return XDocument.Load(stream!);
     }
 
+    private static XDocument LoadCompact()
+    {
+        using var stream = typeof(SetupPageLayoutTests).Assembly
+            .GetManifestResourceStream("Nitrous.Tests.NitrousDashboard.xaml");
+        Assert.NotNull(stream);
+        return XDocument.Load(stream!);
+    }
+
     private static XElement ByName(XDocument doc, string localName, string name) =>
         Assert.Single(doc.Descendants(), e =>
             e.Name.LocalName == localName &&
@@ -238,6 +246,54 @@ public sealed class SetupPageLayoutTests
     {
         var doc = LoadSetupPage();
         Assert.NotEqual("Off", Attr(ByName(doc, "Run", "SetupChargeLimitRun"), "Text"));
+    }
+
+    [Fact]
+    public void DesktopSetupChargeOnceButtonIsBoundAndVisibleOnlyWithChargeLimit()
+    {
+        var doc = LoadSetupPage();
+        var button = ByName(doc, "Button", "ChargeOnceButton");
+        Assert.Equal("{Binding ChargeOnceButtonText}", Attr(button, "Content"));
+        Assert.Equal("ChargeOnce_Click", Attr(button, "Click"));
+
+        var wrapper = button.Parent;
+        Assert.NotNull(wrapper);
+        Assert.Equal("StackPanel", wrapper!.Name.LocalName);
+        var visibility = Attr(wrapper, "Visibility") ?? "";
+        Assert.Contains("ChargeLimit", visibility);
+        Assert.Contains("BoolToVis", visibility);
+    }
+
+    [Fact]
+    public void DesktopDashboardChargeOnceButtonIsBoundInsideBatteryCard()
+    {
+        var doc = LoadDesktop();
+        var button = ByName(doc, "Button", "DashChargeOnceButton");
+        Assert.Equal("{Binding ChargeOnceButtonText}", Attr(button, "Content"));
+        Assert.Equal("ChargeOnce_Click", Attr(button, "Click"));
+        Assert.Contains("ChargeLimit", Attr(button, "Visibility") ?? "");
+        Assert.Contains("BoolToVis", Attr(button, "Visibility") ?? "");
+
+        // Shares the bottom row with the existing go-to-battery button.
+        Assert.NotNull(button.Parent);
+        Assert.Contains(button.Parent!.Descendants(),
+            e => e.Name.LocalName == "Button" && Attr(e, "Click") == "GotoBattery_Click");
+    }
+
+    [Fact]
+    public void CompactChargeOnceButtonIsBoundAndVisibleOnlyWithChargeLimit()
+    {
+        var doc = LoadCompact();
+        var button = ByName(doc, "Button", "ChargeOnceButton");
+        Assert.Equal("{Binding ChargeOnceButtonText}", Attr(button, "Content"));
+        Assert.Equal("ChargeOnce_Click", Attr(button, "Click"));
+
+        var wrapper = button.Parent;
+        Assert.NotNull(wrapper);
+        Assert.Equal("StackPanel", wrapper!.Name.LocalName);
+        var visibility = Attr(wrapper, "Visibility") ?? "";
+        Assert.Contains("ChargeLimit", visibility);
+        Assert.Contains("BoolToVis", visibility);
     }
 
     [Fact]

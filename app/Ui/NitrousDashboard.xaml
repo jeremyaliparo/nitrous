@@ -1365,6 +1365,20 @@
 			                            </Grid>
 										<TextBlock Text="{Binding ChargeLimitStatus}" Style="{StaticResource CardStatusStyle}"
 										           Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0"/>
+										<StackPanel Margin="0,8,0,0" Visibility="{Binding ChargeLimit, Converter={StaticResource BoolToVis}}">
+											<Button x:Name="ChargeOnceButton" Content="{Binding ChargeOnceButtonText}" Style="{StaticResource SetupActionButtonStyle}" HorizontalAlignment="Left" Click="ChargeOnce_Click"/>
+											<TextBlock Text="{Binding ChargeOnceStatus}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0">
+												<TextBlock.Style>
+													<Style TargetType="TextBlock">
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding ChargeOnceStatus}" Value="">
+																<Setter Property="Visibility" Value="Collapsed"/>
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</TextBlock.Style>
+											</TextBlock>
+										</StackPanel>
 										<Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,10,0,10"/>
 										<Grid>
 											<Grid.ColumnDefinitions>

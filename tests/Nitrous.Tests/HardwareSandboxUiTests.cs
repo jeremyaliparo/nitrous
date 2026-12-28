@@ -44,6 +44,23 @@ public sealed class HardwareSandboxUiTests
     }
 
     [Fact]
+    public void SetupPage_ChargeOnceButtonExistsUnderProfile()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["ChargeLimit"] = 1
+            });
+            var page = new SetupPage();
+            page.Measure(new Size(1200, 800));
+            page.Arrange(new Rect(0, 0, 1200, 800));
+            var button = Named<System.Windows.Controls.Button>(page, "ChargeOnceButton");
+            Assert.NotNull(button);
+        });
+    }
+
+    [Fact]
     public void SetupPage_Anv1552_StaleRefusalCleared_AndFullTimeoutListShown()
     {
         StaUi.Run(() =>
