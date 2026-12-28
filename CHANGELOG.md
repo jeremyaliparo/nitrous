@@ -17,6 +17,7 @@ published from the matching section of this file.
 - **Unhandled firmware events are now logged with their payload.** APGeEvent details other than the mode key or a recognised touchpad toggle are logged as hex (first 16 bytes), so model-specific hotkey events such as the ANV15-52 touchpad re-enable can be identified from a diagnostics bundle.
 - **Reimagined Nitrous logo (Twin Conduit).** Replaced the legacy mark with the v0.27 Violet–Cyan Twin Conduit design across the app icon (`icon.ico`), tray, Desktop and Compact dashboard title bars, OSD, favicons, docs site inline SVGs, social previews, and README hero. Acer's separate Nitro OSD glyph (`osd-nitro-n.png`) is unchanged.
 - **Underline highlight for Setup category tabs.** Active category tabs in **Setup** on both dashboards now highlight in the accent colour with the 2 px sliding bottom underline bar (matching the Compact bottom navigation bar) instead of a full box outline and wash fill.
+- **Thinner scrollbars.** Scrollbar thickness reduced from 8 px to 6 px.
 
 ### Fixed
 
@@ -26,6 +27,10 @@ published from the matching section of this file.
 - **Tab underline bars no longer disappear after switching pages and returning.** `SlidingTrack` checked child `RadioButton.IsVisible` during the parent container's top-down `IsVisibleChanged` notification, when children still reported `false`, collapsing the 2 px accent underline until another tab was clicked or resized; it now walks `Visibility` up to the host and queues a `Loaded` re-snap on both dashboards.
 - **Enabled toggle switches no longer render off on the first Setup category open.** On both dashboards, toggles in a Setup category panel that started collapsed (e.g. Setup > System and Setup > Theme on first reveal) applied their template after the first visibility/checked change, so the knob/checked overlays stayed at their off defaults until switching category and back; the toggle motion now applies the template before positioning the knob.
 - **74 audit fixes across Desktop UI, hardware safety and the tray.** Cross-process mutexes and the NVML clock guard now fail closed, FPS capture handles 32-bit WoW64 targets, CPU power writes respect the ManageCpuPower gate, and CoolBoost is guarded against re-entrancy; lighting key, lid-logo, effect and sync paths are corrected, and the scene editor handles auto-switch, its live diff, Intel PL caps and new scenes correctly. Hotkey capture now accepts Alt/F10 combinations and Tab, Setup search is localized across all 9 UI languages with 2-column row layouts, and Desktop/Tray scene and app-profile state stays in sync, including restart failure handling. Light mode gets contrast and surface fixes, plus medium/low races, layout, localization and disposal corrections throughout.
+- **Touchpad OSD restored on the ANV15-52.** Fn+F10 toggle now shows TOUCHPAD ENABLED/DISABLED again: the ANV15-52 sends enable state byte `02` in the `01 82 02` event while the AN16S-61 sends `01`; both are mapped to enabled.
+- **Scene CPU tuning now follows Manage CPU power.** SCENES (Desktop + Compact) disables CPU boost/limits with a muted note (all 9 locales) while Manage CPU power is off, hides the Silicon active-scene boost override warning, and stops recording the unapplied live boost back into the active scene; stored scene CPU tuning is preserved when saving while off.
+- **SCENES active button no longer flashes Re-apply after applying.** The button holds muted Applied for up to 3 s while the tray applies, clearing once live settings match.
+- **Setup > Keyboard no longer leaves a 1-2 s left gap on first open.** Keyboard-category hardware probes now run off the UI thread so the horizontal slide completes immediately.
 
 ## 0.26.0 - 2026-12-25
 
