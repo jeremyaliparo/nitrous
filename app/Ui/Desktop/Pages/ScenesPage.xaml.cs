@@ -87,10 +87,13 @@ public sealed partial class ScenesPage : UserControl
         RefreshLiveValuesAsync();
     }
 
+    internal static bool ShouldRefreshLiveValues(bool inFlight, TimeSpan sinceLast, bool pendingApply) =>
+        !inFlight && sinceLast >= (pendingApply ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(10));
+
     /// <summary>Boost mode and AMD live limits come from powercfg / the SMU table: read them off-thread, throttled.</summary>
     private void RefreshLiveValuesAsync()
     {
-        if (_liveRefreshInFlight || DateTime.UtcNow - _lastLiveRefresh < TimeSpan.FromSeconds(10)) return;
+        if (!ShouldRefreshLiveValues(_liveRefreshInFlight, DateTime.UtcNow - _lastLiveRefresh, _pendingApplyRequest is not null)) return;
         _liveRefreshInFlight = true;
         _lastLiveRefresh = DateTime.UtcNow;
         var profile = _selectedProfile;
@@ -928,6 +931,7 @@ public sealed partial class ScenesPage : UserControl
     {
         _pendingApplyRequest = SceneStore.Request;
         _pendingApplyUntil = DateTime.UtcNow.AddSeconds(3);
+        _lastLiveRefresh = DateTime.MinValue;
     }
 
     internal static bool ShouldRebaseline(bool wasDirty) => !wasDirty;

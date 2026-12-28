@@ -116,6 +116,17 @@ public sealed class SceneEditorRulesTests
         Assert.Equal(expected, ScenesPage.ShouldShowApplied(isActive, dirty, unsaved, diffCount, pendingApply));
 
     [Theory]
+    [InlineData(true, 10, false, false)]   // in flight never refreshes
+    [InlineData(true, 1, true, false)]     // in flight blocks even while pending
+    [InlineData(false, 9, false, false)]   // idle throttle is 10 s
+    [InlineData(false, 10, false, true)]
+    [InlineData(false, 0.5, true, false)]  // pending throttle is 1 s
+    [InlineData(false, 1, true, true)]
+    [InlineData(false, 9, true, true)]
+    public void ShouldRefreshLiveValues_ThrottlesUnlessPending(bool inFlight, double sinceSeconds, bool pendingApply, bool expected) =>
+        Assert.Equal(expected, ScenesPage.ShouldRefreshLiveValues(inFlight, TimeSpan.FromSeconds(sinceSeconds), pendingApply));
+
+    [Theory]
     [InlineData(60, 80, 40, "60 W PPT · 80 A EDC · 40 A TDC")]
     [InlineData(0, 80, 0, "80 A EDC")]
     [InlineData(0, 0, 0, "")]
