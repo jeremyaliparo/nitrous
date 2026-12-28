@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Nitrous.Diagnostics;
 using Nitrous.Localization;
 using Nitrous.Managers;
 using Nitrous.Ui.Theme;
@@ -21,6 +23,7 @@ public sealed partial class LightPage : UserControl
 {
     private readonly LightingSection _light = new();
     private bool _lightLoading = true;
+    private int _showVersion;
     private bool _shown;
     private string? _pendingPreset;
     private KeyboardColor _globalColour = KeyboardColor.FromHex("#B388FF");
@@ -69,14 +72,23 @@ public sealed partial class LightPage : UserControl
         SyncScreenTab.IsChecked = true;
     }
 
+    internal bool IsLoading => _lightLoading;
+
     internal void OnShown()
     {
         KeyboardPreview.IsActive = true;
-        _light.Load();
-
+        var version = ++_showVersion;
         _lightLoading = true;
+        _ = LoadLightAsync(version);
+    }
+
+    private async Task LoadLightAsync(int version)
+    {
         try
         {
+            await Task.Run(() => _light.Load());
+            if (version != _showVersion) return;
+
             var ok = _light.Available;
             LightContent.IsEnabled = ok;
             LightStatusTag.Text = ok ? Loc.T("Controller ready") : Loc.T("No controller");
@@ -178,18 +190,23 @@ public sealed partial class LightPage : UserControl
             UpdateEffectControlStates();
             RefreshLightingPreview();
             PaintColourButtons();
+
+            _shown = true;
+            _pendingPreset = null;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Light page: could not load the lighting settings.", ex);
         }
         finally
         {
-            _lightLoading = false;
+            if (version == _showVersion) _lightLoading = false;
         }
-
-        _shown = true;
-        _pendingPreset = null;
     }
 
     internal void OnHidden()
     {
+        _showVersion++;
         KeyboardPreview.IsActive = false;
     }
 
@@ -433,6 +450,7 @@ public sealed partial class LightPage : UserControl
 
     private void KeyboardPreview_ZoneClicked(int zone)
     {
+        if (_lightLoading) return;
         if (!IsZonePicking) return;
         _selectedZone = zone;
         RefreshLightingPreview();
@@ -440,6 +458,7 @@ public sealed partial class LightPage : UserControl
 
     private void ZoneLabel_Click(object sender, RoutedEventArgs e)
     {
+        if (_lightLoading) return;
         if (!IsZonePicking || sender is not Button { Tag: string tag }) return;
         _selectedZone = int.Parse(tag);
         RefreshLightingPreview();
@@ -495,6 +514,7 @@ public sealed partial class LightPage : UserControl
 
     private void Zone_Click(object sender, RoutedEventArgs e)
     {
+        if (_lightLoading) return;
         if (!_light.Available || sender is not Button { Tag: string tag }) return;
 
         var target = int.Parse(tag);
@@ -620,6 +640,7 @@ public sealed partial class LightPage : UserControl
 
     private void GlobalColour_Click(object sender, RoutedEventArgs e)
     {
+        if (_lightLoading) return;
         if (PickColour(Color.FromRgb(_globalColour.R, _globalColour.G, _globalColour.B)) is not { } chosen) return;
         _globalColour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
         PaintColourButtons();
@@ -667,6 +688,7 @@ public sealed partial class LightPage : UserControl
 
     private void LogoColour_Click(object sender, RoutedEventArgs e)
     {
+        if (_lightLoading) return;
         if (PickColour(Color.FromRgb(_logoColour.R, _logoColour.G, _logoColour.B)) is not { } chosen) return;
         _logoColour = new KeyboardColor(chosen.R, chosen.G, chosen.B);
         PaintColourButtons();
@@ -814,6 +836,7 @@ public sealed partial class LightPage : UserControl
 
     private void LogoCheck_Click(object sender, RoutedEventArgs e)
     {
+        if (_lightLoading) return;
         if (!_light.Available || !KeyboardLighting.HasLidDevice) return;
         AcerKeyboard.SetEffect(
             KeyboardEffect.Static, 100, 0, leftwards: false,

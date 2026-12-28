@@ -143,4 +143,21 @@ public sealed class HardwareSandboxUiTests
             Assert.Equal(expected, firmwareCard.Visibility);
         });
     }
+
+    [Fact]
+    public void LightPage_An16s61_OnShownLoadsAsync_AndEnablesContent()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("an16s-61");
+
+            var page = new LightPage();
+            page.OnShown();
+            StaUi.PumpUntil(() => !page.IsLoading, 3000);
+
+            Assert.True(Named<Grid>(page, "LightContent").IsEnabled);
+            Assert.Equal(Loc.T("Controller ready"), Named<TextBlock>(page, "LightStatusTag").Text);
+            Assert.NotEmpty(Named<ComboBox>(page, "KbEffectBox").Items);
+        });
+    }
 }

@@ -84,12 +84,22 @@ internal static class AcerKeyboard
     public const int MinSpeed = 1;
     public const int MaxSpeed = 9;
 
-    /// <summary>True when this machine exposes the keyboard's lighting interface.</summary>
+    private static bool? _available;
+
+    /// <summary>True when this machine exposes the keyboard's lighting interface. Asked once per process.</summary>
     public static bool IsAvailable()
     {
         #if SANDBOX
         if (HardwareSandbox.Active) return false;
         #endif
+        if (_available is { } known) return known;
+
+        _available = Probe();
+        return _available.Value;
+    }
+
+    private static bool Probe()
+    {
         using var device = HidDevice.Open(VendorId, ProductId, UsagePage, Usage);
         return device != null;
     }

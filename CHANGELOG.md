@@ -31,6 +31,7 @@ published from the matching section of this file.
 - **Scene CPU tuning now follows Manage CPU power.** SCENES (Desktop + Compact) disables CPU boost/limits with a muted note (all 9 locales) while Manage CPU power is off, hides the Silicon active-scene boost override warning, and stops recording the unapplied live boost back into the active scene; stored scene CPU tuning is preserved when saving while off.
 - **SCENES active button no longer flashes Re-apply after applying.** The button holds muted Applied for up to 3 s while the tray applies, clearing once live settings match.
 - **Setup > Keyboard no longer leaves a 1-2 s left gap on first open.** Keyboard-category hardware probes now run off the UI thread so the horizontal slide completes immediately.
+- **Desktop LIGHT page opens without lag and keeps its slide transition.** Keyboard lighting availability is cached, and the page's lighting probe now loads off the UI thread like Setup > Keyboard, so the page slide completes immediately.
 
 ## 0.26.0 - 2026-12-25
 
