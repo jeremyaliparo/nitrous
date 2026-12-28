@@ -2761,6 +2761,9 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             var ac = await CpuPowerManager.ApplyBoostModeAsync(isOnline: true, value);
             var dc = await CpuPowerManager.ApplyBoostModeAsync(isOnline: false, value);
 
+            if (ac.Success || dc.Success)
+                SceneTuningOverlay.CommitBoost();
+
             if (!ac.Success || !dc.Success)
                 await LoadBoostModesAsync();
 
@@ -2801,6 +2804,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 BoostWarning = false;
             });
             var result = await CpuPowerManager.RestoreBoostOriginalAsync();
+            if (result.Success)
+                SceneTuningOverlay.CommitBoost();
             await LoadBoostModesAsync();
             await RunOnUiAsync(() =>
             {

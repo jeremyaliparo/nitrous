@@ -1235,6 +1235,8 @@ public sealed class TrayApplication : ApplicationContext
                 _activeSceneProfileApplied = modeApplied;
                 if (targetScene.SetCpu) await ApplySceneCpuAsync(targetScene, isOnline, targetOwner, targetScene.Id);
                 if (!SceneSetsCpuLimits(targetScene)) await RestoreSceneCpuAsync("scene without CPU limits");
+                if (!SceneSetsCpuBoost(targetScene) || SettingsManager.Get("ManageCpuPower", 0) != 1)
+                    await RestoreSceneBoostAsync(SettingsManager.Get("ManageCpuPower", 0) != 1 ? "CPU power unmanaged" : "scene without CPU boost");
                 if (targetScene.SetGpu) await ApplySceneGpuAsync(targetScene, targetOwner, targetScene.Id);
                 if (!SceneSetsGpu(targetScene)) await RestoreSceneGpuAsync("scene without GPU tuning");
                 if (targetScene.SetCoolBoost) ApplySceneCoolBoost(targetScene);
@@ -2195,6 +2197,7 @@ public sealed class TrayApplication : ApplicationContext
                                 await RestoreSceneCpuAsync("active scene deleted");
                             if (SceneTuningOverlay.GpuOwner is SceneTuningOverlay.OwnerScene or SceneTuningOverlay.OwnerAuto)
                                 await RestoreSceneGpuAsync("active scene deleted");
+                            await RestoreSceneBoostAsync("active scene deleted");
                         }
                     }
 
@@ -2259,6 +2262,8 @@ public sealed class TrayApplication : ApplicationContext
                 await ApplySceneCpuAsync(scene, isOnline, SceneTuningOverlay.OwnerScene, scene.Id);
             if (!SceneSetsCpuLimits(scene))
                 await RestoreSceneCpuAsync("scene without CPU limits");
+            if (!SceneSetsCpuBoost(scene) || SettingsManager.Get("ManageCpuPower", 0) != 1)
+                await RestoreSceneBoostAsync(SettingsManager.Get("ManageCpuPower", 0) != 1 ? "CPU power unmanaged" : "scene without CPU boost");
 
             if (scene.SetGpu)
                 await ApplySceneGpuAsync(scene, SceneTuningOverlay.OwnerScene, scene.Id);
@@ -2435,6 +2440,8 @@ public sealed class TrayApplication : ApplicationContext
         SceneStore.Save(scenes);
         Logger.Info($"Scenes: '{scene.Name}' now records the changed setting.");
     }
+    internal static bool SceneSetsCpuBoost(Scene scene) => scene.SetCpu && scene.CpuBoost >= 0;
+
     /// <summary>Whether a scene asks for CPU limits this machine can write.</summary>
     private static bool SceneSetsCpuLimits(Scene scene) =>
         scene.SetCpu && PawnIo.HasSupportedCpu && (scene.CpuPl1 > 0 || scene.CpuPl2 > 0 || scene.CpuTdc > 0);
@@ -2462,6 +2469,24 @@ public sealed class TrayApplication : ApplicationContext
         {
             if (scene.CpuBoost == 0)
                 Logger.Warn($"Scene: '{scene.Name}' disables processor boost; the CPU stays at base clock.");
+
+            if (!string.Equals(owner, SceneTuningOverlay.OwnerApp, StringComparison.Ordinal) &&
+                !SceneTuningOverlay.BoostActive(isOnline))
+            {
+                try
+                {
+                    var snapshot = CpuPowerManager.GetBoostModeSnapshot();
+                    var current = isOnline ? snapshot.AcValue : snapshot.DcValue;
+                    if (current.HasValue)
+                        SceneTuningOverlay.BeginBoost(isOnline, current.Value);
+                    else
+                        Logger.Warn($"Scene: could not read the {(isOnline ? "AC" : "DC")} boost before applying '{scene.Name}'.");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn($"Scene: could not read the {(isOnline ? "AC" : "DC")} boost before applying '{scene.Name}'.", ex);
+                }
+            }
 
             var boost = await CpuPowerManager.ApplyBoostModeAsync(isOnline, scene.CpuBoost);
             boostApplied = boost.Success;
@@ -2531,6 +2556,21 @@ public sealed class TrayApplication : ApplicationContext
         }
 
         Logger.Info($"Scene tuning: {reason}; {current} own CPU limits restored.");
+    }
+
+    /// <summary>Puts back the boost a scene overrode, per side; a no-op when no snapshot is held.</summary>
+    private async Task RestoreSceneBoostAsync(string reason)
+    {
+        foreach (var (side, label) in new[] { (true, "AC"), (false, "DC") })
+        {
+            if (!SceneTuningOverlay.EndBoost(side, out var baseline) || baseline < 0) continue;
+
+            var result = await CpuPowerManager.ApplyBoostModeAsync(side, baseline);
+            if (result.Success)
+                Logger.Info($"Scene tuning: {reason}; {label} CPU boost restored to {baseline}.");
+            else
+                Logger.Warn($"Scene tuning: {reason}; {label} CPU boost not restored: {result.Message}");
+        }
     }
 
     /// <summary>

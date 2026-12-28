@@ -84,6 +84,18 @@ public sealed class TraySceneSyncTests
         Assert.False(TrayApplication.ShouldSyncCpuLimits(manageCpuPower: false, sceneSetsCpuLimits: false));
     }
 
+    [Theory]
+    [InlineData(true, 2, true)]
+    [InlineData(true, 1, true)]
+    [InlineData(true, -1, false)]
+    [InlineData(false, 2, false)]
+    [InlineData(false, -1, false)]
+    public void SceneSetsCpuBoost_RequiresSetCpuAndBoost(bool setCpu, int cpuBoost, bool expected)
+    {
+        var scene = new Scene { SetCpu = setCpu, CpuBoost = cpuBoost };
+        Assert.Equal(expected, TrayApplication.SceneSetsCpuBoost(scene));
+    }
+
     // --- GPU sync (H04d) --------------------------------------------------------------------
 
     [Fact]

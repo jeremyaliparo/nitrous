@@ -161,4 +161,75 @@ public class SceneTuningOverlayTests
             Assert.Equal(150, store.Get("GpuCore_Performance", 0));
         });
     }
+
+    [Fact]
+    public void BeginBoostAc_SecondBeginKeepsOriginalBase_EndReturnsAndClears()
+    {
+        var store = new FakeStore();
+
+        WithStore(store, () =>
+        {
+            SceneTuningOverlay.BeginBoost(isOnline: true, baseValue: 1);
+            Assert.True(SceneTuningOverlay.BoostActive(isOnline: true));
+            Assert.False(SceneTuningOverlay.BoostActive(isOnline: false));
+
+            SceneTuningOverlay.BeginBoost(isOnline: true, baseValue: 2);
+
+            Assert.True(SceneTuningOverlay.EndBoost(isOnline: true, out var baseValue));
+            Assert.Equal(1, baseValue);
+            Assert.False(SceneTuningOverlay.BoostActive(isOnline: true));
+            Assert.False(store.Has("SceneTuningBoostAcActive"));
+            Assert.False(store.Has("SceneTuningBoostAcBase"));
+        });
+    }
+
+    [Fact]
+    public void BoostDc_IsIndependentOfAc()
+    {
+        var store = new FakeStore();
+
+        WithStore(store, () =>
+        {
+            SceneTuningOverlay.BeginBoost(isOnline: false, baseValue: 0);
+            Assert.True(SceneTuningOverlay.BoostActive(isOnline: false));
+            Assert.False(SceneTuningOverlay.BoostActive(isOnline: true));
+
+            Assert.True(SceneTuningOverlay.EndBoost(isOnline: false, out var baseValue));
+            Assert.Equal(0, baseValue);
+            Assert.False(SceneTuningOverlay.BoostActive(isOnline: false));
+        });
+    }
+
+    [Fact]
+    public void EndBoostWithoutBegin_ReturnsFalseMinusOne()
+    {
+        var store = new FakeStore();
+
+        WithStore(store, () =>
+        {
+            Assert.False(SceneTuningOverlay.EndBoost(isOnline: true, out var baseValue));
+            Assert.Equal(-1, baseValue);
+        });
+    }
+
+    [Fact]
+    public void CommitBoost_ClearsBothSidesWithoutEnd()
+    {
+        var store = new FakeStore();
+
+        WithStore(store, () =>
+        {
+            SceneTuningOverlay.BeginBoost(isOnline: true, baseValue: 1);
+            SceneTuningOverlay.BeginBoost(isOnline: false, baseValue: 2);
+
+            SceneTuningOverlay.CommitBoost();
+
+            Assert.False(SceneTuningOverlay.BoostActive(isOnline: true));
+            Assert.False(SceneTuningOverlay.BoostActive(isOnline: false));
+            Assert.False(store.Has("SceneTuningBoostAcBase"));
+            Assert.False(store.Has("SceneTuningBoostDcBase"));
+            Assert.False(SceneTuningOverlay.EndBoost(isOnline: true, out _));
+            Assert.False(SceneTuningOverlay.EndBoost(isOnline: false, out _));
+        });
+    }
 }
