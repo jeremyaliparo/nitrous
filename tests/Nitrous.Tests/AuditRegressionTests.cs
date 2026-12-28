@@ -85,6 +85,28 @@ public sealed class AuditRegressionTests
     }
 
     [Fact]
+    public void BootLogo_MiscReplyValue_RequiresZeroStatus()
+    {
+        Assert.Null(BootLogo.MiscReplyValue(null));
+        Assert.Null(BootLogo.MiscReplyValue(1));
+        Assert.Null(BootLogo.MiscReplyValue(0x001));
+        Assert.Null(BootLogo.MiscReplyValue(0xE1));
+        Assert.Equal(0, BootLogo.MiscReplyValue(0));
+        Assert.Equal(1, BootLogo.MiscReplyValue(0x100));
+    }
+
+    [Fact]
+    public void BootLogo_MiscWriteAccepted_UsesFirmwareStatus()
+    {
+        Assert.True(BootLogo.MiscWriteAccepted(0));
+        Assert.True(BootLogo.MiscWriteAccepted(8));
+        Assert.True(BootLogo.MiscWriteAccepted(0x100));
+        Assert.False(BootLogo.MiscWriteAccepted(null));
+        Assert.False(BootLogo.MiscWriteAccepted(0x1));
+        Assert.False(BootLogo.MiscWriteAccepted(0xE1));
+    }
+
+    [Fact]
     public void AcerCapabilities_ResolveBaselineProfiles_Status1IsConfigurationOnly()
     {
         var result = AcerCapabilitiesProvider.ResolveBaselineProfiles(

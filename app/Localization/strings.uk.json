@@ -1255,7 +1255,7 @@
   "on battery": "від батареї",
   "pinned at {0:0}%": "закріплено на {0:0}%",
   "power {0}": "живлення {0}",
-  "record 0x0D={0}, misc 0x08={1}, picture={2}": "запис 0x0D={0}, misc 0x08={1}, зображення={2}",
+  "record 0x0D={0}, misc 0x08={1}, animation 0x06={2}, picture={3}": "запис 0x0D={0}, misc 0x08={1}, анімація 0x06={2}, зображення={3}",
   "register 0x{0:X} could not be read": "регістр 0x{0:X} не вдалося прочитати",
   "register 0x{0:X} could not be written": "регістр 0x{0:X} не вдалося записати",
   "sc.exe timed out": "sc.exe перевищив час очікування",

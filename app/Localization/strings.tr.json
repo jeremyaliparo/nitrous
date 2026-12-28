@@ -1255,7 +1255,7 @@
   "on battery": "pilde",
   "pinned at {0:0}%": "%{0:0} değerinde sabitlendi",
   "power {0}": "güç {0}",
-  "record 0x0D={0}, misc 0x08={1}, picture={2}": "kayıt 0x0D={0}, misc 0x08={1}, resim={2}",
+  "record 0x0D={0}, misc 0x08={1}, animation 0x06={2}, picture={3}": "kayıt 0x0D={0}, misc 0x08={1}, animasyon 0x06={2}, resim={3}",
   "register 0x{0:X} could not be read": "0x{0:X} kaydı okunamadı",
   "register 0x{0:X} could not be written": "0x{0:X} kaydı yazılamadı",
   "sc.exe timed out": "sc.exe zaman aşımına uğradı",

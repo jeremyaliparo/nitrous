@@ -1255,7 +1255,7 @@
   "on battery": "im Akkubetrieb",
   "pinned at {0:0}%": "fixiert auf {0:0}%",
   "power {0}": "Leistung {0}",
-  "record 0x0D={0}, misc 0x08={1}, picture={2}": "Datensatz 0x0D={0}, Sonstiges 0x08={1}, Bild={2}",
+  "record 0x0D={0}, misc 0x08={1}, animation 0x06={2}, picture={3}": "Datensatz 0x0D={0}, Sonstiges 0x08={1}, Animation 0x06={2}, Bild={3}",
   "register 0x{0:X} could not be read": "Register 0x{0:X} konnte nicht gelesen werden",
   "register 0x{0:X} could not be written": "Register 0x{0:X} konnte nicht geschrieben werden",
   "sc.exe timed out": "sc.exe Zeitüberschreitung",

@@ -1255,7 +1255,7 @@
   "on battery": "pakai baterai",
   "pinned at {0:0}%": "disematkan di {0:0}%",
   "power {0}": "daya {0}",
-  "record 0x0D={0}, misc 0x08={1}, picture={2}": "record 0x0D={0}, misc 0x08={1}, gambar={2}",
+  "record 0x0D={0}, misc 0x08={1}, animation 0x06={2}, picture={3}": "record 0x0D={0}, misc 0x08={1}, animasi 0x06={2}, gambar={3}",
   "register 0x{0:X} could not be read": "register 0x{0:X} tidak dapat dibaca",
   "register 0x{0:X} could not be written": "register 0x{0:X} tidak dapat ditulis",
   "sc.exe timed out": "sc.exe habis waktu",

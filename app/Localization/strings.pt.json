@@ -1255,7 +1255,7 @@
   "on battery": "na bateria",
   "pinned at {0:0}%": "fixado em {0:0}%",
   "power {0}": "energia {0}",
-  "record 0x0D={0}, misc 0x08={1}, picture={2}": "registo 0x0D={0}, misc 0x08={1}, imagem={2}",
+  "record 0x0D={0}, misc 0x08={1}, animation 0x06={2}, picture={3}": "registo 0x0D={0}, misc 0x08={1}, animação 0x06={2}, imagem={3}",
   "register 0x{0:X} could not be read": "não foi possível ler o registo 0x{0:X}",
   "register 0x{0:X} could not be written": "não foi possível escrever o registo 0x{0:X}",
   "sc.exe timed out": "sc.exe excedeu o tempo limite",

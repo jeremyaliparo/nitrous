@@ -23,6 +23,7 @@ internal static class BootLogo
     public const string GifName = "AcerLogo.gif";
 
     private const uint SwitchSetting = 0x08;
+    private const uint AnimationSetting = 0x06;
     private const long SpaceMargin = 1024 * 1024;
     private const long MaxBytes = 8 * 1024 * 1024;
 
@@ -147,17 +148,33 @@ internal static class BootLogo
         }
 
         var previous = ReadSwitch();
+        var animation = previous is null ? ReadAnimation() : null;
         SettingsManager.Save("KbBootLogoFile", name);
         SettingsManager.Save("KbBootLogoSwitch", previous ?? -1);
+        SettingsManager.Save("KbBootAnimationSwitch", animation ?? -1);
         SettingsManager.Save("KbBootLogo", 1);
 
-        if (previous is not null && !WriteSwitch(1))
+        if (previous is not null)
         {
-            error = Loc.T("The picture is in place, but the firmware refused to switch it on.");
-            return false;
+            if (!WriteSetting(SwitchSetting, 1))
+            {
+                error = Loc.T("The picture is in place, but the firmware refused to switch it on.");
+                return false;
+            }
+        }
+        else if (animation is 0)
+        {
+            if (!WriteSetting(AnimationSetting, 1))
+            {
+                error = Loc.T("The picture is in place, but the firmware refused to switch it on.");
+                return false;
+            }
         }
 
-        Logger.Info($"Boot logo: {name} written ({data.Length} bytes); switch was {previous?.ToString() ?? "absent"}.");
+        var detail = previous is not null
+            ? $"switch was {previous}"
+            : animation is not null ? $"no switch; animation was {animation}" : "no switch";
+        Logger.Info($"Boot logo: {name} written ({data.Length} bytes); {detail}.");
         return true;
     }
 
@@ -191,11 +208,15 @@ internal static class BootLogo
         }
 
         var previous = SettingsManager.Get("KbBootLogoSwitch", -1);
-        if (previous >= 0) WriteSwitch(previous);
+        if (previous >= 0) WriteSetting(SwitchSetting, previous);
+
+        var previousAnimation = SettingsManager.Get("KbBootAnimationSwitch", -1);
+        if (previousAnimation >= 0) WriteSetting(AnimationSetting, previousAnimation);
 
         SettingsManager.Save("KbBootLogo", 0);
         SettingsManager.Save("KbBootLogoFile", string.Empty);
         SettingsManager.Save("KbBootLogoSwitch", -1);
+        SettingsManager.Save("KbBootAnimationSwitch", -1);
         Logger.Info($"Boot logo: {(removed ? "the custom picture was removed" : "there was no custom picture")}.");
         return true;
     }
@@ -205,8 +226,10 @@ internal static class BootLogo
     {
         var record = AcerSmbios.Read().Gaming(AcerGamingRecord.CustomBootLogo);
         var sw = ReadSwitch();
-        return Loc.F("record 0x0D={0}, misc 0x08={1}, picture={2}",
-                   record?.ToString() ?? "absent", sw?.ToString() ?? "no answer", Read()?.Name ?? "none");
+        var animation = ReadAnimation();
+        return Loc.F("record 0x0D={0}, misc 0x08={1}, animation 0x06={2}, picture={3}",
+                   record?.ToString() ?? "absent", sw?.ToString() ?? "no answer",
+                   animation?.ToString() ?? "no answer", Read()?.Name ?? "none");
     }
 
     private static bool ReadSupport()
@@ -214,7 +237,7 @@ internal static class BootLogo
         try
         {
             if (AcerSmbios.Read().Gaming(AcerGamingRecord.CustomBootLogo) == 1) return true;
-            return ReadSwitch() is 0 or 1;
+            return ReadSwitch() is 0 or 1 || ReadAnimation() is 0 or 1;
         }
         catch (Exception ex)
         {
@@ -223,8 +246,18 @@ internal static class BootLogo
         }
     }
 
-    /// <summary>Misc 8's value (bits 8-15); null when the firmware has no such setting.</summary>
-    private static int? ReadSwitch()
+    internal static int? MiscReplyValue(ulong? raw) =>
+        raw is { } value && (value & 0xFF) == 0 ? (int)((value >> 8) & 0xFF) : null;
+
+    internal static bool MiscWriteAccepted(ulong? raw) =>
+        raw is { } value && (value & 0xFF) is 0 or 8;
+
+    private static int? ReadSwitch() => ReadSetting(SwitchSetting);
+
+    private static int? ReadAnimation() => ReadSetting(AnimationSetting);
+
+    /// <summary>A misc setting's value (bits 8-15); null when the firmware has no such setting.</summary>
+    private static int? ReadSetting(uint setting)
     {
         try
         {
@@ -237,11 +270,11 @@ internal static class BootLogo
                 using (instance)
                 {
                     using var inParams = instance.GetMethodParameters("GetGamingMiscSetting");
-                    inParams["gmInput"] = SwitchSetting;
+                    inParams["gmInput"] = setting;
                     using var outParams = instance.InvokeMethod("GetGamingMiscSetting", inParams, null);
-                    if (outParams?["gmOutput"] is not { } raw) return null;
+                    if (outParams?["gmOutput"] is not { } rawObject) return null;
 
-                    var value = (int)((Convert.ToUInt64(raw) >> 8) & 0xFF);
+                    var value = MiscReplyValue(Convert.ToUInt64(rawObject));
                     return value is 0 or 1 ? value : null;
                 }
             }
@@ -254,8 +287,9 @@ internal static class BootLogo
         return null;
     }
 
-    private static bool WriteSwitch(int value)
+    private static bool WriteSetting(uint setting, int value)
     {
+        var attempted = false;
         try
         {
             using var searcher = new ManagementObjectSearcher(
@@ -267,18 +301,37 @@ internal static class BootLogo
                 using (instance)
                 {
                     using var inParams = instance.GetMethodParameters("SetGamingMiscSetting");
-                    inParams["gmInput"] = ((ulong)(value & 0xFF) << 8) | SwitchSetting;
+                    inParams["gmInput"] = ((ulong)(value & 0xFF) << 8) | setting;
                     using var outParams = instance.InvokeMethod("SetGamingMiscSetting", inParams, null);
-                    return outParams is not null;
+                    if (outParams is null) return false;
+
+                    attempted = true;
+                    var rawValue = outParams.Properties["gmOutput"]?.Value ?? outParams.Properties["outValue"]?.Value;
+                    if (rawValue is not null && !MiscWriteAccepted(Convert.ToUInt64(rawValue)))
+                    {
+                        Logger.Warn($"Boot logo: the firmware refused misc 0x{setting:X}={value} (reply {Convert.ToUInt64(rawValue):X}).");
+                        return false;
+                    }
+
+                    break;
                 }
             }
         }
         catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException)
         {
             Logger.Warn("Boot logo: the firmware switch could not be written.", ex);
+            return false;
         }
 
-        return false;
+        if (!attempted) return false;
+
+        if (ReadSetting(setting) != value)
+        {
+            Logger.Warn($"Boot logo: misc 0x{setting:X} read back did not match {value} after writing.");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>The EFI system partition as a volume path, never a drive letter.</summary>

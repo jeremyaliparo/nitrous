@@ -36,6 +36,7 @@ published from the matching section of this file.
 - **SCENES no longer flashes Re-apply after applying a CPU-tuning scene.** The live boost readback now refreshes every tick while an apply is pending instead of waiting for the 10 s idle throttle, so the active button stays muted Applied once the tray write lands.
 - **Setup > Keyboard no longer leaves a 1-2 s left gap on first open.** Keyboard-category hardware probes now run off the UI thread so the horizontal slide completes immediately.
 - **Desktop LIGHT page opens without lag and keeps its slide transition.** Keyboard lighting availability is cached, and the page's lighting probe now loads off the UI thread like Setup > Keyboard, so the page slide completes immediately.
+- **Custom boot logo works on firmware without the misc-8 switch (e.g. AN515-55 BIOS V2.09).** Nitrous now detects a missing boot-logo switch instead of misreading its "unimplemented" status reply as off, falls back to enabling the POST animation setting and restores it when the custom picture is removed, and verifies firmware writes by checking the reply and reading the value back instead of claiming success when nothing changed; the diagnostics bundle now also shows the animation (0x06) setting.
 
 ## 0.26.0 - 2026-12-25
 
