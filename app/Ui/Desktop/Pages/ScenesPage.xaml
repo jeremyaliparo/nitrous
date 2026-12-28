@@ -140,7 +140,7 @@
 
                         <Grid>
                             <TextBox x:Name="SceneDescriptionBox" Style="{StaticResource SceneTextBox}"
-                                     MaxLength="200" Height="28" TextWrapping="NoWrap"
+                                     MaxLength="200" MinHeight="28" TextWrapping="NoWrap"
                                      ToolTip="{loc:Tr S0343}" TextChanged="EditorField_Changed"/>
                             <TextBlock x:Name="SceneDescriptionPlaceholder" Text="{loc:Tr S0784}" FontSize="9"
                                        Foreground="{DynamicResource TextDimBrush}" Margin="9,0,0,0"

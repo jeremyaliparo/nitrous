@@ -21,6 +21,7 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **Desktop Scenes description no longer clipped on open.** The description box's fixed height starved its content host (viewport smaller than the text line), cutting off the bottom of the text until the box was focused; it now sizes to its content with a minimum height, like the scene name box.
 - **AUTO-SWITCH pill text is baseline-aligned on SETUP > Power.** `Performance · 80%` now renders in one TextBlock with Runs so the Bahnschrift label and Cascadia Mono charge percentage share a baseline.
 - **Setup categories no longer jump vertically when switching tabs.** Category transitions now slide horizontally like page changes; the content no longer starts offset below the Setup bar and settles upward, which was most noticeable on Keyboard while its one-time firmware probe ran.
 - **Backlight auto-off no longer locks or loses 1 minute after an unsupported value.** Selecting 5 minutes on an EC HID controller that stores only 0/30/60 seconds (e.g. the ANV15-52) was treated as a controller-wide refusal, disabled the dropdown and permanently dropped the 1-minute option on the next open; a read-back mismatch is now handled as that value only, the box stays enabled with the full list, the selection returns to the controller-reported value with the existing status message, `KbBacklightTimeout` is saved only after a verified write, and the stale persisted refusal is cleared on both dashboards.

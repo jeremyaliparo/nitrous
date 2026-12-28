@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using Nitrous.Localization;
@@ -10,6 +12,7 @@ using Xunit;
 using Size = System.Windows.Size;
 using ComboBox = System.Windows.Controls.ComboBox;
 using CheckBox = System.Windows.Controls.CheckBox;
+using TextBox = System.Windows.Controls.TextBox;
 
 namespace Nitrous.Tests;
 
@@ -141,6 +144,38 @@ public sealed class HardwareSandboxUiTests
             StaUi.PumpUntil(() => !page.IsKeyboardRefreshInFlight, 3000);
             page.UpdateLayout();
             Assert.Equal(expected, firmwareCard.Visibility);
+        });
+    }
+
+    [Fact]
+    public void ScenesPage_DescriptionBoxContentFitsOnFirstRender()
+    {
+        StaUi.Run(() =>
+        {
+            var scene = new Scene { Id = "daily-occasion", Name = "Daily", Description = "Balanced profile for everyday tasks" };
+            var options = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
+            var seed = new Dictionary<string, object?>
+            {
+                [SceneStore.ScenesKey] = JsonSerializer.Serialize(new List<Scene> { scene }, options),
+                ["ScenesSeeded"] = 1
+            };
+            using var sandbox = HardwareSandbox.Use("an16s-61", seed);
+
+            var page = new ScenesPage();
+            page.Visibility = Visibility.Visible;
+            page.OnShown(); // Reload -> OpenEditor assigns the description, as on dashboard open
+            page.Measure(new Size(1400, 900));
+            page.Arrange(new Rect(0, 0, 1400, 900));
+            page.UpdateLayout();
+
+            var desc = Named<TextBox>(page, "SceneDescriptionBox");
+            Assert.Equal(scene.Description, desc.Text);
+            Assert.False(desc.IsKeyboardFocused);
+            desc.ApplyTemplate();
+            var host = Assert.IsType<ScrollViewer>(desc.Template!.FindName("PART_ContentHost", desc));
+            Assert.True(host.ViewportHeight > 0, "Description content host has no viewport height.");
+            Assert.True(host.ViewportHeight >= host.ExtentHeight - 0.01,
+                $"Description text is clipped: viewport {host.ViewportHeight:F2} < extent {host.ExtentHeight:F2}.");
         });
     }
 
