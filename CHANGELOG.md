@@ -3,13 +3,14 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
-## 0.27.0
+## 0.27.0 - 2026-12-28
 
 ### Added
 
 - **Redesigned Desktop dashboard UI.** All five Desktop pages (**Dash**, **Silicon**, **Light**, **Scenes**, **Setup** across all 6 categories) have been rebuilt with a calmer, rounded design system while preserving all real hardware controls, safety invariants and theme support: merged command bar, calm AC/battery and D3 sleeping GPU indicators, fluid `RadialArcGauge` and rounded `SegmentedMeter`, collapsible CPU limits explainer, clickable 4-zone keyboard preview with lid badge and 3-way Sync selector, master-detail Scenes editor with live "If applied now" diff and per-setting include checkboxes, horizontal Setup category bar with live cross-category search, Theme sub-tabs (**App & window** / **Hardware HUD & tray**) with live HUD and toast previews, grouped 18-sensor picker, and full-width Microphone Guard cards. All new labels are translated across all 9 UI languages; the Compact card is unchanged.
 - **FPS overlay diagnostics.** The overlay FPS monitor now logs which foreground process it tracks or ignores, the first accepted frame, and a present-starts / accepted-frames summary when the target changes or monitoring stops, so a diagnostics bundle shows where frame capture stops on games that stay at `--`; FPS measurement behavior is unchanged.
 - **Opt-in saved backlight brightness at startup for brightness-only keyboards.** A new **Apply saved backlight brightness at startup** toggle (off by default) under **Setup > Keyboard** on both dashboards writes the saved backlight level once when the tray starts, so single-colour models such as the ANV15-52 no longer return to 100% on a cold boot; manual Fn-key changes still stick afterwards, while power-mode switches, post-boot re-sends and Scene switches keep the 0.26.0 behaviour of leaving brightness alone. The label and description are translated across all 9 UI languages.
+- **One-time full charge.** A **Charge to 100% once** button in **Setup > Power** on both dashboards and the Desktop **DASH** battery card temporarily lifts the 80% charge limit and re-enables it automatically when the battery reaches 100%, driven by Windows battery-percentage power notifications with no new polling. It starts only while the 80% limit is on, the charger is connected and calibration is not running; the status line shows progress, **Cancel** restores the limit immediately, and turning the limit off cancels the one-time charge.
 
 ### Changed
 
