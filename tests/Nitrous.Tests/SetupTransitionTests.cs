@@ -15,23 +15,33 @@ public sealed class SetupTransitionTests
     {
         StaUi.Run(() =>
         {
-            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            var previousOverride = UiTransitionSettings.ClientAreaAnimationOverride;
+            try
             {
-                ["PageTransitions"] = 1
-            });
+                UiTransitionSettings.ClientAreaAnimationOverride = true;
 
-            UiTransitionSettings.ForceOff = false;
-            UiTransitionSettings.Reload();
-            Assert.True(UiTransitionSettings.EffectiveEnabled);
+                using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+                {
+                    ["PageTransitions"] = 1
+                });
 
-            var page = new SetupPage();
-            page.SelectCategory("system");
+                UiTransitionSettings.ForceOff = false;
+                UiTransitionSettings.Reload();
+                Assert.True(UiTransitionSettings.EffectiveEnabled);
 
-            var panel = Assert.IsAssignableFrom<FrameworkElement>(page.FindName("SetupSystemPanel"));
-            var shift = Assert.IsType<TranslateTransform>(panel.RenderTransform);
+                var page = new SetupPage();
+                page.SelectCategory("system");
 
-            Assert.Equal(0, shift.Y);
-            Assert.NotEqual(0, shift.X);
+                var panel = Assert.IsAssignableFrom<FrameworkElement>(page.FindName("SetupSystemPanel"));
+                var shift = Assert.IsType<TranslateTransform>(panel.RenderTransform);
+
+                Assert.Equal(0, shift.Y);
+                Assert.NotEqual(0, shift.X);
+            }
+            finally
+            {
+                UiTransitionSettings.ClientAreaAnimationOverride = previousOverride;
+            }
         });
     }
 }

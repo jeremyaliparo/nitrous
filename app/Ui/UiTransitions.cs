@@ -27,6 +27,9 @@ internal static class UiTransitionSettings
     /// <summary>Set true by <see cref="UiCapture"/> so offscreen captures render immediately at rest.</summary>
     public static volatile bool ForceOff;
 
+    /// <summary>Test seam: overrides <see cref="SystemParameters.ClientAreaAnimation"/> when set.</summary>
+    internal static bool? ClientAreaAnimationOverride;
+
     public static bool SavedEnabled =>
         _cachedSaved ??= SettingsManager.Get(SettingKey, 1) == 1;
 
@@ -38,7 +41,7 @@ internal static class UiTransitionSettings
     }
 
     public static bool EffectiveEnabled =>
-        !ForceOff && SystemParameters.ClientAreaAnimation && SavedEnabled;
+        !ForceOff && (ClientAreaAnimationOverride ?? SystemParameters.ClientAreaAnimation) && SavedEnabled;
 
     public static void Save(bool enabled)
     {
