@@ -237,6 +237,16 @@ public sealed class SetupPageLayoutTests
     public void ChargeLimitInitialTextIsNotHardcodedEnglish()
     {
         var doc = LoadSetupPage();
-        Assert.NotEqual("Off", Attr(ByName(doc, "TextBlock", "SetupChargeLimitValue"), "Text"));
+        Assert.NotEqual("Off", Attr(ByName(doc, "Run", "SetupChargeLimitRun"), "Text"));
+    }
+
+    [Fact]
+    public void AutoSwitchPill_UsesOneTextBlockForBaselineAlignment()
+    {
+        var doc = LoadSetupPage();
+        var run = ByName(doc, "Run", "SetupChargeLimitRun");
+        Assert.Equal("TextBlock", run.Parent!.Name.LocalName);
+        var runs = run.Parent!.Elements().Where(e => e.Name.LocalName == "Run").ToList();
+        Assert.Equal(3, runs.Count);
     }
 }

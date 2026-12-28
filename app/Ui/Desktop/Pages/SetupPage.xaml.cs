@@ -57,7 +57,7 @@ public sealed partial class SetupPage : UserControl
             ? ScrollBarVisibility.Auto
             : ScrollBarVisibility.Hidden;
 
-        SetupChargeLimitValue.Text = Loc.T("Off");
+        SetupChargeLimitRun.Text = Loc.T("Off");
         AboutVersionText.Text = Loc.F("Nitrous {0}", UpdateManager.CurrentVersion);
         AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : Loc.F("Build {0}", AppVersion.Commit);
         Unloaded += (_, _) =>
@@ -90,7 +90,7 @@ public sealed partial class SetupPage : UserControl
     internal void SetScrollbars(ScrollBarVisibility mode) => SetupScroller.VerticalScrollBarVisibility = mode;
 
     /// <summary>The DASH footer row repeats the charge limit, which the window refreshes each tick.</summary>
-    internal void SetChargeLimitText(string text) => SetupChargeLimitValue.Text = text;
+    internal void SetChargeLimitText(string text) => SetupChargeLimitRun.Text = text;
 
     /// <summary>The categories that need a periodic read while they are open.</summary>
     internal void Tick()

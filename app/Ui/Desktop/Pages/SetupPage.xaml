@@ -268,13 +268,12 @@
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Border Style="{StaticResource PillChip}" Margin="0,0,10,0">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Ellipse Width="5.5" Height="5.5" Margin="0,0,5,0" Fill="{DynamicResource AccentBrush}"/>
-                                                <TextBlock Text="{Binding ActivePowerProfileText}" FontSize="8.5"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                                <TextBlock Text=" · " FontSize="8.5" Foreground="{DynamicResource TextDimBrush}"/>
-                                                <TextBlock x:Name="SetupChargeLimitValue" FontSize="8.5"
-                                                           FontFamily="{DynamicResource NumFontFamily}"
-                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                                <Ellipse Width="5.5" Height="5.5" Margin="0,0,5,0" VerticalAlignment="Center" Fill="{DynamicResource AccentBrush}"/>
+                                                <TextBlock FontSize="8.5" VerticalAlignment="Center">
+                                                    <Run Text="{Binding ActivePowerProfileText, Mode=OneWay}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                    <Run Text=" · " Foreground="{DynamicResource TextDimBrush}"/>
+                                                    <Run x:Name="SetupChargeLimitRun" FontFamily="{DynamicResource NumFontFamily}" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </TextBlock>
                                             </StackPanel>
                                         </Border>
                                         <CheckBox Style="{StaticResource ToggleSwitch}"
