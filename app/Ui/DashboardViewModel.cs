@@ -2015,6 +2015,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         // Initialize settings state.
         _chargeLimit = SettingsManager.Get("ChargeLimit", 0) == 1;
         _chargeOnceActive = ChargeOnce.IsActive;
+        _chargeOnceStatus = _chargeOnceActive ? Loc.T("Charging once to 100% — the 80% limit returns automatically.") : "";
         _autoSwitch = SettingsManager.Get("AutoSwitch", 0) == 1;
         _refreshAutoSwitch = SettingsManager.Get("RefreshAutoSwitch", 0) == 1;
 
@@ -2502,7 +2503,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public void SyncChargeOnceFromSettings()
     {
         var active = ChargeOnce.IsActive;
-        if (active == _chargeOnceActive) return;
+        if (active == _chargeOnceActive)
+        {
+            if (active && string.IsNullOrEmpty(_chargeOnceStatus))
+                ChargeOnceStatus = Loc.T("Charging once to 100% — the 80% limit returns automatically.");
+            return;
+        }
         var wasActive = _chargeOnceActive;
         ChargeOnceActive = active;
         if (!active && wasActive)
