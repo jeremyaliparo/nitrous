@@ -133,12 +133,12 @@ internal static class FirmwareEvents
     internal static bool IsModeKey(byte[]? detail) =>
         detail is { Length: >= 2 } && detail[0] == ModeKeyKind && detail[1] is 4 or 5;
 
-    /// <summary>Kind 1, value 0x82, state 0 or 1 is the touchpad hotkey.</summary>
+    /// <summary>Kind 1, value 0x82, state 0/1/2 is the touchpad hotkey. Enable is measured as 1 (AN16S-61) and 2 (ANV15-52); 0 is disabled.</summary>
     internal static bool TryTouchpadState(byte[]? detail, out bool enabled)
     {
-        if (detail is { Length: >= 3 } && detail[0] == 1 && detail[1] == 0x82 && detail[2] is 0 or 1)
+        if (detail is { Length: >= 3 } && detail[0] == 1 && detail[1] == 0x82 && detail[2] is 0 or 1 or 2)
         {
-            enabled = detail[2] == 1;
+            enabled = detail[2] != 0;
             return true;
         }
 

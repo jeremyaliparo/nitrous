@@ -25,8 +25,10 @@ public sealed class SystemOsdTests
         Assert.False(disabled);
         Assert.True(FirmwareEvents.TryTouchpadState(new byte[] { 1, 0x82, 1, 0 }, out var enabled));
         Assert.True(enabled);
+        Assert.True(FirmwareEvents.TryTouchpadState(new byte[] { 1, 0x82, 2, 0, 0, 0, 0, 0 }, out var enabled2));
+        Assert.True(enabled2);
         Assert.False(FirmwareEvents.TryTouchpadState(new byte[] { 7, 4, 1 }, out _));
-        Assert.False(FirmwareEvents.TryTouchpadState(new byte[] { 1, 0x82, 2 }, out _));
+        Assert.False(FirmwareEvents.TryTouchpadState(new byte[] { 1, 0x82, 3 }, out _));
         Assert.False(FirmwareEvents.TryTouchpadState(new byte[] { 1, 0x82 }, out _));
         Assert.False(FirmwareEvents.TryTouchpadState(null, out _));
     }
