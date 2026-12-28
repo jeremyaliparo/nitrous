@@ -2431,9 +2431,7 @@ public sealed partial class SetupPage : UserControl
 
         if (power) OnPowerShown();
         if (system) RefreshBootLogo();
-        if (keys) RefreshKeyboardTimeout();
-        if (keys) RefreshLightHotkeyRows();
-        if (keys) RefreshWindowsKeyLock();
+        if (keys) RefreshKeyboardCategory();
         if (theme) OnThemeShown();
         if (sound) OnSoundShown();
 
@@ -2458,32 +2456,143 @@ public sealed partial class SetupPage : UserControl
     private static void Slide(FrameworkElement? panel, double from) =>
         UiTransitions.SlideX(panel, from, 150);
 
+    /// <summary>Everything the Keyboard category needs from the hardware, read off the UI thread.</summary>
+    private sealed record KeyboardCategoryProbe(
+        (int Brightness, int TimeoutSeconds)? Controller,
+        bool? FirmwareAutoOff,
+        bool TimeoutViaWmi,
+        bool LightingAvailable,
+        bool Zoned,
+        bool SoundSync,
+        (int Brightness, int TimeoutSeconds)? WmiBrightness,
+        bool StepsReduced,
+        bool ReadbackBlind,
+        IReadOnlyList<int> BrightnessLevels,
+        bool? BacklightIsAcpi,
+        (bool Supported, bool Locked)? WindowsKeyLock);
+
+    private bool _keyboardRefreshInFlight;
+
     /// <summary>
     /// The auto-off lives on the embedded controller, not the lighting controller, so it can be
     /// missing even where the zones work. Probed when the category first opens: the probe opens the
-    /// HID device, which is not something to repeat per visit.
+    /// HID device, which is not something to repeat per visit. The probes block for a second or
+    /// two, so they run on a thread-pool thread and only the control updates come back here;
+    /// a synchronous probe held up the category slide that starts in the same frame.
     /// </summary>
-    private void RefreshKeyboardTimeout()
+    private void RefreshKeyboardCategory()
     {
-        if (_timeoutLoaded) return;
-        _timeoutLoaded = true;
+        if (_keyboardRefreshInFlight) return;
+        _keyboardRefreshInFlight = true;
 
-        _timeoutLoading = true;
-        try
+        var firstLoad = !_timeoutLoaded;
+        if (firstLoad)
         {
+            _timeoutLoaded = true;
+            _timeoutLoading = true;
             if (SettingsManager.GetValueNames().Contains("KbTimeoutRefused"))
                 SettingsManager.Delete("KbTimeoutRefused");
-            var controller = AcerWmiManager.GetKeyboardBacklightTimeout();
-            _timeoutAvailable = controller is not null;
+        }
+
+        _ = RefreshKeyboardCategoryAsync(firstLoad);
+    }
+
+    private async Task RefreshKeyboardCategoryAsync(bool firstLoad)
+    {
+        try
+        {
+            var probe = await Task.Run(() => ProbeKeyboardCategory(firstLoad));
+
+            if (firstLoad) ApplyKeyboardTimeout(probe);
+            if (firstLoad) ApplyKeyboardFirmware(probe);
+            ApplyLightHotkeyRows(probe.Zoned, probe.SoundSync);
+            if (probe.WindowsKeyLock is { } winLock) ApplyWindowsKeyLockState(winLock);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Keyboard: could not read the keyboard settings.", ex);
+            if (firstLoad) _timeoutLoading = false;
+        }
+        finally
+        {
+            _keyboardRefreshInFlight = false;
+        }
+    }
+
+    private static KeyboardCategoryProbe ProbeKeyboardCategory(bool firstLoad)
+    {
+        (int Brightness, int TimeoutSeconds)? controller = null;
+        bool? firmware = null;
+        var timeoutViaWmi = false;
+        var timeoutAvailable = false;
+
+        if (firstLoad)
+        {
+            controller = AcerWmiManager.GetKeyboardBacklightTimeout();
+            timeoutAvailable = controller is not null;
 
             // Where there is no EC HID, the same setting is a firmware timeout reachable over
             // APGeAction, and it only offers 30 seconds or never.
-            bool? firmware = null;
-            if (!_timeoutAvailable)
+            if (!timeoutAvailable)
             {
                 firmware = AcerWmiManager.GetKeyboardAutoOff();
-                _timeoutViaWmi = firmware.HasValue;
+                timeoutViaWmi = firmware.HasValue;
             }
+        }
+
+        var lightingAvailable = KeyboardLighting.IsAvailable();
+        var zoned = lightingAvailable &&
+                    AcerCapabilitiesProvider.Current.Smbios.KeyboardColor is not 1;
+        var soundSync = SoundSyncAvailable(zoned);
+
+        (int Brightness, int TimeoutSeconds)? wmiBrightness = null;
+        var stepsReduced = false;
+        var readbackBlind = false;
+        IReadOnlyList<int> brightnessLevels = AcerWmiManager.KeyboardBrightnessLevels;
+        bool? backlightIsAcpi = null;
+
+        if (firstLoad && !lightingAvailable)
+        {
+            wmiBrightness = timeoutAvailable ? null : AcerWmiManager.GetWmiKeyboardBacklight();
+            var brightnessViaWmi = wmiBrightness is not null;
+
+            // Learn which steps this keyboard keeps, once: some take only off/50/100 and silently
+            // discard the rest, so the box and the pulse must not offer levels it ignores.
+            if (brightnessViaWmi)
+                AcerWmiManager.ProbeKeyboardBrightnessLevels();
+
+            stepsReduced = AcerWmiManager.KeyboardBrightnessStepsReduced;
+            readbackBlind = AcerWmiManager.BacklightLevelReadbackBlind;
+            brightnessLevels = AcerWmiManager.KeyboardBrightnessLevels.ToArray();
+
+            var brightnessAvailable = (timeoutAvailable || brightnessViaWmi) &&
+                                      !(brightnessViaWmi && stepsReduced);
+            if (brightnessAvailable)
+                backlightIsAcpi = AcerWmiManager.GetKeyboardBacklightPath() == AcerWmiManager.KeyboardBacklightPath.Wmi;
+        }
+
+        (bool Supported, bool Locked)? windowsKeyLock = null;
+        try
+        {
+            windowsKeyLock = AcerWmiManager.GetWindowsKeyLock();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Windows key lock: could not read the setting.", ex);
+        }
+
+        return new KeyboardCategoryProbe(
+            controller, firmware, timeoutViaWmi, lightingAvailable, zoned, soundSync,
+            wmiBrightness, stepsReduced, readbackBlind, brightnessLevels, backlightIsAcpi, windowsKeyLock);
+    }
+
+    private void ApplyKeyboardTimeout(KeyboardCategoryProbe probe)
+    {
+        _timeoutLoading = true;
+        try
+        {
+            _timeoutAvailable = probe.Controller is not null;
+            _timeoutViaWmi = probe.TimeoutViaWmi;
 
             var usable = _timeoutAvailable || _timeoutViaWmi;
             var offered = _timeoutViaWmi ? KeyboardTimeouts.Take(2).ToArray() : KeyboardTimeouts;
@@ -2495,12 +2604,12 @@ public sealed partial class SetupPage : UserControl
             // The controller is the truth: NitroSense or a firmware reset can change the auto-off
             // without Nitrous knowing, and showing the saved value would claim a state it is not in.
             var saved = SettingsManager.Get("KbBacklightTimeout", 0);
-            if (controller is { } reported &&
+            if (probe.Controller is { } reported &&
                 Array.Exists(KeyboardTimeouts, t => t.Seconds == reported.TimeoutSeconds))
             {
                 saved = reported.TimeoutSeconds;
             }
-            else if (firmware is { } on)
+            else if (probe.FirmwareAutoOff is { } on)
             {
                 saved = on ? 30 : 0;
             }
@@ -2516,9 +2625,6 @@ public sealed partial class SetupPage : UserControl
         {
             _timeoutLoading = false;
         }
-
-        RefreshKeyboardFirmware();
-        RefreshLightHotkeyRows();
     }
 
     /// <summary>Whether the keyboard has RGB zones, which screen sync and effects need (mirrors the tray).</summary>
@@ -2527,9 +2633,11 @@ public sealed partial class SetupPage : UserControl
         AcerCapabilitiesProvider.Current.Smbios.KeyboardColor is not 1;
 
     /// <summary>Whether sound sync has a path: RGB zones or a backlight with all five steps (mirrors the tray).</summary>
-    private static bool SoundSyncAvailable()
+    private static bool SoundSyncAvailable() => SoundSyncAvailable(LightingZoned());
+
+    private static bool SoundSyncAvailable(bool zoned)
     {
-        if (LightingZoned()) return true;
+        if (zoned) return true;
 
         var path = AcerWmiManager.GetKeyboardBacklightPath();
         if (path == AcerWmiManager.KeyboardBacklightPath.None) return false;
@@ -2544,10 +2652,16 @@ public sealed partial class SetupPage : UserControl
     {
         if (HotkeyScreenSyncRow is null || HotkeySoundSyncRow is null || HotkeyNextEffectRow is null) return;
 
-        var zoned = LightingZoned();
+        ApplyLightHotkeyRows(LightingZoned(), SoundSyncAvailable());
+    }
+
+    private void ApplyLightHotkeyRows(bool zoned, bool soundSync)
+    {
+        if (HotkeyScreenSyncRow is null || HotkeySoundSyncRow is null || HotkeyNextEffectRow is null) return;
+
         HotkeyScreenSyncRow.Visibility = zoned ? Visibility.Visible : Visibility.Collapsed;
         HotkeyNextEffectRow.Visibility = zoned ? Visibility.Visible : Visibility.Collapsed;
-        HotkeySoundSyncRow.Visibility = SoundSyncAvailable() ? Visibility.Visible : Visibility.Collapsed;
+        HotkeySoundSyncRow.Visibility = soundSync ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -2555,20 +2669,14 @@ public sealed partial class SetupPage : UserControl
     /// HID keeps the level on the newer units, APGeAction on the WMI-only ones. Keyboards with a
     /// controller have both on the LIGHT page, so this stays collapsed there.
     /// </summary>
-    private void RefreshKeyboardFirmware()
+    private void ApplyKeyboardFirmware(KeyboardCategoryProbe probe)
     {
-        if (KeyboardLighting.IsAvailable()) return;
+        if (probe.LightingAvailable) return;
 
-        var wmiBrightness = _timeoutAvailable ? null : AcerWmiManager.GetWmiKeyboardBacklight();
-        _brightnessViaWmi = wmiBrightness is not null;
-
-        // Learn which steps this keyboard keeps, once: some take only off/50/100 and silently
-        // discard the rest, so the box and the pulse must not offer levels it ignores.
-        if (_brightnessViaWmi)
-            AcerWmiManager.ProbeKeyboardBrightnessLevels();
+        _brightnessViaWmi = probe.WmiBrightness is not null;
 
         _brightnessAvailable = (_timeoutAvailable || _brightnessViaWmi) &&
-            !(_brightnessViaWmi && AcerWmiManager.KeyboardBrightnessStepsReduced);
+            !(_brightnessViaWmi && probe.StepsReduced);
 
         KeyboardFirmwareCard.Visibility = _brightnessAvailable ? Visibility.Visible : Visibility.Collapsed;
         if (!_brightnessAvailable) return;
@@ -2577,16 +2685,16 @@ public sealed partial class SetupPage : UserControl
         try
         {
             var saved = SettingsManager.Get("KbBrightLevel", 100);
-            if (_brightnessViaWmi && !AcerWmiManager.BacklightLevelReadbackBlind &&
-                wmiBrightness is { } reported &&
-                AcerWmiManager.KeyboardBrightnessLevels.Contains(reported.Brightness))
+            if (_brightnessViaWmi && !probe.ReadbackBlind &&
+                probe.WmiBrightness is { } reported &&
+                probe.BrightnessLevels.Contains(reported.Brightness))
             {
                 saved = reported.Brightness;
             }
 
-            _brightnessLevel = AcerWmiManager.NearestKeyboardBrightness(saved);
+            _brightnessLevel = probe.BrightnessLevels.MinBy(level => Math.Abs(level - saved));
 
-            var levels = AcerWmiManager.KeyboardBrightnessLevels;
+            var levels = probe.BrightnessLevels;
             KeyboardBrightnessBox.Items.Clear();
             foreach (var level in levels)
                 KeyboardBrightnessBox.Items.Add(level == 0 ? Loc.T("Off") : $"{level}%");
@@ -2620,6 +2728,7 @@ public sealed partial class SetupPage : UserControl
             _brightnessSyncUpdating = false;
         }
 
+        if (probe.BacklightIsAcpi is { } backlightIsAcpi) _brightnessBacklightIsAcpi = backlightIsAcpi;
         UpdateBrightnessSyncUi();
     }
 
@@ -2906,6 +3015,7 @@ public sealed partial class SetupPage : UserControl
     private bool _windowsKeyLockLoading = true;
     private bool _windowsKeyLockBusy;
     private bool _windowsKeyLockAvailable;
+    private bool _windowsKeyLockRefreshInFlight;
 
     private void InitializeWindowsKeyLock()
     {
@@ -2933,14 +3043,25 @@ public sealed partial class SetupPage : UserControl
 
     private void RefreshWindowsKeyLock()
     {
-        if (_windowsKeyLockBusy) return;
+        if (_windowsKeyLockBusy || _windowsKeyLockRefreshInFlight) return;
+        _windowsKeyLockRefreshInFlight = true;
+        _ = RefreshWindowsKeyLockAsync();
+    }
+
+    private async Task RefreshWindowsKeyLockAsync()
+    {
         try
         {
-            if (AcerWmiManager.GetWindowsKeyLock() is { } state) ApplyWindowsKeyLockState(state);
+            var state = await Task.Run(() => AcerWmiManager.GetWindowsKeyLock());
+            if (state is { } reported) ApplyWindowsKeyLockState(reported);
         }
         catch (Exception ex)
         {
             Logger.Warn("Windows key lock: could not read the setting.", ex);
+        }
+        finally
+        {
+            _windowsKeyLockRefreshInFlight = false;
         }
     }
 

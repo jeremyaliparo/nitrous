@@ -138,7 +138,8 @@ public sealed class HardwareSandboxUiTests
             page.SelectCategory("keys");
 
             var firmwareCard = Named<Border>(page, "KeyboardFirmwareCard");
-            StaUi.Pump(100);
+            var timeoutBox = Named<ComboBox>(page, "KeyboardTimeoutBox");
+            StaUi.PumpUntil(() => timeoutBox.Items.Count > 0, 3000);
             page.UpdateLayout();
             Assert.Equal(expected, firmwareCard.Visibility);
         });
