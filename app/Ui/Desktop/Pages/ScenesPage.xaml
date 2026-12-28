@@ -99,6 +99,7 @@
                                    Text="{loc:Tr S0637}"/>
 
                         <TextBlock Margin="0,8,0,0" FontSize="8.5" LineHeight="12.5" TextWrapping="Wrap"
+                                   TextOptions.TextFormattingMode="Ideal"
                                    Foreground="{DynamicResource TextDimBrush}" Text="{loc:Tr S0752}"/>
                     </StackPanel>
                 </Border>
