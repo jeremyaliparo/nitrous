@@ -2407,7 +2407,7 @@ public sealed class TrayApplication : ApplicationContext
             }
         }
 
-        if (scene.SetCpu && scene.CpuBoost >= 0 &&
+        if (SettingsManager.Get("ManageCpuPower", 0) == 1 && scene.SetCpu && scene.CpuBoost >= 0 &&
             DateTime.UtcNow - _lastSceneBoostSyncUtc >= TimeSpan.FromSeconds(10))
         {
             _lastSceneBoostSyncUtc = DateTime.UtcNow;

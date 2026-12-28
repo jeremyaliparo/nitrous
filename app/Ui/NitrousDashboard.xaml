@@ -3083,6 +3083,7 @@
 										          VerticalAlignment="Center" Checked="CompactSceneCpu_Changed" Unchecked="CompactSceneCpu_Changed"/>
 								</Grid>
 								<TextBlock x:Name="CompactSceneCpuInherit" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0"/>
+								<TextBlock x:Name="CompactSceneCpuNote" Text="{loc:Tr S0785}" Foreground="{DynamicResource TextDimBrush}" FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"/>
 								<StackPanel x:Name="CompactSceneCpuFields" Visibility="Collapsed" Margin="0,6,0,8">
 									<TextBlock Text="{loc:Tr S0349}" Foreground="{DynamicResource TextMutedBrush}" FontSize="9"/>
 									<ComboBox x:Name="CompactSceneCpuBoostBox" Margin="0,3,0,0" Style="{StaticResource CompactComboBoxStyle}"/>

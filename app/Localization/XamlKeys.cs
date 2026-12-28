@@ -782,6 +782,7 @@ internal static class XamlKeys
         ["S0782"] = "Apply saved backlight brightness at startup",
         ["S0783"] = "Writes the saved brightness once when Nitrous starts. Fn-key changes made afterwards stay as you set them.",
         ["S0784"] = "Scene description...",
+        ["S0785"] = "Turn on Manage CPU power on the Silicon page first; without it a scene cannot set tuning.",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

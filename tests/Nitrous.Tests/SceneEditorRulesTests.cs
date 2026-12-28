@@ -60,6 +60,23 @@ public sealed class SceneEditorRulesTests
         Assert.Equal(expected, ScenesPage.ShouldShowGpuDiff(toggleOn, manage));
 
     [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    public void CpuToggleState_FollowsManageCpuPower(bool manage, bool enabled, bool showNote)
+    {
+        var (gotEnabled, gotShowNote) = ScenesPage.CpuToggleState(manage);
+        Assert.Equal((enabled, showNote), (gotEnabled, gotShowNote));
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void ShouldShowCpuDiff_RequiresToggleAndManagement(bool toggleOn, bool manage, bool expected) =>
+        Assert.Equal(expected, ScenesPage.ShouldShowCpuDiff(toggleOn, manage));
+
+    [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, true, true)]
     [InlineData(true, true, false)]

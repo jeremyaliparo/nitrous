@@ -2711,7 +2711,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                 if (snapshot.Error == null && snapshot.SchemeGuid != null)
                 {
                     var scene = SceneStore.Load().FirstOrDefault(candidate => candidate.Id == SceneStore.ActiveId);
-                    var sceneBoost = scene is { SetCpu: true, CpuBoost: >= 0 } ? scene : null;
+                    var sceneBoost = ManageCpuPower && scene is { SetCpu: true, CpuBoost: >= 0 } ? scene : null;
                     string? warning = null;
 
                     if (sceneBoost is not null)

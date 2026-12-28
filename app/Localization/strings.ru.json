@@ -1158,6 +1158,7 @@
   "Turbo": "Турбо",
   "Turn on GPU clock management on the GPU page first.": "Сначала включите управление частотами GPU на странице GPU.",
   "Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning.": "Сначала включите управление частотами GPU на странице GPU; без него сценарий не может задать настройку.",
+  "Turn on Manage CPU power on the Silicon page first; without it a scene cannot set tuning.": "Сначала включите управление мощностью CPU на странице кремния; без него сценарий не может задать настройку.",
   "Turning management off restores the original Windows limits first.": "Выключение управления сначала восстанавливает исходные лимиты Windows.",
   "Turns the keyboard backlight off after a period of inactivity.": "Выключает подсветку клавиатуры после периода бездействия.",
   "UI scale": "Масштаб интерфейса",

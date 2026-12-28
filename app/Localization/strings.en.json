@@ -1158,6 +1158,7 @@
   "Turbo": "Turbo",
   "Turn on GPU clock management on the GPU page first.": "Turn on GPU clock management on the GPU page first.",
   "Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning.": "Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning.",
+  "Turn on Manage CPU power on the Silicon page first; without it a scene cannot set tuning.": "Turn on Manage CPU power on the Silicon page first; without it a scene cannot set tuning.",
   "Turning management off restores the original Windows limits first.": "Turning management off restores the original Windows limits first.",
   "Turns the keyboard backlight off after a period of inactivity.": "Turns the keyboard backlight off after a period of inactivity.",
   "UI scale": "UI scale",

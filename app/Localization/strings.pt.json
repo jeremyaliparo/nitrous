@@ -1158,6 +1158,7 @@
   "Turbo": "Turbo",
   "Turn on GPU clock management on the GPU page first.": "Ative primeiro a gestão do relógio da GPU na página GPU.",
   "Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning.": "Ative primeiro a gestão do relógio da GPU na página GPU; sem ela uma cena não pode definir o ajuste.",
+  "Turn on Manage CPU power on the Silicon page first; without it a scene cannot set tuning.": "Ative primeiro a gestão de energia da CPU na página Silício; sem ela uma cena não pode definir o ajuste.",
   "Turning management off restores the original Windows limits first.": "Desligar a gestão restaura primeiro os limites originais do Windows.",
   "Turns the keyboard backlight off after a period of inactivity.": "Desliga a retroiluminação do teclado após um período de inatividade.",
   "UI scale": "Escala da interface",

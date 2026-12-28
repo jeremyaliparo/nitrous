@@ -126,6 +126,14 @@ public sealed partial class ScenesPage : UserControl
     internal static bool ShouldShowGpuDiff(bool gpuToggleOn, bool manageGpuClocks) =>
         gpuToggleOn && manageGpuClocks;
 
+    /// <summary>CPU toggle enabled strictly follows "Manage CPU power"; the note explains it when off.</summary>
+    internal static (bool Enabled, bool ShowNote) CpuToggleState(bool manageCpuPower) =>
+        (manageCpuPower, !manageCpuPower);
+
+    /// <summary>CPU diff rows only make sense (and only apply) while CPU management is on.</summary>
+    internal static bool ShouldShowCpuDiff(bool cpuToggleOn, bool manageCpuPower) =>
+        cpuToggleOn && manageCpuPower;
+
     internal static bool CoolBoostDiffers(bool? current, bool desired) =>
         current is { } now && now != desired;
 
@@ -157,9 +165,20 @@ public sealed partial class ScenesPage : UserControl
         SceneGpuNote.Visibility = showNote ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void RefreshCpuToggleState()
+    {
+        if (SceneCpuToggle is null || SceneCpuNote is null) return;
+        var (enabled, showNote) = CpuToggleState(SettingsManager.Get("ManageCpuPower", 0) == 1);
+        SceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu && enabled;
+        SceneCpuNote.Visibility = showNote ? Visibility.Visible : Visibility.Collapsed;
+        if (SceneCpuInherit is not null && showNote)
+            SceneCpuInherit.Visibility = Visibility.Collapsed;
+    }
+
     private void Reload(bool preserveSelection)
     {
         RefreshGpuToggleState();
+        RefreshCpuToggleState();
         _scenes = SceneStore.Load();
         RefreshAutoSwitchBar();
         BuildCards();
@@ -233,6 +252,7 @@ public sealed partial class ScenesPage : UserControl
         LoadBoostModesAsync();
 
         RefreshGpuToggleState();
+        RefreshCpuToggleState();
 
         SceneAudioBox.Items.Clear();
         foreach (var (key, label) in DtsTrueHarmony.Presets)
@@ -570,7 +590,8 @@ public sealed partial class ScenesPage : UserControl
             SceneAudioToggle.IsChecked = scene.SetAudio && !string.IsNullOrWhiteSpace(scene.Audio);
             SelectTag(SceneAudioBox, string.IsNullOrWhiteSpace(scene.Audio) ? "APO4-Automatic" : scene.Audio);
 
-            SceneCpuToggle.IsChecked = scene.SetCpu;
+            var manageCpu = SettingsManager.Get("ManageCpuPower", 0) == 1;
+            SceneCpuToggle.IsChecked = scene.SetCpu && manageCpu;
             SelectTag(SceneCpuBoostBox, scene.CpuBoost);
             var hasCaps = scene.CpuPl1 > 0 || scene.CpuPl2 > 0 || scene.CpuTdc > 0;
             SceneLimCapBtn.IsChecked = hasCaps;
@@ -593,6 +614,7 @@ public sealed partial class ScenesPage : UserControl
         }
 
         UpdateIncludeStates();
+        RefreshCpuToggleState();
         UpdateCpuLimits();
         UpdateFanLock();
         UpdateGpuBounds();
@@ -631,9 +653,10 @@ public sealed partial class ScenesPage : UserControl
         SceneAudioLeave.Visibility = audOn ? Visibility.Collapsed : Visibility.Visible;
         SceneAudioLabel.SetResourceReference(TextBlock.ForegroundProperty, audOn ? "TextPrimaryBrush" : "TextMutedBrush");
 
+        var manageCpu = SettingsManager.Get("ManageCpuPower", 0) == 1;
         var cpuOn = SceneCpuToggle.IsChecked == true;
-        SceneCpuFields.Visibility = cpuOn ? Visibility.Visible : Visibility.Collapsed;
-        SceneCpuInherit.Visibility = cpuOn ? Visibility.Collapsed : Visibility.Visible;
+        SceneCpuFields.Visibility = cpuOn && manageCpu ? Visibility.Visible : Visibility.Collapsed;
+        SceneCpuInherit.Visibility = !cpuOn && manageCpu ? Visibility.Visible : Visibility.Collapsed;
         SceneCpuLabel.SetResourceReference(TextBlock.ForegroundProperty, cpuOn ? "TextPrimaryBrush" : "TextMutedBrush");
         SceneCpuCapBox.Visibility = SceneLimCapBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
@@ -809,6 +832,7 @@ public sealed partial class ScenesPage : UserControl
 
                         var cpuAvailable = _boostModes.Count > 0 || PawnIo.HasSupportedCpu;
                         SceneCpuToggle.IsEnabled = cpuAvailable;
+                        RefreshCpuToggleState();
                     }
                     finally { _loading = prev; }
                     if (ShouldRebaseline(wasDirty)) _snapshot = DraftSignature();
@@ -1066,6 +1090,7 @@ public sealed partial class ScenesPage : UserControl
         var curAudio = DtsTrueHarmony.LabelFor(DtsTrueHarmony.ReadCached()?.CurrentBase ?? "");
         var isOnline = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
                        System.Windows.Forms.PowerLineStatus.Online;
+        var manageCpu = SettingsManager.Get("ManageCpuPower", 0) == 1;
 
         var diffs = new List<(string Field, string From, string To)>();
 
@@ -1093,7 +1118,7 @@ public sealed partial class ScenesPage : UserControl
             }
         }
 
-        if (SceneCpuToggle.IsChecked == true)
+        if (ShouldShowCpuDiff(SceneCpuToggle.IsChecked == true, manageCpu))
         {
             var targetBoost = TagOf<int>(SceneCpuBoostBox);
             var liveBoost = isOnline ? _liveBoostAc : _liveBoostDc;
@@ -1113,7 +1138,7 @@ public sealed partial class ScenesPage : UserControl
                 diffs.Add((Loc.T("Sound"), string.IsNullOrEmpty(curAudio) ? "—" : curAudio, toLabel));
         }
 
-        if (SceneCpuToggle.IsChecked == true && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible)
+        if (ShouldShowCpuDiff(SceneCpuToggle.IsChecked == true, manageCpu) && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible)
         {
             var parts = new List<string>();
             string fromText;
@@ -1270,39 +1295,43 @@ public sealed partial class ScenesPage : UserControl
         _editing.SetCoolBoost = SceneCoolBoostToggle.IsChecked == true && AcerWmiManager.CoolBoostSupported;
         _editing.CoolBoostOn = SceneCoolBoostOn.IsChecked == true;
 
-        _editing.SetCpu = SceneCpuToggle.IsChecked == true;
-        _editing.CpuBoost = TagOf<int>(SceneCpuBoostBox);
-        _editing.CpuBoostName = _editing.CpuBoost >= 0
-            ? CpuPowerManager.CanonicalBoostModeName(
-                _editing.CpuBoost,
-                SceneCpuBoostBox.SelectedItem is ComboBoxItem { Content: string cpuLabel } ? cpuLabel : "")
-            : "";
+        if (SettingsManager.Get("ManageCpuPower", 0) == 1)
+        {
+            _editing.SetCpu = SceneCpuToggle.IsChecked == true;
+            _editing.CpuBoost = TagOf<int>(SceneCpuBoostBox);
+            _editing.CpuBoostName = _editing.CpuBoost >= 0
+                ? CpuPowerManager.CanonicalBoostModeName(
+                    _editing.CpuBoost,
+                    SceneCpuBoostBox.SelectedItem is ComboBoxItem { Content: string cpuLabel } ? cpuLabel : "")
+                : "";
 
-        var capOn = _editing.SetCpu && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible;
-        var limitsTouched = _cpuLimitsTouched || _limSegTouched;
-        if (ShouldPreserveCaps(_editing.SetCpu, limitsTouched) && !capOn)
-        {
-            // Limits fields hidden (or mode untouched) and nothing edited: keep the saved caps
-            // rather than zeroing them just because the sliders were never shown.
-        }
-        else if (PawnIo.HasAmdCpu && capOn)
-        {
-            _editing.CpuPl1 = AtSliderMaximum(ScenePl1Slider) ? 0 : (int)Math.Round(ScenePl1Slider.Value);
-            _editing.CpuPl2 = ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider) ? (int)Math.Round(ScenePl2Slider.Value) : 0;
-            _editing.CpuTdc = SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider) ? (int)Math.Round(SceneTdcSlider.Value) : 0;
-        }
-        else if (PawnIo.HasIntelCpu && capOn)
-        {
-            var pl2 = (int)Math.Round(ScenePl2Slider.Value);
-            _editing.CpuPl1 = Math.Min((int)Math.Round(ScenePl1Slider.Value), pl2);
-            _editing.CpuPl2 = pl2;
-            _editing.CpuTdc = 0;
-        }
-        else
-        {
-            _editing.CpuPl1 = 0;
-            _editing.CpuPl2 = 0;
-            _editing.CpuTdc = 0;
+            var capOn = _editing.SetCpu && SceneLimCapBtn.IsChecked == true && SceneCpuLimitsFields.Visibility == Visibility.Visible;
+            var limitsTouched = _cpuLimitsTouched || _limSegTouched;
+            if (ShouldPreserveCaps(_editing.SetCpu, limitsTouched) && !capOn)
+            {
+                // Limits fields hidden (or mode untouched) and nothing edited: keep the saved caps
+                // rather than zeroing them just because the sliders were never shown.
+            }
+            else if (PawnIo.HasAmdCpu && capOn)
+            {
+                _editing.CpuPl1 = AtSliderMaximum(ScenePl1Slider) ? 0 : (int)Math.Round(ScenePl1Slider.Value);
+                _editing.CpuPl2 = ScenePl2Row.Visibility == Visibility.Visible && !AtSliderMaximum(ScenePl2Slider) ? (int)Math.Round(ScenePl2Slider.Value) : 0;
+                _editing.CpuTdc = SceneTdcRow.Visibility == Visibility.Visible && !AtSliderMaximum(SceneTdcSlider) ? (int)Math.Round(SceneTdcSlider.Value) : 0;
+            }
+            else if (PawnIo.HasIntelCpu && capOn)
+            {
+                var pl2 = (int)Math.Round(ScenePl2Slider.Value);
+                _editing.CpuPl1 = Math.Min((int)Math.Round(ScenePl1Slider.Value), pl2);
+                _editing.CpuPl2 = pl2;
+                _editing.CpuTdc = 0;
+            }
+            else
+            {
+                _editing.CpuPl1 = 0;
+                _editing.CpuPl2 = 0;
+                _editing.CpuTdc = 0;
+            }
+
         }
 
         var gpuOn = SceneGpuToggle.IsChecked == true && NvidiaGpuManager.IsClockManagementEnabled();

@@ -1158,6 +1158,7 @@
   "Turbo": "Turbo",
   "Turn on GPU clock management on the GPU page first.": "Nyalakan manajemen clock GPU di halaman GPU terlebih dahulu.",
   "Turn on GPU clock management on the GPU page first; without it a scene cannot set tuning.": "Nyalakan manajemen clock GPU di halaman GPU terlebih dahulu; tanpanya skenario tidak dapat mengatur penyetelan.",
+  "Turn on Manage CPU power on the Silicon page first; without it a scene cannot set tuning.": "Nyalakan manajemen daya CPU di halaman Silikon terlebih dahulu; tanpanya skenario tidak dapat mengatur penyetelan.",
   "Turning management off restores the original Windows limits first.": "Mematikan manajemen akan memulihkan batas Windows asli terlebih dahulu.",
   "Turns the keyboard backlight off after a period of inactivity.": "Mematikan lampu latar keyboard setelah periode tidak aktif.",
   "UI scale": "Skala UI",

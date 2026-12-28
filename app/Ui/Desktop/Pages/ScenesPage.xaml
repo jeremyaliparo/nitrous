@@ -374,6 +374,9 @@
                                 </Border>
                                 <TextBlock x:Name="SceneCpuInherit" Grid.Column="2" Text="{loc:Tr S0755}" FontSize="9.5"
                                            FontStyle="Italic" Margin="0,4,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                                <TextBlock x:Name="SceneCpuNote" Grid.Column="2" Text="{loc:Tr S0785}" FontSize="8.5"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextDimBrush}"
+                                           Visibility="Collapsed"/>
                             </Grid>
                         </Border>
 
