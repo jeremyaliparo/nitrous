@@ -169,7 +169,7 @@ public sealed partial class ScenesPage : UserControl
     {
         if (SceneCpuToggle is null || SceneCpuNote is null) return;
         var (enabled, showNote) = CpuToggleState(SettingsManager.Get("ManageCpuPower", 0) == 1);
-        SceneCpuToggle.IsEnabled = PawnIo.HasSupportedCpu && enabled;
+        SceneCpuToggle.IsEnabled = (_boostModes.Count > 0 || PawnIo.HasSupportedCpu) && enabled;
         SceneCpuNote.Visibility = showNote ? Visibility.Visible : Visibility.Collapsed;
         if (SceneCpuInherit is not null && showNote)
             SceneCpuInherit.Visibility = Visibility.Collapsed;
