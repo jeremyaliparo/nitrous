@@ -56,7 +56,7 @@ public sealed class HardwareSandboxUiTests
             page.SelectCategory("keys");
 
             var box = Named<ComboBox>(page, "KeyboardTimeoutBox");
-            StaUi.PumpUntil(() => box.Items.Count == 4);
+            StaUi.PumpUntil(() => !page.IsKeyboardRefreshInFlight, 3000);
 
             Assert.Equal(4, box.Items.Count);
             Assert.True(box.IsEnabled);
@@ -85,7 +85,7 @@ public sealed class HardwareSandboxUiTests
 
             var box = Named<ComboBox>(page, "KeyboardTimeoutBox");
             var status = Named<TextBlock>(page, "KeyboardTimeoutStatus");
-            StaUi.PumpUntil(() => box.Items.Count == 4);
+            StaUi.PumpUntil(() => !page.IsKeyboardRefreshInFlight, 3000);
             Assert.Equal(2, box.SelectedIndex);
 
             // 5 minutes: the controller answers "done" but keeps reporting 60s, so the page must
@@ -138,8 +138,7 @@ public sealed class HardwareSandboxUiTests
             page.SelectCategory("keys");
 
             var firmwareCard = Named<Border>(page, "KeyboardFirmwareCard");
-            var timeoutBox = Named<ComboBox>(page, "KeyboardTimeoutBox");
-            StaUi.PumpUntil(() => timeoutBox.Items.Count > 0, 3000);
+            StaUi.PumpUntil(() => !page.IsKeyboardRefreshInFlight, 3000);
             page.UpdateLayout();
             Assert.Equal(expected, firmwareCard.Visibility);
         });

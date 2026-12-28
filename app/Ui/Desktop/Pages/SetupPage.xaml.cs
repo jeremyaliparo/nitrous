@@ -2473,6 +2473,8 @@ public sealed partial class SetupPage : UserControl
 
     private bool _keyboardRefreshInFlight;
 
+    internal bool IsKeyboardRefreshInFlight => _keyboardRefreshInFlight;
+
     /// <summary>
     /// The auto-off lives on the embedded controller, not the lighting controller, so it can be
     /// missing even where the zones work. Probed when the category first opens: the probe opens the
@@ -2490,6 +2492,13 @@ public sealed partial class SetupPage : UserControl
         {
             _timeoutLoaded = true;
             _timeoutLoading = true;
+            KeyboardTimeoutBox.Items.Clear();
+            foreach (var (name, _) in KeyboardTimeouts)
+                KeyboardTimeoutBox.Items.Add(Loc.T(name));
+            var savedTimeout = SettingsManager.Get("KbBacklightTimeout", 0);
+            var timeoutIndex = Array.FindIndex(KeyboardTimeouts, t => t.Seconds == savedTimeout);
+            KeyboardTimeoutBox.SelectedIndex = timeoutIndex >= 0 ? timeoutIndex : 0;
+            KeyboardTimeoutBox.IsEnabled = false;
             if (SettingsManager.GetValueNames().Contains("KbTimeoutRefused"))
                 SettingsManager.Delete("KbTimeoutRefused");
         }
