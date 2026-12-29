@@ -282,6 +282,7 @@ public sealed class TrayApplication : ApplicationContext
         FirmwareEvents.ModeKeyPressed += OnModeKeyPressed;
         _nitroHook.WindowsKeyLockPressed += OnWindowsKeyLockPressed;
         FirmwareEvents.TouchpadChanged += OnTouchpadChanged;
+        _overlaySampler.StartFrameSession();
         FirmwareEvents.Start();
 
         _batteryWatcher = new BatteryPowerWatcher();

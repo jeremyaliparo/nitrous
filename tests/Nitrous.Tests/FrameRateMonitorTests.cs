@@ -168,6 +168,15 @@ public sealed class FrameRateMonitorTests
     }
 
     [Fact]
+    public void DisableAndDisposeWithoutSessionDoNotThrow()
+    {
+        var monitor = new FrameRateMonitor();
+        monitor.SetEnabled(false);
+        ((IDisposable)monitor).Dispose();
+        ((IDisposable)monitor).Dispose();
+    }
+
+    [Fact]
     public void X64StructSizesMatchNativeLayouts()
     {
         Assert.Equal(80, Marshal.SizeOf<FrameRateMonitor.EventHeader>());

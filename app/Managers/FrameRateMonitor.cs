@@ -17,7 +17,7 @@ namespace Nitrous.Managers;
 /// independent swap chains are not summed. No driver polling, game injection or background service.
 /// Consumes DXGI/D3D9 present ETW events directly via advapi32.
 /// </summary>
-internal sealed class FrameRateMonitor
+internal sealed class FrameRateMonitor : IDisposable
 {
     // Provider GUIDs, IDs and payload layouts verified against PresentMon's generated
     // Microsoft_Windows_DXGI.h / Microsoft_Windows_D3D9.h and Handle*Event in
@@ -46,29 +46,272 @@ internal sealed class FrameRateMonitor
     private volatile Capture? _capture;
     private Task _worker = Task.CompletedTask;
 
-    public void SetEnabled(bool enabled)
+    // Persistent session state: created at tray startup (before any game/anti-cheat can block a
+    // new ETW session, PresentMon #573) and kept alive for the tray lifetime. Providers are only
+    // enabled while a capture is current.
+    private readonly object _sessionGate = new();
+    private ulong _sessionHandle;
+    private ulong _traceHandle = ulong.MaxValue;
+    private Task? _sessionTask;
+    private IntPtr _startProps, _stopProps, _flushProps, _logfilePtr, _loggerNamePtr;
+    private EventRecordCallbackDelegate? _callback;
+    private volatile bool _sessionRunning;
+    private int _disposed;
+
+    private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+    private bool IsSessionRunning => _sessionRunning && _sessionTask is { IsCompleted: false };
+
+    /// <summary>Creates the ETW session and real-time consumer without enabling providers.
+    /// Synchronous setup; ProcessTrace runs on a background task. Safe to retry after a failure.</summary>
+    public void StartSession()
+    {
+        if (TryStartSession(out var error)) return;
+        Logger.Warn("Overlay FPS: ETW capture unavailable; other metrics will continue.", error);
+    }
+
+    private unsafe bool TryStartSession(out Exception? error)
+    {
+        error = null;
+        lock (_sessionGate)
+        {
+            if (IsDisposed) { error = new ObjectDisposedException(nameof(FrameRateMonitor)); return false; }
+            if (IsSessionRunning) return true;
+            // A previous ProcessTrace that already exited: free its stale native state, then retry fresh.
+            if (_sessionTask is { IsCompleted: true }) FreeSessionLocked(stopSession: false);
+            else if (_sessionHandle != 0 || _startProps != IntPtr.Zero) return true; // start in progress elsewhere is impossible under this lock; treat as running
+            try
+            {
+                _startProps = AllocProperties();
+                _stopProps = AllocProperties();
+                _flushProps = AllocProperties();
+
+                _sessionHandle = 0;
+                uint rc = StartTraceW(out _sessionHandle, SessionName, _startProps);
+                if (rc == ErrorAlreadyExists)
+                {
+                    // Orphaned session from a previous (crashed/killed) run: reclaim it and retry once.
+                    ControlTraceW(0, SessionName, _stopProps, EventTraceControlStop);
+                    Thread.Sleep(100);
+                    _sessionHandle = 0;
+                    rc = StartTraceW(out _sessionHandle, SessionName, _startProps);
+                }
+                if (rc != 0) throw new Win32Exception((int)rc);
+
+                _callback = record =>
+                {
+                    try
+                    {
+                        var capture = _capture;
+                        if (capture is null) return;
+                        HandleNativeEvent(capture, record);
+                    }
+                    catch { /* Never let an exception escape the native ETW callback. */ }
+                };
+
+                _logfilePtr = (IntPtr)NativeMemory.AllocZeroed((nuint)sizeof(EventTraceLogfileW));
+                _loggerNamePtr = Marshal.StringToCoTaskMemUni(SessionName);
+                var logfile = (EventTraceLogfileW*)_logfilePtr;
+                logfile->LoggerName = _loggerNamePtr;
+                logfile->LogFileMode = ProcessTraceModeRealTime | ProcessTraceModeEventRecord |
+                    ProcessTraceModeRawTimestamp;
+                logfile->EventRecordCallback = Marshal.GetFunctionPointerForDelegate(_callback);
+                logfile->Context = IntPtr.Zero;
+
+                ulong opened = OpenTraceW(_logfilePtr);
+                if (opened == ulong.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error());
+                _traceHandle = opened;
+                _sessionRunning = true;
+                var traceHandle = opened;
+                _sessionTask = Task.Factory.StartNew(() =>
+                {
+                    uint processRc = ProcessTrace(new[] { traceHandle }, 1, IntPtr.Zero, IntPtr.Zero);
+                    bool wasRunning;
+                    lock (_sessionGate) { wasRunning = _sessionRunning; _sessionRunning = false; }
+                    if (processRc != 0 && wasRunning && !IsDisposed)
+                        Logger.Warn("Overlay FPS: ETW capture unavailable; other metrics will continue.",
+                            new Win32Exception((int)processRc));
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+                FreeSessionLocked(stopSession: true);
+                return false;
+            }
+        }
+    }
+
+    // Caller holds _sessionGate. Frees native state; only safe once ProcessTrace has exited
+    // (or never started), so the callback can no longer run.
+    private unsafe void FreeSessionLocked(bool stopSession)
+    {
+        if (stopSession && _sessionHandle != 0 && _stopProps != IntPtr.Zero)
+        {
+            try { ControlTraceW(0, SessionName, _stopProps, EventTraceControlStop); } catch { }
+        }
+        var callback = _callback;
+        if (_traceHandle is not 0 and not ulong.MaxValue)
+        {
+            try { CloseTrace(_traceHandle); } catch { }
+        }
+        if (_logfilePtr != IntPtr.Zero) NativeMemory.Free((void*)_logfilePtr);
+        if (_loggerNamePtr != IntPtr.Zero) Marshal.FreeCoTaskMem(_loggerNamePtr);
+        if (_startProps != IntPtr.Zero) NativeMemory.Free((void*)_startProps);
+        if (_stopProps != IntPtr.Zero) NativeMemory.Free((void*)_stopProps);
+        if (_flushProps != IntPtr.Zero) NativeMemory.Free((void*)_flushProps);
+        _sessionHandle = 0;
+        _traceHandle = ulong.MaxValue;
+        _sessionTask = null;
+        _logfilePtr = _loggerNamePtr = _startProps = _stopProps = _flushProps = IntPtr.Zero;
+        _callback = null;
+        _sessionRunning = false;
+        GC.KeepAlive(callback);
+    }
+
+    private ulong SessionHandleSnapshot()
+    {
+        lock (_sessionGate) return _sessionHandle;
+    }
+
+    private IntPtr FlushPropsSnapshot()
+    {
+        lock (_sessionGate) return _flushProps;
+    }
+
+    private void DisableProviders()
+    {
+        ulong handle;
+        lock (_sessionGate) handle = _sessionHandle;
+        if (handle == 0) return;
+        var dxgi = Dxgi;
+        var d3d9 = D3d9;
+        try { EnableTraceEx2(handle, ref dxgi, 0 /*DISABLE_PROVIDER*/, 0, 0, 0, 0, IntPtr.Zero); } catch { }
+        try { EnableTraceEx2(handle, ref d3d9, 0 /*DISABLE_PROVIDER*/, 0, 0, 0, 0, IntPtr.Zero); } catch { }
+    }
+
+    private static void ClearCapture(Capture capture)
+    {
+        lock (capture.Gate)
+        {
+            capture.Pending.Clear();
+            capture.Chains.Clear();
+        }
+    }
+
+    public unsafe void SetEnabled(bool enabled)
     {
         if (enabled == (_capture is not null)) return;
         if (!enabled)
         {
             var old = _capture!;
             _capture = null;
+            string? stoppedMessage = null;
+            lock (old.Gate)
+            {
+                if (old.Pid != 0)
+                    stoppedMessage = $"Overlay FPS: {old.TargetName} (pid {old.Pid}) stopped: {old.TargetStarts} present starts, {old.TargetFrames} frames accepted.";
+                old.Pending.Clear();
+                old.Chains.Clear();
+            }
+            if (stoppedMessage is not null) Logger.Info(stoppedMessage);
             try { old.Cancel.Cancel(); }
             catch (Exception ex) { Logger.Warn("Overlay FPS: trace stop failed.", ex); }
-            _ = _worker.ContinueWith(_ => old.Cancel.Dispose(), TaskScheduler.Default);
+            var previous = _worker;
+            // Serialize with any in-flight enable; disable providers but keep the session alive.
+            // shortcut: old.Cancel is intentionally not disposed - a callback that already grabbed
+            // this capture could still touch it; it is never routed to once _capture is cleared.
+            _worker = Task.Factory.StartNew(() =>
+            {
+                try { previous.GetAwaiter().GetResult(); } catch { }
+                try { old.FlushTask?.GetAwaiter().GetResult(); } catch { }
+                DisableProviders();
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             return;
         }
 
+        if (IsDisposed) return;
         var capture = new Capture();
-        var previous = _worker;
         _capture = capture;
-        // Serialize session lifetime, including rapid off/on toggles. The stable name also lets
-        // a fresh enable reclaim an orphaned Nitrous trace session after a forced exit.
+        StartSession();
+        if (!IsSessionRunning)
+        {
+            if (ReferenceEquals(_capture, capture)) _capture = null;
+            try { capture.Cancel.Cancel(); } catch { }
+            return;
+        }
+        var prev = _worker;
         _worker = Task.Factory.StartNew(() =>
         {
-            previous.GetAwaiter().GetResult();
-            CaptureEvents(capture);
+            try { prev.GetAwaiter().GetResult(); } catch { }
+            if (capture.Cancel.IsCancellationRequested || IsDisposed ||
+                !ReferenceEquals(_capture, capture)) return;
+            if (!IsSessionRunning)
+            {
+                if (ReferenceEquals(_capture, capture)) _capture = null;
+                try { capture.Cancel.Cancel(); } catch { }
+                ClearCapture(capture);
+                return;
+            }
+            try
+            {
+                ulong handle = SessionHandleSnapshot();
+                if (handle == 0) throw new Win32Exception(5);
+                var dxgi = Dxgi;
+                var d3d9 = D3d9;
+                var parameters = new EnableTraceParameters { Version = 2 };
+                uint rc = EnableTraceEx2(handle, ref dxgi, 1, 5, GraphicsEvents, 0, 0, (IntPtr)(&parameters));
+                if (rc != 0) throw new Win32Exception((int)rc);
+                rc = EnableTraceEx2(handle, ref d3d9, 1, 5, GraphicsEvents, 0, 0, (IntPtr)(&parameters));
+                if (rc != 0) throw new Win32Exception((int)rc);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Overlay FPS: ETW capture unavailable; other metrics will continue.", ex);
+                DisableProviders();
+                if (ReferenceEquals(_capture, capture)) _capture = null;
+                try { capture.Cancel.Cancel(); } catch { }
+                ClearCapture(capture);
+                return;
+            }
+            if (capture.Cancel.IsCancellationRequested || IsDisposed ||
+                !ReferenceEquals(_capture, capture))
+            {
+                DisableProviders();
+                return;
+            }
+            Logger.Info("Overlay FPS: monitoring DirectX presentation events (500 ms refresh).");
+            // ETW's normal real-time buffer flush can take around a second for sparse streams.
+            capture.FlushTask = Task.Run(() => FlushLoopAsync(FlushPropsSnapshot(), capture, capture.Cancel.Token));
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (_capture is not null) SetEnabled(false);
+        try { _worker.Wait(TimeSpan.FromSeconds(2)); } catch { }
+        // Covers a capture that was already null while providers were still enabled.
+        DisableProviders();
+        ulong handle;
+        IntPtr stopProps;
+        lock (_sessionGate) { handle = _sessionHandle; stopProps = _stopProps; }
+        if (handle != 0 && stopProps != IntPtr.Zero)
+        {
+            try { ControlTraceW(0, SessionName, stopProps, EventTraceControlStop); } catch { }
+        }
+        var task = _sessionTask;
+        var completed = true;
+        if (task is not null)
+        {
+            try { completed = task.Wait(TimeSpan.FromSeconds(2)); }
+            catch { completed = true; }
+        }
+        lock (_sessionGate) _sessionRunning = false;
+        // If ProcessTrace is somehow still running, freeing would be use-after-free; the session
+        // is already stopped above, so leaking the handles until process exit is the safe option.
+        if (!completed) return;
+        lock (_sessionGate) FreeSessionLocked(stopSession: false);
     }
 
     public FrameRateSnapshot Read(MonitorMetric mask)
@@ -149,6 +392,7 @@ internal sealed class FrameRateMonitor
         public readonly Dictionary<int, PendingPresent> Pending = new();
         public readonly Dictionary<(Guid Provider, ulong SwapChain), FrameTimingHistory> Chains = new();
         public bool ReportedDecodeError;
+        public Task? FlushTask;
         public string TargetName = string.Empty;
         public int TargetStarts;
         public int TargetFrames;
@@ -198,128 +442,6 @@ internal sealed class FrameRateMonitor
         return true;
     }
 
-    private static unsafe void CaptureEvents(Capture capture)
-    {
-        var token = capture.Cancel.Token;
-        if (token.IsCancellationRequested) return;
-
-        IntPtr startProps = IntPtr.Zero, stopProps = IntPtr.Zero, flushProps = IntPtr.Zero;
-        IntPtr logfilePtr = IntPtr.Zero, loggerNamePtr = IntPtr.Zero;
-        ulong sessionHandle = 0, traceHandle = ulong.MaxValue;
-        CancellationTokenRegistration registration = default;
-        EventRecordCallbackDelegate? callback = null;
-        try
-        {
-            startProps = AllocProperties();
-            stopProps = AllocProperties();
-            flushProps = AllocProperties();
-
-            uint rc = StartTraceW(out sessionHandle, SessionName, startProps);
-            if (rc == ErrorAlreadyExists)
-            {
-                // Orphaned session from a previous (crashed/killed) run: reclaim it and retry once.
-                ControlTraceW(0, SessionName, stopProps, EventTraceControlStop);
-                Thread.Sleep(100);
-                sessionHandle = 0;
-                rc = StartTraceW(out sessionHandle, SessionName, startProps);
-            }
-            if (rc != 0) throw new Win32Exception((int)rc);
-
-            var dxgi = Dxgi;
-            var d3d9 = D3d9;
-            var parameters = new EnableTraceParameters { Version = 2 };
-            rc = EnableTraceEx2(sessionHandle, ref dxgi, 1, 5, GraphicsEvents, 0, 0,
-                (IntPtr)(&parameters));
-            if (rc != 0) throw new Win32Exception((int)rc);
-            rc = EnableTraceEx2(sessionHandle, ref d3d9, 1, 5, GraphicsEvents, 0, 0,
-                (IntPtr)(&parameters));
-            if (rc != 0) throw new Win32Exception((int)rc);
-
-            if (token.IsCancellationRequested) return;
-
-            callback = record =>
-            {
-                try { HandleNativeEvent(capture, record); }
-                catch { /* Never let an exception escape the native ETW callback. */ }
-            };
-
-            logfilePtr = (IntPtr)NativeMemory.AllocZeroed((nuint)sizeof(EventTraceLogfileW));
-            loggerNamePtr = Marshal.StringToCoTaskMemUni(SessionName);
-            var logfile = (EventTraceLogfileW*)logfilePtr;
-            logfile->LoggerName = loggerNamePtr;
-            logfile->LogFileMode = ProcessTraceModeRealTime | ProcessTraceModeEventRecord |
-                ProcessTraceModeRawTimestamp;
-            logfile->EventRecordCallback = Marshal.GetFunctionPointerForDelegate(callback);
-            logfile->Context = IntPtr.Zero;
-
-            ulong opened = OpenTraceW(logfilePtr);
-            if (opened == ulong.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error());
-            traceHandle = opened;
-
-            Logger.Info("Overlay FPS: monitoring DirectX presentation events (500 ms refresh).");
-            // ETW's normal real-time buffer flush can take around a second for sparse streams.
-            // Flush only while an eligible foreground target exists. Keep this off UI/hardware
-            // sampling threads; no GPU provider or driver query is involved.
-            using var flushCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-            var flush = Task.Run(() => FlushLoopAsync(flushProps, capture, flushCts.Token));
-            uint processRc;
-            try
-            {
-                registration = token.Register(() =>
-                {
-                    try { ControlTraceW(0, SessionName, stopProps, EventTraceControlStop); }
-                    catch { /* Stop is best-effort; ProcessTrace exits when the session stops. */ }
-                });
-                if (token.IsCancellationRequested)
-                {
-                    // Register already fired if cancellation raced us; ProcessTrace on a
-                    // stopped session returns promptly. Nothing extra needed.
-                }
-                processRc = ProcessTrace(new[] { traceHandle }, 1, IntPtr.Zero, IntPtr.Zero);
-            }
-            finally
-            {
-                flushCts.Cancel();
-                flush.GetAwaiter().GetResult();
-                registration.Dispose();
-            }
-            if (processRc != 0 && !token.IsCancellationRequested)
-                throw new Win32Exception((int)processRc);
-        }
-        catch (Exception ex)
-        {
-            if (!token.IsCancellationRequested)
-                Logger.Warn("Overlay FPS: ETW capture unavailable; other metrics will continue.", ex);
-        }
-        finally
-        {
-            string? stoppedMessage = null;
-            lock (capture.Gate)
-            {
-                if (capture.Pid != 0)
-                    stoppedMessage = $"Overlay FPS: {capture.TargetName} (pid {capture.Pid}) stopped: {capture.TargetStarts} present starts, {capture.TargetFrames} frames accepted.";
-                capture.Pending.Clear();
-                capture.Chains.Clear();
-            }
-            if (stoppedMessage is not null) Logger.Info(stoppedMessage);
-            if (sessionHandle != 0 && stopProps != IntPtr.Zero)
-            {
-                try { ControlTraceW(0, SessionName, stopProps, EventTraceControlStop); }
-                catch { }
-            }
-            if (traceHandle is not 0 and not ulong.MaxValue)
-            {
-                try { CloseTrace(traceHandle); } catch { }
-            }
-            if (logfilePtr != IntPtr.Zero) NativeMemory.Free((void*)logfilePtr);
-            if (loggerNamePtr != IntPtr.Zero) Marshal.FreeCoTaskMem(loggerNamePtr);
-            if (startProps != IntPtr.Zero) NativeMemory.Free((void*)startProps);
-            if (stopProps != IntPtr.Zero) NativeMemory.Free((void*)stopProps);
-            if (flushProps != IntPtr.Zero) NativeMemory.Free((void*)flushProps);
-            GC.KeepAlive(callback);
-        }
-    }
-
     private static unsafe IntPtr AllocProperties()
     {
         int structSize = sizeof(EventTraceProperties);
@@ -330,8 +452,8 @@ internal sealed class FrameRateMonitor
         props->Wnode.Flags = WnodeFlagTracedGuid;
         props->Wnode.ClientContext = 1; // QPC timestamps
         props->BufferSize = 64;
-        props->MinimumBuffers = 128;
-        props->MaximumBuffers = 170; // ~8.5 MB at 64 KB/buffer, matching the old 8 MB session
+        props->MinimumBuffers = 32; // 32 x 64 KB = 2 MB idle reservation (session lives for tray lifetime)
+        props->MaximumBuffers = 170; // ~10.6 MB at 64 KB/buffer when active
         props->LogFileMode = EventTraceIndependentSessionMode | EventTraceRealTimeMode;
         props->FlushTimer = 1;
         props->LogFileNameOffset = 0;

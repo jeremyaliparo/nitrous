@@ -48,6 +48,8 @@ internal sealed class OverlayTelemetrySampler : IDisposable
     private bool _cpuClockOpened;
     private readonly FrameRateMonitor _frames = new();
 
+    public void StartFrameSession() => _frames.StartSession();
+
     // The tray reconciles this under its overlay gate, independently of in-flight samples.
     public void SetFrameMetricsEnabled(bool enabled) => _frames.SetEnabled(enabled);
 
@@ -196,6 +198,7 @@ internal sealed class OverlayTelemetrySampler : IDisposable
     public void Dispose()
     {
         Reset();
+        _frames.Dispose();
         _cpuClock.Dispose();
     }
 
