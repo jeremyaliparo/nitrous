@@ -293,6 +293,8 @@ public sealed partial class NitrousDashboard : Window
 
         if (DataContext is DashboardViewModel chargeVm) chargeVm.SyncChargeOnceFromSettings();
 
+        SyncMonitorOverlayToggle();
+
         UpdateAppProfileActiveText();
         var previousActiveScene = _lastActiveSceneId;
         UpdateActiveSceneRow();
@@ -1743,6 +1745,16 @@ public sealed partial class NitrousDashboard : Window
         SettingsManager.Save("TrayRefreshSeconds",
             UiPreferences.TrayRefreshOptions[Math.Min(TrayRefreshBox.SelectedIndex, UiPreferences.TrayRefreshOptions.Length - 1)]);
         AppearanceChangeSignal.Notify();
+    }
+
+    private void SyncMonitorOverlayToggle()
+    {
+        var enabled = MonitorOverlayPreferences.Enabled;
+        if (TogMonitorOverlay.IsChecked == enabled) return;
+        var wasLoading = _dashboardOptionsLoading;
+        _dashboardOptionsLoading = true;
+        try { TogMonitorOverlay.IsChecked = enabled; }
+        finally { _dashboardOptionsLoading = wasLoading; }
     }
 
     private void MonitorOverlay_Toggled(object sender, RoutedEventArgs e)

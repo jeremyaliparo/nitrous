@@ -95,6 +95,7 @@ public sealed partial class SetupPage : UserControl
     /// <summary>The categories that need a periodic read while they are open.</summary>
     internal void Tick()
     {
+        if (SetupThemeTab.IsChecked == true) SyncMonitorOverlayToggle();
         if (SetupSoundTab.IsChecked == true) RefreshMicrophones();
         if (SetupPowerTab.IsChecked == true)
         {
@@ -1004,6 +1005,17 @@ public sealed partial class SetupPage : UserControl
         SettingsManager.Save("TrayRefreshSeconds",
             UiPreferences.TrayRefreshOptions[Math.Min(TrayRefreshBox.SelectedIndex, UiPreferences.TrayRefreshOptions.Length - 1)]);
         AppearanceChangeSignal.Notify();
+    }
+
+    private void SyncMonitorOverlayToggle()
+    {
+        var enabled = MonitorOverlayPreferences.Enabled;
+        if (TogMonitorOverlay.IsChecked == enabled) return;
+        var wasLoading = _themeLoading;
+        _themeLoading = true;
+        try { TogMonitorOverlay.IsChecked = enabled; }
+        finally { _themeLoading = wasLoading; }
+        UpdateHudPreview();
     }
 
     private void MonitorOverlay_Toggled(object sender, RoutedEventArgs e)

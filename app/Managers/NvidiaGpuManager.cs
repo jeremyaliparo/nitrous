@@ -66,6 +66,7 @@ public sealed class NvidiaGpuManager : IDisposable
     private DateTime _lastNvmlReset = DateTime.MinValue;
     private DateTime _lastVoltageWarning = DateTime.MinValue;
     private bool _initFailureLogged;
+    private bool _implausiblePowerLogged;
 
     // A powered-down dGPU must never be poked: initializing NVAPI or NVML is what brings the
     // rail back up. The Windows PnP power state is a cached value that costs nothing to read
@@ -1222,6 +1223,16 @@ public sealed class NvidiaGpuManager : IDisposable
         public double EnforcedPowerLimitW { get; set; }
     }
 
+    internal static bool IsPlausiblePowerDrawW(double watts, double referenceLimitW)
+    {
+        if (!double.IsFinite(watts) || watts < 0 || watts > 1000) return false;
+        if (referenceLimitW > 0 && watts > referenceLimitW * 2.0) return false;
+        return true;
+    }
+
+    internal static double SanitizePowerDrawW(double watts, double referenceLimitW) =>
+        IsPlausiblePowerDrawW(watts, referenceLimitW) ? Math.Round(watts, 1) : 0;
+
     public async Task<GpuTelemetry> GetNvmlTelemetryAsync(CancellationToken cancellationToken = default)
     {
         var telemetry = new GpuTelemetry();
@@ -1258,6 +1269,7 @@ public sealed class NvidiaGpuManager : IDisposable
                 }
 
                 var anySuccess = false;
+                double? rawPowerW = null;
 
                 try
                 {
@@ -1317,8 +1329,8 @@ public sealed class NvidiaGpuManager : IDisposable
 
                     if (NativeNvml.DeviceGetPowerUsage(_nvmlDeviceHandle, out var powerDraw) == NvmlReturn.Success)
                     {
-                        telemetry.PowerDrawW = Math.Round(powerDraw / 1000.0, 1);
-                        anySuccess = true;
+                        // Deferred: plausibility needs the enforced/cached limit, read below.
+                        rawPowerW = powerDraw / 1000.0;
                     }
 
                     if (NativeNvml.DeviceGetEnforcedPowerLimit(_nvmlDeviceHandle, out var enforced) == NvmlReturn.Success)
@@ -1340,6 +1352,27 @@ public sealed class NvidiaGpuManager : IDisposable
                         telemetry.MinPowerLimitW = _cachedMinPowerLimitW;
                         telemetry.MaxPowerLimitW = _cachedMaxPowerLimitW;
                         anySuccess = true;
+                    }
+
+                    if (rawPowerW is { } rawW)
+                    {
+                        var reference = telemetry.EnforcedPowerLimitW > 0
+                            ? telemetry.EnforcedPowerLimitW
+                            : _cachedMaxPowerLimitW;
+                        if (IsPlausiblePowerDrawW(rawW, reference))
+                        {
+                            telemetry.PowerDrawW = SanitizePowerDrawW(rawW, reference);
+                            anySuccess = true;
+                        }
+                        else
+                        {
+                            telemetry.PowerDrawW = 0;
+                            if (!_implausiblePowerLogged)
+                            {
+                                _implausiblePowerLogged = true;
+                                Logger.Warn($"NVML: implausible power draw {rawW:0.0} W (reference limit {reference:0.0} W); showing 0.");
+                            }
+                        }
                     }
                 }
                 catch (Exception ex)

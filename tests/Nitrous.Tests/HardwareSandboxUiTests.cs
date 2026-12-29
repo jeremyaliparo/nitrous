@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Nitrous.Localization;
 using Nitrous.Managers;
+using Nitrous.Ui;
 using Nitrous.Ui.Desktop.Pages;
 using Xunit;
 
@@ -247,6 +248,37 @@ public sealed class HardwareSandboxUiTests
             Assert.True(ContainsText((DependencyObject)cards.Children[0], Loc.T("Active")));
 
             Assert.False(page.RefreshActiveSceneState());
+        });
+    }
+
+    [Fact]
+    public void SetupPage_Theme_TickSyncsMonitorOverlayToggleFromSettings()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["MonitorOverlayEnabled"] = 0
+            });
+            var page = new SetupPage();
+            page.SelectCategory("theme");
+            page.Tick();
+
+            var toggle = Named<CheckBox>(page, "TogMonitorOverlay");
+            Assert.False(toggle.IsChecked == true);
+
+            // Tray/hotkey flips the setting directly; the open page must follow on its next tick.
+            SettingsManager.Save(MonitorOverlayPreferences.EnabledKey, 1);
+            page.Tick();
+            Assert.True(toggle.IsChecked == true);
+            if (page.FindName("HudControlsWrap") is FrameworkElement hudControls)
+                Assert.True(hudControls.IsEnabled);
+
+            SettingsManager.Save(MonitorOverlayPreferences.EnabledKey, 0);
+            page.Tick();
+            Assert.False(toggle.IsChecked == true);
+            if (page.FindName("HudControlsWrap") is FrameworkElement hudControlsOff)
+                Assert.False(hudControlsOff.IsEnabled);
         });
     }
 }
