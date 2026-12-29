@@ -520,6 +520,7 @@ public sealed partial class DesktopDashboard : Window
         }
 
         (DataContext as DashboardViewModel)?.Dispose();
+        _activeCurveWindow?.Close();
     }
 
     // --- window ------------------------------------------------------------------------------
@@ -1363,17 +1364,29 @@ public sealed partial class DesktopDashboard : Window
 
     // --- fan ----------------------------------------------------------------------------------
 
+    private FanCurveWindow? _activeCurveWindow;
+
     private void OpenCurveEditor_Click(object sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm) return;
 
-        var curve = new FanCurveWindow(vm)
+        if (_activeCurveWindow is { IsLoaded: true })
+        {
+            _activeCurveWindow.Activate();
+            return;
+        }
+
+        _activeCurveWindow = new FanCurveWindow(vm)
         {
             Owner = this,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
-
-        curve.ShowDialog();
+        _activeCurveWindow.Closed += (_, _) =>
+        {
+            _activeCurveWindow = null;
+            RefreshDashStatus();
+        };
+        _activeCurveWindow.Show();
     }
 
     // --- page host ----------------------------------------------------------------------------

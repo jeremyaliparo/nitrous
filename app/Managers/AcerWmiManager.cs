@@ -1249,6 +1249,13 @@ public static class AcerWmiManager
 
     public static Task<bool> SetFansAsync(FanProfile profile)
     {
+        #if SANDBOX
+        if (HardwareSandbox.Active)
+        {
+            HardwareSandbox.Laptop.Writes.Add($"SetFans({profile})");
+            return Task.FromResult(true);
+        }
+        #endif
         return Task.Run(() =>
         {
             return TryWithWmiLock(() =>
@@ -1280,6 +1287,14 @@ public static class AcerWmiManager
         // or curve cannot request 0% or an out-of-range speed.
         cpuSpeed = FanSafety.Clamp(cpuSpeed);
         gpuSpeed = FanSafety.Clamp(gpuSpeed);
+
+        #if SANDBOX
+        if (HardwareSandbox.Active)
+        {
+            HardwareSandbox.Laptop.Writes.Add($"SetCustomFans({cpuSpeed},{gpuSpeed})");
+            return Task.FromResult(true);
+        }
+        #endif
 
         return Task.Run(() =>
         {

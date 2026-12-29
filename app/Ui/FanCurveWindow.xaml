@@ -2,11 +2,18 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:Nitrous.Localization"
-        Title="{loc:Tr S0643}" Height="660" Width="880"
+        Title="{loc:Tr S0643}"
+        Height="710" Width="960"
+        MinHeight="640" MinWidth="860"
+        ResizeMode="CanResize"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         TextOptions.TextFormattingMode="Display"
         FontFamily="{DynamicResource AppFontFamily}"
-        RenderOptions.ClearTypeHint="Enabled">
+        RenderOptions.ClearTypeHint="Enabled"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="Window_KeyDown"
+        SizeChanged="Window_SizeChanged">
 
     <Window.Resources>
         <!-- Shared corner radii; the Theme "Square corners" toggle zeroes them. -->
@@ -16,26 +23,65 @@
         <CornerRadius x:Key="ChipCornerRadius">6</CornerRadius>
         <CornerRadius x:Key="MicroCornerRadius">2</CornerRadius>
 
-        <!-- Tooltip Drop Shadow -->
-        <DropShadowEffect x:Key="CardShadow" Color="#000000" BlurRadius="25" ShadowDepth="10" Opacity="0.6"/>
+        <DropShadowEffect x:Key="CardShadow" Color="#000000" BlurRadius="24" ShadowDepth="8" Opacity="0.58"/>
 
         <Style x:Key="TabPillStyle" TargetType="RadioButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="20,6">
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}" BorderThickness="1" BorderBrush="Transparent" Padding="14,5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
                                 <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                <Setter TargetName="Bg" Property="BorderThickness" Value="1"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ProfilePillStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}" BorderThickness="1" BorderBrush="Transparent" Padding="9,4">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="LiveDot" Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Margin="0,0,5,0" Visibility="{TemplateBinding Tag}"/>
+                                <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="11" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentActiveBgBrush}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentDeepBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -45,6 +91,7 @@
         <Style x:Key="SimpleCheckBoxStyle" TargetType="CheckBox">
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
@@ -52,11 +99,14 @@
                             <Border Width="14" Height="14" Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource MicroCornerRadius}" VerticalAlignment="Center">
                                 <Path x:Name="CheckMark" Data="M3,7 L6,10 L11,3" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Stretch="Uniform" Margin="1" Visibility="Collapsed"/>
                             </Border>
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="11.5" Margin="7,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -68,45 +118,143 @@
         <Style x:Key="SyncToggleStyle" TargetType="CheckBox">
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Bg" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="12,6">
+                        <Border x:Name="Bg" Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,5">
                             <StackPanel Orientation="Horizontal">
-                                <Path x:Name="Icon" Data="M6,3H8A2,2 0 0,1 10,5V7A2,2 0 0,1 8,9H6 M4,7H2A2,2 0 0,1 0,5V3A2,2 0 0,1 2,1H4" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.4" Stretch="Uniform" Width="12" Height="10" Margin="0,0,6,0"/>
+                                <Path x:Name="Icon" Data="M6,3H8A2,2 0 0,1 10,5V7A2,2 0 0,1 8,9H6 M4,7H2A2,2 0 0,1 0,5V3A2,2 0 0,1 2,1H4 M3,5H7" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" Stretch="Uniform" Width="12" Height="10" Margin="0,0,5,0"/>
                                 <TextBlock Text="{loc:Tr S0644}" Foreground="{TemplateBinding Foreground}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentActiveBgBrush}"/>
                                 <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                <Setter TargetName="Bg" Property="BorderThickness" Value="1"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                                <Setter TargetName="Icon" Property="Stroke" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RampPillStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}" BorderThickness="1" BorderBrush="Transparent" Padding="8,3">
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentActiveBgBrush}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentDeepBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource PanelDeepBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="RampPillStyle" TargetType="RadioButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,4,0"/>
+
+        <Style x:Key="NumericBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource NumFontFamily}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,4">
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource MicroCornerRadius}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GhostChipToggle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                <Setter TargetName="Bg" Property="BorderThickness" Value="1"/>
-                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentDeepBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
@@ -118,44 +266,76 @@
         </Style>
     </Window.Resources>
 
-    <Grid Background="Transparent" Margin="20">
+    <Grid Background="Transparent" Margin="18">
         <!-- Main Card -->
         <Border Background="{DynamicResource CardBgBrush}" CornerRadius="{DynamicResource FrameCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2" Effect="{StaticResource CardShadow}">
-            <Grid Margin="26,24,26,26">
+            <Grid Margin="22,18,22,18">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- HEADER -->
-                <Grid Grid.Row="0" MouseLeftButtonDown="TitleBar_MouseDown" Background="Transparent" Margin="0,0,0,25">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- ROW 0: HEADER -->
+                <Grid Grid.Row="0" MouseLeftButtonDown="TitleBar_MouseDown" Background="Transparent" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Propeller Icon -->
-                        <Grid Width="24" Height="24" Margin="0,0,12,0">
+                        <Grid Width="22" Height="22" Margin="0,0,10,0">
                             <Ellipse Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1.2"/>
-                            <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}"/>
+                            <Ellipse Width="5" Height="5" Fill="{DynamicResource AccentBrush}"/>
                             <Path Data="M12 9a3 3 0 0 1 3-3c1.5 0 2 1.5 1 3l-3 1 M15 12a3 3 0 0 1 3 3c0 1.5-1.5 2-3 1l-1-3 M12 15a3 3 0 0 1-3 3c-1.5 0-2-1.5-1-3l3-1 M9 12a3 3 0 0 1-3-3c0-1.5 1.5-2 3-1l1 3" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform"/>
                         </Grid>
-                        <TextBlock Text="{loc:Tr S0643}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Tr S0643}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <Border x:Name="UnsavedBadge" Visibility="Collapsed" Margin="10,0,0,0" Padding="7,2" CornerRadius="{DynamicResource ChipCornerRadius}" Background="{DynamicResource WarnBannerBgBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Tr S0762}" Foreground="{DynamicResource WarnBannerTextBrush}" FontSize="10" FontWeight="SemiBold"/>
+                        </Border>
                     </StackPanel>
 
-                    <!-- Tabs & Close Button -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Border Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="3" Margin="0,0,15,0">
+                    <!-- Profile Selector -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,10,0">
+                        <Border Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="2">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="TabCpu" Content="{loc:Tr S0010}" IsChecked="True" Style="{StaticResource TabPillStyle}" Checked="Tab_Checked"/>
-                                <RadioButton x:Name="TabGpu" Content="{loc:Tr S0011}" Style="{StaticResource TabPillStyle}" Checked="Tab_Checked"/>
+                                <RadioButton x:Name="ProfileQuietBtn" GroupName="ProfileGroup" Content="{loc:Tr S0786}" Style="{StaticResource ProfilePillStyle}" Tag="Collapsed" Checked="ProfileTab_Checked"/>
+                                <RadioButton x:Name="ProfileBalancedBtn" GroupName="ProfileGroup" Content="{loc:Tr S0446}" Style="{StaticResource ProfilePillStyle}" Tag="Collapsed" Checked="ProfileTab_Checked"/>
+                                <RadioButton x:Name="ProfilePerformanceBtn" GroupName="ProfileGroup" Content="{loc:Tr S0787}" Style="{StaticResource ProfilePillStyle}" Tag="Collapsed" Checked="ProfileTab_Checked"/>
+                                <RadioButton x:Name="ProfileTurboBtn" GroupName="ProfileGroup" Content="{loc:Tr S0788}" Style="{StaticResource ProfilePillStyle}" Tag="Collapsed" Checked="ProfileTab_Checked"/>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="EcoLockBadge" Visibility="Collapsed" Margin="8,0,0,0" Padding="7,3" CornerRadius="{DynamicResource ChipCornerRadius}" Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Tr S0789}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- CPU/GPU Tabs, Sync & Close -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="2" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="TabCpu" GroupName="FanTabGroup" IsChecked="True" Style="{StaticResource TabPillStyle}" Checked="Tab_Checked">
+                                    <TextBlock x:Name="TabCpuText" Text="{loc:Tr S0010}" FontSize="11.5" FontWeight="Bold" FontFamily="{DynamicResource NumFontFamily}"/>
+                                </RadioButton>
+                                <RadioButton x:Name="TabGpu" GroupName="FanTabGroup" Style="{StaticResource TabPillStyle}" Checked="Tab_Checked">
+                                    <TextBlock x:Name="TabGpuText" Text="{loc:Tr S0011}" FontSize="11.5" FontWeight="Bold" FontFamily="{DynamicResource NumFontFamily}"/>
+                                </RadioButton>
                             </StackPanel>
                         </Border>
 
-                        <!-- Fixed Close Button -->
-                        <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Click="CloseBtn_Click">
+                        <CheckBox x:Name="TogSync" Style="{StaticResource SyncToggleStyle}" Margin="0,0,10,0" Checked="Sync_Toggled" Unchecked="Sync_Toggled"
+                                  ToolTip="Mirror curve edits across both CPU and GPU fans."/>
+
+                        <Button x:Name="BtnClose" Content="✕" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Focusable="False" Click="CloseBtn_Click">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bg" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="6,2">
-                                        <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="16" FontWeight="Bold"/>
+                                    <Border x:Name="Bg" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="7,3">
+                                        <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="14" FontWeight="Bold"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
@@ -169,146 +349,245 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- GRAPH AREA -->
-                <Border Grid.Row="1" Background="{DynamicResource PanelDeepBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,25">
-                    <Grid Margin="15,20,20,15">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="40"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
+                <!-- ROW 1: UTILITY TOOLBAR -->
+                <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <ComboBox x:Name="PresetComboBox" Width="148" Height="27" Margin="0,0,6,0"
+                                      Style="{DynamicResource DarkComboBox}" FontSize="11"
+                                      SelectionChanged="PresetComboBox_SelectionChanged"/>
+                            <Button x:Name="BtnSavePreset" Content="{loc:Tr S0790}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="SavePresetBtn_Click"/>
+                            <Button x:Name="BtnDeletePreset" Content="{loc:Tr S0640}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Visibility="Collapsed" Click="DeletePresetBtn_Click"/>
+                            <Button x:Name="BtnCopyOther" Content="CPU → GPU" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="CopyOtherBtn_Click"/>
+                            <Button x:Name="BtnCopyAll" Content="{loc:Tr S0791}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="CopyAllBtn_Click"/>
+                            <Button x:Name="BtnExport" Content="{loc:Tr S0792}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="ExportBtn_Click"/>
+                            <Button x:Name="BtnImport" Content="{loc:Tr S0793}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="ImportBtn_Click"/>
+                            <TextBlock x:Name="StatusFlashText" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="BtnUndo" Content="↶" ToolTip="{loc:Tr S0796}" Style="{StaticResource ToolbarButtonStyle}" Padding="8,4" Margin="0,0,4,0" Click="UndoBtn_Click" IsEnabled="False"/>
+                            <Button x:Name="BtnRedo" Content="↷" ToolTip="{loc:Tr S0797}" Style="{StaticResource ToolbarButtonStyle}" Padding="8,4" Margin="0,0,8,0" Click="RedoBtn_Click" IsEnabled="False"/>
+                            <Button x:Name="BtnTest" Style="{StaticResource ToolbarButtonStyle}" Padding="11,4" Click="TestBtn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="TestDot" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TestBtnText" Text="{loc:Tr S0798}" FontSize="11" FontWeight="Bold" FontFamily="{DynamicResource NumFontFamily}"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Inline Save Preset Bar -->
+                    <Border x:Name="SavePresetBar" Visibility="Collapsed" Margin="0,8,0,0" Padding="10,7" Background="{DynamicResource PanelDeepBrush}" BorderBrush="{DynamicResource AccentDeepBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Tr S0794}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="PresetNameBox" Width="210" Height="24" Style="{StaticResource NumericBoxStyle}" FontFamily="{DynamicResource AppFontFamily}" HorizontalContentAlignment="Left" Padding="7,2" Margin="0,0,8,0" KeyDown="PresetNameBox_KeyDown"/>
+                            <Button x:Name="BtnConfirmSavePreset" Content="{loc:Tr S0795}" Style="{StaticResource ToolbarButtonStyle}" BorderBrush="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" Click="ConfirmSavePresetBtn_Click"/>
+                            <Button x:Name="BtnCancelSavePreset" Content="{loc:Tr S0641}" Style="{StaticResource ToolbarButtonStyle}" Click="CancelSavePresetBtn_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ROW 2: GRAPH AREA -->
+                <Border Grid.Row="2" Background="{DynamicResource PanelDeepBrush}" CornerRadius="{DynamicResource HeroCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,10">
+                    <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
-                            <RowDefinition Height="25"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Y-Axis Labels -->
-                        <Grid Grid.Column="0" Grid.Row="0" Margin="0,-7,5,0">
+                        <!-- Top Overlay Bar inside Plot Card -->
+                        <Grid Grid.Row="0" Margin="14,10,14,0">
+                            <Border x:Name="LivePill" HorizontalAlignment="Left" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="9,4">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="LiveDot" Width="6" Height="6" Fill="{DynamicResource SuccessBrush}" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="LiveTelemetryText" Text="{loc:Tr S0799}" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{DynamicResource NumFontFamily}" FontSize="11" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+
+                            <ToggleButton x:Name="TogShowGhost" HorizontalAlignment="Right" IsChecked="True" Style="{StaticResource GhostChipToggle}" Click="ShowGhost_Click">
+                                <TextBlock x:Name="ShowGhostText" Text="{loc:Tr S0800}" FontSize="10.5" FontWeight="SemiBold"/>
+                            </ToggleButton>
+                        </Grid>
+
+                        <!-- Plot Grid -->
+                        <Grid Grid.Row="1" Margin="10,6,14,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*"/>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="24"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Text="100%" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Top"/>
-                            <TextBlock Grid.Row="1" Text="75%" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Top"/>
-                            <TextBlock Grid.Row="2" Text="50%" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Top"/>
-                            <TextBlock Grid.Row="3" Text="25%" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Top"/>
-                        </Grid>
-                        <!-- 1% label at absolute bottom (0% is not a valid request) -->
-                        <TextBlock Grid.Column="0" Grid.Row="0" Text="1%" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,5,-7"/>
 
-                        <!-- PLOT AREA -->
-                        <Grid Grid.Column="1" Grid.Row="0">
-                            <!-- Horizontal Grid Lines -->
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="*"/>
-                                </Grid.RowDefinitions>
-                                <Border Grid.Row="0" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="0,1,0,0"/>
-                                <Border Grid.Row="1" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="0,1,0,0"/>
-                                <Border Grid.Row="2" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="0,1,0,0"/>
-                                <Border Grid.Row="3" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="0,1,0,0"/>
-                            </Grid>
-                            <!-- Baseline 1% line -->
-                            <Border BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" VerticalAlignment="Bottom"/>
+                            <!-- Y-Axis labels positioned programmatically to align exactly with SpeedToY -->
+                            <Canvas x:Name="YAxisCanvas" Grid.Column="0" Grid.Row="0" ClipToBounds="False" IsHitTestVisible="False"/>
 
-                            <!-- Vertical Grid Lines (30, 45, 60, 75, 90, 100) -->
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="15*"/>
-                                    <ColumnDefinition Width="15*"/>
-                                    <ColumnDefinition Width="15*"/>
-                                    <ColumnDefinition Width="15*"/>
-                                    <ColumnDefinition Width="10*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="1,0,0,0"/>
-                                <Border Grid.Column="1" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="1,0,0,0"/>
-                                <Border Grid.Column="2" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="1,0,0,0"/>
-                                <Border Grid.Column="3" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="1,0,0,0"/>
-                                <Border Grid.Column="4" BorderBrush="{DynamicResource GridLineBrush}" BorderThickness="1,0,1,0"/>
+                            <!-- Plot Layer Stack -->
+                            <Grid Grid.Column="1" Grid.Row="0" ClipToBounds="False">
+                                <Canvas x:Name="GridCanvas" IsHitTestVisible="False" ClipToBounds="True"/>
+                                <Canvas x:Name="GraphCanvas"
+                                        Background="Transparent"
+                                        ClipToBounds="False"
+                                        MouseLeftButtonDown="GraphCanvas_MouseLeftButtonDown"
+                                        MouseMove="GraphCanvas_MouseMove"
+                                        MouseUp="GraphCanvas_MouseUp"
+                                        LostMouseCapture="GraphCanvas_LostMouseCapture">
+                                    <Polyline x:Name="OtherFanGhostLine" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" StrokeDashArray="4 3" Opacity="0.34" IsHitTestVisible="False"/>
+                                    <Polygon x:Name="CurveAreaFill" IsHitTestVisible="False"/>
+                                    <Line x:Name="FlatExtLeft" Stroke="{DynamicResource AccentDeepBrush}" StrokeThickness="2" StrokeDashArray="4 3" Opacity="0.6" IsHitTestVisible="False"/>
+                                    <Line x:Name="FlatExtRight" Stroke="{DynamicResource AccentDeepBrush}" StrokeThickness="2" StrokeDashArray="4 3" Opacity="0.6" IsHitTestVisible="False"/>
+                                    <Polyline x:Name="CurveLine" Stroke="{DynamicResource FanRampBrush}" StrokeThickness="2.8" StrokeLineJoin="Round" IsHitTestVisible="False"/>
+                                    <Line x:Name="LiveTempLine" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.2" StrokeDashArray="3 3" Opacity="0.6" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                    <Ellipse x:Name="LivePointDot" Width="10" Height="10" Fill="{DynamicResource SuccessBrush}" Stroke="{DynamicResource CardBgBrush}" StrokeThickness="2" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                    <Line x:Name="CrosshairX" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1" StrokeDashArray="3 3" Opacity="0.55" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                    <Line x:Name="CrosshairY" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1" StrokeDashArray="3 3" Opacity="0.55" Visibility="Collapsed" IsHitTestVisible="False"/>
+
+                                    <Border x:Name="NodeTooltip" Visibility="Hidden" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="9,4" Panel.ZIndex="999" IsHitTestVisible="False">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="TooltipText" Text="60°C · 50%" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{DynamicResource NumFontFamily}" FontSize="11.5" FontWeight="Bold"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Canvas>
                             </Grid>
 
-                            <!-- Canvas -->
-                            <Canvas x:Name="GraphCanvas" ClipToBounds="False" MouseMove="GraphCanvas_MouseMove" MouseUp="GraphCanvas_MouseUp" MouseLeave="GraphCanvas_MouseLeave" Background="Transparent">
-                                <Polyline x:Name="CurveLine" Stroke="{DynamicResource FanRampBrush}" StrokeThickness="3" StrokeLineJoin="Round" IsHitTestVisible="False"/>
-                                <Border x:Name="NodeTooltip" Visibility="Hidden" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,4" Panel.ZIndex="999" IsHitTestVisible="False">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
-                                        <TextBlock x:Name="TooltipText" Text="{loc:Tr S0645}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" FontWeight="Bold"/>
-                                    </StackPanel>
-                                </Border>
-                            </Canvas>
+                            <!-- X-Axis labels positioned programmatically to align exactly with TempToX -->
+                            <Canvas x:Name="XAxisCanvas" Grid.Column="1" Grid.Row="1" ClipToBounds="False" IsHitTestVisible="False"/>
                         </Grid>
 
-                        <!-- X-Axis Labels -->
-                        <Grid Grid.Column="1" Grid.Row="1" Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="15*"/>
-                                <ColumnDefinition Width="15*"/>
-                                <ColumnDefinition Width="15*"/>
-                                <ColumnDefinition Width="15*"/>
-                                <ColumnDefinition Width="10*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="TempAxis30" Grid.Column="0" Text="{loc:Tr S0646}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Left" Margin="-12,0,0,0"/>
-                            <TextBlock x:Name="TempAxis45" Grid.Column="1" Text="{loc:Tr S0647}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Left" Margin="-12,0,0,0"/>
-                            <TextBlock x:Name="TempAxis60" Grid.Column="2" Text="{loc:Tr S0648}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Left" Margin="-12,0,0,0"/>
-                            <TextBlock x:Name="TempAxis75" Grid.Column="3" Text="{loc:Tr S0649}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Left" Margin="-12,0,0,0"/>
-                            <TextBlock x:Name="TempAxis90" Grid.Column="4" Text="{loc:Tr S0650}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Left" Margin="-12,0,0,0"/>
-                            <TextBlock x:Name="TempAxis100" Grid.Column="4" Text="{loc:Tr S0651}" Foreground="{DynamicResource HotBrush}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,-15,0"/>
-                        </Grid>
+                        <!-- Docked Slim Banners -->
+                        <StackPanel Grid.Row="2" Margin="14,0,14,10">
+                            <Border x:Name="DisabledBanner" Visibility="Collapsed" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,5" Margin="0,0,0,5">
+                                <Grid>
+                                    <TextBlock Text="{loc:Tr S0801}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center"/>
+                                    <Button x:Name="BtnBannerEnable" Content="{loc:Tr S0802}" HorizontalAlignment="Right" Foreground="{DynamicResource AccentBrush}" Cursor="Hand" Focusable="False" Click="BannerEnableBtn_Click">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="Transparent" Padding="6,1">
+                                                    <TextBlock Text="{TemplateBinding Content}" FontSize="11" FontWeight="Bold" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <Border x:Name="HotZoneWarningBanner" Visibility="Collapsed" Background="{DynamicResource WarnBannerBgBrush}" BorderBrush="{DynamicResource WarnBannerBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,5">
+                                <TextBlock Text="{loc:Tr S0803}" Foreground="{DynamicResource WarnBannerTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- OPTIONS DOCK -->
-                <Grid Grid.Row="2" Margin="0,0,0,25">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <CheckBox x:Name="TogEnableCurve" Content="{loc:Tr S0652}" IsChecked="{Binding IsCurveModeEnabled}" Style="{StaticResource SimpleCheckBoxStyle}"/>
-                        <CheckBox x:Name="TogSnapToGrid" Content="{loc:Tr S0653}" IsChecked="True" Margin="25,0,0,0" Style="{StaticResource SimpleCheckBoxStyle}"/>
-                    </StackPanel>
-
-                    <!-- Ramp down belongs with the curve it shapes. -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock Text="{loc:Tr S0654}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"
-                                   ToolTip="{loc:Tr S0655}"/>
-                        <RadioButton x:Name="RampOff" Content="{loc:Tr S0443}" Tag="Off" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked"/>
-                        <RadioButton x:Name="RampGentle" Content="{loc:Tr S0477}" Tag="Gentle" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked"/>
-                        <RadioButton x:Name="RampBalanced" Content="{loc:Tr S0446}" Tag="Balanced" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked"/>
-                        <RadioButton x:Name="RampFast" Content="{loc:Tr S0478}" Tag="Fast" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked"/>
-                    </StackPanel>
-                </Grid>
-
-                <Border Grid.Row="3" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,15,0,0">
+                <!-- ROW 3: WAYPOINT STRIP -->
+                <Border Grid.Row="3" Background="{DynamicResource PanelDeepBrush}" CornerRadius="{DynamicResource SurfaceCornerRadius}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="10,7" Margin="0,0,0,10">
                     <Grid>
-                        <TextBlock Text="{loc:Tr S0656}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" VerticalAlignment="Center"/>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <WrapPanel x:Name="WaypointStripPanel" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Tr S0804}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="WaypointTempBox" Width="46" Height="23" Style="{StaticResource NumericBoxStyle}" LostFocus="WaypointInput_Commit" KeyDown="WaypointInput_KeyDown"/>
+                            <TextBlock x:Name="WaypointTempUnit" Text="°C" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{DynamicResource NumFontFamily}" FontSize="10.5" VerticalAlignment="Center" Margin="3,0,10,0"/>
+
+                            <TextBlock Text="{loc:Tr S0805}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="WaypointSpeedBox" Width="44" Height="23" Style="{StaticResource NumericBoxStyle}" LostFocus="WaypointInput_Commit" KeyDown="WaypointInput_KeyDown"/>
+                            <TextBlock Text="%" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{DynamicResource NumFontFamily}" FontSize="10.5" VerticalAlignment="Center" Margin="3,0,10,0"/>
+
+                            <Button x:Name="BtnAddPoint" Content="+" Style="{StaticResource ToolbarButtonStyle}" Padding="8,2" Margin="0,0,4,0" FontSize="12" FontWeight="Bold" Click="AddPointBtn_Click" ToolTip="Add a waypoint after the selected point"/>
+                            <Button x:Name="BtnRemovePoint" Content="−" Style="{StaticResource ToolbarButtonStyle}" Padding="8,2" FontSize="12" FontWeight="Bold" Click="RemovePointBtn_Click" ToolTip="Remove the selected waypoint"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ROW 4: OPTIONS DOCK -->
+                <StackPanel Grid.Row="4" Margin="0,0,0,12">
+                    <Grid Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <CheckBox x:Name="TogEnableCurve" Content="{loc:Tr S0652}" Style="{StaticResource SimpleCheckBoxStyle}" Checked="EnableCurve_Toggled" Unchecked="EnableCurve_Toggled"/>
+                            <CheckBox x:Name="TogSnapToGrid" Content="{loc:Tr S0653}" IsChecked="True" Margin="20,0,0,0" Style="{StaticResource SimpleCheckBoxStyle}"/>
+                            <CheckBox x:Name="TogMonotonic" Content="{loc:Tr S0806}" IsChecked="True" Margin="20,0,0,0" Style="{StaticResource SimpleCheckBoxStyle}" Checked="Monotonic_Toggled" Unchecked="Monotonic_Toggled"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Tr S0654}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{loc:Tr S0655}"/>
+                            <RadioButton x:Name="RampOff" GroupName="RampDownGroup" Content="{loc:Tr S0443}" Tag="Off" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked" ToolTip="{loc:Tr S0823}"/>
+                            <RadioButton x:Name="RampGentle" GroupName="RampDownGroup" Content="{loc:Tr S0477}" Tag="Gentle" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked" ToolTip="{loc:Tr S0824}"/>
+                            <RadioButton x:Name="RampBalanced" GroupName="RampDownGroup" Content="{loc:Tr S0446}" Tag="Balanced" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked" ToolTip="{loc:Tr S0825}"/>
+                            <RadioButton x:Name="RampFast" GroupName="RampDownGroup" Content="{loc:Tr S0478}" Tag="Fast" Style="{StaticResource RampPillStyle}" Checked="Ramp_Checked" ToolTip="{loc:Tr S0826}"/>
+
+                            <Border Width="1" Height="14" Background="{DynamicResource BorderSubtleBrush}" Margin="12,0,12,0"/>
+
+                            <TextBlock Text="{loc:Tr S0807}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{loc:Tr S0817}"/>
+                            <RadioButton x:Name="RespInstant" GroupName="ResponseGroup" Content="{loc:Tr S0808}" Tag="Instant" Style="{StaticResource RampPillStyle}" Checked="Response_Checked" ToolTip="{loc:Tr S0820}"/>
+                            <RadioButton x:Name="Resp3s" GroupName="ResponseGroup" Content="{loc:Tr S0809}" Tag="Smooth3s" Style="{StaticResource RampPillStyle}" Checked="Response_Checked" ToolTip="{loc:Tr S0821}"/>
+                            <RadioButton x:Name="Resp5s" GroupName="ResponseGroup" Content="{loc:Tr S0810}" Tag="Smooth5s" Style="{StaticResource RampPillStyle}" Checked="Response_Checked" ToolTip="{loc:Tr S0822}"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="GpuSleepPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="{loc:Tr S0811}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{loc:Tr S0818}"/>
+                            <RadioButton x:Name="SleepFollowCpu" GroupName="GpuSleepGroup" Content="{loc:Tr S0812}" Tag="FollowCpu" Style="{StaticResource RampPillStyle}" Checked="GpuSleep_Checked"/>
+                            <RadioButton x:Name="SleepMinimum" GroupName="GpuSleepGroup" Content="{loc:Tr S0813}" Tag="Minimum" Style="{StaticResource RampPillStyle}" Checked="GpuSleep_Checked"/>
+                            <RadioButton x:Name="SleepFixed" GroupName="GpuSleepGroup" Content="{loc:Tr S0814}" Tag="Fixed" Style="{StaticResource RampPillStyle}" Checked="GpuSleep_Checked"/>
+                            <TextBox x:Name="SleepFixedBox" Width="38" Height="22" Margin="4,0,0,0" Style="{StaticResource NumericBoxStyle}" Visibility="Collapsed" LostFocus="SleepFixedBox_Commit" KeyDown="SleepFixedBox_KeyDown"/>
+                            <TextBlock x:Name="SleepFixedUnit" Text="%" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{DynamicResource NumFontFamily}" FontSize="10" VerticalAlignment="Center" Margin="3,0,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!-- ROW 5: FOOTER -->
+                <Border Grid.Row="5" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                    <Grid>
+                        <TextBlock Text="{loc:Tr S0815}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center"/>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Content="{loc:Tr S0657}" Click="ResetBtn_Click" Foreground="{DynamicResource AccentBrush}" Cursor="Hand" Margin="0,0,15,0">
+                            <Button x:Name="BtnReset" Content="{loc:Tr S0816}" Click="ResetBtn_Click" Foreground="{DynamicResource AccentBrush}" Cursor="Hand" Focusable="False" Margin="0,0,8,0">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="Bg" Background="Transparent" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="10,6">
-                                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
 
-                            <Button Content="{loc:Tr S0658}" Click="SaveBtn_Click" Foreground="{DynamicResource OnAccentBrush}" FontSize="12" FontWeight="Heavy" Height="36" Width="140" Cursor="Hand">
+                            <Button x:Name="BtnCancel" Content="{loc:Tr S0641}" Click="CancelBtn_Click" Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Focusable="False" Margin="0,0,10,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bg" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource ChipCornerRadius}" Padding="14,6">
+                                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <Button x:Name="BtnSave" Content="{loc:Tr S0658}" Click="SaveBtn_Click" Foreground="{DynamicResource OnAccentBrush}" FontSize="11.5" FontWeight="Heavy" Height="34" MinWidth="136" Padding="16,0" Cursor="Hand" Focusable="False">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource ChipCornerRadius}">
                                             <Grid>
-                                                <!-- Subtle 15% white overlay for a premium hover effect -->
                                                 <Border x:Name="HoverOverlay" Background="{DynamicResource TextPrimaryBrush}" Opacity="0" CornerRadius="{DynamicResource ChipCornerRadius}"/>
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                                             </Grid>
                                         </Border>
                                         <ControlTemplate.Triggers>

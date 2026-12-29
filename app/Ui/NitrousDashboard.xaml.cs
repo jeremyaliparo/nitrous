@@ -4213,6 +4213,7 @@ public sealed partial class NitrousDashboard : Window
         _windowsKeyLockSignal?.Dispose();
         _windowsKeyLockSignal = null;
 
+        _activeCurveWindow?.Close();
         (DataContext as DashboardViewModel)?.Dispose();
     }
 

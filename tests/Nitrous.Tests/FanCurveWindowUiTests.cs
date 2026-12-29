@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using Nitrous.Enums;
+using Nitrous.Helpers;
+using Nitrous.Managers;
+using Nitrous.Ui;
+using Xunit;
+
+using Button = System.Windows.Controls.Button;
+using CheckBox = System.Windows.Controls.CheckBox;
+using ComboBox = System.Windows.Controls.ComboBox;
+using RadioButton = System.Windows.Controls.RadioButton;
+using TextBox = System.Windows.Controls.TextBox;
+using Size = System.Windows.Size;
+
+namespace Nitrous.Tests;
+
+public sealed class FanCurveWindowUiTests
+{
+    private static T Named<T>(FrameworkElement element, string name) where T : class =>
+        Assert.IsType<T>(element.FindName(name));
+
+    private static void Click(Button button) =>
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [Fact]
+    public void FanCurveWindow_ConstructsAndLayouts_UnderSandbox()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52");
+            using var vm = new DashboardViewModel();
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            win.Measure(new Size(960, 710));
+            win.Arrange(new Rect(0, 0, 960, 710));
+
+            Assert.NotNull(win.FindName("GraphCanvas"));
+            Assert.NotNull(win.FindName("LiveTelemetryText"));
+            Assert.NotNull(win.FindName("WaypointStripPanel"));
+            Assert.True(Named<RadioButton>(win, "RampBalanced").IsChecked);
+            Assert.True(Named<RadioButton>(win, "RespInstant").IsChecked);
+            Assert.False(win.IsDirty);
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void ProfileSwitchPreservesDrafts_SyncMirrors_UndoRedoWorks()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+
+            var sync = Named<CheckBox>(win, "TogSync");
+            var addBtn = Named<Button>(win, "BtnAddPoint");
+            var undoBtn = Named<Button>(win, "BtnUndo");
+            var redoBtn = Named<Button>(win, "BtnRedo");
+            var turboTab = Named<RadioButton>(win, "ProfileTurboBtn");
+            var balancedTab = Named<RadioButton>(win, "ProfileBalancedBtn");
+
+            var initialCount = win.GetDraftCurve(PowerProfile.Balanced, isCpu: true).Count;
+            sync.IsChecked = true;
+            Click(addBtn);
+
+            Assert.Equal(initialCount + 1, win.GetDraftCurve(PowerProfile.Balanced, isCpu: true).Count);
+            Assert.Equal(initialCount + 1, win.GetDraftCurve(PowerProfile.Balanced, isCpu: false).Count);
+            Assert.True(win.IsDirty);
+
+            // Switch to Turbo and back — Balanced draft stays intact.
+            turboTab.IsChecked = true;
+            balancedTab.IsChecked = true;
+            Assert.Equal(initialCount + 1, win.GetDraftCurve(PowerProfile.Balanced, isCpu: true).Count);
+
+            // Undo & Redo
+            Click(undoBtn);
+            Assert.Equal(initialCount, win.GetDraftCurve(PowerProfile.Balanced, isCpu: true).Count);
+            Click(redoBtn);
+            Assert.Equal(initialCount + 1, win.GetDraftCurve(PowerProfile.Balanced, isCpu: true).Count);
+
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void CancelDiscardsDrafts_SavePersistsAndEnablesCurveMode()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced,
+                ["IsCurveModeEnabled"] = 0,
+                ["FanRampDown"] = FanRamp.Balanced,
+                [FanCurveResponse.SettingKey] = FanCurveResponse.Instant
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+
+            // Cancel discards everything transactionally.
+            var canceled = new FanCurveWindow(vm) { SuppressPrompts = true };
+            Named<CheckBox>(canceled, "TogEnableCurve").IsChecked = true;
+            Named<RadioButton>(canceled, "RampFast").IsChecked = true;
+            Named<RadioButton>(canceled, "Resp5s").IsChecked = true;
+            Click(Named<Button>(canceled, "BtnCancel"));
+
+            Assert.Equal(0, SettingsManager.Get("IsCurveModeEnabled", 0));
+            Assert.Equal(FanRamp.Balanced, vm.FanRampDown);
+            Assert.Equal(FanCurveResponse.Instant, vm.FanCurveResponse);
+
+            // Save commits everything AND enables curve mode.
+            var saved = new FanCurveWindow(vm) { SuppressPrompts = true };
+            Named<CheckBox>(saved, "TogEnableCurve").IsChecked = true;
+            Named<RadioButton>(saved, "RampFast").IsChecked = true;
+            Named<RadioButton>(saved, "Resp5s").IsChecked = true;
+            Click(Named<Button>(saved, "BtnSave"));
+
+            Assert.Equal(1, SettingsManager.Get("IsCurveModeEnabled", 0));
+            Assert.Equal(FanRamp.Fast, vm.FanRampDown);
+            Assert.Equal(FanCurveResponse.Smooth5s, vm.FanCurveResponse);
+            Assert.True(vm.IsCurveModeEnabled);
+            Assert.Equal("Medium", SettingsManager.Get("LastFanMode", ""));
+        });
+    }
+
+    [Fact]
+    public void HotZoneWarning_And_GpuSleepBanner_UpdateLive()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel
+            {
+                ActivePowerProfile = PowerProfile.Balanced,
+                LiveCpuTempC = 60,
+                LiveGpuTempC = 0,
+                GpuAsleep = true
+            };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            var warning = Named<Border>(win, "HotZoneWarningBanner");
+            Assert.Equal(Visibility.Collapsed, warning.Visibility);
+
+            // Select Flat 50% preset -> below 60% above 90°C, so warning banner appears.
+            var combo = Named<ComboBox>(win, "PresetComboBox");
+            combo.SelectedIndex = 5; // 0=placeholder, 1=Silent, 2=Balanced, 3=Cool, 4=Aggressive, 5=Flat 50%
+            Assert.Equal(Visibility.Visible, warning.Visibility);
+
+            // Switch to GPU tab and verify sleeping dGPU D3 status + policy text.
+            Named<RadioButton>(win, "TabGpu").IsChecked = true;
+            Named<RadioButton>(win, "SleepMinimum").IsChecked = true;
+            var liveText = Named<TextBlock>(win, "LiveTelemetryText").Text;
+            Assert.Contains("D3", liveText);
+            Assert.Contains("Minimum", liveText);
+
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void AuditionTestButton_StartsLeaseWritesSandboxAndClearsOnClose()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel
+            {
+                ActivePowerProfile = PowerProfile.Balanced,
+                LiveCpuTempC = 55,
+                LiveGpuTempC = 45
+            };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            var testBtn = Named<Button>(win, "BtnTest");
+
+            Click(testBtn);
+            Assert.True(FanCurveAudition.IsActive(DateTime.UtcNow));
+            Assert.Contains(HardwareSandbox.Laptop.Writes, w => w.StartsWith("SetCustomFans(", StringComparison.Ordinal));
+
+            win.Close();
+            Assert.False(FanCurveAudition.IsActive(DateTime.UtcNow));
+        });
+    }
+}

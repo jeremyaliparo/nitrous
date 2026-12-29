@@ -1010,6 +1010,18 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private string _cpuTempColor = ThemeManager.TextPrimaryHex;
     public string CpuTempColor { get => _cpuTempColor; set => SetProperty(ref _cpuTempColor, value); }
 
+    private int _liveCpuTempC;
+    public int LiveCpuTempC { get => _liveCpuTempC; set => SetProperty(ref _liveCpuTempC, value); }
+
+    private int _liveGpuTempC;
+    public int LiveGpuTempC { get => _liveGpuTempC; set => SetProperty(ref _liveGpuTempC, value); }
+
+    private int _liveCpuRpm;
+    public int LiveCpuRpm { get => _liveCpuRpm; set => SetProperty(ref _liveCpuRpm, value); }
+
+    private int _liveGpuRpm;
+    public int LiveGpuRpm { get => _liveGpuRpm; set => SetProperty(ref _liveGpuRpm, value); }
+
     private string _cpuRpmText = Loc.T("-- RPM");
     public string CpuRpmText { get => _cpuRpmText; set => SetProperty(ref _cpuRpmText, value); }
 
@@ -1980,6 +1992,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         _fanRampDown = FanRamp.Options.Contains(SettingsManager.Get("FanRampDown", FanRamp.Balanced))
             ? SettingsManager.Get("FanRampDown", FanRamp.Balanced) : FanRamp.Balanced;
         if (Array.IndexOf(FanRamp.Options, _fanRampDown) < 0) _fanRampDown = FanRamp.Balanced;
+        _fanCurveResponse = Nitrous.Helpers.FanCurveResponse.Normalize(
+            SettingsManager.Get(Nitrous.Helpers.FanCurveResponse.SettingKey, Nitrous.Helpers.FanCurveResponse.Instant));
+        _fanCurveGpuSleepPolicy = GpuSleepFanPolicy.Normalize(
+            SettingsManager.Get(GpuSleepFanPolicy.SettingKey, GpuSleepFanPolicy.FollowCpu));
+        _fanCurveGpuSleepFixedSpeed = FanSafety.Clamp(
+            SettingsManager.Get(GpuSleepFanPolicy.FixedSpeedSettingKey, GpuSleepFanPolicy.DefaultFixedSpeed));
         _isCurveModeEnabled = SettingsManager.Get("IsCurveModeEnabled", 0) == 1;
         _manageCpuPower = SettingsManager.Get("ManageCpuPower", 0) == 1;
 
@@ -2264,6 +2282,42 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
             if (!FanRamp.Options.Contains(value)) value = FanRamp.Balanced;
             if (SetProperty(ref _fanRampDown, value))
                 SettingsManager.Save("FanRampDown", value);
+        }
+    }
+
+    private string _fanCurveResponse = Nitrous.Helpers.FanCurveResponse.Instant;
+    public string FanCurveResponse
+    {
+        get => _fanCurveResponse;
+        set
+        {
+            var normalized = Nitrous.Helpers.FanCurveResponse.Normalize(value);
+            if (SetProperty(ref _fanCurveResponse, normalized))
+                SettingsManager.Save(Nitrous.Helpers.FanCurveResponse.SettingKey, normalized);
+        }
+    }
+
+    private string _fanCurveGpuSleepPolicy = GpuSleepFanPolicy.FollowCpu;
+    public string FanCurveGpuSleepPolicy
+    {
+        get => _fanCurveGpuSleepPolicy;
+        set
+        {
+            var normalized = GpuSleepFanPolicy.Normalize(value);
+            if (SetProperty(ref _fanCurveGpuSleepPolicy, normalized))
+                SettingsManager.Save(GpuSleepFanPolicy.SettingKey, normalized);
+        }
+    }
+
+    private int _fanCurveGpuSleepFixedSpeed = GpuSleepFanPolicy.DefaultFixedSpeed;
+    public int FanCurveGpuSleepFixedSpeed
+    {
+        get => _fanCurveGpuSleepFixedSpeed;
+        set
+        {
+            var clamped = FanSafety.Clamp(value);
+            if (SetProperty(ref _fanCurveGpuSleepFixedSpeed, clamped))
+                SettingsManager.Save(GpuSleepFanPolicy.FixedSpeedSettingKey, clamped);
         }
     }
 
@@ -3966,6 +4020,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
                             CpuTempText = TemperatureDisplay.Reading(telemetry.CpuTemp);
                             CpuRpmText = telemetry.CpuRpm > 0 ? Loc.F("{0} RPM", telemetry.CpuRpm) : Loc.T("-- RPM");
+                            LiveCpuTempC = telemetry.CpuTemp;
+                            LiveCpuRpm = telemetry.CpuRpm;
                             CpuUsageText = cpuUsage is { } usage ? Loc.F("{0}%", usage) : Loc.T("--%");
                             CpuClockText = cpuClock > 0 ? Loc.F("{0:0.00} GHz", cpuClock / 1000.0) : Loc.T("-- GHz");
                             CpuPowerText = cpuPower > 0 ? Loc.F("{0:0.0} W", cpuPower) : Loc.T("-- W");
@@ -3980,6 +4036,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
                             var gpuTemp = chartGpuTemp;
                             GpuTempText = TemperatureDisplay.Reading(gpuTemp);
                             GpuRpmText = telemetry.GpuRpm > 0 ? Loc.F("{0} RPM", telemetry.GpuRpm) : Loc.T("-- RPM");
+                            LiveGpuTempC = gpuTemp;
+                            LiveGpuRpm = telemetry.GpuRpm;
                             GpuUsageText = smi is { HasData: true } ? Loc.F("{0}%", smi.GpuLoad) : Loc.T("--%");
                             GpuTempColor = gpuTemp > 85 ? ThemeManager.DangerHex : ThemeManager.TextPrimaryHex;
                             GpuArcPercent = Math.Clamp(gpuTemp, 0, 100);

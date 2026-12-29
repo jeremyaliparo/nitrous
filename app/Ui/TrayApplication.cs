@@ -39,16 +39,22 @@ public sealed class TrayApplication : ApplicationContext
     private int _lastAppliedGpuSpeed = -1;
     private readonly FanRampState _cpuRamp = new();
     private readonly FanRampState _gpuRamp = new();
+    private readonly TempSmoother _cpuTempSmoother = new();
+    private readonly TempSmoother _gpuTempSmoother = new();
+    private readonly SemaphoreSlim _fanEngineWake = new(0, 1);
+    private int _curveReloadRequested;
 
     /// <summary>The fan engine's period; also the step the ramp-down rate is measured against.</summary>
     private static readonly TimeSpan FanEngineTick = TimeSpan.FromSeconds(2);
 
-    /// <summary>Forgets the ramp and the applied speeds, so the next tick starts from the curve.</summary>
+    /// <summary>Forgets the ramp, smoother and applied speeds, so the next tick starts from the curve.</summary>
     private void ResetFanRamp()
     {
         _lastAppliedCpuSpeed = _lastAppliedGpuSpeed = -1;
         _cpuRamp.Reset();
         _gpuRamp.Reset();
+        _cpuTempSmoother.Reset();
+        _gpuTempSmoother.Reset();
     }
     private DateTime _lastOcWatchdogLog = DateTime.MinValue;
 
@@ -56,6 +62,7 @@ public sealed class TrayApplication : ApplicationContext
     private readonly EventWaitHandle _hotkeyChanged = HotkeyChangeSignal.CreateReceiver();
     private readonly EventWaitHandle _showDashboard = ShowDashboardSignal.CreateReceiver();
     private readonly EventWaitHandle _appearanceChanged = AppearanceChangeSignal.CreateReceiver();
+    private readonly EventWaitHandle _fanCurveChanged = FanCurveChangeSignal.CreateReceiver();
 
     /// <summary>The keep-awake value this tray has applied; the engine tick watches for a change.</summary>
     private bool _keepAwakeWanted;
@@ -3708,17 +3715,44 @@ public sealed class TrayApplication : ApplicationContext
             catch (OperationCanceledException) { }
         });
 
+        // Fan curve changes wake the engine immediately and reset ramp/smoother state so a saved
+        // edit takes effect without waiting for the next timer tick or hold period.
+        Task.Run(() =>
+        {
+            var handles = new WaitHandle[] { _fanCurveChanged, _engineCts.Token.WaitHandle };
+
+            try
+            {
+                while (!_engineCts.Token.IsCancellationRequested)
+                {
+                    if (WaitHandle.WaitAny(handles) != 0) break;
+                    Interlocked.Exchange(ref _curveReloadRequested, 1);
+                    if (_fanEngineWake.CurrentCount == 0)
+                    {
+                        try { _fanEngineWake.Release(); }
+                        catch (SemaphoreFullException) { }
+                        catch (ObjectDisposedException) { break; }
+                    }
+                }
+            }
+            catch (ObjectDisposedException) { }
+            catch (OperationCanceledException) { }
+        });
+
         ReconcileMonitorOverlay();
 
         // Fan curve engine.
-        Task.Run(async () =>        {
-            using var timer = new PeriodicTimer(FanEngineTick);
+        Task.Run(async () =>
+        {
             try
             {
                 while (!_engineCts.Token.IsCancellationRequested)
                 {
                     try
                     {
+                        if (Interlocked.Exchange(ref _curveReloadRequested, 0) == 1)
+                            ResetFanRamp();
+
                         SyncTelemetryHistory();
                         // The dashboard is a separate process. Pick up hotkey edits without
                         // requiring a restart of the background engine.
@@ -3748,59 +3782,86 @@ public sealed class TrayApplication : ApplicationContext
                             isCurveEnabled &&
                             !AcerWmiManager.FansLockedForMode(activeMode))
                         {
-                            var telemetry = AcerWmiManager.GetSystemTelemetry();
-                            RecordCpuTemp(telemetry.CpuTemp);
-                            var effectiveGpuTemp = telemetry.GpuTemp;
-                            var deepTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
-
-                            if (effectiveGpuTemp == 0 && deepTelemetry && !GpuPowerState.IsAsleep && _gpuManager.IsGpuAwake)
+                            // Yield to an active acoustic audition lease from the curve editor.
+                            if (FanCurveAudition.IsActive(DateTime.UtcNow))
                             {
-                                // Only ask NVML while Windows reports the device as powered. The
-                                // Acer EC returns 0 for an idle dGPU, and waking it every two
-                                // seconds just for a fan curve is not worth the battery.
-                                var smi = await _gpuManager.GetNvmlTelemetryAsync(_engineCts.Token);
-                                if (smi.CoreTemp > 0) effectiveGpuTemp = smi.CoreTemp;
+                                ResetFanRamp();
                             }
-
-                            var pName = activeMode.ToString();
-
-                            var cpuCurve = FanCurveHelper.LoadCurveFromRegistry(
-                                $"CpuCurve_{pName}", FanCurveHelper.GetDefaultCpuCurve(activeMode));
-                            var gpuCurve = FanCurveHelper.LoadCurveFromRegistry(
-                                $"GpuCurve_{pName}", FanCurveHelper.GetDefaultGpuCurve(activeMode));
-
-                            var targetCpuSpeed = FanSafety.Clamp(
-                                FanCurveHelper.InterpolateSpeed(cpuCurve, telemetry.CpuTemp));
-                            var targetGpuSpeed = effectiveGpuTemp == 0
-                                ? targetCpuSpeed
-                                : FanSafety.Clamp(FanCurveHelper.InterpolateSpeed(gpuCurve, effectiveGpuTemp));
-
-                            // Rise at once, fall gradually. A burst of load that lifts the
-                            // temperature for a second should not make the fans drop again the
-                            // moment it ends.
-                            var rampPerSecond = FanRamp.PerSecondFor(
-                                SettingsManager.Get("FanRampDown", FanRamp.Balanced));
-                            var now = DateTime.UtcNow;
-                            var cpuSpeed = _cpuRamp.Next(
-                                targetCpuSpeed, telemetry.CpuTemp,
-                                rampPerSecond, FanEngineTick, FanRamp.Hold, now);
-                            var gpuSpeed = _gpuRamp.Next(
-                                targetGpuSpeed,
-                                effectiveGpuTemp == 0 ? telemetry.CpuTemp : effectiveGpuTemp,
-                                rampPerSecond, FanEngineTick, FanRamp.Hold, now);
-
-                            if (cpuSpeed != _lastAppliedCpuSpeed || gpuSpeed != _lastAppliedGpuSpeed)
+                            else
                             {
-                                if (await AcerWmiManager.SetCustomFansAsync(cpuSpeed, gpuSpeed))
+                                var telemetry = AcerWmiManager.GetSystemTelemetry();
+                                RecordCpuTemp(telemetry.CpuTemp);
+                                var effectiveGpuTemp = telemetry.GpuTemp;
+                                var deepTelemetry = SettingsManager.Get("DeepGpuTelemetry", 1) == 1;
+
+                                if (effectiveGpuTemp == 0 && deepTelemetry && !GpuPowerState.IsAsleep && _gpuManager.IsGpuAwake)
                                 {
-                                    _lastAppliedCpuSpeed = cpuSpeed;
-                                    _lastAppliedGpuSpeed = gpuSpeed;
+                                    // Only ask NVML while Windows reports the device as powered. The
+                                    // Acer EC returns 0 for an idle dGPU, and waking it every two
+                                    // seconds just for a fan curve is not worth the battery.
+                                    var smi = await _gpuManager.GetNvmlTelemetryAsync(_engineCts.Token);
+                                    if (smi.CoreTemp > 0) effectiveGpuTemp = smi.CoreTemp;
                                 }
-                                else
+
+                                var pName = activeMode.ToString();
+
+                                var cpuCurve = FanCurveHelper.LoadCurveFromRegistry(
+                                    $"CpuCurve_{pName}", FanCurveHelper.GetDefaultCpuCurve(activeMode));
+                                var gpuCurve = FanCurveHelper.LoadCurveFromRegistry(
+                                    $"GpuCurve_{pName}", FanCurveHelper.GetDefaultGpuCurve(activeMode));
+
+                                var now = DateTime.UtcNow;
+                                var responseWindow = FanCurveResponse.WindowFor(
+                                    SettingsManager.Get(FanCurveResponse.SettingKey, FanCurveResponse.Instant));
+                                var smoothedCpuTemp = _cpuTempSmoother.Sample(telemetry.CpuTemp, responseWindow, now);
+                                var smoothedGpuTemp = effectiveGpuTemp > 0
+                                    ? _gpuTempSmoother.Sample(effectiveGpuTemp, responseWindow, now)
+                                    : 0;
+                                if (effectiveGpuTemp <= 0)
+                                    _gpuTempSmoother.Reset();
+
+                                var targetCpuSpeed = FanSafety.Clamp(
+                                    FanCurveHelper.InterpolateSpeed(cpuCurve, smoothedCpuTemp));
+
+                                var sleepPolicy = SettingsManager.Get(GpuSleepFanPolicy.SettingKey, GpuSleepFanPolicy.FollowCpu);
+                                var sleepFixedSpeed = SettingsManager.Get(GpuSleepFanPolicy.FixedSpeedSettingKey, GpuSleepFanPolicy.DefaultFixedSpeed);
+                                var (targetGpuSpeed, gpuRampTemp) = GpuSleepFanPolicy.ResolveGpuTarget(
+                                    smoothedGpuTemp,
+                                    Math.Max(telemetry.CpuTemp, smoothedCpuTemp),
+                                    targetCpuSpeed,
+                                    gpuCurve,
+                                    sleepPolicy,
+                                    sleepFixedSpeed);
+
+                                // Rise at once, fall gradually. Raw silicon temperature always drives
+                                // the >= 90 C ramp-down override.
+                                var rampPerSecond = FanRamp.PerSecondFor(
+                                    SettingsManager.Get("FanRampDown", FanRamp.Balanced));
+                                var cpuRampTemp = Math.Max(telemetry.CpuTemp, smoothedCpuTemp);
+                                var effectiveGpuRampTemp = effectiveGpuTemp > 0
+                                    ? Math.Max(effectiveGpuTemp, smoothedGpuTemp)
+                                    : gpuRampTemp;
+
+                                var cpuSpeed = _cpuRamp.Next(
+                                    targetCpuSpeed, cpuRampTemp,
+                                    rampPerSecond, FanEngineTick, FanRamp.Hold, now);
+                                var gpuSpeed = _gpuRamp.Next(
+                                    targetGpuSpeed, effectiveGpuRampTemp,
+                                    rampPerSecond, FanEngineTick, FanRamp.Hold, now);
+
+                                if (cpuSpeed != _lastAppliedCpuSpeed || gpuSpeed != _lastAppliedGpuSpeed)
                                 {
-                                    // Retry on the next tick instead of treating a failed WMI write
-                                    // as applied and leaving the fans stuck at the old speed.
-                                    _lastAppliedCpuSpeed = _lastAppliedGpuSpeed = -1;
+                                    if (await AcerWmiManager.SetCustomFansAsync(cpuSpeed, gpuSpeed))
+                                    {
+                                        _lastAppliedCpuSpeed = cpuSpeed;
+                                        _lastAppliedGpuSpeed = gpuSpeed;
+                                    }
+                                    else
+                                    {
+                                        // Retry on the next tick instead of treating a failed WMI write
+                                        // as applied and leaving the fans stuck at the old speed.
+                                        _lastAppliedCpuSpeed = _lastAppliedGpuSpeed = -1;
+                                    }
                                 }
                             }
                         }
@@ -3819,7 +3880,7 @@ public sealed class TrayApplication : ApplicationContext
                         Logger.Warn("Fan engine: iteration failed.", ex);
                     }
 
-                    await timer.WaitForNextTickAsync(_engineCts.Token);
+                    await _fanEngineWake.WaitAsync(FanEngineTick, _engineCts.Token);
                 }
             }
             catch (OperationCanceledException) { }
@@ -4208,6 +4269,8 @@ public sealed class TrayApplication : ApplicationContext
         SafeDispose(_hotkeys, "hotkey registration");
         SafeDispose(_hotkeyChanged, "hotkey change event");
         SafeDispose(_appearanceChanged, "appearance change event");
+        SafeDispose(_fanCurveChanged, "fan curve change event");
+        SafeDispose(_fanEngineWake, "fan engine wake");
         SafeDispose(_appProfileChanged, "app profile change event");
         SafeDispose(_showDashboard, "show dashboard event");
         SafeDispose(_processWatcher, "process event watcher");
