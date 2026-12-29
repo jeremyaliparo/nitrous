@@ -212,4 +212,41 @@ public sealed class HardwareSandboxUiTests
             Assert.NotEmpty(Named<ComboBox>(page, "KbEffectBox").Items);
         });
     }
+
+    private static bool ContainsText(DependencyObject node, string text)
+    {
+        if (node is TextBlock tb && tb.Text == text) return true;
+        foreach (var child in LogicalTreeHelper.GetChildren(node))
+            if (child is DependencyObject dep && ContainsText(dep, text)) return true;
+        return false;
+    }
+
+    [Fact]
+    public void ScenesPage_ExternalActiveChange_RefreshesIndicatorsAndPreservesEditor()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?> { ["ManageCpuPower"] = 0 });
+            SceneStore.Save(SceneStore.Defaults());
+            SettingsManager.Save(SceneStore.ActiveKey, "daily-occasion");
+
+            var page = new ScenesPage();
+            page.ShowEditorForCapture(); // opens Quiet (first default), not active
+            Assert.Equal(Loc.T("Not active"), Named<TextBlock>(page, "EditorActiveText").Text);
+
+            // Tray Auto-switch changes the active id directly, without SetActive/Request.
+            SettingsManager.Save(SceneStore.ActiveKey, "quiet-occasion");
+
+            Assert.True(page.RefreshActiveSceneState());
+            Assert.Equal("Quiet occasion", Named<TextBlock>(page, "ActiveSceneNameText").Text);
+            Assert.Equal(Loc.T("Active"), Named<TextBlock>(page, "EditorActiveText").Text);
+            Assert.Equal("Quiet occasion", Named<TextBox>(page, "SceneNameBox").Text);
+
+            var cards = Named<StackPanel>(page, "SceneCards");
+            Assert.NotEmpty(cards.Children);
+            Assert.True(ContainsText((DependencyObject)cards.Children[0], Loc.T("Active")));
+
+            Assert.False(page.RefreshActiveSceneState());
+        });
+    }
 }

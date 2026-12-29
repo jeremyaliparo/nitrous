@@ -61,6 +61,7 @@ public sealed partial class ScenesPage : UserControl
     private DateTime _lastGpuLiveRead = DateTime.MinValue;
     private string? _pendingApplyRequest;
     private DateTime _pendingApplyUntil;
+    private string _lastActiveId = "";
 
     public ScenesPage()
     {
@@ -83,8 +84,29 @@ public sealed partial class ScenesPage : UserControl
     internal void Tick()
     {
         if (_editing is null || SceneDiffRows is null) return;
+        RefreshActiveSceneState();
         UpdateDiffAndDirty();
         RefreshLiveValuesAsync();
+    }
+
+    /// <summary>Refreshes header/cards/editor badge when the active scene changes externally (Auto-switch); preserves the draft.</summary>
+    internal bool RefreshActiveSceneState()
+    {
+        var active = SceneStore.ActiveId;
+        if (string.Equals(active, _lastActiveId, StringComparison.Ordinal)) return false;
+        _lastActiveId = active;
+        RefreshAutoSwitchBar();
+        BuildCards();
+        if (_editing is not null) ApplyEditorActiveBadge(_editing.Id == active);
+        return true;
+    }
+
+    private void ApplyEditorActiveBadge(bool isActive)
+    {
+        EditorActiveText.Text = isActive ? Loc.T("Active") : Loc.T("Not active");
+        EditorActiveDot.SetResourceReference(Shape.FillProperty, isActive ? "SuccessBrush" : "TextMutedBrush");
+        EditorActiveText.SetResourceReference(TextBlock.ForegroundProperty, isActive ? "SuccessBrush" : "TextMutedBrush");
+        EditorActiveBadge.SetResourceReference(Border.BorderBrushProperty, isActive ? "SuccessSoftBorderBrush" : "DesktopLine2Brush");
     }
 
     internal static bool ShouldRefreshLiveValues(bool inFlight, TimeSpan sinceLast, bool pendingApply) =>
@@ -353,6 +375,7 @@ public sealed partial class ScenesPage : UserControl
     {
         SceneCards.Children.Clear();
         var active = SceneStore.ActiveId;
+        _lastActiveId = active;
         var selectedId = _editing?.Id ?? "";
         var autoOn = AutoSwitchOn();
         var acId = SceneStore.AutoSwitchId(online: true);
@@ -560,10 +583,7 @@ public sealed partial class ScenesPage : UserControl
 
         SceneEditorTitle.Text = "";
         SceneDeleteButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
-        EditorActiveText.Text = isActive ? Loc.T("Active") : Loc.T("Not active");
-        EditorActiveDot.SetResourceReference(Shape.FillProperty, isActive ? "SuccessBrush" : "TextMutedBrush");
-        EditorActiveText.SetResourceReference(TextBlock.ForegroundProperty, isActive ? "SuccessBrush" : "TextMutedBrush");
-        EditorActiveBadge.SetResourceReference(Border.BorderBrushProperty, isActive ? "SuccessSoftBorderBrush" : "DesktopLine2Brush");
+        ApplyEditorActiveBadge(isActive);
         EditorApplyButton.Content = isActive ? Loc.T("Re-apply") : Loc.T("Apply");
 
         _loading = true;

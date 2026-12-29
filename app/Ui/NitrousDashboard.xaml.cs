@@ -294,7 +294,10 @@ public sealed partial class NitrousDashboard : Window
         if (DataContext is DashboardViewModel chargeVm) chargeVm.SyncChargeOnceFromSettings();
 
         UpdateAppProfileActiveText();
+        var previousActiveScene = _lastActiveSceneId;
         UpdateActiveSceneRow();
+        if (!string.Equals(previousActiveScene, _lastActiveSceneId, StringComparison.Ordinal) && _activeNavIndex == 3)
+            RefreshCompactScenes();
 
         // The input level can be moved by another program; the mic card is where that shows up.
         RefreshMicrophone();
