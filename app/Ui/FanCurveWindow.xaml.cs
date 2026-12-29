@@ -145,6 +145,7 @@ public sealed partial class FanCurveWindow : Window
         ApplyCornerStyle();
         ApplyTemperatureUnit();
         ApplyThemeVisuals();
+        ApplyWindowOpacity(SettingsProfile.Get("WindowOpacity", 100));
         PopulatePresetCombo();
         SyncControlsFromDrafts();
         UpdateProfileIndicators();
@@ -155,11 +156,13 @@ public sealed partial class FanCurveWindow : Window
             ApplyCornerStyle();
             ApplyTemperatureUnit();
             ApplyThemeVisuals();
+            ApplyWindowOpacity(SettingsProfile.Get("WindowOpacity", 100));
             UpdateProfileIndicators();
             UpdateLiveTelemetryUI();
             RedrawAll();
         };
 
+        ThemeManager.Changed += OnThemeChanged;
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
         Loaded += (_, _) =>
         {
@@ -344,7 +347,7 @@ public sealed partial class FanCurveWindow : Window
         UnsavedBadge.Visibility = IsDirty ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ApplyCornerStyle()
+    internal void ApplyCornerStyle()
     {
         var radii = CornerStyles.Radii(CornerStyles.Current);
         Resources["FrameCornerRadius"] = new CornerRadius(radii.Frame);
@@ -352,6 +355,25 @@ public sealed partial class FanCurveWindow : Window
         Resources["SurfaceCornerRadius"] = new CornerRadius(radii.Surface);
         Resources["ChipCornerRadius"] = new CornerRadius(radii.Chip);
         Resources["MicroCornerRadius"] = new CornerRadius(radii.Micro);
+    }
+
+    internal void ApplyWindowOpacity(int percent)
+    {
+        Opacity = Math.Clamp(percent, 90, 100) / 100.0;
+    }
+
+    private void OnThemeChanged()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.InvokeAsync(OnThemeChanged);
+            return;
+        }
+
+        ApplyCornerStyle();
+        ApplyThemeVisuals();
+        UpdateLiveTelemetryUI();
+        RedrawAll();
     }
 
     private void ApplyTemperatureUnit()
@@ -364,13 +386,22 @@ public sealed partial class FanCurveWindow : Window
     private void ApplyThemeVisuals()
     {
         // Built dynamically so live accent/theme switches recolour cleanly (no frozen Freezables).
+        var light = ThemeManager.IsLight;
+        MainCardBorder.Effect = new DropShadowEffect
+        {
+            Color = Colors.Black,
+            BlurRadius = 24,
+            ShadowDepth = light ? 6 : 8,
+            Opacity = light ? 0.22 : 0.58
+        };
+
         var accent = ThemeManager.Accent;
         var glow = new DropShadowEffect
         {
             Color = accent,
             BlurRadius = 11,
             ShadowDepth = 1.5,
-            Opacity = 0.45
+            Opacity = light ? 0.25 : 0.45
         };
 
         CurveLine.Effect = glow;
@@ -381,7 +412,7 @@ public sealed partial class FanCurveWindow : Window
             StartPoint = new Point(0, 0),
             EndPoint = new Point(0, 1)
         };
-        fill.GradientStops.Add(new GradientStop(Color.FromArgb(48, accent.R, accent.G, accent.B), 0.0));
+        fill.GradientStops.Add(new GradientStop(Color.FromArgb(light ? (byte)36 : (byte)48, accent.R, accent.G, accent.B), 0.0));
         fill.GradientStops.Add(new GradientStop(Color.FromArgb(0, accent.R, accent.G, accent.B), 1.0));
         CurveAreaFill.Fill = fill;
     }
@@ -394,6 +425,12 @@ public sealed partial class FanCurveWindow : Window
             UpdateProfileIndicators();
             if (_viewModel.FansLocked && _isAuditioning)
                 StopAudition(restoreFans: false);
+        }
+        else if (e.PropertyName == nameof(DashboardViewModel.TemperatureUnitText))
+        {
+            ApplyTemperatureUnit();
+            UpdateLiveTelemetryUI();
+            RedrawAll();
         }
         else if (e.PropertyName is nameof(DashboardViewModel.LiveCpuTempC)
                  or nameof(DashboardViewModel.LiveGpuTempC)
@@ -525,6 +562,7 @@ public sealed partial class FanCurveWindow : Window
         StopAudition(restoreFans: !_closingAfterSave);
         _auditionTimer.Stop();
         _flashTimer.Stop();
+        ThemeManager.Changed -= OnThemeChanged;
         _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
         base.OnClosed(e);
     }
@@ -1490,7 +1528,7 @@ public sealed partial class FanCurveWindow : Window
         XAxisCanvas.Children.Clear();
 
         var gridBrush = (Brush)FindResource("GridLineBrush");
-        var borderBrush = (Brush)FindResource("BorderSubtleBrush");
+        var borderBrush = (Brush)FindResource("DesktopLineBrush");
         var mutedBrush = (Brush)FindResource("TextMutedBrush");
         var dimBrush = (Brush)FindResource("TextDimBrush");
         var hotBrush = (Brush)FindResource("HotBrush");
@@ -1689,7 +1727,7 @@ public sealed partial class FanCurveWindow : Window
         CurveAreaFill.Points = areaPts;
 
         // 3. Waypoint handles (reused when count matches).
-        var panelBrush = (Brush)FindResource("PanelDeepBrush");
+        var panelBrush = (Brush)FindResource("DesktopPanelBrush");
         var accentBrush = (Brush)FindResource("AccentBrush");
         var accentDeepBrush = (Brush)FindResource("AccentDeepBrush");
 
@@ -1830,11 +1868,12 @@ public sealed partial class FanCurveWindow : Window
 
         var accentBrush = (Brush)FindResource("AccentBrush");
         var accentActiveBg = (Brush)FindResource("AccentActiveBgBrush");
-        var borderBrush = (Brush)FindResource("BorderSubtleBrush");
-        var cardBg = (Brush)FindResource("CardBgBrush");
+        var borderBrush = (Brush)FindResource("DesktopLineBrush");
+        var chipBg = (Brush)FindResource("DesktopPanelInnerBrush");
         var textPrimary = (Brush)FindResource("TextPrimaryBrush");
         var textMuted = (Brush)FindResource("TextMutedBrush");
         var numFont = (FontFamily)FindResource("NumFontFamily");
+        var chipRadius = (CornerRadius)FindResource("ChipCornerRadius");
 
         if (_waypointChips.Count != pts.Count)
         {
@@ -1861,7 +1900,7 @@ public sealed partial class FanCurveWindow : Window
 
                 var border = new Border
                 {
-                    CornerRadius = (CornerRadius)FindResource("ChipCornerRadius"),
+                    CornerRadius = chipRadius,
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(8, 3, 8, 3)
                 };
@@ -1888,8 +1927,10 @@ public sealed partial class FanCurveWindow : Window
             var text = (TextBlock)border.Child;
             var selected = i == _selectedIndex;
 
-            border.Background = selected ? accentActiveBg : cardBg;
+            border.CornerRadius = chipRadius;
+            border.Background = selected ? accentActiveBg : chipBg;
             border.BorderBrush = selected ? accentBrush : borderBrush;
+            text.FontFamily = numFont;
             text.Foreground = selected ? textPrimary : textMuted;
             text.Text = $"#{i + 1}  {TemperatureDisplay.Short((int)Math.Round(pts[i].X))} · {(int)Math.Round(pts[i].Y)}%";
         }

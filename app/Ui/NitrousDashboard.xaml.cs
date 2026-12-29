@@ -1564,6 +1564,7 @@ public sealed partial class NitrousDashboard : Window
         NavKeyboardBtn.Tag = "0,0,0,0";
         NavScenesBtn.Tag = "0,0,0,0";
         NavSetBtn.Tag = $"0,0,{radii.Nav:0},0";
+        _activeCurveWindow?.ApplyCornerStyle();
     }
 
     private void ApplyCompactNav(bool compact)
@@ -1582,6 +1583,7 @@ public sealed partial class NitrousDashboard : Window
         percent = Math.Clamp(percent, 90, 100);
         _savedWindowOpacity = percent / 100.0;
         WindowOpacityText.Text = Loc.F("{0}%", percent);
+        _activeCurveWindow?.ApplyWindowOpacity(percent);
 
         if (_fadeInPending)
             return;

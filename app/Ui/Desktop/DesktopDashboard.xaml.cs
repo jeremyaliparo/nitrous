@@ -1436,6 +1436,7 @@ public sealed partial class DesktopDashboard : Window
     internal void ApplyWindowOpacity(int percent)
     {
         _opacity = Math.Clamp(percent, 90, 100);
+        _activeCurveWindow?.ApplyWindowOpacity(_opacity);
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero || _fadeInPending) return;
 

@@ -7,12 +7,15 @@ using Nitrous.Enums;
 using Nitrous.Helpers;
 using Nitrous.Managers;
 using Nitrous.Ui;
+using Nitrous.Ui.Theme;
 using Xunit;
 
+using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
 using CheckBox = System.Windows.Controls.CheckBox;
 using ComboBox = System.Windows.Controls.ComboBox;
 using RadioButton = System.Windows.Controls.RadioButton;
+using SolidColorBrush = System.Windows.Media.SolidColorBrush;
 using TextBox = System.Windows.Controls.TextBox;
 using Size = System.Windows.Size;
 
@@ -189,6 +192,52 @@ public sealed class FanCurveWindowUiTests
 
             win.Close();
             Assert.False(FanCurveAudition.IsActive(DateTime.UtcNow));
+        });
+    }
+
+    [Fact]
+    public void ThemeChanges_UpdateBackgroundSectionsCornersAndOpacityLive()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52");
+            var app = Application.Current!;
+            var prevSurface = ThemeManager.Surface;
+            var prevCard = ThemeManager.Card;
+            var prevChoice = ThemeManager.Choice;
+            var prevCorner = CornerStyles.Current;
+
+            try
+            {
+                using var vm = new DashboardViewModel();
+                var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+                var mainCard = Named<Border>(win, "MainCardBorder");
+                var graphCard = Named<Border>(win, "GraphCardBorder");
+
+                ThemeManager.SetBackground(app, ThemePalette.ThemeSurface.Black);
+                ThemeManager.SetSections(app, ThemePalette.ThemeCard.Graphite);
+                CornerStyles.Save(CornerStyle.Square);
+                ThemeManager.Set(app, ThemeManager.Choice);
+                win.ApplyWindowOpacity(92);
+
+                var expectedBg = Assert.IsType<SolidColorBrush>(app.FindResource("DesktopBgBrush")).Color;
+                var expectedPanel = Assert.IsType<SolidColorBrush>(app.FindResource("DesktopPanelBrush")).Color;
+                var actualBg = Assert.IsType<SolidColorBrush>(mainCard.Background).Color;
+                var actualPanel = Assert.IsType<SolidColorBrush>(graphCard.Background).Color;
+
+                Assert.Equal(expectedBg, actualBg);
+                Assert.Equal(expectedPanel, actualPanel);
+                Assert.NotEqual(actualBg, actualPanel);
+                Assert.Equal(new CornerRadius(0), mainCard.CornerRadius);
+                Assert.Equal(0.92, win.Opacity, 3);
+
+                win.Close();
+            }
+            finally
+            {
+                CornerStyles.Save(prevCorner);
+                ThemeManager.SetPreset(app, prevChoice, prevSurface, prevCard);
+            }
         });
     }
 }
