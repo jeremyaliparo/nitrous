@@ -3,6 +3,12 @@
 All notable changes to Nitrous are documented here. The GitHub release for a version is
 published from the matching section of this file.
 
+## 0.28.0
+
+### Fixed
+
+- **SCENES active indicators now update live on AC/DC Auto-switch.** When the tray applies the Auto-switch scene while the SCENES page is open, the active pill, saved-scene Active badge, editor badge and Apply/Applied button refresh immediately on both Desktop and Compact without leaving the page, preserving the current editor selection and unsaved edits.
+
 ## 0.27.0 - 2026-12-28
 
 ### Added
