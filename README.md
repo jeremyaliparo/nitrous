@@ -203,7 +203,7 @@ Switch between them in **Setup → Theme → Dashboard**. The tray remembers whi
     <td valign="top" width="50%">
       <h3>Appearance, System &amp; Diagnostics</h3>
       <ul>
-        <li><b>Deep Personalization:</b> Independent Dark / Light / System palettes (8 curated presets + contrast-checked custom accents), system fonts, 90–125% UI scaling, corner shapes, °C/°F toggle, customizable dashboard cards, and 3 tray icon styles (logo, mode, live CPU temp).</li>
+        <li><b>Deep Personalization:</b> Independent Dark / Light / System palettes (8 curated presets + contrast-checked custom accents), system fonts, 90–125% UI scaling, corner shapes, °C/°F toggle, customizable dashboard cards, and 5 tray icon styles (Nitrous, Nitrous monochrome, Nitro monochrome, mode colour, CPU + GPU temperatures).</li>
         <li><b>Everyday Utilities:</b> Title-bar <b>Keep Awake</b> toggle, firmware <b>Windows Key Lock</b>, and <b>Global Mic Mute</b> across every input device.</li>
         <li><b>Acer Service Disabler &amp; Probes:</b> One-click OEM service disable with exact JSON restore, redacted diagnostic ZIP export, and read-only EC / SMU probes.</li>
       </ul>

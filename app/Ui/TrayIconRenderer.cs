@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
+using System.Reflection;
 
 namespace Nitrous.Ui;
 
@@ -12,6 +13,8 @@ namespace Nitrous.Ui;
 /// </summary>
 internal static class TrayIconRenderer
 {
+    public const string NitrousMarkResource = "Nitrous.assets.logo.png";
+    public const string NitroMarkResource = "Nitrous.assets.osd-nitro-n.png";
     internal static float GlyphPixelSize(string glyph, bool square) => square
         ? (glyph.Length <= 2 ? 21f : 17f)
         : (glyph.Length > 1 ? 14f : 17f);
@@ -44,6 +47,60 @@ internal static class TrayIconRenderer
             using var text = new SolidBrush(glyphColor);
             graphics.DrawString(glyph, font, text, new RectangleF(0, 0, size, size), format);
         }
+
+        return WrapInIco(bitmap);
+    }
+
+    public static Icon? CreateMonochrome(string resourceName, Color ink)
+    {
+        const int size = 32;
+        const int box = 30;
+
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+        if (stream is null) return null;
+
+        using var source = Image.FromStream(stream);
+        using var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            var scale = Math.Min((float)box / source.Width, (float)box / source.Height);
+            var width = Math.Max(1, (int)Math.Round(source.Width * scale));
+            var height = Math.Max(1, (int)Math.Round(source.Height * scale));
+            graphics.DrawImage(source, (size - width) / 2, (size - height) / 2, width, height);
+        }
+
+        var data = bitmap.LockBits(new Rectangle(0, 0, size, size),
+            ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
+        {
+            // 32bpp ARGB bytes are B, G, R, A per pixel.
+            for (var y = 0; y < size; y++)
+            {
+                var row = data.Scan0 + y * data.Stride;
+                for (var x = 0; x < size; x++)
+                {
+                    var pixel = row + x * 4;
+                    System.Runtime.InteropServices.Marshal.WriteByte(pixel, ink.B);
+                    System.Runtime.InteropServices.Marshal.WriteByte(pixel + 1, ink.G);
+                    System.Runtime.InteropServices.Marshal.WriteByte(pixel + 2, ink.R);
+                }
+            }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+
+        return WrapInIco(bitmap);
+    }
+
+    private static Icon WrapInIco(Bitmap bitmap)
+    {
+        const int size = 32;
 
         using var png = new MemoryStream();
         bitmap.Save(png, ImageFormat.Png);

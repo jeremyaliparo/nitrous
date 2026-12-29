@@ -120,4 +120,77 @@ public sealed class TrayIconTests
     {
         Assert.Equal([1, 2, 3, 4, 5], UiPreferences.TrayRefreshOptions);
     }
+
+    [Theory]
+    [InlineData(TrayIconRenderer.NitrousMarkResource)]
+    [InlineData(TrayIconRenderer.NitroMarkResource)]
+    public void CreateMonochrome_RendersRequestedInkOnTransparent(string resource)
+    {
+        var ink = Color.FromArgb(18, 18, 20);
+
+        using var icon = TrayIconRenderer.CreateMonochrome(resource, ink);
+        Assert.NotNull(icon);
+        Assert.Equal(32, icon!.Width);
+        Assert.Equal(32, icon.Height);
+
+        using var bitmap = icon.ToBitmap();
+        Assert.Equal(0, bitmap.GetPixel(2, 2).A);
+
+        var hasInkPixel = false;
+        for (var y = 0; y < bitmap.Height && !hasInkPixel; y++)
+        for (var x = 0; x < bitmap.Width; x++)
+        {
+            var pixel = bitmap.GetPixel(x, y);
+            if (pixel.A > 0 && pixel.R == ink.R && pixel.G == ink.G && pixel.B == ink.B)
+            {
+                hasInkPixel = true;
+                break;
+            }
+        }
+
+        Assert.True(hasInkPixel);
+    }
+
+    [Fact]
+    public void CreateMonochrome_TwoMarksDiffer()
+    {
+        var ink = Color.White;
+
+        using var nitrous = TrayIconRenderer.CreateMonochrome(TrayIconRenderer.NitrousMarkResource, ink);
+        using var nitro = TrayIconRenderer.CreateMonochrome(TrayIconRenderer.NitroMarkResource, ink);
+        Assert.NotNull(nitrous);
+        Assert.NotNull(nitro);
+
+        using var nitrousBitmap = nitrous!.ToBitmap();
+        using var nitroBitmap = nitro!.ToBitmap();
+
+        var differ = false;
+        for (var y = 0; y < 32 && !differ; y++)
+        for (var x = 0; x < 32; x++)
+        {
+            if (nitrousBitmap.GetPixel(x, y).ToArgb() != nitroBitmap.GetPixel(x, y).ToArgb())
+            {
+                differ = true;
+                break;
+            }
+        }
+
+        Assert.True(differ);
+    }
+
+    [Fact]
+    public void TrayInk_LightTaskbarIsDark_DarkTaskbarIsWhite()
+    {
+        Assert.Equal(Color.FromArgb(18, 18, 20).ToArgb(), ThemeManager.TrayInk(true).ToArgb());
+        Assert.Equal(Color.White.ToArgb(), ThemeManager.TrayInk(false).ToArgb());
+    }
+
+    [Fact]
+    public void TrayIconStyles_HaveFiveStylesInOrder()
+    {
+        Assert.Equal(
+            ["logo", "nitrous-mono", "nitro-mono", "mode", "temperature"],
+            UiPreferences.TrayIconStyles);
+        Assert.Equal(UiPreferences.TrayIconStyles.Length, UiPreferences.TrayIconLabels.Length);
+    }
 }

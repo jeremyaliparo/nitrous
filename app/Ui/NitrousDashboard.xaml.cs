@@ -1447,6 +1447,7 @@ public sealed partial class NitrousDashboard : Window
                 Math.Max(0, Array.IndexOf(UiPreferences.OsdDurations, UiPreferences.OsdDurationSeconds));
             OsdSizeBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(UiPreferences.OsdSizes, UiPreferences.OsdSizePercent));
+            TrayIconBox.ItemsSource = UiPreferences.TrayIconLabels;
             TrayIconBox.SelectedIndex =
                 Math.Max(0, Array.IndexOf(UiPreferences.TrayIconStyles, UiPreferences.TrayIconStyle));
             TrayRefreshBox.ItemsSource = UiPreferences.TrayRefreshLabels;

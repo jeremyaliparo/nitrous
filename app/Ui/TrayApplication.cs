@@ -483,7 +483,21 @@ public sealed class TrayApplication : ApplicationContext
         var key = "logo";
         var tooltip = "Nitrous";
 
-        if (string.Equals(style, "mode", StringComparison.Ordinal))
+        if (string.Equals(style, "nitrous-mono", StringComparison.Ordinal) ||
+            string.Equals(style, "nitro-mono", StringComparison.Ordinal))
+        {
+            var ink = ThemeManager.ResolveTrayInk();
+            key = $"mono|{style}|{ink.ToArgb()}";
+            tooltip = "Nitrous";
+            if (!string.Equals(key, _trayIconKey, StringComparison.Ordinal))
+            {
+                var resource = string.Equals(style, "nitrous-mono", StringComparison.Ordinal)
+                    ? TrayIconRenderer.NitrousMarkResource
+                    : TrayIconRenderer.NitroMarkResource;
+                icon = TrayIconRenderer.CreateMonochrome(resource, ink) ?? _appIcon;
+            }
+        }
+        else if (string.Equals(style, "mode", StringComparison.Ordinal))
         {
             var fill = ModeColors.For(profile);
             key = $"mode|{profile}|{fill.ToArgb()}";

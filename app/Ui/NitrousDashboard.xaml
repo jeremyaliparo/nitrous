@@ -2330,11 +2330,7 @@
 												<ColumnDefinition Width="Auto"/>
 											</Grid.ColumnDefinitions>
 											<TextBlock Text="{loc:Tr S0234}" Foreground="{DynamicResource TextBodyBrush}" FontSize="10.5" VerticalAlignment="Center" ToolTip="{loc:Tr S0235}"/>
-											<ComboBox Grid.Column="1" x:Name="TrayIconBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="TrayIcon_Changed">
-												<ComboBoxItem Content="{loc:Tr S0236}"/>
-												<ComboBoxItem Content="{loc:Tr S0237}"/>
-												<ComboBoxItem Content="{loc:Tr S0238}"/>
-											</ComboBox>
+											<ComboBox Grid.Column="1" x:Name="TrayIconBox" Width="130" Style="{StaticResource CompactComboBoxStyle}" SelectionChanged="TrayIcon_Changed"/>
 										</Grid>
 										<Grid Margin="0,8,0,0">
 											<Grid.ColumnDefinitions>

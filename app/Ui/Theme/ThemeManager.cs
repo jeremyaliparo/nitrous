@@ -210,6 +210,24 @@ internal static class ThemeManager
     /// <summary>The active mode's accent, for the tray process that does not run the theme installer.</summary>
     public static System.Drawing.Color ResolveTrayAccent() => ReadTrayTheme().Accent;
 
+    internal static System.Drawing.Color TrayInk(bool taskbarLight) =>
+        taskbarLight ? System.Drawing.Color.FromArgb(18, 18, 20) : System.Drawing.Color.White;
+
+    public static System.Drawing.Color ResolveTrayInk()
+    {
+        try
+        {
+            var value = Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "SystemUsesLightTheme", 0);
+            return TrayInk(value is int i && i != 0);
+        }
+        catch
+        {
+            return TrayInk(false);
+        }
+    }
+
     /// <summary>The active GPU telemetry accent, clamped to the active mode's accent luminance range.</summary>
     internal static System.Drawing.Color ResolveTrayGpuAccent()
     {

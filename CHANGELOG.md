@@ -5,6 +5,10 @@ published from the matching section of this file.
 
 ## 0.28.0
 
+### Added
+
+- **Two monochrome tray icon styles.** Nitrous monochrome (rounded N) and Nitro monochrome (angular N) draw the mark in a single ink colour that follows the Windows taskbar light/dark theme, so the glyph stays legible on either taskbar. Tray icon options are now Nitrous, Nitrous monochrome, Nitro monochrome, Mode colour, and CPU + GPU temperatures.
+
 ### Fixed
 
 - **SCENES active indicators now update live on AC/DC Auto-switch.** When the tray applies the Auto-switch scene while the SCENES page is open, the active pill, saved-scene Active badge, editor badge and Apply/Applied button refresh immediately on both Desktop and Compact without leaving the page, preserving the current editor selection and unsaved edits.

@@ -49,9 +49,9 @@ internal static class UiPreferences
         _ => (360, 96)
     };
 
-    public static readonly string[] TrayIconStyles = ["logo", "mode", "temperature"];
+    public static readonly string[] TrayIconStyles = ["logo", "nitrous-mono", "nitro-mono", "mode", "temperature"];
     public static string[] TrayIconLabels =>
-        [Loc.T("Logo"), Loc.T("Mode colour"), Loc.T("CPU + GPU temperatures")];
+        [Loc.T("Nitrous"), Loc.T("Nitrous monochrome"), Loc.T("Nitro monochrome"), Loc.T("Mode colour"), Loc.T("CPU + GPU temperatures")];
 
     public static readonly ChartMotionMode[] ChartAnimationModes =
     [
