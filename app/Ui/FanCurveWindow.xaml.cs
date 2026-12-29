@@ -383,8 +383,21 @@ public sealed partial class FanCurveWindow : Window
         WaypointTempUnit.Text = TemperatureDisplay.Unit;
     }
 
+    private void ApplySurfaceTokens()
+    {
+        var isDesktop = string.Equals(SettingsProfile.Prefix, "Desktop", StringComparison.OrdinalIgnoreCase);
+        Resources["CurveBgBrush"] = FindResource(isDesktop ? "DesktopBgBrush" : "WindowBgBrush");
+        Resources["CurveSectionBrush"] = FindResource(isDesktop ? "DesktopPanelBrush" : "CardBgBrush");
+        Resources["CurveInnerBrush"] = FindResource(isDesktop ? "DesktopPanelInnerBrush" : "PanelDeepBrush");
+        Resources["CurveHoverBrush"] = FindResource(isDesktop ? "DesktopPanelHoverBrush" : "SurfaceHoverBrush");
+        Resources["CurveBorderBrush"] = FindResource(isDesktop ? "DesktopLineBrush" : "BorderSubtleBrush");
+        Resources["CurveBorder2Brush"] = FindResource(isDesktop ? "DesktopLine2Brush" : "DividerBrush");
+    }
+
     private void ApplyThemeVisuals()
     {
+        ApplySurfaceTokens();
+
         // Built dynamically so live accent/theme switches recolour cleanly (no frozen Freezables).
         var light = ThemeManager.IsLight;
         MainCardBorder.Effect = new DropShadowEffect
@@ -1528,7 +1541,7 @@ public sealed partial class FanCurveWindow : Window
         XAxisCanvas.Children.Clear();
 
         var gridBrush = (Brush)FindResource("GridLineBrush");
-        var borderBrush = (Brush)FindResource("DesktopLineBrush");
+        var borderBrush = (Brush)FindResource("CurveBorderBrush");
         var mutedBrush = (Brush)FindResource("TextMutedBrush");
         var dimBrush = (Brush)FindResource("TextDimBrush");
         var hotBrush = (Brush)FindResource("HotBrush");
@@ -1727,7 +1740,7 @@ public sealed partial class FanCurveWindow : Window
         CurveAreaFill.Points = areaPts;
 
         // 3. Waypoint handles (reused when count matches).
-        var panelBrush = (Brush)FindResource("DesktopPanelBrush");
+        var panelBrush = (Brush)FindResource("CurveSectionBrush");
         var accentBrush = (Brush)FindResource("AccentBrush");
         var accentDeepBrush = (Brush)FindResource("AccentDeepBrush");
 
@@ -1868,8 +1881,8 @@ public sealed partial class FanCurveWindow : Window
 
         var accentBrush = (Brush)FindResource("AccentBrush");
         var accentActiveBg = (Brush)FindResource("AccentActiveBgBrush");
-        var borderBrush = (Brush)FindResource("DesktopLineBrush");
-        var chipBg = (Brush)FindResource("DesktopPanelInnerBrush");
+        var borderBrush = (Brush)FindResource("CurveBorderBrush");
+        var chipBg = (Brush)FindResource("CurveInnerBrush");
         var textPrimary = (Brush)FindResource("TextPrimaryBrush");
         var textMuted = (Brush)FindResource("TextMutedBrush");
         var numFont = (FontFamily)FindResource("NumFontFamily");

@@ -240,4 +240,45 @@ public sealed class FanCurveWindowUiTests
             }
         });
     }
+
+    [Fact]
+    public void CompactProfile_UsesCompactSurfaceHexes()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52");
+            var app = Application.Current!;
+            var prevPrefix = SettingsProfile.Prefix;
+            var prevSurface = ThemeManager.Surface;
+            var prevCard = ThemeManager.Card;
+            var prevChoice = ThemeManager.Choice;
+
+            try
+            {
+                SettingsProfile.Use(string.Empty);
+                ThemeManager.SetPreset(app, prevChoice, ThemePalette.ThemeSurface.Midnight, ThemePalette.ThemeCard.Default);
+
+                using var vm = new DashboardViewModel();
+                var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+                var mainCard = Named<Border>(win, "MainCardBorder");
+                var graphCard = Named<Border>(win, "GraphCardBorder");
+
+                var expectedBg = Assert.IsType<SolidColorBrush>(app.FindResource("WindowBgBrush")).Color;
+                var expectedSection = Assert.IsType<SolidColorBrush>(app.FindResource("CardBgBrush")).Color;
+                var actualBg = Assert.IsType<SolidColorBrush>(mainCard.Background).Color;
+                var actualSection = Assert.IsType<SolidColorBrush>(graphCard.Background).Color;
+
+                Assert.Equal(expectedBg, actualBg);
+                Assert.Equal(expectedSection, actualSection);
+                Assert.NotEqual(actualBg, actualSection);
+
+                win.Close();
+            }
+            finally
+            {
+                SettingsProfile.Use(prevPrefix);
+                ThemeManager.SetPreset(app, prevChoice, prevSurface, prevCard);
+            }
+        });
+    }
 }
