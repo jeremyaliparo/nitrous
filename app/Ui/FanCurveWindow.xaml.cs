@@ -64,8 +64,13 @@ public sealed partial class FanCurveWindow : Window
     private sealed record UndoSnapshot(
         PowerProfile Profile,
         bool IsCpu,
-        List<Point> Cpu,
-        List<Point> Gpu,
+        Dictionary<PowerProfile, ProfileCurvePair> Curves,
+        bool EnableCurve,
+        string RampDown,
+        string Response,
+        string GpuSleepPolicy,
+        int GpuSleepFixedSpeed,
+        bool Monotonic,
         int SelectedIndex);
 
     private sealed class PresetChoice
@@ -670,6 +675,7 @@ public sealed partial class FanCurveWindow : Window
 
         if (profile == _selectedProfile) return;
         _selectedProfile = profile;
+        ClearPresetSelection();
         _selectedIndex = Math.Clamp(_selectedIndex, 0, Math.Max(0, ActivePoints.Count - 1));
         _hoveredIndex = -1;
 
@@ -697,6 +703,7 @@ public sealed partial class FanCurveWindow : Window
         if (TogSync.IsChecked == true)
         {
             PushUndoSnapshot();
+            ClearPresetSelection();
             OtherPoints = new List<Point>(ActivePoints);
             ShowFlash(Loc.T("Synced CPU & GPU curves"));
             UpdateDirtyState();
@@ -712,7 +719,10 @@ public sealed partial class FanCurveWindow : Window
     private void EnableCurve_Toggled(object sender, RoutedEventArgs e)
     {
         if (_suppressEvents) return;
-        _draftEnableCurve = TogEnableCurve.IsChecked == true;
+        var value = TogEnableCurve.IsChecked == true;
+        if (value != _draftEnableCurve)
+            PushUndoSnapshot();
+        _draftEnableCurve = value;
         UpdateSaveButtonLabel();
         UpdateBannerVisibility();
         UpdateDirtyState();
@@ -726,10 +736,13 @@ public sealed partial class FanCurveWindow : Window
     private void Monotonic_Toggled(object sender, RoutedEventArgs e)
     {
         if (_suppressEvents) return;
-        _draftMonotonic = TogMonotonic.IsChecked == true;
+        var value = TogMonotonic.IsChecked == true;
+        if (value != _draftMonotonic)
+            PushUndoSnapshot();
+        _draftMonotonic = value;
         if (_draftMonotonic)
         {
-            PushUndoSnapshot();
+            ClearPresetSelection();
             ActivePoints = FanCurveHelper.NormalizeMonotonic(ActivePoints);
             if (TogSync.IsChecked == true)
                 OtherPoints = new List<Point>(ActivePoints);
@@ -743,6 +756,8 @@ public sealed partial class FanCurveWindow : Window
         if (_suppressEvents) return;
         if (sender is RadioButton { Tag: string value })
         {
+            if (!string.Equals(value, _draftRampDown, StringComparison.Ordinal))
+                PushUndoSnapshot();
             _draftRampDown = value;
             UpdateDirtyState();
         }
@@ -753,7 +768,10 @@ public sealed partial class FanCurveWindow : Window
         if (_suppressEvents) return;
         if (sender is RadioButton { Tag: string value })
         {
-            _draftResponse = FanCurveResponse.Normalize(value);
+            var normalized = FanCurveResponse.Normalize(value);
+            if (!string.Equals(normalized, _draftResponse, StringComparison.Ordinal))
+                PushUndoSnapshot();
+            _draftResponse = normalized;
             UpdateDirtyState();
         }
     }
@@ -763,7 +781,10 @@ public sealed partial class FanCurveWindow : Window
         if (_suppressEvents) return;
         if (sender is RadioButton { Tag: string value })
         {
-            _draftGpuSleepPolicy = GpuSleepFanPolicy.Normalize(value);
+            var normalized = GpuSleepFanPolicy.Normalize(value);
+            if (!string.Equals(normalized, _draftGpuSleepPolicy, StringComparison.Ordinal))
+                PushUndoSnapshot();
+            _draftGpuSleepPolicy = normalized;
             UpdateContextLabels();
             UpdateLiveTelemetryUI();
             UpdateDirtyState();
@@ -785,7 +806,12 @@ public sealed partial class FanCurveWindow : Window
     {
         if (_suppressEvents) return;
         if (int.TryParse(SleepFixedBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var speed))
-            _draftGpuSleepFixedSpeed = FanSafety.Clamp(speed);
+        {
+            var clamped = FanSafety.Clamp(speed);
+            if (clamped != _draftGpuSleepFixedSpeed)
+                PushUndoSnapshot();
+            _draftGpuSleepFixedSpeed = clamped;
+        }
 
         SleepFixedBox.Text = _draftGpuSleepFixedSpeed.ToString(CultureInfo.InvariantCulture);
         UpdateLiveTelemetryUI();
@@ -834,6 +860,15 @@ public sealed partial class FanCurveWindow : Window
         }
 
         PresetComboBox.SelectedIndex = idx;
+        UpdateDeletePresetVisibility();
+        _syncingPresetCombo = false;
+    }
+
+    private void ClearPresetSelection()
+    {
+        if (PresetComboBox.SelectedIndex <= 0) return;
+        _syncingPresetCombo = true;
+        PresetComboBox.SelectedIndex = 0;
         UpdateDeletePresetVisibility();
         _syncingPresetCombo = false;
     }
@@ -931,6 +966,7 @@ public sealed partial class FanCurveWindow : Window
     private void CopyOtherBtn_Click(object sender, RoutedEventArgs e)
     {
         PushUndoSnapshot();
+        ClearPresetSelection();
         OtherPoints = new List<Point>(ActivePoints);
         ShowFlash(_editingCpu ? Loc.T("Copied CPU curve to GPU") : Loc.T("Copied GPU curve to CPU"));
         UpdateDirtyState();
@@ -941,6 +977,7 @@ public sealed partial class FanCurveWindow : Window
     private void CopyAllBtn_Click(object sender, RoutedEventArgs e)
     {
         PushUndoSnapshot();
+        ClearPresetSelection();
         var src = _draftCurves[_selectedProfile];
         foreach (var profile in EditableProfiles)
         {
@@ -979,6 +1016,7 @@ public sealed partial class FanCurveWindow : Window
             }
 
             PushUndoSnapshot();
+            ClearPresetSelection();
             if (_draftMonotonic)
             {
                 cpu = FanCurveHelper.NormalizeMonotonic(cpu);
@@ -1013,12 +1051,27 @@ public sealed partial class FanCurveWindow : Window
 
     private UndoSnapshot CaptureSnapshot()
     {
-        var pair = _draftCurves[_selectedProfile];
+        var curves = new Dictionary<PowerProfile, ProfileCurvePair>();
+        foreach (var profile in EditableProfiles)
+        {
+            var pair = _draftCurves[profile];
+            curves[profile] = new ProfileCurvePair
+            {
+                Cpu = new List<Point>(pair.Cpu),
+                Gpu = new List<Point>(pair.Gpu)
+            };
+        }
+
         return new UndoSnapshot(
             _selectedProfile,
             _editingCpu,
-            new List<Point>(pair.Cpu),
-            new List<Point>(pair.Gpu),
+            curves,
+            _draftEnableCurve,
+            _draftRampDown,
+            _draftResponse,
+            _draftGpuSleepPolicy,
+            _draftGpuSleepFixedSpeed,
+            _draftMonotonic,
             _selectedIndex);
     }
 
@@ -1035,8 +1088,23 @@ public sealed partial class FanCurveWindow : Window
     {
         _selectedProfile = snapshot.Profile;
         _editingCpu = snapshot.IsCpu;
-        _draftCurves[snapshot.Profile].Cpu = new List<Point>(snapshot.Cpu);
-        _draftCurves[snapshot.Profile].Gpu = new List<Point>(snapshot.Gpu);
+        foreach (var profile in EditableProfiles)
+        {
+            if (!snapshot.Curves.TryGetValue(profile, out var pair))
+                continue;
+            _draftCurves[profile] = new ProfileCurvePair
+            {
+                Cpu = new List<Point>(pair.Cpu),
+                Gpu = new List<Point>(pair.Gpu)
+            };
+        }
+
+        _draftEnableCurve = snapshot.EnableCurve;
+        _draftRampDown = snapshot.RampDown;
+        _draftResponse = snapshot.Response;
+        _draftGpuSleepPolicy = snapshot.GpuSleepPolicy;
+        _draftGpuSleepFixedSpeed = snapshot.GpuSleepFixedSpeed;
+        _draftMonotonic = snapshot.Monotonic;
         _selectedIndex = Math.Clamp(snapshot.SelectedIndex, 0, Math.Max(0, ActivePoints.Count - 1));
         SyncControlsFromDrafts();
         UpdateDirtyState();
@@ -1173,6 +1241,7 @@ public sealed partial class FanCurveWindow : Window
     private void ResetBtn_Click(object sender, RoutedEventArgs e)
     {
         PushUndoSnapshot();
+        ClearPresetSelection();
         if (_editingCpu)
             _draftCurves[_selectedProfile].Cpu = new List<Point>(FanCurveHelper.GetDefaultCpuCurve(_selectedProfile));
         else
@@ -1248,9 +1317,15 @@ public sealed partial class FanCurveWindow : Window
     private void AddPointBtn_Click(object sender, RoutedEventArgs e)
     {
         var pts = ActivePoints.OrderBy(p => p.X).ToList();
-        if (pts.Count >= FanCurveHelper.MaxPoints || pts.Count < 2)
+        if (pts.Count >= FanCurveHelper.MaxPoints)
         {
             ShowFlash(Loc.F("Maximum {0} waypoints", FanCurveHelper.MaxPoints), isError: true);
+            return;
+        }
+
+        if (pts.Count < FanCurveHelper.MinPoints)
+        {
+            ShowFlash(Loc.F("Minimum {0} waypoints required", FanCurveHelper.MinPoints), isError: true);
             return;
         }
 
@@ -1299,6 +1374,7 @@ public sealed partial class FanCurveWindow : Window
         }
 
         PushUndoSnapshot();
+        ClearPresetSelection();
         ActivePoints = updated;
         if (TogSync.IsChecked == true)
             OtherPoints = new List<Point>(updated);
@@ -1317,6 +1393,7 @@ public sealed partial class FanCurveWindow : Window
         }
 
         PushUndoSnapshot();
+        ClearPresetSelection();
         ActivePoints = updated;
         if (TogSync.IsChecked == true)
             OtherPoints = new List<Point>(updated);
@@ -1344,6 +1421,7 @@ public sealed partial class FanCurveWindow : Window
             return;
 
         PushUndoSnapshot();
+        ClearPresetSelection();
         ActivePoints = updated;
         if (TogSync.IsChecked == true)
             OtherPoints = new List<Point>(updated);
@@ -1390,6 +1468,7 @@ public sealed partial class FanCurveWindow : Window
         if (!FanCurveHelper.CurvesEqual(pts, updated))
         {
             PushUndoSnapshot();
+            ClearPresetSelection();
             ActivePoints = updated;
             if (TogSync.IsChecked == true)
                 OtherPoints = new List<Point>(updated);
@@ -1499,6 +1578,7 @@ public sealed partial class FanCurveWindow : Window
     {
         if (_dragModified && _dragStartSnapshot != null)
         {
+            ClearPresetSelection();
             _undoStack.Add(_dragStartSnapshot);
             if (_undoStack.Count > MaxUndoDepth)
                 _undoStack.RemoveAt(0);

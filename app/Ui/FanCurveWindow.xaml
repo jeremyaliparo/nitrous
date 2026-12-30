@@ -327,7 +327,7 @@
                         </Border>
 
                         <CheckBox x:Name="TogSync" Style="{StaticResource SyncToggleStyle}" Margin="0,0,10,0" Checked="Sync_Toggled" Unchecked="Sync_Toggled"
-                                  ToolTip="Mirror curve edits across both CPU and GPU fans."/>
+                                  ToolTip="{loc:Tr S0827}"/>
 
                         <Button x:Name="BtnClose" Content="✕" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Focusable="False" Click="CloseBtn_Click">
                             <Button.Template>
@@ -499,8 +499,8 @@
                             <TextBox x:Name="WaypointSpeedBox" Width="44" Height="23" Style="{StaticResource NumericBoxStyle}" LostFocus="WaypointInput_Commit" KeyDown="WaypointInput_KeyDown"/>
                             <TextBlock Text="%" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{DynamicResource NumFontFamily}" FontSize="10.5" VerticalAlignment="Center" Margin="3,0,10,0"/>
 
-                            <Button x:Name="BtnAddPoint" Content="+" Style="{StaticResource ToolbarButtonStyle}" Padding="8,2" Margin="0,0,4,0" FontSize="12" FontWeight="Bold" Click="AddPointBtn_Click" ToolTip="Add a waypoint after the selected point"/>
-                            <Button x:Name="BtnRemovePoint" Content="−" Style="{StaticResource ToolbarButtonStyle}" Padding="8,2" FontSize="12" FontWeight="Bold" Click="RemovePointBtn_Click" ToolTip="Remove the selected waypoint"/>
+                            <Button x:Name="BtnAddPoint" Content="+" Style="{StaticResource ToolbarButtonStyle}" Padding="8,2" Margin="0,0,4,0" FontSize="12" FontWeight="Bold" Click="AddPointBtn_Click" ToolTip="{loc:Tr S0828}"/>
+                            <Button x:Name="BtnRemovePoint" Content="−" Style="{StaticResource ToolbarButtonStyle}" Padding="8,2" FontSize="12" FontWeight="Bold" Click="RemovePointBtn_Click" ToolTip="{loc:Tr S0829}"/>
                         </StackPanel>
                     </Grid>
                 </Border>

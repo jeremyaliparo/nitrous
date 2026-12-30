@@ -1561,5 +1561,8 @@
   "No space to add a waypoint here": "Pas assez d'espace pour ajouter un point ici",
   "Minimum {0} waypoints required": "Minimum {0} points requis",
   "Silent": "Silencieux",
-  "Flat 50%": "Constant 50%"
+  "Flat 50%": "Constant 50%",
+  "Mirror curve edits across both CPU and GPU fans.": "Reporter les modifications de la courbe sur les ventilateurs CPU et GPU.",
+  "Add a waypoint after the selected point": "Ajouter un point après le point sélectionné",
+  "Remove the selected waypoint": "Supprimer le point sélectionné"
 }

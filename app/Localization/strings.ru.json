@@ -1561,5 +1561,8 @@
   "No space to add a waypoint here": "Здесь недостаточно места для новой точки",
   "Minimum {0} waypoints required": "Требуется минимум {0} точки",
   "Silent": "Тихий",
-  "Flat 50%": "Ровно 50%"
+  "Flat 50%": "Ровно 50%",
+  "Mirror curve edits across both CPU and GPU fans.": "Зеркально повторять правки кривой для вентиляторов CPU и GPU.",
+  "Add a waypoint after the selected point": "Добавить точку после выбранной",
+  "Remove the selected waypoint": "Удалить выбранную точку"
 }

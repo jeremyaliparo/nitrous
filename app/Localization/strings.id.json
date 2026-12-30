@@ -1561,5 +1561,8 @@
   "No space to add a waypoint here": "Tidak ada ruang untuk menambah titik di sini",
   "Minimum {0} waypoints required": "Diperlukan minimal {0} titik",
   "Silent": "Senyap",
-  "Flat 50%": "Datar 50%"
+  "Flat 50%": "Datar 50%",
+  "Mirror curve edits across both CPU and GPU fans.": "Cerminkan perubahan kurva ke kipas CPU dan GPU.",
+  "Add a waypoint after the selected point": "Tambahkan titik setelah titik yang dipilih",
+  "Remove the selected waypoint": "Hapus titik yang dipilih"
 }

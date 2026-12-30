@@ -1561,5 +1561,8 @@
   "No space to add a waypoint here": "Buraya nokta eklemek için yer yok",
   "Minimum {0} waypoints required": "En az {0} nokta gerekli",
   "Silent": "Sessiz",
-  "Flat 50%": "Sabit %50"
+  "Flat 50%": "Sabit %50",
+  "Mirror curve edits across both CPU and GPU fans.": "Eğri düzenlemelerini hem CPU hem de GPU fanlarına yansıt.",
+  "Add a waypoint after the selected point": "Seçili noktadan sonra bir nokta ekle",
+  "Remove the selected waypoint": "Seçili noktayı kaldır"
 }

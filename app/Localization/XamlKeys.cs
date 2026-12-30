@@ -824,6 +824,9 @@ internal static class XamlKeys
         ["S0824"] = "−5%/s after a 3-second hold.",
         ["S0825"] = "−10%/s after a 3-second hold.",
         ["S0826"] = "−20%/s after a 3-second hold.",
+        ["S0827"] = "Mirror curve edits across both CPU and GPU fans.",
+        ["S0828"] = "Add a waypoint after the selected point",
+        ["S0829"] = "Remove the selected waypoint",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

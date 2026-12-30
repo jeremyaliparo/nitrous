@@ -281,4 +281,86 @@ public sealed class FanCurveWindowUiTests
             }
         });
     }
+
+    [Fact]
+    public void CopyAll_ThenUndo_RestoresEveryProfile()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+
+            var before = win.GetDraftCurve(PowerProfile.Performance, isCpu: true);
+            Click(Named<Button>(win, "BtnCopyAll"));
+            Assert.False(FanCurveHelper.CurvesEqual(before, win.GetDraftCurve(PowerProfile.Performance, isCpu: true)));
+            Click(Named<Button>(win, "BtnUndo"));
+            Assert.True(FanCurveHelper.CurvesEqual(before, win.GetDraftCurve(PowerProfile.Performance, isCpu: true)));
+
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void OptionDraftChanges_AreUndoable()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            var undo = Named<Button>(win, "BtnUndo");
+
+            var rampBalanced = Named<RadioButton>(win, "RampBalanced");
+            Assert.True(rampBalanced.IsChecked);
+            Named<RadioButton>(win, "RampFast").IsChecked = true;
+            Click(undo);
+            Assert.True(rampBalanced.IsChecked);
+
+            var enable = Named<CheckBox>(win, "TogEnableCurve");
+            enable.IsChecked = true;
+            Click(undo);
+            Assert.False(enable.IsChecked);
+
+            var monotonic = Named<CheckBox>(win, "TogMonotonic");
+            monotonic.IsChecked = false;
+            Click(undo);
+            Assert.True(monotonic.IsChecked);
+            Assert.False(win.IsDirty);
+
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void PresetCombo_Resets_WhenCurveChanges()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            var combo = Named<ComboBox>(win, "PresetComboBox");
+
+            combo.SelectedIndex = 1; // Silent
+            Assert.Equal(1, combo.SelectedIndex);
+            Click(Named<Button>(win, "BtnAddPoint"));
+            Assert.Equal(0, combo.SelectedIndex);
+
+            combo.SelectedIndex = 1;
+            Named<RadioButton>(win, "ProfileTurboBtn").IsChecked = true;
+            Assert.Equal(0, combo.SelectedIndex);
+
+            win.Close();
+        });
+    }
 }
