@@ -324,6 +324,9 @@ public sealed partial class FanCurveWindow : Window
     private void UpdateContextLabels()
     {
         BtnCopyOther.Content = _editingCpu ? Loc.T("CPU → GPU") : Loc.T("GPU → CPU");
+        BtnCopyOther.ToolTip = _editingCpu
+            ? Loc.T("Copy the current CPU curve over to the GPU curve for this profile.")
+            : Loc.T("Copy the current GPU curve over to the CPU curve for this profile.");
         ShowGhostText.Text = _editingCpu ? Loc.T("Show GPU") : Loc.T("Show CPU");
         GpuSleepPanel.Visibility = _editingCpu ? Visibility.Collapsed : Visibility.Visible;
 

@@ -1567,5 +1567,12 @@
   "Remove the selected waypoint": "Hapus titik yang dipilih",
   "Reset this fan's curve to the default for this profile": "Atur ulang kurva kipas ini ke bawaan untuk profil ini",
   "Discard": "Buang",
-  "{0} (modified)": "{0} (diubah)"
+  "{0} (modified)": "{0} (diubah)",
+  "Save the current CPU and GPU curves as a reusable named preset.": "Simpan kurva CPU dan GPU saat ini sebagai preset bernama yang dapat digunakan kembali.",
+  "Delete the selected custom preset.": "Hapus preset kustom yang dipilih.",
+  "Copy the current CPU curve over to the GPU curve for this profile.": "Salin kurva CPU saat ini ke kurva GPU untuk profil ini.",
+  "Copy the current GPU curve over to the CPU curve for this profile.": "Salin kurva GPU saat ini ke kurva CPU untuk profil ini.",
+  "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Salin kurva CPU dan GPU profil ini ke Quiet, Balanced, Performance, dan Turbo.",
+  "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Salin kurva CPU dan GPU profil ini ke papan klip sebagai JSON untuk dibagikan atau dicadangkan.",
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Muat kurva CPU dan GPU dari papan klip ke profil ini (mendukung JSON ekspor atau pasangan suhu,kecepatan)."
 }

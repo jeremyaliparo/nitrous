@@ -1567,5 +1567,12 @@
   "Remove the selected waypoint": "Видалити вибрану точку",
   "Reset this fan's curve to the default for this profile": "Скинути криву цього вентилятора до стандартної для цього профілю",
   "Discard": "Не зберігати",
-  "{0} (modified)": "{0} (змінено)"
+  "{0} (modified)": "{0} (змінено)",
+  "Save the current CPU and GPU curves as a reusable named preset.": "Зберегти поточні криві ЦП і ГП як багаторазовий іменований пресет.",
+  "Delete the selected custom preset.": "Видалити вибраний користувацький пресет.",
+  "Copy the current CPU curve over to the GPU curve for this profile.": "Скопіювати поточну криву ЦП у криву ГП для цього профілю.",
+  "Copy the current GPU curve over to the CPU curve for this profile.": "Скопіювати поточну криву ГП у криву ЦП для цього профілю.",
+  "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Скопіювати криві ЦП і ГП цього профілю в Тихий, Збалансований, Продуктивність і Турбо.",
+  "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Скопіювати криві ЦП і ГП цього профілю в буфер обміну у форматі JSON для обміну або резервної копії.",
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Завантажити криві ЦП і ГП із буфера обміну в цей профіль (експортований JSON або пари темп,швидкість)."
 }

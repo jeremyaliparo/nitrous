@@ -1567,5 +1567,12 @@
   "Remove the selected waypoint": "Supprimer le point sélectionné",
   "Reset this fan's curve to the default for this profile": "Réinitialiser la courbe de ce ventilateur par défaut pour ce profil",
   "Discard": "Abandonner",
-  "{0} (modified)": "{0} (modifié)"
+  "{0} (modified)": "{0} (modifié)",
+  "Save the current CPU and GPU curves as a reusable named preset.": "Enregistre les courbes CPU et GPU actuelles comme préréglage réutilisable.",
+  "Delete the selected custom preset.": "Supprime le préréglage personnalisé sélectionné.",
+  "Copy the current CPU curve over to the GPU curve for this profile.": "Copie la courbe CPU actuelle vers la courbe GPU pour ce profil.",
+  "Copy the current GPU curve over to the CPU curve for this profile.": "Copie la courbe GPU actuelle vers la courbe CPU pour ce profil.",
+  "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Copie les courbes CPU et GPU de ce profil vers Silencieux, Équilibré, Performance et Turbo.",
+  "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Copie les courbes CPU et GPU de ce profil au format JSON dans le presse-papiers pour partager ou sauvegarder.",
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Charge les courbes CPU et GPU depuis le presse-papiers (JSON exporté ou paires temp,vitesse)."
 }

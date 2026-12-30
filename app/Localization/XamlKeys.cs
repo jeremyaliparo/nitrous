@@ -830,6 +830,12 @@ internal static class XamlKeys
         ["S0830"] = "Reset this fan's curve to the default for this profile",
         ["S0831"] = "You have unsaved fan curve changes. Save them before closing?",
         ["S0832"] = "Discard",
+        ["S0833"] = "Save the current CPU and GPU curves as a reusable named preset.",
+        ["S0834"] = "Delete the selected custom preset.",
+        ["S0835"] = "Copy the current CPU curve over to the GPU curve for this profile.",
+        ["S0836"] = "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.",
+        ["S0837"] = "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.",
+        ["S0838"] = "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

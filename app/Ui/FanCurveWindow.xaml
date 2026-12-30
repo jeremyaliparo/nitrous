@@ -357,12 +357,12 @@
                             <ComboBox x:Name="PresetComboBox" Width="148" Height="27" Margin="0,0,6,0"
                                       Style="{DynamicResource DarkComboBox}" FontSize="11"
                                       SelectionChanged="PresetComboBox_SelectionChanged"/>
-                            <Button x:Name="BtnSavePreset" Content="{loc:Tr S0790}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="SavePresetBtn_Click"/>
-                            <Button x:Name="BtnDeletePreset" Content="{loc:Tr S0640}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Visibility="Collapsed" Click="DeletePresetBtn_Click"/>
-                            <Button x:Name="BtnCopyOther" Content="CPU → GPU" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="CopyOtherBtn_Click"/>
-                            <Button x:Name="BtnCopyAll" Content="{loc:Tr S0791}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="CopyAllBtn_Click"/>
-                            <Button x:Name="BtnExport" Content="{loc:Tr S0792}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="ExportBtn_Click"/>
-                            <Button x:Name="BtnImport" Content="{loc:Tr S0793}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="ImportBtn_Click"/>
+                            <Button x:Name="BtnSavePreset" Content="{loc:Tr S0790}" ToolTip="{loc:Tr S0833}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="SavePresetBtn_Click"/>
+                            <Button x:Name="BtnDeletePreset" Content="{loc:Tr S0640}" ToolTip="{loc:Tr S0834}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Visibility="Collapsed" Click="DeletePresetBtn_Click"/>
+                            <Button x:Name="BtnCopyOther" Content="CPU → GPU" ToolTip="{loc:Tr S0835}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="CopyOtherBtn_Click"/>
+                            <Button x:Name="BtnCopyAll" Content="{loc:Tr S0791}" ToolTip="{loc:Tr S0836}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="CopyAllBtn_Click"/>
+                            <Button x:Name="BtnExport" Content="{loc:Tr S0792}" ToolTip="{loc:Tr S0837}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="ExportBtn_Click"/>
+                            <Button x:Name="BtnImport" Content="{loc:Tr S0793}" ToolTip="{loc:Tr S0838}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0" Click="ImportBtn_Click"/>
                             <TextBlock x:Name="StatusFlashText" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
                         </StackPanel>
 
