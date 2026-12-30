@@ -297,7 +297,7 @@ public sealed partial class SetupPage : UserControl
 
     private readonly List<(SetupSearchHit Hit, Border Card)> _currentSearchCards = new();
     private int _selectedSearchIndex = -1;
-    private int _hoveredSearchIndex = -1;
+    private System.Windows.Point? _lastSearchPointerPos;
     private int _searchJumpToken;
     private Border? _highlightedBorder;
     private bool _highlightedBorderFilled;
@@ -315,7 +315,8 @@ public sealed partial class SetupPage : UserControl
         "win_key_lock" => _windowsKeyLockAvailable,
         "battery_calibration" => !_batteryCalibrationProbed || BatteryCalibrationCard.Visibility == Visibility.Visible,
         "boot_logo" => !_bootLogoProbed || _bootLogoSupported,
-        "backlight_brightness" or "pulse_with_sound" => !_keyboardProbed || _brightnessAvailable,
+        "backlight_brightness" or "pulse_with_sound" =>
+            !KeyboardLighting.IsAvailable() && (!_keyboardProbed || _brightnessAvailable),
         _ => true
     };
 
@@ -342,7 +343,7 @@ public sealed partial class SetupPage : UserControl
             if (SetupSearchEmpty is not null) SetupSearchEmpty.Visibility = Visibility.Collapsed;
             _currentSearchCards.Clear();
             _selectedSearchIndex = -1;
-            _hoveredSearchIndex = -1;
+            _lastSearchPointerPos = null;
             if (!_clearingSearch) ShowCategory();
             return;
         }
@@ -359,7 +360,7 @@ public sealed partial class SetupPage : UserControl
         SetupSearchCount.Text = hits.Count == 1 ? Loc.T("1 match") : Loc.F("{0} matches", hits.Count);
         SetupSearchHits.Children.Clear();
         _currentSearchCards.Clear();
-        _hoveredSearchIndex = -1;
+        _lastSearchPointerPos = null;
 
         if (hits.Count == 0)
         {
@@ -443,16 +444,16 @@ public sealed partial class SetupPage : UserControl
             g.Children.Add(tag);
             card.Child = g;
 
-            card.MouseEnter += (_, _) =>
+            card.MouseMove += (_, mouseArgs) =>
             {
-                _hoveredSearchIndex = cardIndex;
-                UpdateSearchCardStates();
-            };
-            card.MouseLeave += (_, _) =>
-            {
-                if (_hoveredSearchIndex == cardIndex)
+                var pos = mouseArgs.GetPosition(SetupSearchHits);
+                if (_lastSearchPointerPos is { } prev &&
+                    Math.Abs(pos.X - prev.X) < 1 && Math.Abs(pos.Y - prev.Y) < 1)
+                    return;
+                _lastSearchPointerPos = pos;
+                if (_selectedSearchIndex != cardIndex)
                 {
-                    _hoveredSearchIndex = -1;
+                    _selectedSearchIndex = cardIndex;
                     UpdateSearchCardStates();
                 }
             };
@@ -463,6 +464,9 @@ public sealed partial class SetupPage : UserControl
         }
 
         _selectedSearchIndex = 0;
+        _lastSearchPointerPos = PresentationSource.FromVisual(SetupSearchHits) is not null
+            ? Mouse.GetPosition(SetupSearchHits)
+            : null;
         UpdateSearchCardStates();
     }
 
@@ -505,11 +509,6 @@ public sealed partial class SetupPage : UserControl
                 card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
                 card.SetResourceReference(Border.BackgroundProperty, "AccentActiveBgBrush");
             }
-            else if (i == _hoveredSearchIndex)
-            {
-                card.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
-                card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelHoverBrush");
-            }
             else
             {
                 card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
@@ -539,7 +538,7 @@ public sealed partial class SetupPage : UserControl
         if (SetupSearchEmpty is not null) SetupSearchEmpty.Visibility = Visibility.Collapsed;
         _currentSearchCards.Clear();
         _selectedSearchIndex = -1;
-        _hoveredSearchIndex = -1;
+        _lastSearchPointerPos = null;
 
         if (alreadyOnCat) ShowCategory();
         else SelectCategory(targetCat);
@@ -549,6 +548,15 @@ public sealed partial class SetupPage : UserControl
 
         var token = ++_searchJumpToken;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => ScrollToAndHighlightTarget(targetName, token)));
+    }
+
+    internal static double ComputeTargetScrollOffset(double targetTop, double targetHeight, double viewportHeight, double currentOffset)
+    {
+        if (viewportHeight <= 0) return 0;
+        if (targetTop + targetHeight + 16 <= viewportHeight) return 0;
+        if (targetTop >= currentOffset + 16 && targetTop + targetHeight + 16 <= currentOffset + viewportHeight)
+            return currentOffset;
+        return Math.Max(0, targetTop - 80);
     }
 
     private void ScrollToAndHighlightTarget(string targetName, int token)
@@ -562,7 +570,8 @@ public sealed partial class SetupPage : UserControl
             {
                 target.UpdateLayout();
                 var top = target.TransformToAncestor(content).Transform(new System.Windows.Point(0, 0)).Y;
-                SetupScroller.ScrollToVerticalOffset(Math.Max(0, top - 80));
+                var nextOffset = ComputeTargetScrollOffset(top, target.ActualHeight, SetupScroller.ViewportHeight, SetupScroller.VerticalOffset);
+                SetupScroller.ScrollToVerticalOffset(nextOffset);
             }
             catch (InvalidOperationException) { }
         }
@@ -579,22 +588,21 @@ public sealed partial class SetupPage : UserControl
         var accent = accentBrush.Color;
         var isTargetRow = ReferenceEquals(target.Style, TryFindResource("SearchTargetRow"));
         var restingBorder = isTargetRow
-            ? Colors.Transparent
-            : (TryFindResource("DesktopLineBrush") as SolidColorBrush)?.Color ?? Colors.Transparent;
+            ? Color.FromArgb(0, accent.R, accent.G, accent.B)
+            : (TryFindResource("DesktopLineBrush") as SolidColorBrush)?.Color ?? Color.FromArgb(0, accent.R, accent.G, accent.B);
 
         var token = ++_highlightToken;
         _highlightedBorder = target;
         _highlightedBorderFilled = isTargetRow;
 
-        var borderBrush = new SolidColorBrush(Color.FromArgb(230, accent.R, accent.G, accent.B));
+        var fadeEase = new PowerEase { Power = 2, EasingMode = EasingMode.EaseInOut };
+        var peakBorder = Color.FromArgb(245, accent.R, accent.G, accent.B);
+        var borderBrush = new SolidColorBrush(peakBorder);
         target.BorderBrush = borderBrush;
-        var borderAnim = new ColorAnimation(
-            Color.FromArgb(230, accent.R, accent.G, accent.B),
-            restingBorder,
-            TimeSpan.FromMilliseconds(1100))
-        {
-            EasingFunction = ArgusEase.Out
-        };
+        var borderAnim = new ColorAnimationUsingKeyFrames();
+        borderAnim.KeyFrames.Add(new DiscreteColorKeyFrame(peakBorder, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        borderAnim.KeyFrames.Add(new LinearColorKeyFrame(peakBorder, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(450))));
+        borderAnim.KeyFrames.Add(new EasingColorKeyFrame(restingBorder, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1400)), fadeEase));
         borderAnim.Completed += (_, _) =>
         {
             if (token == _highlightToken) ClearActiveHighlight();
@@ -603,15 +611,15 @@ public sealed partial class SetupPage : UserControl
 
         if (isTargetRow)
         {
-            var fillBrush = new SolidColorBrush(Color.FromArgb(46, accent.R, accent.G, accent.B));
+            var startFill = Color.FromArgb(60, accent.R, accent.G, accent.B);
+            var holdFill = Color.FromArgb(52, accent.R, accent.G, accent.B);
+            var endFill = Color.FromArgb(0, accent.R, accent.G, accent.B);
+            var fillBrush = new SolidColorBrush(startFill);
             target.Background = fillBrush;
-            var fillAnim = new ColorAnimation(
-                Color.FromArgb(46, accent.R, accent.G, accent.B),
-                Color.FromArgb(0, accent.R, accent.G, accent.B),
-                TimeSpan.FromMilliseconds(1100))
-            {
-                EasingFunction = ArgusEase.Out
-            };
+            var fillAnim = new ColorAnimationUsingKeyFrames();
+            fillAnim.KeyFrames.Add(new DiscreteColorKeyFrame(startFill, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            fillAnim.KeyFrames.Add(new LinearColorKeyFrame(holdFill, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(450))));
+            fillAnim.KeyFrames.Add(new EasingColorKeyFrame(endFill, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1400)), fadeEase));
             fillBrush.BeginAnimation(SolidColorBrush.ColorProperty, fillAnim);
         }
     }

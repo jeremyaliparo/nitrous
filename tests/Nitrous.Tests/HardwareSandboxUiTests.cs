@@ -367,9 +367,9 @@ public sealed class HardwareSandboxUiTests
     }
 
     [Theory]
-    [InlineData("an16s-61", false)] // RGB lighting controller present: firmware sound pulse hidden
+    [InlineData("an16s-61", false)] // RGB lighting controller present: hidden immediately without visiting Keyboard tab
     [InlineData("anv15-52", true)]  // Non-RGB EC HID backlight: firmware sound pulse available
-    public void SetupPage_Search_HardwareGatingHidesUnsupportedFirmwareBacklight(string profile, bool expectPresent)
+    public void SetupPage_Search_HardwareGatingHidesUnsupportedFirmwareBacklightImmediately(string profile, bool expectPresent)
     {
         StaUi.Run(() =>
         {
@@ -379,9 +379,6 @@ public sealed class HardwareSandboxUiTests
                 ["KbBrightLevel"] = 50
             });
             var page = new SetupPage();
-            page.SelectCategory("keys");
-            StaUi.PumpUntil(() => !page.IsKeyboardRefreshInFlight, 3000);
-
             var box = Named<TextBox>(page, "SetupSearchBox");
             var hitsPanel = Named<System.Windows.Controls.Primitives.UniformGrid>(page, "SetupSearchHits");
 
@@ -397,6 +394,19 @@ public sealed class HardwareSandboxUiTests
                 Assert.Contains("pulse_with_sound", ids);
             else
                 Assert.DoesNotContain("pulse_with_sound", ids);
+
+            box.Text = "backlight";
+            ids.Clear();
+            foreach (var child in hitsPanel.Children)
+            {
+                if (child is Border { Tag: string id })
+                    ids.Add(id);
+            }
+
+            if (expectPresent)
+                Assert.Contains("backlight_brightness", ids);
+            else
+                Assert.DoesNotContain("backlight_brightness", ids);
         });
     }
 }

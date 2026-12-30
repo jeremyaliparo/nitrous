@@ -151,9 +151,30 @@ public sealed class SetupSearchTests
     {
         Loc.UseLanguage("en");
         var hits = SetupSearchEngine.Search("sections");
-        Assert.NotEmpty(hits);
-        Assert.Equal("theme_surfaces", hits[0].Entry.Id);
-        Assert.Contains(hits, h => h.Entry.Id == "dashboard_cards");
+        Assert.Equal(["theme_surfaces", "dashboard_cards"], hits.Select(h => h.Entry.Id).ToArray());
+    }
+
+    [Fact]
+    public void Search_ShortAndFuzzyQueries_DoNotReturnNoisyMatches()
+    {
+        Loc.UseLanguage("en");
+
+        var sectHits = SetupSearchEngine.Search("sect").Select(h => h.Entry.Id).ToArray();
+        Assert.Contains("theme_surfaces", sectHits);
+        Assert.DoesNotContain("backlight_brightness", sectHits);
+
+        var secHits = SetupSearchEngine.Search("sec").Select(h => h.Entry.Id).ToArray();
+        Assert.DoesNotContain("mic_guard", secHits);
+        Assert.DoesNotContain("hardware_hud", secHits);
+    }
+
+    [Fact]
+    public void ComputeTargetScrollOffset_KeepsHeaderVisibleWhenTargetFits()
+    {
+        Assert.Equal(0, SetupPage.ComputeTargetScrollOffset(targetTop: 240, targetHeight: 50, viewportHeight: 700, currentOffset: 0));
+        Assert.Equal(0, SetupPage.ComputeTargetScrollOffset(targetTop: 240, targetHeight: 50, viewportHeight: 0, currentOffset: 100));
+        Assert.Equal(200, SetupPage.ComputeTargetScrollOffset(targetTop: 400, targetHeight: 80, viewportHeight: 400, currentOffset: 200));
+        Assert.Equal(720, SetupPage.ComputeTargetScrollOffset(targetTop: 800, targetHeight: 80, viewportHeight: 400, currentOffset: 0));
     }
 
     [Fact]

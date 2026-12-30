@@ -64,50 +64,73 @@
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Grid Width="228">
-                            <TextBox x:Name="SetupSearchBox" Style="{StaticResource DesktopTextBox}"
-                                     Height="26" Padding="24,0,46,0" TextChanged="SetupSearch_Changed"
-                                     PreviewKeyDown="SetupSearchBox_PreviewKeyDown"/>
-                            <Path Data="{StaticResource IconSearch}" Width="11" Height="11" Stretch="Uniform"
-                                  HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"
-                                  Fill="{DynamicResource TextDimBrush}" IsHitTestVisible="False"/>
-                            <TextBlock Text="{loc:Tr S0768}" FontSize="9" Foreground="{DynamicResource TextDimBrush}"
-                                       Margin="26,0,48,0" VerticalAlignment="Center" IsHitTestVisible="False"
-                                       TextTrimming="CharacterEllipsis">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Text, ElementName=SetupSearchBox}" Value="">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0"
-                                    Padding="5,1" CornerRadius="{DynamicResource DesktopControlRadius}"
-                                    Background="{DynamicResource DesktopPanelBrush}"
-                                    BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1"
-                                    IsHitTestVisible="False">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding Text, ElementName=SetupSearchBox}" Value=""/>
-                                                    <Condition Binding="{Binding IsKeyboardFocused, ElementName=SetupSearchBox}" Value="False"/>
-                                                </MultiDataTrigger.Conditions>
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </MultiDataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <TextBlock Text="Ctrl+F" FontSize="7.5" FontFamily="{DynamicResource NumFontFamily}"
-                                           Foreground="{DynamicResource TextDimBrush}"/>
-                            </Border>
-                        </Grid>
+                        <Border Width="228" Height="26"
+                                CornerRadius="{DynamicResource DesktopControlRadius}"
+                                Background="{DynamicResource DesktopBgBrush}"
+                                BorderThickness="1"
+                                SnapsToDevicePixels="True">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource DesktopLine2Brush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=SetupSearchBox}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconSearch}" Width="11" Height="11" Stretch="Uniform"
+                                      Margin="8,0,6,0" VerticalAlignment="Center"
+                                      Fill="{DynamicResource TextDimBrush}" IsHitTestVisible="False"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Stretch">
+                                    <TextBox x:Name="SetupSearchBox" Style="{StaticResource SetupSearchTextBox}"
+                                             TextChanged="SetupSearch_Changed"
+                                             PreviewKeyDown="SetupSearchBox_PreviewKeyDown"/>
+                                    <TextBlock Text="{loc:Tr S0768}" FontSize="9" Foreground="{DynamicResource TextDimBrush}"
+                                               Margin="2,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=SetupSearchBox}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <Border Grid.Column="2" VerticalAlignment="Center" Margin="4,0,5,0"
+                                        Padding="5,1" CornerRadius="{DynamicResource DesktopControlRadius}"
+                                        Background="{DynamicResource DesktopPanelBrush}"
+                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1"
+                                        IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Text, ElementName=SetupSearchBox}" Value=""/>
+                                                        <Condition Binding="{Binding IsKeyboardFocused, ElementName=SetupSearchBox}" Value="False"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="Ctrl+F" FontSize="7.5" FontFamily="{DynamicResource NumFontFamily}"
+                                               Foreground="{DynamicResource TextDimBrush}"/>
+                                </Border>
+                            </Grid>
+                        </Border>
                         <Button x:Name="SetupClearSearchBtn" Content="{loc:Tr S0769}" Style="{StaticResource SmallButton}"
                                 Margin="6,0,0,0" Height="26" Visibility="Collapsed" Click="SetupClearSearch_Click"/>
                     </StackPanel>

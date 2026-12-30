@@ -67,7 +67,7 @@ internal static class SetupSearchEngine
             "power",
             "",
             "SetupChargeLimitRow",
-            ["S0456", "S0489"],
+            ["S0456"],
             ["Charge to 100% once"],
             "charge limit 80% 100% charge once full charge battery cap conservation lifespan"),
         new(
@@ -77,7 +77,7 @@ internal static class SetupSearchEngine
             "power",
             "",
             "SetupUsbChargingRow",
-            ["S0490", "S0491", "S0492"],
+            ["S0490", "S0492"],
             [],
             "usb charging off power off battery floor 10% 20% 30% phone port ports sleep"),
         new(
@@ -87,7 +87,7 @@ internal static class SetupSearchEngine
             "power",
             "",
             "BatteryCalibrationCard",
-            ["S0493", "S0494", "S0495", "S0771", "S0772", "S0773"],
+            ["S0493", "S0495", "S0771", "S0773"],
             [],
             "battery calibrate calibration drain empty full 100% capacity relearn cycle"),
         new(
@@ -97,7 +97,7 @@ internal static class SetupSearchEngine
             "power",
             "",
             "SetupAutoSwitchCard",
-            ["S0774", "S0070", "S0071", "S0748", "S0749"],
+            ["S0774", "S0070", "S0748", "S0749"],
             [],
             "autoswitch auto switch scene power source ac dc plugged unplugged adapter charger battery automation profile"),
         new(
@@ -107,7 +107,7 @@ internal static class SetupSearchEngine
             "power",
             "",
             "SetupAppProfilesCard",
-            ["S0499", "S0500", "S0501", "S0502", "S0505", "S0506", "S0078"],
+            ["S0499", "S0500", "S0505", "S0506"],
             [],
             "app profiles per-app per app rule rules exe game games program application pause automatic scene"),
         new(
@@ -117,7 +117,7 @@ internal static class SetupSearchEngine
             "system",
             "",
             "SetupDeepGpuRow",
-            ["S0507", "S0508", "S0509"],
+            ["S0507", "S0508"],
             [],
             "gpu dgpu nvidia nvml telemetry clocks load vram power watts driver sleep d3 sensor"),
         new(
@@ -127,7 +127,7 @@ internal static class SetupSearchEngine
             "system",
             "",
             "SetupDeepCpuRow",
-            ["S0507", "S0510", "S0511"],
+            ["S0507", "S0510"],
             [],
             "cpu processor telemetry effective clock package power pawnio driver msr watts sensor"),
         new(
@@ -137,7 +137,7 @@ internal static class SetupSearchEngine
             "system",
             "",
             "SetupTrayHistoryRow",
-            ["S0507", "S0672", "S0673"],
+            ["S0507", "S0672"],
             [],
             "tray telemetry history graph chart 15 min 15m background closed recording thermal"),
         new(
@@ -147,7 +147,7 @@ internal static class SetupSearchEngine
             "system",
             "",
             "SetupStartupCard",
-            ["S0090", "S0512", "S0513"],
+            ["S0090", "S0512"],
             [],
             "startup autostart auto start boot login logon sign-in sign in launch tray windows"),
         new(
@@ -167,7 +167,7 @@ internal static class SetupSearchEngine
             "system",
             "",
             "SetupAcerServicesCard",
-            ["S0095", "S0518", "S0519", "S0520", "S0521", "S0522"],
+            ["S0095", "S0518", "S0520"],
             [],
             "acer oem services nitrosense bloat background tasks disable restore telemetry"),
         new(
@@ -177,7 +177,7 @@ internal static class SetupSearchEngine
             "system",
             "",
             "SetupDiagnosticsCard",
-            ["S0523", "S0524", "S0525", "S0526", "S0527"],
+            ["S0523", "S0525", "S0526", "S0527"],
             [],
             "diagnostics ec probe export zip bundle log logs folder debug report bug troubleshoot wmi firmware"),
         new(
@@ -188,9 +188,8 @@ internal static class SetupSearchEngine
             "",
             "SetupHotkeysCard",
             [
-                "S0528", "S0529", "S0110", "S0111", "S0112", "S0113", "S0114", "S0115", "S0530",
-                "S0663", "S0664", "S0117", "S0531", "S0119", "S0120", "S0121", "S0122", "S0123",
-                "S0124", "S0532", "S0126", "S0127", "S0128", "S0533", "S0130", "S0534", "S0132", "S0535"
+                "S0528", "S0529", "S0111", "S0112", "S0114", "S0115", "S0663",
+                "S0117", "S0119", "S0121", "S0123", "S0532", "S0127", "S0128", "S0130", "S0132"
             ],
             [],
             "hotkey hotkeys shortcut shortcuts keybind keybinds keybinding bind macro mute mic overlay hud nvidia fan power mode scene next scene screen sync sound sync lighting effect"),
@@ -201,7 +200,7 @@ internal static class SetupSearchEngine
             "keys",
             "",
             "SetupBacklightTimeoutRow",
-            ["S0775", "S0537", "S0147"],
+            ["S0775", "S0537"],
             [],
             "backlight auto-off auto off autooff timeout sleep inactivity timer keyboard light behavior behaviour 30s 1m 5m"),
         new(
@@ -211,7 +210,7 @@ internal static class SetupSearchEngine
             "keys",
             "",
             "WindowsKeyLockCard",
-            ["S0661", "S0662"],
+            ["S0661"],
             [],
             "windows key win key winkey super key lock disable start menu gaming"),
         new(
@@ -221,7 +220,7 @@ internal static class SetupSearchEngine
             "keys",
             "",
             "SetupStickyKeysRow",
-            ["S0134", "S0536"],
+            ["S0134"],
             [],
             "sticky keys shift accessibility ease of access beep shortcut windows"),
         new(
@@ -231,7 +230,7 @@ internal static class SetupSearchEngine
             "keys",
             "",
             "SetupFirmwareBrightnessRow",
-            ["S0776", "S0538", "S0137", "S0782", "S0783"],
+            ["S0776", "S0538", "S0782"],
             [],
             "firmware backlight brightness keyboard light level startup brightness apply at startup fn key non-rgb"),
         new(
@@ -241,7 +240,7 @@ internal static class SetupSearchEngine
             "keys",
             "",
             "SetupFirmwareSoundPulseRow",
-            ["S0776", "S0138", "S0139", "S0141", "S0142", "S0143", "S0144", "S0145"],
+            ["S0776", "S0138", "S0141", "S0142", "S0143", "S0144", "S0145"],
             [],
             "pulse with sound audio sync music keyboard backlight vibe beat peak sensitivity firmware"),
         new(
@@ -251,7 +250,7 @@ internal static class SetupSearchEngine
             "sound",
             "",
             "SetupMicGuardCard",
-            ["S0581", "S0777", "S0582", "S0268"],
+            ["S0581", "S0777"],
             [],
             "microphone mic guard audio input capture volume level gain lock pin mute recording voice discord auto adjust"),
         new(
@@ -261,7 +260,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupAppearanceCard",
-            ["S0152", "S0155", "S0158", "S0157", "S0051", "S0160", "S0541", "S0156", "S0161"],
+            ["S0152", "S0155", "S0158", "S0157", "S0051", "S0160", "S0541"],
             [],
             "appearance theme mode dark light system preset accent color colors colour colours violet palette custom"),
         new(
@@ -271,7 +270,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupThemeSurfacesRow",
-            ["S0162", "S0163", "S0156", "S0161"],
+            ["S0162", "S0163"],
             [],
             "background backgrounds section sections surface surfaces card cards panel panels canvas midnight obsidian slate paper contrast color colour"),
         new(
@@ -281,7 +280,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupThemeTypographyGroup",
-            ["S0164", "S0170", "S0173", "S0174", "S0175", "S0542", "S0543", "S0544", "S0659", "S0660"],
+            ["S0164", "S0170", "S0173", "S0174", "S0175", "S0542", "S0543", "S0544", "S0659"],
             [],
             "font typography typeface corners radius rounded soft square temperature unit celsius fahrenheit c f language locale translation english russian german french spanish portuguese turkish ukrainian indonesian"),
         new(
@@ -291,7 +290,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupThemeScrollbarsRow",
-            ["S0545", "S0546"],
+            ["S0545"],
             [],
             "scrollbar scrollbars scroll bar hide show wheel"),
         new(
@@ -301,7 +300,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupDashboardModeRow",
-            ["S0780", "S0148", "S0539", "S0540", "S0150", "S0151"],
+            ["S0780", "S0148", "S0539", "S0150", "S0151"],
             [],
             "dashboard mode compact desktop mini card full window switch layout ui interface"),
         new(
@@ -311,7 +310,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupDashboardCardsRow",
-            ["S0780", "S0564", "S0012", "S0450", "S0031", "S0471"],
+            ["S0780", "S0012", "S0450", "S0031", "S0471"],
             [],
             "dashboard cards widgets sections panels show hide toggle visibility temperature power display fans home"),
         new(
@@ -331,7 +330,7 @@ internal static class SetupSearchEngine
             "theme",
             "look",
             "SetupAnimationsCard",
-            ["S0678", "S0679", "S0674", "S0675", "S0676", "S0677", "S0680", "S0681", "S0682", "S0683", "S0684", "S0685"],
+            ["S0678", "S0674", "S0676", "S0680", "S0682", "S0684"],
             [],
             "animation animations motion smooth scroll scrolling spring snappy gentle chart transitions page tab icon hover window fade slide reduced motion"),
         new(
@@ -342,10 +341,10 @@ internal static class SetupSearchEngine
             "hud",
             "HardwareOverlayCard",
             [
-                "S0191", "S0552", "S0194", "S0195", "S0196", "S0197", "S0198", "S0199", "S0164",
+                "S0191", "S0194", "S0195", "S0196", "S0197", "S0198", "S0199", "S0164",
                 "S0200", "S0201", "S0202", "S0554", "S0555", "S0556", "S0557", "S0558", "S0559",
                 "S0560", "S0561", "S0211", "S0562", "S0213", "S0488", "S0563", "S0666", "S0667",
-                "S0668", "S0669", "S0670", "S0671"
+                "S0668", "S0669", "S0670"
             ],
             [],
             "hud osd overlay fps frame time frametime avg 1% low 0.1% low monitor rtss sensor sensors cpu gpu ram vram battery fan clock load temp temperature thermal alert color colour opacity click-through refresh rate design layout position size pill minimal meters"),
@@ -356,7 +355,7 @@ internal static class SetupSearchEngine
             "theme",
             "hud",
             "SetupToastTrayCard",
-            ["S0216", "S0217", "S0218", "S0223", "S0228", "S0233", "S0234", "S0665", "S0239", "S0596", "S0242"],
+            ["S0216", "S0218", "S0223", "S0228", "S0233", "S0234", "S0665", "S0239", "S0596"],
             [],
             "toast osd popup notification banner tray icon system tray taskbar temperature temp refresh color colors colour colours duration position design size profile mode reset"),
         new(
@@ -367,7 +366,7 @@ internal static class SetupSearchEngine
             "",
             "SetupAboutCard",
             [
-                "S0565", "S0566", "S0567", "S0576", "S0577", "S0578", "S0579", "S0580",
+                "S0567", "S0576", "S0577", "S0579",
                 "S0246", "S0249", "S0251", "S0253", "S0255", "S0257", "S0259"
             ],
             [],
@@ -725,14 +724,14 @@ internal static class SetupSearchEngine
                 continue;
             }
 
-            if (raw.Length >= 2 &&
+            if (raw.Length >= 4 &&
                 (w.Contains(raw, StringComparison.Ordinal) || cw.Contains(canon, StringComparison.Ordinal)))
             {
                 best = BestMatch(best, MatchKind.Substring);
                 continue;
             }
 
-            if (allowFuzzy && raw.Length >= 4)
+            if (allowFuzzy && raw.Length >= 5)
             {
                 if (IsFuzzyWordMatch(raw, w) || (canon != raw && IsFuzzyWordMatch(canon, cw)))
                     best = BestMatch(best, MatchKind.Fuzzy);
@@ -751,18 +750,14 @@ internal static class SetupSearchEngine
     private static bool IsFuzzyWordMatch(string query, string word)
     {
         var len = query.Length;
-        if (len <= 3) return false;
+        if (len < 5 || word.Length < 4) return false;
 
-        var maxDist = len <= 6 ? 1 : 2;
+        var maxDist = len >= 8 ? 2 : 1;
         if (Math.Abs(len - word.Length) > maxDist) return false;
 
-        if (len <= 6)
-        {
-            if (word.Length == 0) return false;
-            var firstMatches = query[0] == word[0];
-            var firstTwoTransposed = word.Length >= 2 && query[0] == word[1] && query[1] == word[0];
-            if (!firstMatches && !firstTwoTransposed) return false;
-        }
+        var firstMatches = query[0] == word[0];
+        var firstTwoTransposed = word.Length >= 2 && query[0] == word[1] && query[1] == word[0];
+        if (!firstMatches && !firstTwoTransposed) return false;
 
         return DamerauLevenshtein(query, word, maxDist) <= maxDist;
     }
