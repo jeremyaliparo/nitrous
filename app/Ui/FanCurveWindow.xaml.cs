@@ -125,6 +125,19 @@ public sealed partial class FanCurveWindow : Window
 
     internal bool SuppressPrompts { get; set; }
 
+    public static readonly DependencyProperty ProfileWarningProperty =
+        DependencyProperty.RegisterAttached(
+            "ProfileWarning",
+            typeof(Visibility),
+            typeof(FanCurveWindow),
+            new PropertyMetadata(Visibility.Collapsed));
+
+    public static Visibility GetProfileWarning(DependencyObject element) =>
+        (Visibility)element.GetValue(ProfileWarningProperty);
+
+    public static void SetProfileWarning(DependencyObject element, Visibility value) =>
+        element.SetValue(ProfileWarningProperty, value);
+
     public FanCurveWindow(DashboardViewModel viewModel)
     {
         _viewModel = viewModel;
@@ -142,6 +155,9 @@ public sealed partial class FanCurveWindow : Window
         };
 
         LoadBaselineAndDrafts();
+
+        TogSnapToGrid.IsChecked = SettingsManager.Get(FanCurveHelper.SnapToGridSettingKey, 1) == 1;
+        TogShowGhost.IsChecked = SettingsManager.Get(FanCurveHelper.ShowGhostSettingKey, 1) == 1;
 
         _selectedProfile = EditableProfiles.Contains(_viewModel.ActivePowerProfile)
             ? _viewModel.ActivePowerProfile
@@ -329,6 +345,23 @@ public sealed partial class FanCurveWindow : Window
 
         var hotWarning = FanCurveHelper.HasHotZoneWarning(ActivePoints);
         HotZoneWarningBanner.Visibility = hotWarning ? Visibility.Visible : Visibility.Collapsed;
+        UpdateProfileWarnings();
+    }
+
+    private void UpdateProfileWarnings()
+    {
+        UpdateProfileWarning(ProfileQuietBtn, PowerProfile.Quiet);
+        UpdateProfileWarning(ProfileBalancedBtn, PowerProfile.Balanced);
+        UpdateProfileWarning(ProfilePerformanceBtn, PowerProfile.Performance);
+        UpdateProfileWarning(ProfileTurboBtn, PowerProfile.Turbo);
+    }
+
+    private void UpdateProfileWarning(RadioButton pill, PowerProfile profile)
+    {
+        var pair = _draftCurves[profile];
+        var warn = FanCurveHelper.HasHotZoneWarning(pair.Cpu) || FanCurveHelper.HasHotZoneWarning(pair.Gpu);
+        SetProfileWarning(pill, warn ? Visibility.Visible : Visibility.Collapsed);
+        pill.ToolTip = warn ? Loc.T("Fan speed is below 60% above 90°C — heavy loads may throttle.") : null;
     }
 
     private void UpdateProfileIndicators()
@@ -711,9 +744,17 @@ public sealed partial class FanCurveWindow : Window
         }
     }
 
-    private void ShowGhost_Click(object sender, RoutedEventArgs e)
+    private void ShowGhost_Toggled(object sender, RoutedEventArgs e)
     {
+        if (_suppressEvents) return;
+        SettingsManager.Save(FanCurveHelper.ShowGhostSettingKey, TogShowGhost.IsChecked == true ? 1 : 0);
         RedrawGraph();
+    }
+
+    private void SnapToGrid_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents) return;
+        SettingsManager.Save(FanCurveHelper.SnapToGridSettingKey, TogSnapToGrid.IsChecked == true ? 1 : 0);
     }
 
     private void EnableCurve_Toggled(object sender, RoutedEventArgs e)
@@ -987,6 +1028,7 @@ public sealed partial class FanCurveWindow : Window
         }
         ShowFlash(Loc.T("Copied curves to all profiles"));
         UpdateDirtyState();
+        UpdateBannerVisibility();
     }
 
     private void ExportBtn_Click(object sender, RoutedEventArgs e)

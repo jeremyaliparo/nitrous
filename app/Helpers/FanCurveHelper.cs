@@ -27,6 +27,8 @@ public static class FanCurveHelper
     public const int HotZoneCheckTemp = 95;
     public const int HotZoneMinRecommendedSpeed = 60;
     public const string MonotonicSettingKey = "FanCurveMonotonic";
+    public const string SnapToGridSettingKey = "FanCurveSnapToGrid";
+    public const string ShowGhostSettingKey = "FanCurveShowGhost";
     public const string CustomPresetsSettingKey = "FanCurveCustomPresets";
 
     private sealed class StoredPresetDto

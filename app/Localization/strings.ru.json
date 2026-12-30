@@ -1518,7 +1518,7 @@
   "Follow CPU": "Как у ЦП",
   "Min 1%": "Мин. 1%",
   "Fixed": "Фикс.",
-  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge": "Тяните точки · Двойной клик — добавить · ПКМ или Del — удалить · Стрелки — сдвиг",
+  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo": "Тяните точки · Двойной клик — добавить · ПКМ или Del — удалить · Стрелки — сдвиг · Tab — перебор · Ctrl+Z/Y — отмена/повтор",
   "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.": "Сглаживание температуры перед расчётом кривой. Отключается при ≥ 90°C.",
   "Fan target when the discrete GPU is asleep (D3) and reports no temperature.": "Цель вентилятора, когда дискретная GPU спит (D3) и не сообщает температуру.",
   "Ramp-down and smoothing are bypassed at ≥ 90°C.": "Замедление спада и сглаживание отключаются при ≥ 90°C.",
@@ -1564,5 +1564,6 @@
   "Flat 50%": "Ровно 50%",
   "Mirror curve edits across both CPU and GPU fans.": "Зеркально повторять правки кривой для вентиляторов CPU и GPU.",
   "Add a waypoint after the selected point": "Добавить точку после выбранной",
-  "Remove the selected waypoint": "Удалить выбранную точку"
+  "Remove the selected waypoint": "Удалить выбранную точку",
+  "Reset this fan's curve to the default for this profile": "Сбросить кривую этого вентилятора к значению по умолчанию для этого профиля"
 }

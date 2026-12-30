@@ -1518,7 +1518,7 @@
   "Follow CPU": "Suivre le CPU",
   "Min 1%": "Min 1%",
   "Fixed": "Fixe",
-  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge": "Glissez · Double-clic pour ajouter · Clic droit/Suppr pour retirer · Flèches pour ajuster",
+  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo": "Glissez · Double-clic pour ajouter · Clic droit/Suppr pour retirer · Flèches pour ajuster · Tab parcourt · Ctrl+Z/Y annuler/rétablir",
   "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.": "Lissage des températures avant lecture de la courbe. Désactivé à ≥ 90°C.",
   "Fan target when the discrete GPU is asleep (D3) and reports no temperature.": "Cible ventilateur lorsque le GPU dédié est en veille (D3) sans température.",
   "Ramp-down and smoothing are bypassed at ≥ 90°C.": "La décélération et le lissage sont désactivés à ≥ 90°C.",
@@ -1564,5 +1564,6 @@
   "Flat 50%": "Constant 50%",
   "Mirror curve edits across both CPU and GPU fans.": "Reporter les modifications de la courbe sur les ventilateurs CPU et GPU.",
   "Add a waypoint after the selected point": "Ajouter un point après le point sélectionné",
-  "Remove the selected waypoint": "Supprimer le point sélectionné"
+  "Remove the selected waypoint": "Supprimer le point sélectionné",
+  "Reset this fan's curve to the default for this profile": "Réinitialiser la courbe de ce ventilateur par défaut pour ce profil"
 }

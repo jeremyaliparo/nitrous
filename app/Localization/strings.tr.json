@@ -1518,7 +1518,7 @@
   "Follow CPU": "CPU'yu izle",
   "Min 1%": "Min %1",
   "Fixed": "Sabit",
-  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge": "Noktaları sürükle · Çift tıkla ekle · Sağ tık/Del sil · Oklarla kaydır",
+  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo": "Noktaları sürükle · Çift tıkla ekle · Sağ tık/Del sil · Oklarla kaydır · Tab gez · Ctrl+Z/Y geri al/yinele",
   "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.": "Eğri aranmadan önce sıcaklık okumalarının nasıl yumuşatılacağı. ≥ 90°C'de atlanır.",
   "Fan target when the discrete GPU is asleep (D3) and reports no temperature.": "Harici GPU uykudayken (D3) ve sıcaklık bildirmezken fan hedefi.",
   "Ramp-down and smoothing are bypassed at ≥ 90°C.": "Yavaşlama ve yumuşatma ≥ 90°C'de atlanır.",
@@ -1564,5 +1564,6 @@
   "Flat 50%": "Sabit %50",
   "Mirror curve edits across both CPU and GPU fans.": "Eğri düzenlemelerini hem CPU hem de GPU fanlarına yansıt.",
   "Add a waypoint after the selected point": "Seçili noktadan sonra bir nokta ekle",
-  "Remove the selected waypoint": "Seçili noktayı kaldır"
+  "Remove the selected waypoint": "Seçili noktayı kaldır",
+  "Reset this fan's curve to the default for this profile": "Bu fanın eğrisini bu profil için varsayılana sıfırla"
 }

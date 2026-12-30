@@ -1518,7 +1518,7 @@
   "Follow CPU": "Ikuti CPU",
   "Min 1%": "Min 1%",
   "Fixed": "Tetap",
-  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge": "Seret titik · Klik ganda tambah · Klik kanan/Del hapus · Panah geser",
+  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo": "Seret titik · Klik ganda tambah · Klik kanan/Del hapus · Panah geser · Tab berpindah · Ctrl+Z/Y urungkan/ulangi",
   "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.": "Cara pembacaan suhu diratakan sebelum membaca kurva. Dilewati pada ≥ 90°C.",
   "Fan target when the discrete GPU is asleep (D3) and reports no temperature.": "Target kipas saat dGPU tidur (D3) dan tidak melaporkan suhu.",
   "Ramp-down and smoothing are bypassed at ≥ 90°C.": "Ramp-down dan perataan dilewati pada ≥ 90°C.",
@@ -1564,5 +1564,6 @@
   "Flat 50%": "Datar 50%",
   "Mirror curve edits across both CPU and GPU fans.": "Cerminkan perubahan kurva ke kipas CPU dan GPU.",
   "Add a waypoint after the selected point": "Tambahkan titik setelah titik yang dipilih",
-  "Remove the selected waypoint": "Hapus titik yang dipilih"
+  "Remove the selected waypoint": "Hapus titik yang dipilih",
+  "Reset this fan's curve to the default for this profile": "Atur ulang kurva kipas ini ke bawaan untuk profil ini"
 }

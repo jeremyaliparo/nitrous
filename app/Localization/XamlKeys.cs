@@ -812,7 +812,7 @@ internal static class XamlKeys
         ["S0812"] = "Follow CPU",
         ["S0813"] = "Min 1%",
         ["S0814"] = "Fixed",
-        ["S0815"] = "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge",
+        ["S0815"] = "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo",
         ["S0816"] = "Reset",
         ["S0817"] = "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.",
         ["S0818"] = "Fan target when the discrete GPU is asleep (D3) and reports no temperature.",
@@ -827,6 +827,7 @@ internal static class XamlKeys
         ["S0827"] = "Mirror curve edits across both CPU and GPU fans.",
         ["S0828"] = "Add a waypoint after the selected point",
         ["S0829"] = "Remove the selected waypoint",
+        ["S0830"] = "Reset this fan's curve to the default for this profile",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

@@ -1518,7 +1518,7 @@
   "Follow CPU": "Follow CPU",
   "Min 1%": "Min 1%",
   "Fixed": "Fixed",
-  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge": "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows to nudge",
+  "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo": "Drag nodes · Double-click to add · Right-click or Del to remove · Arrows nudge · Tab cycles · Ctrl+Z/Y undo",
   "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.": "How temperature readings are smoothed before looking up the curve. Bypassed at ≥ 90°C.",
   "Fan target when the discrete GPU is asleep (D3) and reports no temperature.": "Fan target when the discrete GPU is asleep (D3) and reports no temperature.",
   "Ramp-down and smoothing are bypassed at ≥ 90°C.": "Ramp-down and smoothing are bypassed at ≥ 90°C.",
@@ -1564,5 +1564,6 @@
   "Flat 50%": "Flat 50%",
   "Mirror curve edits across both CPU and GPU fans.": "Mirror curve edits across both CPU and GPU fans.",
   "Add a waypoint after the selected point": "Add a waypoint after the selected point",
-  "Remove the selected waypoint": "Remove the selected waypoint"
+  "Remove the selected waypoint": "Remove the selected waypoint",
+  "Reset this fan's curve to the default for this profile": "Reset this fan's curve to the default for this profile"
 }

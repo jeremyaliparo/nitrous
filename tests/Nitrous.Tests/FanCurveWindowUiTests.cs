@@ -15,6 +15,7 @@ using Button = System.Windows.Controls.Button;
 using CheckBox = System.Windows.Controls.CheckBox;
 using ComboBox = System.Windows.Controls.ComboBox;
 using RadioButton = System.Windows.Controls.RadioButton;
+using ToggleButton = System.Windows.Controls.Primitives.ToggleButton;
 using SolidColorBrush = System.Windows.Media.SolidColorBrush;
 using TextBox = System.Windows.Controls.TextBox;
 using Size = System.Windows.Size;
@@ -359,6 +360,82 @@ public sealed class FanCurveWindowUiTests
             combo.SelectedIndex = 1;
             Named<RadioButton>(win, "ProfileTurboBtn").IsChecked = true;
             Assert.Equal(0, combo.SelectedIndex);
+
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void SnapAndGhost_TogglesPersist()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced,
+                [FanCurveHelper.SnapToGridSettingKey] = 0,
+                [FanCurveHelper.ShowGhostSettingKey] = 0
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            var snap = Named<CheckBox>(win, "TogSnapToGrid");
+            var ghost = Named<ToggleButton>(win, "TogShowGhost");
+
+            Assert.False(snap.IsChecked);
+            Assert.False(ghost.IsChecked);
+
+            snap.IsChecked = true;
+            ghost.IsChecked = true;
+
+            Assert.Equal(1, SettingsManager.Get(FanCurveHelper.SnapToGridSettingKey, 0));
+            Assert.Equal(1, SettingsManager.Get(FanCurveHelper.ShowGhostSettingKey, 0));
+
+            win.Close();
+
+            var win2 = new FanCurveWindow(vm) { SuppressPrompts = true };
+            Assert.True(Named<CheckBox>(win2, "TogSnapToGrid").IsChecked);
+            Assert.True(Named<ToggleButton>(win2, "TogShowGhost").IsChecked);
+            win2.Close();
+        });
+    }
+
+    [Fact]
+    public void HotZoneWarning_MarksProfilePill()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            var balanced = Named<RadioButton>(win, "ProfileBalancedBtn");
+            var turbo = Named<RadioButton>(win, "ProfileTurboBtn");
+
+            Assert.Equal(Visibility.Collapsed, FanCurveWindow.GetProfileWarning(balanced));
+            Assert.Equal(Visibility.Collapsed, FanCurveWindow.GetProfileWarning(turbo));
+
+            Named<ComboBox>(win, "PresetComboBox").SelectedIndex = 5; // Flat 50%
+
+            Assert.Equal(Visibility.Visible, FanCurveWindow.GetProfileWarning(balanced));
+            Assert.Equal(Visibility.Collapsed, FanCurveWindow.GetProfileWarning(turbo));
+
+            var pill = Named<RadioButton>(win, "ProfileBalancedBtn");
+            pill.ApplyTemplate();
+            win.UpdateLayout();
+            win.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            var warnDot = pill.Template.FindName("WarnDot", pill) as System.Windows.Shapes.Ellipse;
+            Assert.NotNull(warnDot);
+            Assert.Equal(Visibility.Visible, warnDot.Visibility);
+
+            // Reset CPU only: GPU still Flat 50%, so the pill still warns.
+            Click(Named<Button>(win, "BtnReset"));
+            Assert.Equal(Visibility.Visible, FanCurveWindow.GetProfileWarning(balanced));
+
+            Named<RadioButton>(win, "TabGpu").IsChecked = true;
+            Click(Named<Button>(win, "BtnReset"));
+            Assert.Equal(Visibility.Collapsed, FanCurveWindow.GetProfileWarning(balanced));
 
             win.Close();
         });
