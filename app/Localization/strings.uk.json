@@ -1575,5 +1575,11 @@
   "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Скопіювати криві ЦП і ГП цього профілю в Тихий, Збалансований, Продуктивність і Турбо.",
   "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Скопіювати криві ЦП і ГП цього профілю в буфер обміну у форматі JSON для обміну або резервної копії.",
   "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Завантажити криві ЦП і ГП із буфера обміну в цей профіль (експортований JSON або пари темп,швидкість).",
-  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Не допускає зниження швидкості вентилятора за вищої температури. Перетягування точки вгору піднімає гарячіші точки, а вниз — опускає холодніші."
+  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Не допускає зниження швидкості вентилятора за вищої температури. Перетягування точки вгору піднімає гарячіші точки, а вниз — опускає холодніші.",
+  "Battery capacity, wear and charge cycles": "Ємність, зношення та цикли заряджання батареї",
+  "Background & sections": "Фон і розділи",
+  "Window background and card section surfaces": "Поверхні фону вікна та розділів карток",
+  "No settings match \"{0}\".": "Немає налаштувань за запитом «{0}».",
+  "Try a different term or pick a topic:": "Спробуйте інший запит або оберіть тему:",
+  "Matched: {0}": "Збіглося: {0}"
 }

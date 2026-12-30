@@ -1575,5 +1575,11 @@
   "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Copia las curvas de CPU y GPU de este perfil a Silencioso, Equilibrado, Rendimiento y Turbo.",
   "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Copia las curvas de CPU y GPU de este perfil al portapapeles en JSON para compartir o respaldar.",
   "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Carga curvas de CPU y GPU desde el portapapeles en este perfil (JSON exportado o pares temp,velocidad).",
-  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Evita que la velocidad del ventilador baje a temperaturas más altas. Arrastrar un punto hacia arriba sube los más calientes y hacia abajo baja los más fríos."
+  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Evita que la velocidad del ventilador baje a temperaturas más altas. Arrastrar un punto hacia arriba sube los más calientes y hacia abajo baja los más fríos.",
+  "Battery capacity, wear and charge cycles": "Capacidad, desgaste y ciclos de carga de la batería",
+  "Background & sections": "Fondo y secciones",
+  "Window background and card section surfaces": "Superficies de fondo de la ventana y de las secciones",
+  "No settings match \"{0}\".": "Ningún ajuste coincide con \"{0}\".",
+  "Try a different term or pick a topic:": "Prueba otro término o elige un tema:",
+  "Matched: {0}": "Coincidencia: {0}"
 }

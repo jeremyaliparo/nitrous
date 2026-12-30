@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -62,6 +63,7 @@ public sealed partial class SetupPage : UserControl
         AboutBuildText.Text = string.IsNullOrEmpty(AppVersion.Commit) ? string.Empty : Loc.F("Build {0}", AppVersion.Commit);
         Unloaded += (_, _) =>
         {
+            ClearActiveHighlight();
             _overlayOpacityDebouncer.Flush();
             _overlayOpacityDebouncer.Dispose();
             foreach (var debouncer in _micPinDebouncers.Values)
@@ -287,50 +289,46 @@ public sealed partial class SetupPage : UserControl
         ToastPreviewBorder.Padding = design is "Compact" or "Minimal" ? new Thickness(10, 5, 10, 5) : new Thickness(12, 8, 12, 8);
     }
 
-    private static readonly (string Title, string Desc, string Cat, string Sub)[] SearchIndex =
-    [
-        ("Charge limit", "Battery · stops charging at 80%", "power", ""),
-        ("USB charging", "Power USB ports while off (10% / 20% / 30%)", "power", ""),
-        ("Battery calibration", "Drain to empty and recharge to 100%", "power", ""),
-        ("Auto-Switch Scene", "Switch scene on AC vs DC (battery)", "power", ""),
-        ("App profiles", "Apply a scene while a chosen app runs", "power", ""),
-        ("Deep GPU telemetry", "NVIDIA clocks, load, VRAM and power", "system", ""),
-        ("Deep CPU telemetry", "Effective clock and PawnIO package power", "system", ""),
-        ("Tray telemetry history", "Keep 15 min of graph history while closed", "system", ""),
-        ("Run on startup", "Start Nitrous in the tray at sign-in", "system", ""),
-        ("Boot logo", "Custom splash picture at power-on", "system", ""),
-        ("Acer services", "Disable or restore Acer OEM services", "system", ""),
-        ("Diagnostics & EC probe", "Export zip bundle, EC probe, open logs", "system", ""),
-        ("Global hotkeys", "Dashboard, Power Mode, Scenes, Fans, Mute, HUD, Sync", "keys", ""),
-        ("Backlight auto-off", "Turn off keyboard backlight after inactivity", "keys", ""),
-        ("Windows key lock", "Prevent Windows key opening Start", "keys", ""),
-        ("Sticky Keys", "Windows accessibility setting", "keys", ""),
-        ("Microphone guard", "Pin capture input level & mute per mic", "sound", ""),
-        ("Dashboard mode", "Switch between Compact and Desktop window", "theme", "look"),
-        ("Theme mode, preset & accent", "Dark/Light/System, presets, colours", "theme", "look"),
-        ("Font, corners & language", "Typography, radius, °C/°F, 9 languages", "theme", "look"),
-        ("UI scale & window opacity", "90–125% scale, 90–100% opacity, reset size", "theme", "look"),
-        ("Animations & smooth scrolling", "Chart motion, scroll spring, transitions", "theme", "look"),
-        ("Dashboard cards", "Show/hide Temperature, Power, Display, Fans", "theme", "look"),
-        ("Hardware overlay (HUD) & FPS", "Click-through overlay, 18 CPU/GPU/SYS/FPS sensors", "theme", "hud"),
-        ("Toast & tray colours", "Profile toast design, position, tray icon style", "theme", "hud"),
-        ("About, licence & privacy", "MIT licence, GitHub, Discord, zero telemetry", "about", "")
-    ];
+    private bool _clearingSearch;
+    private bool _batteryCalibrationProbed;
+    private volatile bool _bootLogoProbed;
+    private volatile bool _bootLogoSupported;
+    private bool _keyboardProbed;
 
-    // Localized tab labels (S0049 Power, S0051 System, S0053 Keyboard, S0055 Sound, S0057 Theme, S0059 About);
-    // S0423 is "SETUP" itself, so no category tag needs a new key.
-    private static string SearchCategoryLabel(string cat) => cat switch
+    private readonly List<(SetupSearchHit Hit, Border Card)> _currentSearchCards = new();
+    private int _selectedSearchIndex = -1;
+    private int _hoveredSearchIndex = -1;
+    private int _searchJumpToken;
+    private Border? _highlightedBorder;
+    private bool _highlightedBorderFilled;
+    private int _highlightToken;
+
+    internal void FocusSearch()
     {
-        "power" => Loc.X("S0049"),
-        "system" => Loc.X("S0051"),
-        "keys" => Loc.X("S0053"),
-        "sound" => Loc.X("S0055"),
-        "theme" => Loc.X("S0057"),
-        "about" => Loc.X("S0059"),
-        _ => cat
+        if (SetupSearchBox is null) return;
+        SetupSearchBox.Focus();
+        SetupSearchBox.SelectAll();
+    }
+
+    private bool IsSearchEntryAvailable(SetupSearchEntry entry) => entry.Id switch
+    {
+        "win_key_lock" => _windowsKeyLockAvailable,
+        "battery_calibration" => !_batteryCalibrationProbed || BatteryCalibrationCard.Visibility == Visibility.Visible,
+        "boot_logo" => !_bootLogoProbed || _bootLogoSupported,
+        "backlight_brightness" or "pulse_with_sound" => !_keyboardProbed || _brightnessAvailable,
+        _ => true
     };
 
-    private bool _clearingSearch;
+    private bool IsCategorySelected(string cat) => cat switch
+    {
+        "power" => SetupPowerTab.IsChecked == true,
+        "system" => SetupSystemTab.IsChecked == true,
+        "keys" => SetupKeysTab.IsChecked == true,
+        "sound" => SetupSoundTab.IsChecked == true,
+        "theme" => SetupThemeTab.IsChecked == true,
+        "about" => SetupAboutTab.IsChecked == true,
+        _ => false
+    };
 
     private void SetupSearch_Changed(object sender, TextChangedEventArgs e)
     {
@@ -341,6 +339,10 @@ public sealed partial class SetupPage : UserControl
         if (q.Length == 0)
         {
             SetupSearchPanel.Visibility = Visibility.Collapsed;
+            if (SetupSearchEmpty is not null) SetupSearchEmpty.Visibility = Visibility.Collapsed;
+            _currentSearchCards.Clear();
+            _selectedSearchIndex = -1;
+            _hoveredSearchIndex = -1;
             if (!_clearingSearch) ShowCategory();
             return;
         }
@@ -353,39 +355,80 @@ public sealed partial class SetupPage : UserControl
         SetupAboutPanel.Visibility = Visibility.Collapsed;
         SetupSearchPanel.Visibility = Visibility.Visible;
 
-        var hits = SearchIndex.Where(x =>
-        {
-            var raw = x.Title + " " + x.Desc + " " + x.Cat + " " + SearchCategoryLabel(x.Cat);
-            var localized = Loc.T(x.Title) + " " + Loc.T(x.Desc) + " " + Loc.T(x.Cat) + " " + SearchCategoryLabel(x.Cat);
-            return raw.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || localized.Contains(q, StringComparison.OrdinalIgnoreCase);
-        }).ToList();
+        var hits = SetupSearchEngine.Search(q, IsSearchEntryAvailable);
         SetupSearchCount.Text = hits.Count == 1 ? Loc.T("1 match") : Loc.F("{0} matches", hits.Count);
         SetupSearchHits.Children.Clear();
+        _currentSearchCards.Clear();
+        _hoveredSearchIndex = -1;
 
-        foreach (var hit in hits)
+        if (hits.Count == 0)
         {
+            SetupSearchHits.Visibility = Visibility.Collapsed;
+            if (SetupSearchEmpty is not null)
+            {
+                SetupSearchEmpty.Visibility = Visibility.Visible;
+                SetupSearchEmptyTitle.Text = Loc.F("No settings match \"{0}\".", q);
+                SetupSearchEmptyHint.Text = Loc.T("Try a different term or pick a topic:");
+                SetupSearchSuggestions.Children.Clear();
+                var chipStyle = TryFindResource("SearchSuggestionChip") as Style;
+                foreach (var suggestion in SetupSearchEngine.DefaultSuggestionQueries())
+                {
+                    var chip = new Button { Content = suggestion };
+                    if (chipStyle is not null) chip.Style = chipStyle;
+                    var term = suggestion;
+                    chip.Click += (_, _) =>
+                    {
+                        SetupSearchBox.Text = term;
+                        SetupSearchBox.Focus();
+                        SetupSearchBox.CaretIndex = term.Length;
+                    };
+                    SetupSearchSuggestions.Children.Add(chip);
+                }
+            }
+            _selectedSearchIndex = -1;
+            return;
+        }
+
+        if (SetupSearchEmpty is not null) SetupSearchEmpty.Visibility = Visibility.Collapsed;
+        SetupSearchHits.Visibility = Visibility.Visible;
+
+        for (var i = 0; i < hits.Count; i++)
+        {
+            var hit = hits[i];
+            var cardIndex = i;
             var card = new Border
             {
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(11, 8, 11, 8),
                 Margin = new Thickness(0, 0, 8, 8),
-                Cursor = System.Windows.Input.Cursors.Hand
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Tag = hit.Entry.Id
             };
             card.SetResourceReference(Border.CornerRadiusProperty, "DesktopInnerRadius");
-            card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
-            card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var sp = new StackPanel();
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
             Grid.SetColumn(sp, 0);
-            var hitTitle = new TextBlock { Text = Loc.T(hit.Title), FontSize = 9.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+
+            var hitTitle = new TextBlock { FontSize = 9.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
             hitTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            SetHighlightedText(hitTitle, Loc.T(hit.Entry.Title), q);
             sp.Children.Add(hitTitle);
-            var hitDesc = new TextBlock { Text = Loc.T(hit.Desc), FontSize = 8, TextWrapping = TextWrapping.Wrap };
+
+            var hitDesc = new TextBlock { FontSize = 8, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) };
             hitDesc.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            SetHighlightedText(hitDesc, Loc.T(hit.Entry.Desc), q);
             sp.Children.Add(hitDesc);
+
+            if (!string.IsNullOrEmpty(hit.MatchedDetail))
+            {
+                var detailTb = new TextBlock { FontSize = 7.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
+                detailTb.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+                SetHighlightedText(detailTb, Loc.F("Matched: {0}", hit.MatchedDetail), q);
+                sp.Children.Add(detailTb);
+            }
+
             g.Children.Add(sp);
             var tag = new Border
             {
@@ -393,32 +436,245 @@ public sealed partial class SetupPage : UserControl
                 VerticalAlignment = VerticalAlignment.Center
             };
             tag.SetResourceReference(FrameworkElement.StyleProperty, "PillChip");
-            var tagText = new TextBlock { Text = SearchCategoryLabel(hit.Cat).ToUpperInvariant() + " →", FontSize = 8 };
+            var tagText = new TextBlock { Text = SetupSearchEngine.CategoryBreadcrumb(hit.Entry).ToUpperInvariant() + " →", FontSize = 8 };
             tagText.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             tag.Child = tagText;
             Grid.SetColumn(tag, 1);
             g.Children.Add(tag);
             card.Child = g;
-            var targetCat = hit.Cat;
-            var targetSub = hit.Sub;
-            card.MouseLeftButtonUp += (_, _) =>
+
+            card.MouseEnter += (_, _) =>
             {
-                SetupSearchBox.Text = "";
-                SelectCategory(targetCat);
-                if (targetCat == "theme" && targetSub == "hud") ThemeHudTab.IsChecked = true;
-                else if (targetCat == "theme" && targetSub == "look") ThemeLookTab.IsChecked = true;
+                _hoveredSearchIndex = cardIndex;
+                UpdateSearchCardStates();
             };
+            card.MouseLeave += (_, _) =>
+            {
+                if (_hoveredSearchIndex == cardIndex)
+                {
+                    _hoveredSearchIndex = -1;
+                    UpdateSearchCardStates();
+                }
+            };
+            card.MouseLeftButtonUp += (_, _) => ActivateSearchHit(hit);
+
+            _currentSearchCards.Add((hit, card));
             SetupSearchHits.Children.Add(card);
         }
+
+        _selectedSearchIndex = 0;
+        UpdateSearchCardStates();
+    }
+
+    private static void SetHighlightedText(TextBlock tb, string text, string query)
+    {
+        tb.Inlines.Clear();
+        var spans = SetupSearchEngine.FindHighlightSpans(text, query);
+        if (spans.Count == 0)
+        {
+            tb.Text = text;
+            return;
+        }
+
+        var pos = 0;
+        foreach (var span in spans)
+        {
+            if (span.Start > pos)
+                tb.Inlines.Add(new Run(text[pos..span.Start]));
+
+            var matchRun = new Run(text.Substring(span.Start, span.Length))
+            {
+                FontWeight = FontWeights.Bold
+            };
+            matchRun.SetResourceReference(TextElement.ForegroundProperty, "AccentBrush");
+            tb.Inlines.Add(matchRun);
+            pos = span.Start + span.Length;
+        }
+
+        if (pos < text.Length)
+            tb.Inlines.Add(new Run(text[pos..]));
+    }
+
+    private void UpdateSearchCardStates()
+    {
+        for (var i = 0; i < _currentSearchCards.Count; i++)
+        {
+            var card = _currentSearchCards[i].Card;
+            if (i == _selectedSearchIndex)
+            {
+                card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+                card.SetResourceReference(Border.BackgroundProperty, "AccentActiveBgBrush");
+            }
+            else if (i == _hoveredSearchIndex)
+            {
+                card.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
+                card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelHoverBrush");
+            }
+            else
+            {
+                card.SetResourceReference(Border.BorderBrushProperty, "DesktopLineBrush");
+                card.SetResourceReference(Border.BackgroundProperty, "DesktopPanelInnerBrush");
+            }
+        }
+    }
+
+    private void BringSearchCardIntoView(int index)
+    {
+        if (index < 0 || index >= _currentSearchCards.Count) return;
+        _currentSearchCards[index].Card.BringIntoView();
+    }
+
+    private void ActivateSearchHit(SetupSearchHit hit)
+    {
+        var targetCat = hit.Entry.Category;
+        var targetSub = hit.Entry.SubTab;
+        var targetName = hit.Entry.TargetName;
+        var alreadyOnCat = IsCategorySelected(targetCat);
+
+        _clearingSearch = true;
+        try { SetupSearchBox.Text = ""; }
+        finally { _clearingSearch = false; }
+
+        SetupSearchPanel.Visibility = Visibility.Collapsed;
+        if (SetupSearchEmpty is not null) SetupSearchEmpty.Visibility = Visibility.Collapsed;
+        _currentSearchCards.Clear();
+        _selectedSearchIndex = -1;
+        _hoveredSearchIndex = -1;
+
+        if (alreadyOnCat) ShowCategory();
+        else SelectCategory(targetCat);
+
+        if (targetCat == "theme" && targetSub == "hud") ThemeHudTab.IsChecked = true;
+        else if (targetCat == "theme" && targetSub == "look") ThemeLookTab.IsChecked = true;
+
+        var token = ++_searchJumpToken;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => ScrollToAndHighlightTarget(targetName, token)));
+    }
+
+    private void ScrollToAndHighlightTarget(string targetName, int token)
+    {
+        if (token != _searchJumpToken) return;
+        if (FindName(targetName) is not Border target || target.Visibility != Visibility.Visible) return;
+
+        if (SetupScroller.Content is FrameworkElement content)
+        {
+            try
+            {
+                target.UpdateLayout();
+                var top = target.TransformToAncestor(content).Transform(new System.Windows.Point(0, 0)).Y;
+                SetupScroller.ScrollToVerticalOffset(Math.Max(0, top - 80));
+            }
+            catch (InvalidOperationException) { }
+        }
+
+        PulseHighlightBorder(target);
+    }
+
+    private void PulseHighlightBorder(Border target)
+    {
+        ClearActiveHighlight();
+        if (!UiTransitionSettings.EffectiveEnabled) return;
+        if (TryFindResource("AccentBrush") is not SolidColorBrush accentBrush) return;
+
+        var accent = accentBrush.Color;
+        var isTargetRow = ReferenceEquals(target.Style, TryFindResource("SearchTargetRow"));
+        var restingBorder = isTargetRow
+            ? Colors.Transparent
+            : (TryFindResource("DesktopLineBrush") as SolidColorBrush)?.Color ?? Colors.Transparent;
+
+        var token = ++_highlightToken;
+        _highlightedBorder = target;
+        _highlightedBorderFilled = isTargetRow;
+
+        var borderBrush = new SolidColorBrush(Color.FromArgb(230, accent.R, accent.G, accent.B));
+        target.BorderBrush = borderBrush;
+        var borderAnim = new ColorAnimation(
+            Color.FromArgb(230, accent.R, accent.G, accent.B),
+            restingBorder,
+            TimeSpan.FromMilliseconds(1100))
+        {
+            EasingFunction = ArgusEase.Out
+        };
+        borderAnim.Completed += (_, _) =>
+        {
+            if (token == _highlightToken) ClearActiveHighlight();
+        };
+        borderBrush.BeginAnimation(SolidColorBrush.ColorProperty, borderAnim);
+
+        if (isTargetRow)
+        {
+            var fillBrush = new SolidColorBrush(Color.FromArgb(46, accent.R, accent.G, accent.B));
+            target.Background = fillBrush;
+            var fillAnim = new ColorAnimation(
+                Color.FromArgb(46, accent.R, accent.G, accent.B),
+                Color.FromArgb(0, accent.R, accent.G, accent.B),
+                TimeSpan.FromMilliseconds(1100))
+            {
+                EasingFunction = ArgusEase.Out
+            };
+            fillBrush.BeginAnimation(SolidColorBrush.ColorProperty, fillAnim);
+        }
+    }
+
+    private void ClearActiveHighlight()
+    {
+        _highlightToken++;
+        if (_highlightedBorder is not { } target) return;
+
+        if (target.BorderBrush is SolidColorBrush bb && !bb.IsFrozen)
+            bb.BeginAnimation(SolidColorBrush.ColorProperty, null);
+        target.ClearValue(Border.BorderBrushProperty);
+
+        if (_highlightedBorderFilled)
+        {
+            if (target.Background is SolidColorBrush bg && !bg.IsFrozen)
+                bg.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            target.ClearValue(Border.BackgroundProperty);
+        }
+
+        _highlightedBorder = null;
+        _highlightedBorderFilled = false;
     }
 
     private void SetupClearSearch_Click(object sender, RoutedEventArgs e) => SetupSearchBox.Text = "";
 
     private void SetupSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
-        SetupSearchBox.Text = "";
-        e.Handled = true;
+        if (e.Key == Key.Escape)
+        {
+            SetupSearchBox.Text = "";
+            e.Handled = true;
+            return;
+        }
+
+        if (SetupSearchPanel?.Visibility != Visibility.Visible) return;
+
+        if (e.Key == Key.Down)
+        {
+            if (_currentSearchCards.Count > 0)
+            {
+                _selectedSearchIndex = (_selectedSearchIndex + 1) % _currentSearchCards.Count;
+                UpdateSearchCardStates();
+                BringSearchCardIntoView(_selectedSearchIndex);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up)
+        {
+            if (_currentSearchCards.Count > 0)
+            {
+                _selectedSearchIndex = (_selectedSearchIndex - 1 + _currentSearchCards.Count) % _currentSearchCards.Count;
+                UpdateSearchCardStates();
+                BringSearchCardIntoView(_selectedSearchIndex);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
+        {
+            if (_selectedSearchIndex >= 0 && _selectedSearchIndex < _currentSearchCards.Count)
+                ActivateSearchHit(_currentSearchCards[_selectedSearchIndex].Hit);
+            e.Handled = true;
+        }
     }
     // --- setup: system ------------------------------------------------------------------------
 
@@ -433,7 +689,10 @@ public sealed partial class SetupPage : UserControl
 
         _ = Task.Run(() =>
         {
-            if (!BootLogo.IsSupported) return;
+            var supported = BootLogo.IsSupported;
+            _bootLogoSupported = supported;
+            _bootLogoProbed = true;
+            if (!supported) return;
             var current = BootLogo.Read();
             var preview = current?.Data is { } data ? LoadLogoImage(data) : null;
             try
@@ -1502,6 +1761,7 @@ public sealed partial class SetupPage : UserControl
     private void RefreshBatteryCalibration(string? overrideStatus = null)
     {
         if (BatteryCalibrationCard is null) return;
+        _batteryCalibrationProbed = true;
 
         if (AcerWmiManager.GetBatteryCalibration() is not { Supported: true } calibration)
         {
@@ -2417,6 +2677,7 @@ public sealed partial class SetupPage : UserControl
     internal void ShowCategory()
     {
         if (SetupPowerPanel is null) return;
+        ClearActiveHighlight();
 
         if (SetupSearchBox is not null && (SetupSearchBox.Text?.Length > 0))
         {
@@ -2425,6 +2686,7 @@ public sealed partial class SetupPage : UserControl
             finally { _clearingSearch = false; }
         }
         if (SetupSearchPanel is not null) SetupSearchPanel.Visibility = Visibility.Collapsed;
+        if (SetupSearchEmpty is not null) SetupSearchEmpty.Visibility = Visibility.Collapsed;
 
         var power = SetupPowerTab.IsChecked == true;
         var system = SetupSystemTab.IsChecked == true;
@@ -2530,7 +2792,11 @@ public sealed partial class SetupPage : UserControl
             var probe = await Task.Run(() => ProbeKeyboardCategory(firstLoad));
 
             if (firstLoad) ApplyKeyboardTimeout(probe);
-            if (firstLoad) ApplyKeyboardFirmware(probe);
+            if (firstLoad)
+            {
+                ApplyKeyboardFirmware(probe);
+                _keyboardProbed = true;
+            }
             ApplyLightHotkeyRows(probe.Zoned, probe.SoundSync);
             if (probe.WindowsKeyLock is { } winLock) ApplyWindowsKeyLockState(winLock);
         }

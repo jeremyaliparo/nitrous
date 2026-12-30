@@ -281,4 +281,122 @@ public sealed class HardwareSandboxUiTests
                 Assert.False(hudControlsOff.IsEnabled);
         });
     }
+
+    [Fact]
+    public void SetupPage_Search_SectionsAndKeyboardNavigation()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52");
+            var page = new SetupPage();
+            page.Measure(new Size(1200, 800));
+            page.Arrange(new Rect(0, 0, 1200, 800));
+
+            var box = Named<TextBox>(page, "SetupSearchBox");
+            var hitsPanel = Named<System.Windows.Controls.Primitives.UniformGrid>(page, "SetupSearchHits");
+            var searchPanel = Named<Border>(page, "SetupSearchPanel");
+            var themeTab = Named<System.Windows.Controls.RadioButton>(page, "SetupThemeTab");
+            var lookTab = Named<System.Windows.Controls.RadioButton>(page, "ThemeLookTab");
+
+            box.Text = "sections";
+            Assert.Equal(Visibility.Visible, searchPanel.Visibility);
+            Assert.True(hitsPanel.Children.Count >= 2);
+            var firstCard = Assert.IsType<Border>(hitsPanel.Children[0]);
+            Assert.Equal("theme_surfaces", firstCard.Tag);
+
+            // Navigate Down, then Up back to index 0, then Enter to activate theme_surfaces.
+            void SendKey(System.Windows.Input.Key key)
+            {
+                var args = new System.Windows.Input.KeyEventArgs(
+                    System.Windows.Input.Keyboard.PrimaryDevice,
+                    System.Windows.PresentationSource.FromVisual(box) ?? new DummyPresentationSource(),
+                    0,
+                    key)
+                {
+                    RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent
+                };
+                box.RaiseEvent(args);
+            }
+
+            SendKey(System.Windows.Input.Key.Down);
+            SendKey(System.Windows.Input.Key.Up);
+            SendKey(System.Windows.Input.Key.Enter);
+
+            Assert.Equal(string.Empty, box.Text);
+            Assert.Equal(Visibility.Collapsed, searchPanel.Visibility);
+            Assert.True(themeTab.IsChecked == true);
+            Assert.True(lookTab.IsChecked == true);
+        });
+    }
+
+    private sealed class DummyPresentationSource : PresentationSource
+    {
+        protected override System.Windows.Media.CompositionTarget GetCompositionTargetCore() => null!;
+        public override System.Windows.Media.Visual RootVisual { get; set; } = null!;
+        public override bool IsDisposed => false;
+    }
+
+    [Fact]
+    public void SetupPage_Search_EmptyStateShowsSuggestionsAndClickingChipSearches()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52");
+            var page = new SetupPage();
+            var box = Named<TextBox>(page, "SetupSearchBox");
+            var hitsPanel = Named<System.Windows.Controls.Primitives.UniformGrid>(page, "SetupSearchHits");
+            var emptyPanel = Named<StackPanel>(page, "SetupSearchEmpty");
+            var emptyTitle = Named<TextBlock>(page, "SetupSearchEmptyTitle");
+            var suggestions = Named<WrapPanel>(page, "SetupSearchSuggestions");
+
+            box.Text = "zzzznotasetting";
+            Assert.Equal(Visibility.Collapsed, hitsPanel.Visibility);
+            Assert.Equal(Visibility.Visible, emptyPanel.Visibility);
+            Assert.Contains("zzzznotasetting", emptyTitle.Text);
+            Assert.NotEmpty(suggestions.Children);
+
+            var chip = Assert.IsType<System.Windows.Controls.Button>(suggestions.Children[0]);
+            var expectedTerm = Assert.IsType<string>(chip.Content);
+            chip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.Equal(expectedTerm, box.Text);
+            Assert.Equal(Visibility.Collapsed, emptyPanel.Visibility);
+            Assert.Equal(Visibility.Visible, hitsPanel.Visibility);
+            Assert.NotEmpty(hitsPanel.Children);
+        });
+    }
+
+    [Theory]
+    [InlineData("an16s-61", false)] // RGB lighting controller present: firmware sound pulse hidden
+    [InlineData("anv15-52", true)]  // Non-RGB EC HID backlight: firmware sound pulse available
+    public void SetupPage_Search_HardwareGatingHidesUnsupportedFirmwareBacklight(string profile, bool expectPresent)
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use(profile, new Dictionary<string, object?>
+            {
+                ["KbBacklightTimeout"] = 60,
+                ["KbBrightLevel"] = 50
+            });
+            var page = new SetupPage();
+            page.SelectCategory("keys");
+            StaUi.PumpUntil(() => !page.IsKeyboardRefreshInFlight, 3000);
+
+            var box = Named<TextBox>(page, "SetupSearchBox");
+            var hitsPanel = Named<System.Windows.Controls.Primitives.UniformGrid>(page, "SetupSearchHits");
+
+            box.Text = "pulse with sound";
+            var ids = new List<string>();
+            foreach (var child in hitsPanel.Children)
+            {
+                if (child is Border { Tag: string id })
+                    ids.Add(id);
+            }
+
+            if (expectPresent)
+                Assert.Contains("pulse_with_sound", ids);
+            else
+                Assert.DoesNotContain("pulse_with_sound", ids);
+        });
+    }
 }

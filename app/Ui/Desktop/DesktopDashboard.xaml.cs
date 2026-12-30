@@ -157,9 +157,22 @@ public sealed partial class DesktopDashboard : Window
         Loaded += OnLoaded;
         Closing += OnClosing;
         Closed += OnClosed;
+        PreviewKeyDown += Window_PreviewKeyDown;
 
         SystemEvents.PowerModeChanged += OnPowerChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (_page != 4 || Keyboard.Modifiers != ModifierKeys.Control || e.Key != Key.F)
+            return;
+        if (Keyboard.FocusedElement is Nitrous.Ui.Controls.HotkeyCaptureBox ||
+            e.OriginalSource is Nitrous.Ui.Controls.HotkeyCaptureBox)
+            return;
+
+        _setup?.FocusSearch();
+        e.Handled = true;
     }
 
     private DashboardViewModel? Vm => DataContext as DashboardViewModel;
