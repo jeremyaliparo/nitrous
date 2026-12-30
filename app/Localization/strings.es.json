@@ -1565,5 +1565,7 @@
   "Mirror curve edits across both CPU and GPU fans.": "Reflejar los cambios de la curva en los ventiladores de CPU y GPU.",
   "Add a waypoint after the selected point": "Añadir un punto después del punto seleccionado",
   "Remove the selected waypoint": "Quitar el punto seleccionado",
-  "Reset this fan's curve to the default for this profile": "Restablecer la curva de este ventilador al valor predeterminado de este perfil"
+  "Reset this fan's curve to the default for this profile": "Restablecer la curva de este ventilador al valor predeterminado de este perfil",
+  "Discard": "Descartar",
+  "{0} (modified)": "{0} (modificado)"
 }

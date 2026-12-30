@@ -1565,5 +1565,7 @@
   "Mirror curve edits across both CPU and GPU fans.": "Eğri düzenlemelerini hem CPU hem de GPU fanlarına yansıt.",
   "Add a waypoint after the selected point": "Seçili noktadan sonra bir nokta ekle",
   "Remove the selected waypoint": "Seçili noktayı kaldır",
-  "Reset this fan's curve to the default for this profile": "Bu fanın eğrisini bu profil için varsayılana sıfırla"
+  "Reset this fan's curve to the default for this profile": "Bu fanın eğrisini bu profil için varsayılana sıfırla",
+  "Discard": "Kaydetme",
+  "{0} (modified)": "{0} (değiştirildi)"
 }

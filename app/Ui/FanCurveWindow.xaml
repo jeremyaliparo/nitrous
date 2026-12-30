@@ -434,6 +434,7 @@
                                         ClipToBounds="False"
                                         MouseLeftButtonDown="GraphCanvas_MouseLeftButtonDown"
                                         MouseMove="GraphCanvas_MouseMove"
+                                        MouseLeave="GraphCanvas_MouseLeave"
                                         MouseUp="GraphCanvas_MouseUp"
                                         LostMouseCapture="GraphCanvas_LostMouseCapture">
                                     <Polyline x:Name="OtherFanGhostLine" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" StrokeDashArray="4 3" Opacity="0.34" IsHitTestVisible="False"/>
@@ -599,6 +600,10 @@
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="HoverOverlay" Property="Opacity" Value="0.15"/>
                                             </Trigger>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Opacity" Value="0.4"/>
+                                                <Setter Property="Cursor" Value="Arrow"/>
+                                            </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
@@ -607,6 +612,19 @@
                     </Grid>
                 </Border>
             </Grid>
+        </Border>
+        <!-- In-window unsaved-changes prompt -->
+        <Border x:Name="UnsavedPrompt" Visibility="Collapsed" Background="#99000000" CornerRadius="{DynamicResource FrameCornerRadius}">
+            <Border Background="{DynamicResource CurveSectionBrush}" BorderBrush="{DynamicResource CurveBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource SurfaceCornerRadius}" Padding="20,16" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="{loc:Tr S0831}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                        <Button x:Name="BtnPromptDiscard" Content="{loc:Tr S0832}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="PromptDiscardBtn_Click"/>
+                        <Button x:Name="BtnPromptCancel" Content="{loc:Tr S0641}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,6,0" Click="PromptCancelBtn_Click"/>
+                        <Button x:Name="BtnPromptSave" Content="{loc:Tr S0795}" Style="{StaticResource ToolbarButtonStyle}" BorderBrush="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentBrush}" Click="PromptSaveBtn_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </Border>
     </Grid>
 </Window>

@@ -1565,5 +1565,7 @@
   "Mirror curve edits across both CPU and GPU fans.": "Cerminkan perubahan kurva ke kipas CPU dan GPU.",
   "Add a waypoint after the selected point": "Tambahkan titik setelah titik yang dipilih",
   "Remove the selected waypoint": "Hapus titik yang dipilih",
-  "Reset this fan's curve to the default for this profile": "Atur ulang kurva kipas ini ke bawaan untuk profil ini"
+  "Reset this fan's curve to the default for this profile": "Atur ulang kurva kipas ini ke bawaan untuk profil ini",
+  "Discard": "Buang",
+  "{0} (modified)": "{0} (diubah)"
 }

@@ -1565,5 +1565,7 @@
   "Mirror curve edits across both CPU and GPU fans.": "Дзеркально повторювати зміни кривої для вентиляторів CPU і GPU.",
   "Add a waypoint after the selected point": "Додати точку після вибраної",
   "Remove the selected waypoint": "Видалити вибрану точку",
-  "Reset this fan's curve to the default for this profile": "Скинути криву цього вентилятора до стандартної для цього профілю"
+  "Reset this fan's curve to the default for this profile": "Скинути криву цього вентилятора до стандартної для цього профілю",
+  "Discard": "Не зберігати",
+  "{0} (modified)": "{0} (змінено)"
 }

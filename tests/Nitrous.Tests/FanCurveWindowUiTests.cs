@@ -340,7 +340,7 @@ public sealed class FanCurveWindowUiTests
     }
 
     [Fact]
-    public void PresetCombo_Resets_WhenCurveChanges()
+    public void PresetCombo_MarksModifiedOnEdit_ResetsOnProfileSwitch()
     {
         StaUi.Run(() =>
         {
@@ -355,7 +355,12 @@ public sealed class FanCurveWindowUiTests
             combo.SelectedIndex = 1; // Silent
             Assert.Equal(1, combo.SelectedIndex);
             Click(Named<Button>(win, "BtnAddPoint"));
-            Assert.Equal(0, combo.SelectedIndex);
+            Assert.Equal(1, combo.SelectedIndex);
+            Assert.EndsWith("(modified)", combo.SelectedItem!.ToString()!);
+
+            Click(Named<Button>(win, "BtnUndo"));
+            Assert.Equal(1, combo.SelectedIndex);
+            Assert.False(combo.SelectedItem!.ToString()!.EndsWith("(modified)"));
 
             combo.SelectedIndex = 1;
             Named<RadioButton>(win, "ProfileTurboBtn").IsChecked = true;
@@ -440,4 +445,57 @@ public sealed class FanCurveWindowUiTests
             win.Close();
         });
     }
+
+    [Fact]
+    public void PlotHoverReadout_ShowsInterpolatedSpeed()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
+            win.Measure(new Size(960, 710));
+            win.Arrange(new Rect(0, 0, 960, 710));
+            // An unshown Window does not arrange its content, so size the plot canvas directly.
+            var gc = Named<Canvas>(win, "GraphCanvas");
+            gc.Measure(new Size(800, 400));
+            gc.Arrange(new Rect(0, 0, 800, 400));
+            win.ShowPlotReadout(60);
+            Assert.Equal(Visibility.Visible, Named<Border>(win, "NodeTooltip").Visibility);
+            var text = Named<TextBlock>(win, "TooltipText").Text;
+            Assert.Contains("60", text);
+            Assert.Contains("50%", text);
+            win.Close();
+        });
+    }
+
+    [Fact]
+    public void UnsavedPrompt_AppearsOnCloseCancelAndDiscard()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["LastPowerMode"] = (int)PowerProfile.Balanced
+            });
+            using var vm = new DashboardViewModel { ActivePowerProfile = PowerProfile.Balanced };
+            var win = new FanCurveWindow(vm);
+            Named<CheckBox>(win, "TogEnableCurve").IsChecked = true;
+            win.Close();
+            Assert.Equal(Visibility.Visible, Named<Border>(win, "UnsavedPrompt").Visibility);
+            Click(Named<Button>(win, "BtnPromptCancel"));
+            Assert.Equal(Visibility.Collapsed, Named<Border>(win, "UnsavedPrompt").Visibility);
+            win.Close();
+            Assert.Equal(Visibility.Visible, Named<Border>(win, "UnsavedPrompt").Visibility);
+            var closed = false;
+            win.Closed += (_, _) => closed = true;
+            Click(Named<Button>(win, "BtnPromptDiscard"));
+            Assert.True(closed);
+            Assert.Equal(0, SettingsManager.Get("IsCurveModeEnabled", 0));
+        });
+    }
+
 }

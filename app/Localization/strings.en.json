@@ -1565,5 +1565,7 @@
   "Mirror curve edits across both CPU and GPU fans.": "Mirror curve edits across both CPU and GPU fans.",
   "Add a waypoint after the selected point": "Add a waypoint after the selected point",
   "Remove the selected waypoint": "Remove the selected waypoint",
-  "Reset this fan's curve to the default for this profile": "Reset this fan's curve to the default for this profile"
+  "Reset this fan's curve to the default for this profile": "Reset this fan's curve to the default for this profile",
+  "Discard": "Discard",
+  "{0} (modified)": "{0} (modified)"
 }

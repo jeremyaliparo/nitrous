@@ -828,6 +828,8 @@ internal static class XamlKeys
         ["S0828"] = "Add a waypoint after the selected point",
         ["S0829"] = "Remove the selected waypoint",
         ["S0830"] = "Reset this fan's curve to the default for this profile",
+        ["S0831"] = "You have unsaved fan curve changes. Save them before closing?",
+        ["S0832"] = "Discard",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);
