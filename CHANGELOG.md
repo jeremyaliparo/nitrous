@@ -19,6 +19,7 @@ published from the matching section of this file.
 - **Overlay FPS works when the HUD is enabled after a game is already running.** The DirectX presentation ETW session is now created when Nitrous starts and kept alive while DXGI/D3D9 providers are enabled only while FPS metrics are active, so enabling the HUD mid-game no longer fails with `Access is denied` on EAC-protected titles and leaving the FPS counter at `--`.
 - **HUD toggle stays in sync with the hotkey and tray menu.** `Setup > Theme > Hardware HUD & tray` now updates its toggle and control enabling when `Shift+Divide` or the tray menu changes the overlay, on both Desktop and Compact.
 - **Implausible GPU power spikes in the HUD are ignored.** NVML power samples above twice the enforced/maximum limit (or 1000 W) are dropped to `-- W` instead of briefly showing readings such as 15823.8 W after a D3 sleep/wake transition.
+- **Tray Power Mode submenu now follows a scene that changes the mode.** With AC/DC Auto-Switch enabled, applying a manual scene such as Gaming occasion (Turbo + Max fans) left the tray Power Mode checkmark on the Auto-Switch scene's Balanced profile; the tray menu now resolves the active scene's profile override first, matching the hardware mode and the Scenes submenu.
 
 ## 0.27.0 - 2026-12-28
 
