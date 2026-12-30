@@ -1021,7 +1021,16 @@ public sealed class TrayApplication : ApplicationContext
         if (rule >= 0)
             return _appManualOverride ? _appAppliedProfile : (PowerProfile)rule;
 
-        return GetBasePowerProfile(isOnline);
+        var baseProfile = GetBasePowerProfile(isOnline);
+        var activeId = SceneStore.ActiveId;
+        var activeScene = !string.IsNullOrEmpty(activeId)
+            ? SceneStore.Load().FirstOrDefault(s => s.Id == activeId)
+            : null;
+        // An active scene wins over the AutoSwitch base, matching ReassertSavedModeAsync.
+        var resolved = ResolveReassertProfile(null, activeScene, baseProfile);
+        return activeScene is { SetProfile: true }
+            ? AcerWmiManager.ClampModeForSource(AppProfileStore.ClampForThisMachine(resolved), isOnline)
+            : resolved;
     }
 
     private static FanProfile GetBaseFan(bool isOnline)
@@ -1215,7 +1224,7 @@ public sealed class TrayApplication : ApplicationContext
 
             var profile = AcerWmiManager.ClampModeForSource(GetActivePowerProfile(isOnline), isOnline);
             var fan = GetActiveFan(isOnline);
-            if (targetScene is not null && targetOwner == SceneTuningOverlay.OwnerScene)
+            if (targetScene is not null && targetOwner is SceneTuningOverlay.OwnerScene or SceneTuningOverlay.OwnerAuto)
             {
                 if (targetScene.SetProfile)
                     profile = AcerWmiManager.ClampModeForSource(AppProfileStore.ClampForThisMachine(targetScene.Profile), isOnline);
