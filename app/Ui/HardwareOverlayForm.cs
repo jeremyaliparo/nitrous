@@ -196,6 +196,79 @@ internal sealed class HardwareOverlayForm : Form
         valueFont = _resolvedValueFont;
     }
 
+    internal readonly record struct OverlayPreviewRender(
+        Bitmap Bitmap,
+        int LogicalWidth,
+        int LogicalHeight,
+        OverlayPalette Palette) : IDisposable
+    {
+        public void Dispose() => Bitmap.Dispose();
+    }
+
+    /// <summary>
+    /// Representative gaming sample covering all 18 overlay metrics, with CPU temperature (82°C)
+    /// and GPU load (81%) above the warning thresholds so thermal colour alerts visibly respond.
+    /// </summary>
+    internal static OverlayTelemetrySnapshot CreatePreviewSnapshot(PowerProfile profile = PowerProfile.Performance) => new(
+        CpuTemp: 82,
+        CpuLoad: 38,
+        CpuClockMhz: 4450,
+        CpuRpm: 2950,
+        GpuTemp: 68,
+        GpuLoad: 81,
+        GpuClockMhz: 2145,
+        GpuPowerW: 84.5,
+        GpuVramUsedMb: 5530,
+        GpuVramTotalMb: 8192,
+        GpuRpm: 2700,
+        GpuAsleep: false,
+        RamUsedGb: 14.2,
+        RamTotalGb: 32.0,
+        RamPercent: 44,
+        BatteryPercent: 88,
+        BatteryOnline: true,
+        HasBattery: true,
+        Profile: profile,
+        FrameRate: new FrameRateSnapshot(144, 6.94, 138, 102, 78));
+
+    /// <summary>
+    /// Renders an offscreen preview using the live overlay's exact layout, fonts, palette, and
+    /// GDI+ drawing pipeline, returning the bitmap alongside its logical DIP size and palette.
+    /// </summary>
+    internal static OverlayPreviewRender RenderPreviewResult(
+        in MonitorOverlayConfig config,
+        float scale = 2f,
+        OverlayTelemetrySnapshot? snapshot = null)
+    {
+        var clampedScale = Math.Clamp(scale, 1f, 4f);
+        var sample = snapshot ?? CreatePreviewSnapshot();
+
+        var effectiveScale = clampedScale * (config.SizePercent / 100f);
+        var palette = MonitorOverlayPreferences.ResolveThemePalette(config.ThemeMode, config.OpacityPercent);
+        var (labelFont, valueFont) = MonitorOverlayPreferences.ResolveFontFamilies(config.FontChoice);
+
+        var entries = new List<MetricEntry>(16);
+        var groups = new List<HorizontalGroup>(4);
+        BuildEntries(in sample, in config, in palette, entries);
+
+        using var cache = new RenderCache(labelFont, valueFont, effectiveScale, palette, config.Design, config.Layout);
+        using var scratch = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
+        using var measureG = Graphics.FromImage(scratch);
+        ConfigureGraphics(measureG);
+
+        var measured = MeasureSize(measureG, cache, config.Design, config.Layout, effectiveScale, entries, groups);
+        var bitmap = new Bitmap(Math.Max(16, measured.Width), Math.Max(16, measured.Height), PixelFormat.Format32bppPArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            ConfigureGraphics(graphics);
+            DrawOverlay(graphics, bitmap.Width, bitmap.Height, cache, config.Design, config.Layout, effectiveScale, entries, groups);
+        }
+
+        var logicalWidth = Math.Max(1, (int)Math.Round(bitmap.Width / clampedScale));
+        var logicalHeight = Math.Max(1, (int)Math.Round(bitmap.Height / clampedScale));
+        return new OverlayPreviewRender(bitmap, logicalWidth, logicalHeight, palette);
+    }
+
     /// <summary>
     /// Renders an offscreen showcase preview bitmap for visual verification without a live tray.
     /// </summary>
@@ -223,47 +296,7 @@ internal sealed class HardwareOverlayForm : Form
             ThermalColor: thermalColor,
             Metrics: metrics);
 
-        var snapshot = new OverlayTelemetrySnapshot(
-            CpuTemp: 72,
-            CpuLoad: 38,
-            CpuClockMhz: 4450,
-            CpuRpm: 2950,
-            GpuTemp: 64,
-            GpuLoad: 81,
-            GpuClockMhz: 2145,
-            GpuPowerW: 84.5,
-            GpuVramUsedMb: 5530,
-            GpuVramTotalMb: 8192,
-            GpuRpm: 2700,
-            GpuAsleep: false,
-            RamUsedGb: 14.2,
-            RamTotalGb: 32.0,
-            RamPercent: 44,
-            BatteryPercent: 88,
-            BatteryOnline: true,
-            HasBattery: true,
-            Profile: PowerProfile.Performance,
-            FrameRate: new FrameRateSnapshot(144, 6.94, 138, 102, 78));
-
-        var effectiveScale = scale * (sizePercent / 100f);
-        var palette = MonitorOverlayPreferences.ResolveThemePalette(themeMode, opacityPercent);
-        var (labelFont, valueFont) = MonitorOverlayPreferences.ResolveFontFamilies(fontChoice);
-
-        var entries = new List<MetricEntry>(16);
-        var groups = new List<HorizontalGroup>(4);
-        BuildEntries(in snapshot, in config, in palette, entries);
-
-        using var cache = new RenderCache(labelFont, valueFont, effectiveScale, palette, design, layout);
-        using var scratch = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
-        using var measureG = Graphics.FromImage(scratch);
-        ConfigureGraphics(measureG);
-
-        var measured = MeasureSize(measureG, cache, design, layout, effectiveScale, entries, groups);
-        var bitmap = new Bitmap(Math.Max(16, measured.Width), Math.Max(16, measured.Height), PixelFormat.Format32bppPArgb);
-        using var graphics = Graphics.FromImage(bitmap);
-        ConfigureGraphics(graphics);
-        DrawOverlay(graphics, bitmap.Width, bitmap.Height, cache, design, layout, effectiveScale, entries, groups);
-        return bitmap;
+        return RenderPreviewResult(in config, scale).Bitmap;
     }
 
     private static void BuildEntries(

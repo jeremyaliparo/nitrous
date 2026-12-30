@@ -169,9 +169,9 @@ public sealed partial class SetupPage : UserControl
         }
     }
 
-    private void UpdateHudPreview()
+    private void UpdateHudPreview(bool snapScroll = false)
     {
-        if (HudPreviewBorder is null || HudPreviewWrap is null || MonitorMetricsGrid is null) return;
+        if (HudPreviewImage is null || MonitorMetricsGrid is null) return;
         var on = TogMonitorOverlay.IsChecked == true;
         if (HudControlsWrap is not null)
         {
@@ -179,17 +179,59 @@ public sealed partial class SetupPage : UserControl
             HudControlsWrap.Opacity = on ? 1.0 : 0.4;
         }
 
-        HudPreviewBorder.Opacity = on ? 1.0 : 0.35;
-        var design = MonitorDesignBox.SelectedIndex switch { 1 => "Card", 2 => "Pill", 3 => "Minimal", 4 => "Meters", _ => "Nitro" };
-        HudPreviewBorder.CornerRadius = design switch { "Pill" => new CornerRadius(99), "Minimal" => new CornerRadius(0), _ => new CornerRadius(8) };
-        HudPreviewBorder.BorderThickness = design == "Minimal" ? new Thickness(0) : new Thickness(1);
-        var layoutVert = MonitorLayoutBox.SelectedIndex == 1;
-        HudPreviewWrap.Orientation = layoutVert ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
-        HudPreviewWrap.MaxHeight = layoutVert ? 132 : double.PositiveInfinity;
+        if (HudPreviewViewport is not null)
+            HudPreviewViewport.Opacity = on ? 1.0 : 0.4;
+        if (HudPreviewFooter is not null)
+            HudPreviewFooter.Opacity = on ? 1.0 : 0.55;
 
-        // Read the actual HUD settings (not the theme): opacity and Dark/Light/match-theme mode
-        // resolve through the same palette the overlay form uses, fonts through its resolver,
-        // and thermal alerts use its thresholds (85/78 C, 95/80 %).
+        var config = ReadHudPreviewConfig();
+        var dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var renderScale = (float)Math.Clamp(double.IsFinite(dpiScale) ? Math.Max(2.0, dpiScale) : 2.0, 2.0, 4.0);
+        var profile = _toastPreviewProfile;
+        var modeColorArgb = ModeColors.For(profile).ToArgb();
+        var palette = MonitorOverlayPreferences.ResolveThemePalette(config.ThemeMode, config.OpacityPercent);
+        var (labelFont, valueFont) = MonitorOverlayPreferences.ResolveFontFamilies(config.FontChoice);
+
+        var signature = $"{(int)config.Design}|{(int)config.Layout}|{config.SizePercent}|{config.OpacityPercent}|" +
+                        $"{(int)config.ThemeMode}|{palette.IsLight}|{palette.Background.ToArgb()}|{palette.Accent.ToArgb()}|" +
+                        $"{labelFont}|{valueFont}|{config.ThermalColor}|{(int)config.Metrics}|" +
+                        $"{TemperatureDisplay.UseFahrenheit}|{(int)profile}|{modeColorArgb}|{Loc.Code}|{renderScale:0.##}";
+
+        if (HudPreviewImage.Source is null || !string.Equals(signature, _hudPreviewRenderSignature, StringComparison.Ordinal))
+        {
+            using var rendered = HardwareOverlayForm.RenderPreviewResult(
+                in config,
+                renderScale,
+                HardwareOverlayForm.CreatePreviewSnapshot(profile));
+            HudPreviewImage.Source = BitmapToFrozenSource(rendered.Bitmap, renderScale);
+            _hudPreviewLogicalW = rendered.LogicalWidth;
+            _hudPreviewLogicalH = rendered.LogicalHeight;
+            _hudPreviewPaletteIsLight = rendered.Palette.IsLight;
+            _hudPreviewRenderSignature = signature;
+        }
+
+        _hudPreviewLayout = config.Layout;
+        _hudPreviewPosition = config.Position;
+        _hudPreviewHasMetrics = config.Metrics != MonitorMetric.None;
+
+        ApplyHudPreviewBackdrop();
+        ApplyHudPreviewLayout(snapScroll);
+    }
+
+    private MonitorOverlayConfig ReadHudPreviewConfig()
+    {
+        var design = MonitorDesignBox?.SelectedIndex is >= 0
+            ? (OverlayDesign)Math.Clamp(MonitorDesignBox.SelectedIndex, 0, MonitorOverlayPreferences.Designs.Length - 1)
+            : MonitorOverlayPreferences.Design;
+        var layout = MonitorLayoutBox?.SelectedIndex is >= 0
+            ? (OverlayLayout)Math.Clamp(MonitorLayoutBox.SelectedIndex, 0, MonitorOverlayPreferences.Layouts.Length - 1)
+            : MonitorOverlayPreferences.Layout;
+        var position = MonitorPositionBox?.SelectedIndex is >= 0
+            ? MonitorOverlayPreferences.Positions[Math.Min(MonitorPositionBox.SelectedIndex, MonitorOverlayPreferences.Positions.Length - 1)]
+            : MonitorOverlayPreferences.Position;
+        var sizePercent = MonitorSizeBox?.SelectedIndex is >= 0
+            ? MonitorOverlayPreferences.Sizes[Math.Min(MonitorSizeBox.SelectedIndex, MonitorOverlayPreferences.Sizes.Length - 1)]
+            : MonitorOverlayPreferences.SizePercent;
         var opacityPercent = MonitorOpacitySlider is not null
             ? Math.Clamp((int)Math.Round(MonitorOpacitySlider.Value), 0, 100)
             : MonitorOverlayPreferences.OpacityPercent;
@@ -202,57 +244,533 @@ public sealed partial class SetupPage : UserControl
         var thermalOn = TogMonitorThermalColor is not null
             ? TogMonitorThermalColor.IsChecked == true
             : MonitorOverlayPreferences.ThermalColor;
-        var palette = MonitorOverlayPreferences.ResolveThemePalette(themeMode, opacityPercent);
-        var (labelFont, valueFont) = MonitorOverlayPreferences.ResolveFontFamilies(fontChoice);
-        var fahrenheit = TemperatureDisplay.UseFahrenheit;
 
-        HudPreviewBorder.Background = new SolidColorBrush(WpfColor(palette.Background));
-        HudPreviewBorder.BorderBrush = new SolidColorBrush(WpfColor(palette.Border));
-
-        HudPreviewWrap.Children.Clear();
-        var samples = new Dictionary<string, string>
-        {
-            ["cpu_temp"] = HudTempSample(82, fahrenheit), ["cpu_load"] = "12%", ["cpu_clock"] = "3.76G", ["cpu_fan"] = "2430",
-            ["gpu_temp"] = "D3", ["gpu_load"] = "—", ["gpu_clock"] = "—", ["gpu_power"] = "—", ["gpu_vram"] = "—", ["gpu_fan"] = "2409",
-            ["ram"] = "42%", ["battery"] = "80%", ["power_mode"] = "PERF",
-            ["fps"] = "—", ["frame_time"] = "—", ["average_fps"] = "—", ["low_fps_1"] = "—", ["low_fps_01"] = "—"
-        };
+        var metrics = MonitorMetric.None;
         foreach (var cb in MetricCheckBoxes(MonitorMetricsGrid))
         {
-            if (cb.IsChecked != true || cb.Tag is not string id) continue;
-            var label = (cb.Content?.ToString() ?? id).Replace(' ', '·');
-            var val = samples.TryGetValue(id, out var s) ? s : "—";
-            var sp = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 1, 10, 1) };
-            var labelTb = new TextBlock
-            {
-                Text = label + " ",
-                FontSize = 8,
-                FontFamily = new System.Windows.Media.FontFamily(labelFont),
-                Foreground = new SolidColorBrush(WpfColor(palette.TextMuted))
-            };
-            sp.Children.Add(labelTb);
-            var valTb = new TextBlock
-            {
-                Text = val,
-                FontSize = 8.5,
-                FontWeight = FontWeights.Bold,
-                FontFamily = new System.Windows.Media.FontFamily(valueFont),
-                Foreground = new SolidColorBrush(WpfColor(HudValueColor(id, palette, thermalOn, 82, 12)))
-            };
-            sp.Children.Add(valTb);
-            HudPreviewWrap.Children.Add(sp);
+            if (cb.IsChecked == true && cb.Tag is string id)
+                metrics |= MonitorOverlayPreferences.ParseMetrics(id);
         }
 
-        if (HudPreviewWrap.Children.Count == 0)
+        return new MonitorOverlayConfig(
+            Enabled: TogMonitorOverlay.IsChecked == true,
+            Design: design,
+            Layout: layout,
+            Position: position,
+            SizePercent: sizePercent,
+            OpacityPercent: opacityPercent,
+            ThemeMode: themeMode,
+            FontChoice: fontChoice,
+            IntervalMs: MonitorOverlayPreferences.IntervalMs,
+            ThermalColor: thermalOn,
+            Metrics: metrics);
+    }
+
+    internal readonly record struct HudPreviewLayoutResult(
+        double ViewportHeight,
+        double DisplayWidth,
+        double DisplayHeight,
+        double ScaleFactor,
+        bool Overflows,
+        bool NeedsHScroll,
+        bool NeedsVScroll,
+        System.Windows.HorizontalAlignment HorizontalAlign,
+        VerticalAlignment VerticalAlign);
+
+    private double PreviewHostScale() => Shell is not null
+        ? Math.Clamp(SettingsProfile.Get("UiScale", 100), 50, 200) / 100.0 * DesktopDashboard.DesktopScaleBase
+        : 1.0;
+
+    /// <summary>
+    /// Computes preview viewport height, Fit/1:1 scaling, alignment, and scrollbar state.
+    /// Compensates for <paramref name="hostScale"/> so 1:1 matches actual on-screen DIPs.
+    /// </summary>
+    internal static HudPreviewLayoutResult ComputeHudPreviewLayout(
+        double logicalW,
+        double logicalH,
+        double viewportWidth,
+        OverlayLayout layout,
+        string position,
+        bool actualSizeMode,
+        double hostScale = 1.0)
+    {
+        const double padX = 20.0; // Scroller left + right margin (10 + 10)
+        const double padY = 20.0; // Scroller top + bottom margin (8 + 12)
+
+        var scaleDiv = hostScale > 0.01 ? hostScale : 1.0;
+        var targetW = Math.Max(1.0, logicalW) / scaleDiv;
+        var targetH = Math.Max(1.0, logicalH) / scaleDiv;
+
+        var hAlign = position.EndsWith("centre", StringComparison.OrdinalIgnoreCase)
+            ? System.Windows.HorizontalAlignment.Center
+            : position.EndsWith("right", StringComparison.OrdinalIgnoreCase)
+                ? System.Windows.HorizontalAlignment.Right
+                : System.Windows.HorizontalAlignment.Left;
+        var vAlign = position.StartsWith("Bottom", StringComparison.OrdinalIgnoreCase)
+            ? VerticalAlignment.Bottom
+            : VerticalAlignment.Top;
+
+        var viewportHeight = layout == OverlayLayout.Vertical
+            ? Math.Clamp(Math.Ceiling(targetH) + padY, 132.0, 232.0)
+            : Math.Max(84.0, Math.Ceiling(targetH) + padY);
+
+        var availW = Math.Max(120.0, (viewportWidth > 0 ? viewportWidth : 580.0) - padX);
+        var availH = Math.Max(60.0, viewportHeight - padY);
+
+        var overflows = targetW > availW + 0.5 || targetH > availH + 0.5;
+        if (!overflows)
         {
-            var emptyTb = new TextBlock { Text = Loc.T("Pick a sensor below"), FontSize = 8.5 };
-            emptyTb.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            HudPreviewWrap.Children.Add(emptyTb);
+            return new HudPreviewLayoutResult(
+                viewportHeight, targetW, targetH, 1.0, false, false, false, hAlign, vAlign);
+        }
+
+        if (!actualSizeMode)
+        {
+            var scale = Math.Min(1.0, Math.Min(availW / targetW, availH / targetH));
+            return new HudPreviewLayoutResult(
+                viewportHeight,
+                Math.Max(1.0, targetW * scale),
+                Math.Max(1.0, targetH * scale),
+                scale,
+                true,
+                false,
+                false,
+                hAlign,
+                vAlign);
+        }
+
+        var needsH = targetW > availW + 0.5;
+        var needsV = targetH > availH + 0.5;
+        return new HudPreviewLayoutResult(
+            viewportHeight,
+            targetW,
+            targetH,
+            1.0,
+            true,
+            needsH,
+            needsV,
+            needsH ? System.Windows.HorizontalAlignment.Left : hAlign,
+            needsV ? VerticalAlignment.Top : vAlign);
+    }
+
+    private void ApplyHudPreviewLayout(bool snapScroll = false)
+    {
+        if (HudPreviewViewport is null || HudPreviewImage is null || HudPreviewScroller is null) return;
+
+        var viewportWidth = HudPreviewViewport.ActualWidth > 0
+            ? HudPreviewViewport.ActualWidth
+            : HudPreviewFrame?.ActualWidth > 0
+                ? Math.Max(120.0, HudPreviewFrame.ActualWidth - 2.0)
+                : 580.0;
+
+        var result = ComputeHudPreviewLayout(
+            _hudPreviewLogicalW,
+            _hudPreviewLogicalH,
+            viewportWidth,
+            _hudPreviewLayout,
+            _hudPreviewPosition,
+            _hudPreviewActualSize,
+            PreviewHostScale());
+
+        _hudPreviewOverflows = result.Overflows;
+        HudPreviewViewport.Height = result.ViewportHeight;
+        HudPreviewImage.Width = result.DisplayWidth;
+        HudPreviewImage.Height = result.DisplayHeight;
+        HudPreviewImage.HorizontalAlignment = result.HorizontalAlign;
+        HudPreviewImage.VerticalAlignment = result.VerticalAlign;
+
+        HudPreviewScroller.HorizontalScrollBarVisibility = result.NeedsHScroll
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Disabled;
+        HudPreviewScroller.VerticalScrollBarVisibility = result.NeedsVScroll
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Disabled;
+        HudPreviewScroller.Cursor = result.NeedsHScroll || result.NeedsVScroll
+            ? System.Windows.Input.Cursors.Hand
+            : System.Windows.Input.Cursors.Arrow;
+
+        if (HudPreviewZoomBtn is not null)
+        {
+            HudPreviewZoomBtn.Visibility = result.Overflows ? Visibility.Visible : Visibility.Collapsed;
+            HudPreviewZoomBtn.Content = _hudPreviewActualSize ? Loc.T("Fit") : "1:1";
+            HudPreviewZoomBtn.ToolTip = Loc.T(_hudPreviewActualSize
+                ? "Scale to fit the entire overlay in the preview"
+                : "Inspect at actual 1:1 size (drag to pan)");
+        }
+
+        if (HudPreviewMetaText is not null)
+        {
+            if (!_hudPreviewHasMetrics)
+            {
+                HudPreviewMetaText.Text = Loc.T("Pick a sensor below");
+            }
+            else if (result.Overflows && !_hudPreviewActualSize)
+            {
+                HudPreviewMetaText.Text =
+                    $"{Loc.T(_hudPreviewPosition)} · {_hudPreviewLogicalW} × {_hudPreviewLogicalH} px · {(int)Math.Round(result.ScaleFactor * 100)}%";
+            }
+            else if (result.Overflows && _hudPreviewActualSize)
+            {
+                HudPreviewMetaText.Text =
+                    $"{Loc.T(_hudPreviewPosition)} · {_hudPreviewLogicalW} × {_hudPreviewLogicalH} px · 1:1";
+            }
+            else
+            {
+                HudPreviewMetaText.Text =
+                    $"{Loc.T(_hudPreviewPosition)} · {_hudPreviewLogicalW} × {_hudPreviewLogicalH} px";
+            }
+        }
+
+        if (snapScroll && _hudPreviewActualSize && (result.NeedsHScroll || result.NeedsVScroll))
+        {
+            if (HudPreviewScroller.ActualWidth > 0)
+            {
+                HudPreviewScroller.UpdateLayout();
+                ApplyHudSnapScroll();
+            }
+            else
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ApplyHudSnapScroll));
+            }
+        }
+        else if (!result.NeedsHScroll && HudPreviewScroller.HorizontalOffset != 0)
+        {
+            HudPreviewScroller.ScrollToHorizontalOffset(0);
+        }
+        else if (!result.NeedsVScroll && HudPreviewScroller.VerticalOffset != 0)
+        {
+            HudPreviewScroller.ScrollToVerticalOffset(0);
         }
     }
 
-    private static Color WpfColor(System.Drawing.Color color) =>
-        Color.FromArgb(color.A, color.R, color.G, color.B);
+    private void ApplyHudSnapScroll()
+    {
+        if (HudPreviewScroller is null) return;
+
+        if (HudPreviewScroller.ScrollableWidth > 0)
+        {
+            var hTarget = _hudPreviewPosition.EndsWith("right", StringComparison.OrdinalIgnoreCase)
+                ? HudPreviewScroller.ScrollableWidth
+                : _hudPreviewPosition.EndsWith("centre", StringComparison.OrdinalIgnoreCase)
+                    ? HudPreviewScroller.ScrollableWidth * 0.5
+                    : 0.0;
+            HudPreviewScroller.ScrollToHorizontalOffset(hTarget);
+        }
+
+        if (HudPreviewScroller.ScrollableHeight > 0)
+        {
+            var vTarget = _hudPreviewPosition.StartsWith("Bottom", StringComparison.OrdinalIgnoreCase)
+                ? HudPreviewScroller.ScrollableHeight
+                : 0.0;
+            HudPreviewScroller.ScrollToVerticalOffset(vTarget);
+        }
+    }
+
+    private void ApplyHudPreviewBackdrop()
+    {
+        if (HudPreviewSceneBase is null || HudPreviewSceneGlow is null ||
+            HudPreviewSceneGrid is null || HudPreviewTaskbar is null || HudPreviewTaskbarPill is null)
+            return;
+
+        var lightScene = _hudPreviewBackdropOverride ?? _hudPreviewPaletteIsLight;
+        var set = lightScene ? LightBackdrop : DarkBackdrop;
+
+        HudPreviewSceneBase.Background = set.Base;
+        HudPreviewSceneGlow.Background = set.Glow;
+        HudPreviewSceneGrid.Background = set.Grid;
+        HudPreviewTaskbar.Background = set.Taskbar;
+        HudPreviewTaskbarPill.Background = set.TaskbarPill;
+
+        if (HudPreviewBackdropDot is not null)
+        {
+            HudPreviewBackdropDot.Fill = set.DotFill;
+            HudPreviewBackdropDot.Stroke = set.DotStroke;
+        }
+        if (HudPreviewBackdropText is not null)
+            HudPreviewBackdropText.Text = Loc.T(lightScene ? "Light" : "Dark");
+        if (HudPreviewBackdropBtn is not null)
+            HudPreviewBackdropBtn.ToolTip = Loc.T("Switch dark or light preview backdrop");
+    }
+
+    private void UpdateHudPreviewClip()
+    {
+        if (HudPreviewFrame is null || HudPreviewClipHost is null) return;
+        var w = HudPreviewClipHost.ActualWidth;
+        var h = HudPreviewClipHost.ActualHeight;
+        if (w <= 0 || h <= 0) return;
+
+        var radius = Math.Max(0.0, HudPreviewFrame.CornerRadius.TopLeft - 1.0);
+        HudPreviewClipHost.Clip = new RectangleGeometry(new Rect(0, 0, w, h), radius, radius);
+    }
+
+    private static System.Windows.Media.Imaging.BitmapSource BitmapToFrozenSource(
+        System.Drawing.Bitmap bitmap, float renderScale)
+    {
+        var rect = new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height);
+        var data = bitmap.LockBits(
+            rect,
+            System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        try
+        {
+            var byteCount = data.Stride * bitmap.Height;
+            var pixels = new byte[byteCount];
+            Marshal.Copy(data.Scan0, pixels, 0, byteCount);
+            var dpi = 96.0 * renderScale;
+            var source = System.Windows.Media.Imaging.BitmapSource.Create(
+                bitmap.Width,
+                bitmap.Height,
+                dpi,
+                dpi,
+                PixelFormats.Pbgra32,
+                null,
+                pixels,
+                data.Stride);
+            source.Freeze();
+            return source;
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+    }
+
+    private void HudPreviewFrame_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateHudPreviewClip();
+
+    private void HudPreviewViewport_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Math.Abs(e.NewSize.Width - _hudPreviewLastViewportWidth) <= 0.5)
+            return;
+        _hudPreviewLastViewportWidth = e.NewSize.Width;
+        if (_hudPreviewLogicalW > 0)
+            ApplyHudPreviewLayout();
+    }
+
+    private void HudPreviewZoom_Click(object sender, RoutedEventArgs e)
+    {
+        _hudPreviewActualSize = !_hudPreviewActualSize;
+        ApplyHudPreviewLayout(snapScroll: true);
+    }
+
+    private void HudPreviewViewport_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || !_hudPreviewOverflows) return;
+        _hudPreviewActualSize = !_hudPreviewActualSize;
+        ApplyHudPreviewLayout(snapScroll: true);
+        e.Handled = true;
+    }
+
+    private void HudPreviewBackdrop_Click(object sender, RoutedEventArgs e)
+    {
+        var current = _hudPreviewBackdropOverride ?? _hudPreviewPaletteIsLight;
+        _hudPreviewBackdropOverride = !current;
+        ApplyHudPreviewBackdrop();
+    }
+
+    private void HudPreviewScroller_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (HudPreviewScroller is null) return;
+
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && HudPreviewScroller.ScrollableWidth > 0)
+        {
+            var next = Math.Clamp(HudPreviewScroller.HorizontalOffset - e.Delta * 0.5, 0, HudPreviewScroller.ScrollableWidth);
+            HudPreviewScroller.ScrollToHorizontalOffset(next);
+            e.Handled = true;
+            return;
+        }
+
+        if (HudPreviewScroller.ScrollableHeight > 0)
+        {
+            var scrollingUp = e.Delta > 0;
+            var canScroll = scrollingUp
+                ? HudPreviewScroller.VerticalOffset > 0.5
+                : HudPreviewScroller.VerticalOffset < HudPreviewScroller.ScrollableHeight - 0.5;
+            if (canScroll)
+                return;
+        }
+
+        // Do not trap page scrolling when the preview has nothing left to scroll.
+        e.Handled = true;
+        if (SetupScroller is not null)
+        {
+            var forwarded = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+            {
+                RoutedEvent = UIElement.MouseWheelEvent,
+                Source = HudPreviewScroller
+            };
+            SetupScroller.RaiseEvent(forwarded);
+        }
+    }
+
+    private void HudPreviewScroller_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (HudPreviewScroller is null || e.ClickCount >= 2) return;
+        if (HudPreviewScroller.ScrollableWidth <= 0 && HudPreviewScroller.ScrollableHeight <= 0) return;
+        if (IsInsideScrollBar(e.OriginalSource as DependencyObject)) return;
+
+        _hudPanning = true;
+        _hudPanOrigin = e.GetPosition(HudPreviewScroller);
+        _hudPanOffset = new System.Windows.Point(HudPreviewScroller.HorizontalOffset, HudPreviewScroller.VerticalOffset);
+        HudPreviewScroller.CaptureMouse();
+        HudPreviewScroller.Cursor = System.Windows.Input.Cursors.SizeAll;
+        e.Handled = true;
+    }
+
+    private void HudPreviewScroller_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_hudPanning || HudPreviewScroller is null) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            EndHudPan();
+            return;
+        }
+
+        var pos = e.GetPosition(HudPreviewScroller);
+        var dx = pos.X - _hudPanOrigin.X;
+        var dy = pos.Y - _hudPanOrigin.Y;
+        if (HudPreviewScroller.ScrollableWidth > 0)
+            HudPreviewScroller.ScrollToHorizontalOffset(Math.Clamp(_hudPanOffset.X - dx, 0, HudPreviewScroller.ScrollableWidth));
+        if (HudPreviewScroller.ScrollableHeight > 0)
+            HudPreviewScroller.ScrollToVerticalOffset(Math.Clamp(_hudPanOffset.Y - dy, 0, HudPreviewScroller.ScrollableHeight));
+        e.Handled = true;
+    }
+
+    private void HudPreviewScroller_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_hudPanning) return;
+        EndHudPan();
+        e.Handled = true;
+    }
+
+    private void HudPreviewScroller_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_hudPanning)
+            EndHudPan();
+    }
+
+    private void EndHudPan()
+    {
+        _hudPanning = false;
+        if (HudPreviewScroller is null) return;
+        if (HudPreviewScroller.IsMouseCaptured)
+            HudPreviewScroller.ReleaseMouseCapture();
+        HudPreviewScroller.Cursor = HudPreviewScroller.ScrollableWidth > 0 || HudPreviewScroller.ScrollableHeight > 0
+            ? System.Windows.Input.Cursors.Hand
+            : System.Windows.Input.Cursors.Arrow;
+    }
+
+    private static bool IsInsideScrollBar(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is System.Windows.Controls.Primitives.ScrollBar)
+                return true;
+            source = source is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(source)
+                : LogicalTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
+    private sealed record BackdropBrushSet(
+        Brush Base,
+        Brush Glow,
+        Brush Grid,
+        Brush Taskbar,
+        Brush TaskbarPill,
+        Brush DotFill,
+        Brush DotStroke);
+
+    private static readonly BackdropBrushSet DarkBackdrop = CreateBackdropBrushes(isLight: false);
+    private static readonly BackdropBrushSet LightBackdrop = CreateBackdropBrushes(isLight: true);
+
+    private static BackdropBrushSet CreateBackdropBrushes(bool isLight)
+    {
+        var baseGrad = isLight
+            ? new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromRgb(0xE8, 0xEE, 0xF6), 0.0),
+                    new(Color.FromRgb(0xDA, 0xE2, 0xEE), 0.55),
+                    new(Color.FromRgb(0xEA, 0xF0, 0xF8), 1.0)
+                },
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(1, 1))
+            : new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromRgb(0x0E, 0x13, 0x20), 0.0),
+                    new(Color.FromRgb(0x16, 0x1B, 0x2B), 0.55),
+                    new(Color.FromRgb(0x0E, 0x14, 0x1F), 1.0)
+                },
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(1, 1));
+        baseGrad.Freeze();
+
+        var glowGroup = new DrawingGroup();
+        var glow1 = new RadialGradientBrush(
+            isLight ? Color.FromArgb(0x32, 0x8B, 0x5C, 0xF6) : Color.FromArgb(0x2E, 0xB3, 0x88, 0xFF),
+            Color.FromArgb(0x00, 0xB3, 0x88, 0xFF));
+        glow1.Freeze();
+        var glow2 = new RadialGradientBrush(
+            isLight ? Color.FromArgb(0x28, 0x06, 0xB6, 0xD4) : Color.FromArgb(0x24, 0x2F, 0xD4, 0xE6),
+            Color.FromArgb(0x00, 0x2F, 0xD4, 0xE6));
+        glow2.Freeze();
+        glowGroup.Children.Add(new GeometryDrawing(glow1, null, new EllipseGeometry(new System.Windows.Point(0.22, 0.25), 0.48, 0.72)));
+        glowGroup.Children.Add(new GeometryDrawing(glow2, null, new EllipseGeometry(new System.Windows.Point(0.82, 0.78), 0.46, 0.70)));
+        var glowBrush = new DrawingBrush(glowGroup)
+        {
+            Stretch = Stretch.Fill,
+            Viewbox = new Rect(0, 0, 1, 1),
+            ViewboxUnits = BrushMappingMode.Absolute
+        };
+        glowBrush.Freeze();
+
+        var gridPen = new System.Windows.Media.Pen(
+            new SolidColorBrush(isLight ? Color.FromArgb(0x15, 0x0F, 0x17, 0x2A) : Color.FromArgb(0x13, 0xFF, 0xFF, 0xFF)),
+            1.0);
+        gridPen.Freeze();
+        var gridGeo = new GeometryGroup();
+        gridGeo.Children.Add(new LineGeometry(new System.Windows.Point(0, 0), new System.Windows.Point(20, 0)));
+        gridGeo.Children.Add(new LineGeometry(new System.Windows.Point(0, 0), new System.Windows.Point(0, 20)));
+        var gridDrawing = new GeometryDrawing(null, gridPen, gridGeo);
+        var gridBrush = new DrawingBrush(gridDrawing)
+        {
+            TileMode = TileMode.Tile,
+            Viewport = new Rect(0, 0, 20, 20),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, 20, 20),
+            ViewboxUnits = BrushMappingMode.Absolute
+        };
+        gridBrush.Freeze();
+
+        var taskbar = new SolidColorBrush(isLight ? Color.FromArgb(0x38, 0x0F, 0x17, 0x2A) : Color.FromArgb(0x8A, 0x07, 0x09, 0x0F));
+        taskbar.Freeze();
+        var taskbarPill = new SolidColorBrush(isLight ? Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
+        taskbarPill.Freeze();
+        var dotFill = new SolidColorBrush(isLight ? Color.FromRgb(0xE8, 0xEE, 0xF6) : Color.FromRgb(0x17, 0x1C, 0x2B));
+        dotFill.Freeze();
+        var dotStroke = new SolidColorBrush(isLight ? Color.FromRgb(0x64, 0x74, 0x8B) : Color.FromRgb(0x6E, 0x78, 0x94));
+        dotStroke.Freeze();
+
+        return new BackdropBrushSet(baseGrad, glowBrush, gridBrush, taskbar, taskbarPill, dotFill, dotStroke);
+    }
+
+    private string _hudPreviewRenderSignature = string.Empty;
+    private int _hudPreviewLogicalW = 1;
+    private int _hudPreviewLogicalH = 1;
+    private OverlayLayout _hudPreviewLayout;
+    private string _hudPreviewPosition = MonitorOverlayPreferences.Positions[0];
+    private bool _hudPreviewPaletteIsLight;
+    private bool _hudPreviewHasMetrics;
+    private bool _hudPreviewActualSize;
+    private bool _hudPreviewOverflows;
+    private bool? _hudPreviewBackdropOverride;
+    private double _hudPreviewLastViewportWidth;
+    private bool _hudPanning;
+    private System.Windows.Point _hudPanOrigin;
+    private System.Windows.Point _hudPanOffset;
 
     /// <summary>A preview temperature in the chosen unit; storage stays Celsius.</summary>
     internal static string HudTempSample(int celsius, bool fahrenheit) =>
@@ -901,6 +1419,7 @@ public sealed partial class SetupPage : UserControl
         Shell?.InvalidateDashPill();
         try
         {
+            _hudPreviewBackdropOverride = null;
             ThemeDarkTab.IsChecked = ThemeManager.Mode == AppTheme.Dark;
             ThemeLightTab.IsChecked = ThemeManager.Mode == AppTheme.Light;
             ThemeSystemTab.IsChecked = ThemeManager.Mode == AppTheme.System;
@@ -1216,7 +1735,7 @@ public sealed partial class SetupPage : UserControl
         }
 
         BuildOsdColourSwatches();
-        UpdateHudPreview();
+        UpdateHudPreview(snapScroll: true);
         UpdateToastPreview();
     }
 
@@ -1310,7 +1829,7 @@ public sealed partial class SetupPage : UserControl
 
         var layout = (OverlayLayout)Math.Clamp(MonitorLayoutBox.SelectedIndex, 0, MonitorOverlayPreferences.Layouts.Length - 1);
         SettingsManager.Save(MonitorOverlayPreferences.LayoutKey, layout.ToString());
-        UpdateHudPreview();
+        UpdateHudPreview(snapScroll: true);
         AppearanceChangeSignal.Notify();
     }
 
@@ -1320,6 +1839,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save(MonitorOverlayPreferences.PositionKey,
             MonitorOverlayPreferences.Positions[Math.Min(MonitorPositionBox.SelectedIndex, MonitorOverlayPreferences.Positions.Length - 1)]);
+        UpdateHudPreview(snapScroll: true);
         AppearanceChangeSignal.Notify();
     }
 
@@ -1329,6 +1849,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save(MonitorOverlayPreferences.SizeKey,
             MonitorOverlayPreferences.Sizes[Math.Min(MonitorSizeBox.SelectedIndex, MonitorOverlayPreferences.Sizes.Length - 1)]);
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1352,6 +1873,7 @@ public sealed partial class SetupPage : UserControl
 
         var mode = (OverlayThemeMode)Math.Clamp(MonitorThemeBox.SelectedIndex, 0, MonitorOverlayPreferences.ThemeModes.Length - 1);
         SettingsManager.Save(MonitorOverlayPreferences.ThemeKey, MonitorOverlayPreferences.ThemeModeLabel(mode));
+        _hudPreviewBackdropOverride = null;
         UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
@@ -1453,6 +1975,7 @@ public sealed partial class SetupPage : UserControl
             {
                 _toastPreviewProfile = picked;
                 UpdateToastPreview();
+                UpdateHudPreview();
                 PickOsdColour(picked, label);
             };
             OsdColourRow.Children.Add(swatch);
@@ -1481,6 +2004,7 @@ public sealed partial class SetupPage : UserControl
             ModeColors.Save(profile, dialog.Color);
             BuildOsdColourSwatches();
             UpdateToastPreview();
+            UpdateHudPreview();
             AppearanceChangeSignal.Notify();
         }
         finally
@@ -1496,6 +2020,7 @@ public sealed partial class SetupPage : UserControl
         ModeColors.Reset();
         BuildOsdColourSwatches();
         UpdateToastPreview();
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1557,6 +2082,7 @@ public sealed partial class SetupPage : UserControl
 
         // The palette carries ChamferCutSize, so it has to be rebuilt for the new corners to show.
         ThemeManager.Set(Application.Current, ThemeManager.Choice);
+        UpdateHudPreviewClip();
     }
 
     private void ThemeUnit_Changed(object sender, SelectionChangedEventArgs e)
@@ -1565,6 +2091,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsProfile.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
         Vm?.RefreshTemperatureLabels();
+        UpdateHudPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -1628,6 +2155,7 @@ public sealed partial class SetupPage : UserControl
         var percent = ThemeScaleBox.SelectedIndex switch { 0 => 90, 2 => 110, 3 => 125, _ => 100 };
         SettingsProfile.Save("UiScale", percent);
         Shell?.ApplyDesktopScale(percent);
+        ApplyHudPreviewLayout();
     }
 
     private void ThemeOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

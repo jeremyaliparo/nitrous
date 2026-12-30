@@ -96,6 +96,156 @@ public sealed class SetupPageLayoutTests
         Assert.Equal(palette.TextPrimary, SetupPage.HudValueColor("battery", palette, true, 90, 99));
     }
 
+    [Theory]
+    [InlineData("Top left", System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Top)]
+    [InlineData("Top centre", System.Windows.HorizontalAlignment.Center, System.Windows.VerticalAlignment.Top)]
+    [InlineData("Top right", System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Top)]
+    [InlineData("Bottom left", System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Bottom)]
+    [InlineData("Bottom centre", System.Windows.HorizontalAlignment.Center, System.Windows.VerticalAlignment.Bottom)]
+    [InlineData("Bottom right", System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Bottom)]
+    public void ComputeHudPreviewLayoutMapsAllPositionsWhenFitting(
+        string position,
+        System.Windows.HorizontalAlignment expectedH,
+        System.Windows.VerticalAlignment expectedV)
+    {
+        var result = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 400,
+            logicalH: 32,
+            viewportWidth: 620,
+            layout: OverlayLayout.Horizontal,
+            position: position,
+            actualSizeMode: false);
+
+        Assert.False(result.Overflows);
+        Assert.False(result.NeedsHScroll);
+        Assert.False(result.NeedsVScroll);
+        Assert.Equal(1.0, result.ScaleFactor, 3);
+        Assert.Equal(400.0, result.DisplayWidth, 3);
+        Assert.Equal(32.0, result.DisplayHeight, 3);
+        Assert.Equal(84.0, result.ViewportHeight, 3);
+        Assert.Equal(expectedH, result.HorizontalAlign);
+        Assert.Equal(expectedV, result.VerticalAlign);
+    }
+
+    [Fact]
+    public void ComputeHudPreviewLayoutHandlesHorizontalOverflowFitAndActualSize()
+    {
+        var fit = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 1140,
+            logicalH: 30,
+            viewportWidth: 620,
+            layout: OverlayLayout.Horizontal,
+            position: "Bottom right",
+            actualSizeMode: false);
+
+        Assert.True(fit.Overflows);
+        Assert.False(fit.NeedsHScroll);
+        Assert.False(fit.NeedsVScroll);
+        Assert.True(fit.ScaleFactor < 1.0);
+        Assert.Equal(600.0, fit.DisplayWidth, 1);
+        Assert.Equal(System.Windows.HorizontalAlignment.Right, fit.HorizontalAlign);
+        Assert.Equal(System.Windows.VerticalAlignment.Bottom, fit.VerticalAlign);
+
+        var actual = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 1140,
+            logicalH: 30,
+            viewportWidth: 620,
+            layout: OverlayLayout.Horizontal,
+            position: "Bottom right",
+            actualSizeMode: true);
+
+        Assert.True(actual.Overflows);
+        Assert.True(actual.NeedsHScroll);
+        Assert.False(actual.NeedsVScroll);
+        Assert.Equal(1.0, actual.ScaleFactor, 3);
+        Assert.Equal(1140.0, actual.DisplayWidth, 1);
+        Assert.Equal(System.Windows.HorizontalAlignment.Left, actual.HorizontalAlign);
+        Assert.Equal(System.Windows.VerticalAlignment.Bottom, actual.VerticalAlign);
+    }
+
+    [Fact]
+    public void ComputeHudPreviewLayoutCompensatesForHostScale()
+    {
+        // Under DesktopScaleBase (1.25), a 550px overlay fits inside a 492px pre-transform viewport
+        // (availW = 472, effective on-screen space = 472 * 1.25 = 590px).
+        var fitting = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 550,
+            logicalH: 28,
+            viewportWidth: 492,
+            layout: OverlayLayout.Horizontal,
+            position: "Top left",
+            actualSizeMode: false,
+            hostScale: 1.25);
+
+        Assert.False(fitting.Overflows);
+        Assert.Equal(1.0, fitting.ScaleFactor, 3);
+        Assert.Equal(440.0, fitting.DisplayWidth, 2);
+        Assert.Equal(22.4, fitting.DisplayHeight, 2);
+
+        // An 1141px overlay inside a 492px pre-transform viewport (availW = 472 -> 590px on screen)
+        // reports ~51.7% (not 41%) and fills the entire available width cleanly.
+        var overflow = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 1141,
+            logicalH: 26,
+            viewportWidth: 492,
+            layout: OverlayLayout.Horizontal,
+            position: "Top left",
+            actualSizeMode: false,
+            hostScale: 1.25);
+
+        Assert.True(overflow.Overflows);
+        Assert.Equal(472.0, overflow.DisplayWidth, 1);
+        Assert.Equal(52, (int)Math.Round(overflow.ScaleFactor * 100));
+    }
+
+    [Fact]
+    public void ComputeHudPreviewLayoutCapsVerticalViewportAndHandlesOverflow()
+    {
+        var fit = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 200,
+            logicalH: 430,
+            viewportWidth: 620,
+            layout: OverlayLayout.Vertical,
+            position: "Top right",
+            actualSizeMode: false);
+
+        Assert.Equal(232.0, fit.ViewportHeight, 3);
+        Assert.True(fit.Overflows);
+        Assert.False(fit.NeedsHScroll);
+        Assert.False(fit.NeedsVScroll);
+        Assert.True(fit.ScaleFactor < 1.0);
+        Assert.Equal(212.0, fit.DisplayHeight, 1);
+        Assert.Equal(System.Windows.HorizontalAlignment.Right, fit.HorizontalAlign);
+        Assert.Equal(System.Windows.VerticalAlignment.Top, fit.VerticalAlign);
+
+        var actual = SetupPage.ComputeHudPreviewLayout(
+            logicalW: 200,
+            logicalH: 430,
+            viewportWidth: 620,
+            layout: OverlayLayout.Vertical,
+            position: "Top right",
+            actualSizeMode: true);
+
+        Assert.True(actual.NeedsVScroll);
+        Assert.False(actual.NeedsHScroll);
+        Assert.Equal(1.0, actual.ScaleFactor, 3);
+        Assert.Equal(System.Windows.HorizontalAlignment.Right, actual.HorizontalAlign);
+        Assert.Equal(System.Windows.VerticalAlignment.Top, actual.VerticalAlign);
+    }
+
+    [Fact]
+    public void HudPreviewElementsExistInDesktopSetupPage()
+    {
+        var doc = LoadSetupPage();
+        _ = ByName(doc, "Border", "HudPreviewFrame");
+        _ = ByName(doc, "Grid", "HudPreviewViewport");
+        _ = ByName(doc, "ScrollViewer", "HudPreviewScroller");
+        _ = ByName(doc, "Image", "HudPreviewImage");
+        _ = ByName(doc, "TextBlock", "HudPreviewMetaText");
+        _ = ByName(doc, "Button", "HudPreviewZoomBtn");
+        _ = ByName(doc, "Button", "HudPreviewBackdropBtn");
+    }
+
     // --- L13d: live normal window size ---
 
     [Fact]

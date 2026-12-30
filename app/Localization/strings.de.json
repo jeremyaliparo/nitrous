@@ -1581,5 +1581,9 @@
   "Window background and card section surfaces": "Fensterhintergrund und Oberflächen der Kartenabschnitte",
   "No settings match \"{0}\".": "Keine Einstellungen für „{0}“ gefunden.",
   "Try a different term or pick a topic:": "Anderen Begriff versuchen oder ein Thema wählen:",
-  "Matched: {0}": "Treffer: {0}"
+  "Matched: {0}": "Treffer: {0}",
+  "Fit": "Einpassen",
+  "Inspect at actual 1:1 size (drag to pan)": "In Originalgröße 1:1 ansehen (zum Verschieben ziehen)",
+  "Scale to fit the entire overlay in the preview": "Gesamtes Overlay in die Vorschau einpassen",
+  "Switch dark or light preview backdrop": "Dunklen oder hellen Vorschauhintergrund umschalten"
 }

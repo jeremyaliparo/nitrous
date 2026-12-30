@@ -1438,7 +1438,7 @@ public sealed partial class DesktopDashboard : Window
     /// density the desktop layout is drawn at, which is 1.25x the raw measure, so the numbers on
     /// the combo mean what they mean on the compact card.
     /// </summary>
-    private const double DesktopScaleBase = 1.25;
+    internal const double DesktopScaleBase = 1.25;
 
     internal void ApplyDesktopScale(int percent)
     {

@@ -1581,5 +1581,9 @@
   "Window background and card section surfaces": "Поверхности фона окна и разделов карточек",
   "No settings match \"{0}\".": "Нет настроек по запросу «{0}».",
   "Try a different term or pick a topic:": "Попробуйте другой запрос или выберите тему:",
-  "Matched: {0}": "Совпало: {0}"
+  "Matched: {0}": "Совпало: {0}",
+  "Fit": "Вместить",
+  "Inspect at actual 1:1 size (drag to pan)": "Показать в масштабе 1:1 (перетаскивайте для прокрутки)",
+  "Scale to fit the entire overlay in the preview": "Вместить весь оверлей в область предпросмотра",
+  "Switch dark or light preview backdrop": "Переключить тёмный или светлый фон предпросмотра"
 }

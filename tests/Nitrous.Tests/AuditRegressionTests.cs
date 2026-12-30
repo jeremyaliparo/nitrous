@@ -459,6 +459,86 @@ public sealed class AuditRegressionTests
     }
 
     [Fact]
+    public void HardwareOverlayForm_RenderPreviewResult_ScalesAppliesThermalAndHandlesAllMetrics()
+    {
+        var allMetrics = Enum.GetValues<MonitorMetric>()
+            .Aggregate(MonitorMetric.None, (acc, flag) => acc | flag);
+
+        MonitorOverlayConfig MakeConfig(
+            OverlayDesign design,
+            OverlayLayout layout,
+            int sizePercent,
+            bool thermalColor,
+            MonitorMetric metrics) => new(
+            Enabled: true,
+            Design: design,
+            Layout: layout,
+            Position: "Top left",
+            SizePercent: sizePercent,
+            OpacityPercent: 85,
+            ThemeMode: OverlayThemeMode.Dark,
+            FontChoice: MonitorOverlayPreferences.FontAuto,
+            IntervalMs: 1000,
+            ThermalColor: thermalColor,
+            Metrics: metrics);
+
+        // Size 150% renders strictly larger logical dimensions than 80%.
+        using (var small = HardwareOverlayForm.RenderPreviewResult(
+                   MakeConfig(OverlayDesign.Pill, OverlayLayout.Horizontal, 80, true, MonitorMetric.CpuTemp | MonitorMetric.GpuLoad), 2f))
+        using (var large = HardwareOverlayForm.RenderPreviewResult(
+                   MakeConfig(OverlayDesign.Pill, OverlayLayout.Horizontal, 150, true, MonitorMetric.CpuTemp | MonitorMetric.GpuLoad), 2f))
+        {
+            Assert.True(large.LogicalWidth > small.LogicalWidth);
+            Assert.True(large.LogicalHeight > small.LogicalHeight);
+            Assert.Equal(Math.Max(1, (int)Math.Round(small.Bitmap.Width / 2f)), small.LogicalWidth);
+            Assert.Equal(Math.Max(1, (int)Math.Round(large.Bitmap.Height / 2f)), large.LogicalHeight);
+        }
+
+        // Thermal alerts change rendered pixels (82°C CPU temp / 81% GPU load exceed warn threshold).
+        using (var on = HardwareOverlayForm.RenderPreviewResult(
+                   MakeConfig(OverlayDesign.Nitro, OverlayLayout.Horizontal, 100, true, MonitorMetric.CpuTemp | MonitorMetric.GpuLoad), 1f))
+        using (var off = HardwareOverlayForm.RenderPreviewResult(
+                   MakeConfig(OverlayDesign.Nitro, OverlayLayout.Horizontal, 100, false, MonitorMetric.CpuTemp | MonitorMetric.GpuLoad), 1f))
+        {
+            Assert.Equal(on.Bitmap.Width, off.Bitmap.Width);
+            Assert.Equal(on.Bitmap.Height, off.Bitmap.Height);
+            var differs = false;
+            for (var y = 0; y < on.Bitmap.Height && !differs; y++)
+            {
+                for (var x = 0; x < on.Bitmap.Width; x++)
+                {
+                    if (on.Bitmap.GetPixel(x, y) != off.Bitmap.GetPixel(x, y))
+                    {
+                        differs = true;
+                        break;
+                    }
+                }
+            }
+            Assert.True(differs);
+        }
+
+        // All 18 metrics render cleanly across every design and layout.
+        foreach (var design in Enum.GetValues<OverlayDesign>())
+        {
+            foreach (var layout in Enum.GetValues<OverlayLayout>())
+            {
+                using var full = HardwareOverlayForm.RenderPreviewResult(
+                    MakeConfig(design, layout, 100, true, allMetrics), 1f);
+                Assert.True(full.LogicalWidth >= 16);
+                Assert.True(full.LogicalHeight >= 16);
+            }
+        }
+
+        // MonitorMetric.None renders the real fallback indicator.
+        using (var empty = HardwareOverlayForm.RenderPreviewResult(
+                   MakeConfig(OverlayDesign.Card, OverlayLayout.Horizontal, 100, true, MonitorMetric.None), 1f))
+        {
+            Assert.True(empty.LogicalWidth >= 16);
+            Assert.True(empty.LogicalHeight >= 16);
+        }
+    }
+
+    [Fact]
     public async Task ActionDebouncer_CoalescesAndFlushesCleanly()
     {
         using var debouncer = new ActionDebouncer();

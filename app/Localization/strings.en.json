@@ -1581,5 +1581,9 @@
   "Window background and card section surfaces": "Window background and card section surfaces",
   "No settings match \"{0}\".": "No settings match \"{0}\".",
   "Try a different term or pick a topic:": "Try a different term or pick a topic:",
-  "Matched: {0}": "Matched: {0}"
+  "Matched: {0}": "Matched: {0}",
+  "Fit": "Fit",
+  "Inspect at actual 1:1 size (drag to pan)": "Inspect at actual 1:1 size (drag to pan)",
+  "Scale to fit the entire overlay in the preview": "Scale to fit the entire overlay in the preview",
+  "Switch dark or light preview backdrop": "Switch dark or light preview backdrop"
 }

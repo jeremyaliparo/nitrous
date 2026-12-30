@@ -1200,14 +1200,77 @@
                                            Text="{loc:Tr S0552}" Margin="0,0,0,8"/>
 
                                 <!-- Live HUD preview -->
-                                <Border CornerRadius="{DynamicResource DesktopInnerRadius}" Padding="10" Margin="0,0,0,10"
+                                <Border x:Name="HudPreviewFrame" CornerRadius="{DynamicResource DesktopInnerRadius}" Margin="0,0,0,10"
                                         Background="{DynamicResource DesktopBgBrush}"
-                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1" MinHeight="50">
-                                    <Border x:Name="HudPreviewBorder" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                            CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentDeepBrush}"
-                                            Background="{DynamicResource DesktopPanelBrush}" Padding="10,5">
-                                        <WrapPanel x:Name="HudPreviewWrap" Orientation="Horizontal"/>
-                                    </Border>
+                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1"
+                                        SnapsToDevicePixels="True" SizeChanged="HudPreviewFrame_SizeChanged">
+                                    <Grid x:Name="HudPreviewClipHost">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid x:Name="HudPreviewViewport" Grid.Row="0" Height="84" ClipToBounds="True"
+                                              SizeChanged="HudPreviewViewport_SizeChanged"
+                                              MouseLeftButtonDown="HudPreviewViewport_MouseLeftButtonDown">
+                                            <Grid x:Name="HudPreviewBackdrop" IsHitTestVisible="False">
+                                                <Border x:Name="HudPreviewSceneBase"/>
+                                                <Border x:Name="HudPreviewSceneGlow"/>
+                                                <Border x:Name="HudPreviewSceneGrid"/>
+                                                <Border x:Name="HudPreviewTaskbar" Height="3" VerticalAlignment="Bottom">
+                                                    <Border x:Name="HudPreviewTaskbarPill" Width="32" Height="1.5" CornerRadius="1"
+                                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </Grid>
+
+                                            <ScrollViewer x:Name="HudPreviewScroller" Margin="10,8,10,12"
+                                                          Background="Transparent" BorderThickness="0" Focusable="False"
+                                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                                                          PreviewMouseWheel="HudPreviewScroller_PreviewMouseWheel"
+                                                          PreviewMouseLeftButtonDown="HudPreviewScroller_PreviewMouseLeftButtonDown"
+                                                          PreviewMouseMove="HudPreviewScroller_PreviewMouseMove"
+                                                          PreviewMouseLeftButtonUp="HudPreviewScroller_PreviewMouseLeftButtonUp"
+                                                          LostMouseCapture="HudPreviewScroller_LostMouseCapture">
+                                                <ScrollViewer.Resources>
+                                                    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DarkScrollBar}"/>
+                                                </ScrollViewer.Resources>
+                                                <Image x:Name="HudPreviewImage" Stretch="Fill"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                                       SnapsToDevicePixels="True" UseLayoutRounding="False"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                            </ScrollViewer>
+                                        </Grid>
+
+                                        <Border x:Name="HudPreviewFooter" Grid.Row="1"
+                                                Background="{DynamicResource DesktopPanelInnerBrush}"
+                                                BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="0,1,0,0"
+                                                Padding="9,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="HudPreviewMetaText" Grid.Column="0"
+                                                           FontSize="8.5" FontFamily="{DynamicResource NumFontFamily}"
+                                                           Foreground="{DynamicResource TextDimBrush}"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <Button x:Name="HudPreviewZoomBtn" Style="{StaticResource ChipButton}"
+                                                            Height="18" Padding="7,0" FontSize="8"
+                                                            Visibility="Collapsed" Click="HudPreviewZoom_Click"/>
+                                                    <Button x:Name="HudPreviewBackdropBtn" Style="{StaticResource ChipButton}"
+                                                            Height="18" Padding="7,0" FontSize="8" Margin="5,0,0,0"
+                                                            Click="HudPreviewBackdrop_Click">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse x:Name="HudPreviewBackdropDot" Width="7" Height="7"
+                                                                     StrokeThickness="1" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="HudPreviewBackdropText" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
                                 </Border>
 
                                 <StackPanel x:Name="HudControlsWrap">

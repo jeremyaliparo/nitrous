@@ -1581,5 +1581,9 @@
   "Window background and card section surfaces": "Pencere arka planı ve kart bölüm yüzeyleri",
   "No settings match \"{0}\".": "\"{0}\" ile eşleşen ayar yok.",
   "Try a different term or pick a topic:": "Farklı bir terim deneyin veya bir konu seçin:",
-  "Matched: {0}": "Eşleşen: {0}"
+  "Matched: {0}": "Eşleşen: {0}",
+  "Fit": "Sığdır",
+  "Inspect at actual 1:1 size (drag to pan)": "Gerçek 1:1 boyutta incele (kaydırmak için sürükleyin)",
+  "Scale to fit the entire overlay in the preview": "Tüm katmanı önizlemeye sığdıracak şekilde ölçekle",
+  "Switch dark or light preview backdrop": "Koyu veya açık önizleme arka planını değiştir"
 }

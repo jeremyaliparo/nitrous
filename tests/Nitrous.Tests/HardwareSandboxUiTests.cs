@@ -409,4 +409,110 @@ public sealed class HardwareSandboxUiTests
                 Assert.DoesNotContain("backlight_brightness", ids);
         });
     }
+
+    [Fact]
+    public void SetupPage_HudPreview_RendersRealOverlayAndReactsToSettings()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                [MonitorOverlayPreferences.EnabledKey] = 1,
+                [MonitorOverlayPreferences.DesignKey] = "Pill",
+                [MonitorOverlayPreferences.LayoutKey] = "Horizontal",
+                [MonitorOverlayPreferences.PositionKey] = "Top left",
+                [MonitorOverlayPreferences.SizeKey] = 90,
+                [MonitorOverlayPreferences.OpacityKey] = 100,
+                [MonitorOverlayPreferences.ThermalColorKey] = 1,
+                [MonitorOverlayPreferences.MetricsKey] = MonitorOverlayPreferences.DefaultMetricsString
+            });
+
+            var page = new SetupPage();
+            page.SelectCategory("theme");
+            Named<System.Windows.Controls.RadioButton>(page, "ThemeHudTab").IsChecked = true;
+            page.Measure(new Size(1200, 820));
+            page.Arrange(new Rect(0, 0, 1200, 820));
+            page.UpdateLayout();
+
+            var image = Named<System.Windows.Controls.Image>(page, "HudPreviewImage");
+            var meta = Named<TextBlock>(page, "HudPreviewMetaText");
+            var zoomBtn = Named<System.Windows.Controls.Button>(page, "HudPreviewZoomBtn");
+            var backdropBtn = Named<System.Windows.Controls.Button>(page, "HudPreviewBackdropBtn");
+            var backdropText = Named<TextBlock>(page, "HudPreviewBackdropText");
+            var designBox = Named<ComboBox>(page, "MonitorDesignBox");
+            var layoutBox = Named<ComboBox>(page, "MonitorLayoutBox");
+            var posBox = Named<ComboBox>(page, "MonitorPositionBox");
+            var sizeBox = Named<ComboBox>(page, "MonitorSizeBox");
+            var thermalTog = Named<CheckBox>(page, "TogMonitorThermalColor");
+            var metricsPanel = Named<StackPanel>(page, "MonitorMetricsGrid");
+
+            var initial = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.Source);
+            Assert.True(initial.IsFrozen);
+            Assert.True(initial.PixelWidth > 0 && initial.PixelHeight > 0);
+            Assert.Contains(Loc.T("Top left"), meta.Text);
+
+            // Switch design to Meters, then Minimal.
+            designBox.SelectedIndex = 4;
+            var metersSource = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.Source);
+            Assert.NotSame(initial, metersSource);
+            designBox.SelectedIndex = 3;
+            var minimalSource = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.Source);
+            Assert.NotSame(metersSource, minimalSource);
+            designBox.SelectedIndex = 2; // Pill
+
+            // Size 80% -> 150% updates pixel dimensions upward.
+            sizeBox.SelectedIndex = 0; // 80%
+            var small = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.Source);
+            sizeBox.SelectedIndex = MonitorOverlayPreferences.Sizes.Length - 1; // 150%
+            var large = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.Source);
+            Assert.True(large.PixelWidth > small.PixelWidth);
+            Assert.True(large.PixelHeight > small.PixelHeight);
+
+            // Position changes metadata text and alignment.
+            posBox.SelectedIndex = 5; // Bottom right
+            Assert.Contains(Loc.T("Bottom right"), meta.Text);
+
+            // Thermal toggle re-renders.
+            var thermalBefore = image.Source;
+            thermalTog.IsChecked = false;
+            Assert.NotSame(thermalBefore, image.Source);
+            thermalTog.IsChecked = true;
+
+            // Enabling all 18 metrics overflows horizontally -> Fit/1:1 button appears & toggles.
+            foreach (var cb in FindCheckBoxes(metricsPanel))
+                cb.IsChecked = true;
+            page.UpdateLayout();
+            Assert.Equal(Visibility.Visible, zoomBtn.Visibility);
+            Assert.Equal("1:1", zoomBtn.Content);
+            zoomBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(Loc.T("Fit"), zoomBtn.Content);
+            Assert.Contains("1:1", meta.Text);
+            zoomBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal("1:1", zoomBtn.Content);
+
+            // Switching to Vertical updates the bitmap and layout height.
+            var horizSource = image.Source;
+            layoutBox.SelectedIndex = 1;
+            Assert.NotSame(horizSource, image.Source);
+            Assert.True(Named<Grid>(page, "HudPreviewViewport").Height >= 132.0);
+
+            // Backdrop toggle switches Dark <-> Light.
+            var beforeBackdrop = backdropText.Text;
+            backdropBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.NotEqual(beforeBackdrop, backdropText.Text);
+        });
+    }
+
+    private static IEnumerable<CheckBox> FindCheckBoxes(DependencyObject root)
+    {
+        if (root is not System.Windows.Controls.Panel panel) yield break;
+        foreach (var child in panel.Children)
+        {
+            if (child is CheckBox cb)
+                yield return cb;
+            else if (child is DependencyObject nested)
+                foreach (var inner in FindCheckBoxes(nested))
+                    yield return inner;
+        }
+    }
 }

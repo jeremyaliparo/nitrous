@@ -1581,5 +1581,9 @@
   "Window background and card section surfaces": "Superfícies de fundo da janela e das secções",
   "No settings match \"{0}\".": "Nenhuma definição corresponde a \"{0}\".",
   "Try a different term or pick a topic:": "Tente outro termo ou escolha um tópico:",
-  "Matched: {0}": "Correspondência: {0}"
+  "Matched: {0}": "Correspondência: {0}",
+  "Fit": "Ajustar",
+  "Inspect at actual 1:1 size (drag to pan)": "Ver no tamanho real 1:1 (arraste para mover)",
+  "Scale to fit the entire overlay in the preview": "Redimensionar para caber todo o overlay na prévia",
+  "Switch dark or light preview backdrop": "Alternar fundo escuro ou claro da prévia"
 }

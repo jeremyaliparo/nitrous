@@ -1581,5 +1581,9 @@
   "Window background and card section surfaces": "Surfaces d'arrière-plan de la fenêtre et des sections",
   "No settings match \"{0}\".": "Aucun paramètre ne correspond à « {0} ».",
   "Try a different term or pick a topic:": "Essayez un autre terme ou choisissez un sujet :",
-  "Matched: {0}": "Correspondance : {0}"
+  "Matched: {0}": "Correspondance : {0}",
+  "Fit": "Ajuster",
+  "Inspect at actual 1:1 size (drag to pan)": "Afficher à taille réelle 1:1 (glisser pour parcourir)",
+  "Scale to fit the entire overlay in the preview": "Adapter tout l'overlay à la zone d'aperçu",
+  "Switch dark or light preview backdrop": "Basculer l'arrière-plan sombre ou clair de l'aperçu"
 }
