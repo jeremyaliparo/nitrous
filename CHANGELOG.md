@@ -13,7 +13,7 @@ published from the matching section of this file.
 
 ### Changed
 
-- **Upgraded Setup page search.** Rebuilt search across all 6 Setup tabs with a 31-entry index covering every setting (including **Background & sections**, **Show scrollbars**, **Battery health**, and non-RGB firmware backlight controls), multi-token/fuzzy/UK-US/diacritic matching with English + localized lookup, matched-term highlighting and sub-label badges, `Ctrl+F` focus (bypassing hotkey capture boxes) with `Up`/`Down`/`Enter`/`Escape` keyboard navigation, scroll-to-setting with a brief accent highlight pulse, hardware-gated filtering using already-probed capabilities, a search icon with `Ctrl+F` hint, and clickable empty-state topic chips. All new labels are translated across all 9 UI languages.
+- **Upgraded Setup page search.** Rebuilt search across all 6 Setup tabs with a 31-entry index covering every setting (including **Background & sections**, **Show scrollbars**, **Battery health**, and non-RGB firmware backlight controls), tightened multi-token/fuzzy/UK-US/diacritic matching with English + localized lookup, matched-term highlighting and sub-label badges, `Ctrl+F` focus (bypassing hotkey capture boxes) with `Up`/`Down`/`Enter`/`Escape` keyboard navigation and pointer-following active card highlight, viewport-aware scroll-to-setting (keeping the top bar visible when the target fits) with a visible accent highlight hold/fade pulse, immediate RGB keyboard firmware-backlight gating, a properly aligned search icon and `Ctrl+F` hint, and clickable empty-state topic chips. All new labels are translated across all 9 UI languages.
 
 ### Fixed
 
