@@ -515,7 +515,7 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <CheckBox x:Name="TogEnableCurve" Content="{loc:Tr S0652}" Style="{StaticResource SimpleCheckBoxStyle}" Checked="EnableCurve_Toggled" Unchecked="EnableCurve_Toggled"/>
                             <CheckBox x:Name="TogSnapToGrid" Content="{loc:Tr S0653}" IsChecked="True" Margin="20,0,0,0" Style="{StaticResource SimpleCheckBoxStyle}" Checked="SnapToGrid_Toggled" Unchecked="SnapToGrid_Toggled"/>
-                            <CheckBox x:Name="TogMonotonic" Content="{loc:Tr S0806}" IsChecked="True" Margin="20,0,0,0" Style="{StaticResource SimpleCheckBoxStyle}" Checked="Monotonic_Toggled" Unchecked="Monotonic_Toggled"/>
+                            <CheckBox x:Name="TogMonotonic" Content="{loc:Tr S0806}" ToolTip="{loc:Tr S0839}" IsChecked="True" Margin="20,0,0,0" Style="{StaticResource SimpleCheckBoxStyle}" Checked="Monotonic_Toggled" Unchecked="Monotonic_Toggled"/>
                         </StackPanel>
                     </Grid>
 

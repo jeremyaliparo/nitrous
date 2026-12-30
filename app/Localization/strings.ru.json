@@ -1574,5 +1574,6 @@
   "Copy the current GPU curve over to the CPU curve for this profile.": "Скопировать текущую кривую ГП в кривую ЦП для этого профиля.",
   "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Скопировать кривые ЦП и ГП этого профиля в Тихий, Сбалансированный, Производительность и Турбо.",
   "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Скопировать кривые ЦП и ГП этого профиля в буфер обмена в формате JSON для обмена или резервной копии.",
-  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Загрузить кривые ЦП и ГП из буфера обмена в этот профиль (экспортированный JSON или пары темп,скорость)."
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Загрузить кривые ЦП и ГП из буфера обмена в этот профиль (экспортированный JSON или пары темп,скорость).",
+  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Не допускает снижения скорости вентилятора при более высокой температуре. Перетаскивание точки вверх поднимает более горячие точки, а вниз — опускает более холодные."
 }

@@ -1574,5 +1574,6 @@
   "Copy the current GPU curve over to the CPU curve for this profile.": "Copia a curva atual da GPU para a curva da CPU neste perfil.",
   "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Copia as curvas de CPU e GPU deste perfil para Silencioso, Equilibrado, Desempenho e Turbo.",
   "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Copia as curvas de CPU e GPU deste perfil para a área de transferência em JSON para compartilhar ou fazer backup.",
-  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Carrega curvas de CPU e GPU da área de transferência neste perfil (JSON exportado ou pares temp,velocidade)."
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Carrega curvas de CPU e GPU da área de transferência neste perfil (JSON exportado ou pares temp,velocidade).",
+  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Impede que a velocidade da ventoinha caia em temperaturas mais altas. Arrastar um ponto para cima eleva os pontos mais quentes e para baixo reduz os mais frios."
 }

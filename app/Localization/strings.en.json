@@ -1574,5 +1574,6 @@
   "Copy the current GPU curve over to the CPU curve for this profile.": "Copy the current GPU curve over to the CPU curve for this profile.",
   "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.",
   "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.",
-  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs)."
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).",
+  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones."
 }

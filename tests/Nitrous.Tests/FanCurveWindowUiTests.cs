@@ -524,6 +524,9 @@ public sealed class FanCurveWindowUiTests
             Assert.NotEqual(cpuTip, gpuTip);
             Assert.True(gpuTip.IndexOf("GPU", StringComparison.Ordinal) < gpuTip.IndexOf("CPU", StringComparison.Ordinal));
 
+            var monotonicTip = Assert.IsType<string>(Named<CheckBox>(win, "TogMonotonic").ToolTip);
+            Assert.False(string.IsNullOrWhiteSpace(monotonicTip), "TogMonotonic should have a non-empty tooltip");
+
             win.Close();
         });
     }

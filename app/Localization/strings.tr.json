@@ -1574,5 +1574,6 @@
   "Copy the current GPU curve over to the CPU curve for this profile.": "Bu profil için mevcut GPU eğrisini CPU eğrisine kopyala.",
   "Copy this profile's CPU and GPU curves to Quiet, Balanced, Performance, and Turbo.": "Bu profilin CPU ve GPU eğrilerini Sessiz, Dengeli, Performans ve Turbo modlarına kopyala.",
   "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.": "Paylaşmak veya yedeklemek için bu profilin CPU ve GPU eğrilerini JSON olarak panoya kopyala.",
-  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Bu profile panodan CPU ve GPU eğrilerini yükle (dışa aktarılan JSON veya sıcaklık,hız çiftleri desteklenir)."
+  "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).": "Bu profile panodan CPU ve GPU eğrilerini yükle (dışa aktarılan JSON veya sıcaklık,hız çiftleri desteklenir).",
+  "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.": "Daha yüksek sıcaklıklarda fan hızının düşmesini önler. Bir noktayı yukarı sürüklemek daha sıcak noktaları yükseltir, aşağı sürüklemek daha soğuk noktaları düşürür."
 }
