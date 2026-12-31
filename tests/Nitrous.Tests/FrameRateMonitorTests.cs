@@ -187,4 +187,17 @@ public sealed class FrameRateMonitorTests
         Assert.Equal(448, Marshal.SizeOf<FrameRateMonitor.EventTraceLogfileW>());
         Assert.Equal(48, Marshal.SizeOf<FrameRateMonitor.EnableTraceParameters>());
     }
+
+    [Theory]
+    [InlineData("Nitrous", "custom-build", true)]
+    [InlineData("NITROUS-0.25.2-test.3", "custom-build", true)]
+    [InlineData("custom-build", "custom-build", true)]
+    [InlineData("explorer", "custom-build", true)]
+    [InlineData("dwm", "custom-build", true)]
+    [InlineData("Game.exe", "custom-build", false)]
+    [InlineData(null, "custom-build", true)]
+    public void ExcludesNitrousDashboardAndShellButNotGames(string? name, string ownName, bool excluded)
+    {
+        Assert.Equal(excluded, FrameRateMonitor.IsExcludedProcess(name, ownName));
+    }
 }

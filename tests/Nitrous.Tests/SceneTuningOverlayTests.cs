@@ -232,4 +232,42 @@ public class SceneTuningOverlayTests
             Assert.False(SceneTuningOverlay.EndBoost(isOnline: false, out _));
         });
     }
+
+    [Fact]
+    public void CommitCpu_KeepsLiveValuesAndDropsSnapshot()
+    {
+        var store = new FakeStore();
+        store.Save("CpuPowerCap_Performance", "45,55");
+
+        WithStore(store, () =>
+        {
+            SceneTuningOverlay.BeginCpu(PowerProfile.Performance, SceneTuningOverlay.OwnerScene, "s1");
+            store.Save("CpuPowerCap_Performance", "30,35");
+
+            SceneTuningOverlay.CommitCpu();
+
+            Assert.False(SceneTuningOverlay.CpuActive);
+            Assert.Equal("30,35", store.Get("CpuPowerCap_Performance", ""));
+            Assert.False(store.Has("SceneTuningCpuBase_Performance"));
+        });
+    }
+
+    [Fact]
+    public void CommitGpu_KeepsLiveValuesAndDropsSnapshot()
+    {
+        var store = new FakeStore();
+        store.Save("GpuCore_Performance", 150);
+
+        WithStore(store, () =>
+        {
+            SceneTuningOverlay.BeginGpu(PowerProfile.Performance, SceneTuningOverlay.OwnerScene, "s1");
+            store.Save("GpuCore_Performance", 25);
+
+            SceneTuningOverlay.CommitGpu();
+
+            Assert.False(SceneTuningOverlay.GpuActive);
+            Assert.Equal(25, store.Get("GpuCore_Performance", 0));
+            Assert.False(store.Has("SceneTuningGpuCore_Performance"));
+        });
+    }
 }

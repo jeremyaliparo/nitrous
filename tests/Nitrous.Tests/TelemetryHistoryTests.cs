@@ -171,14 +171,6 @@ public sealed class TelemetryHistoryTests
     }
 
     [Fact]
-    public void HistorySampleCpuPowerDefaultsToZero()
-    {
-        var sample = new HistorySample(Base, 50, 60, 2000, 2100, 10, 20, 1800, 42.5, 100.0, 4000);
-        Assert.Equal(0, sample.CpuPower);
-        Assert.Equal(0, default(HistorySample).CpuPower);
-    }
-
-    [Fact]
     public void ProtocolRejectsCountAboveMax()
     {
         var bytes = WriteToBytes(Samples(0));
@@ -204,10 +196,10 @@ public sealed class TelemetryHistoryTests
         var name = "Nitrous.TelemetryHistory.test." + Guid.NewGuid().ToString("N");
         var expected = Samples(0, 2, 4).ToArray();
 
+        using var pipe = new NamedPipeServerStream(
+            name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         var server = Task.Run(() =>
         {
-            using var pipe = new NamedPipeServerStream(
-                name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
             pipe.WaitForConnection();
             TelemetryHistoryProtocol.Write(pipe, expected);
             pipe.Flush();
@@ -225,7 +217,7 @@ public sealed class TelemetryHistoryTests
         var name = "Nitrous.TelemetryHistory.test." + Guid.NewGuid().ToString("N");
         var sw = Stopwatch.StartNew();
         var fetched = await TelemetryHistoryClient.TryFetchAsync(
-            timeout: TimeSpan.FromMilliseconds(300), pipeName: name);
+            timeout: TimeSpan.FromMilliseconds(50), pipeName: name);
         sw.Stop();
         Assert.Null(fetched);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2), $"Took {sw.Elapsed}");

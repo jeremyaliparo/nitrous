@@ -31,27 +31,6 @@ public sealed class FanCurveWindowUiTests
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
-    public void FanCurveWindow_ConstructsAndLayouts_UnderSandbox()
-    {
-        StaUi.Run(() =>
-        {
-            using var sandbox = HardwareSandbox.Use("anv15-52");
-            using var vm = new DashboardViewModel();
-            var win = new FanCurveWindow(vm) { SuppressPrompts = true };
-            win.Measure(new Size(960, 710));
-            win.Arrange(new Rect(0, 0, 960, 710));
-
-            Assert.NotNull(win.FindName("GraphCanvas"));
-            Assert.NotNull(win.FindName("LiveTelemetryText"));
-            Assert.NotNull(win.FindName("WaypointStripPanel"));
-            Assert.True(Named<RadioButton>(win, "RampBalanced").IsChecked);
-            Assert.True(Named<RadioButton>(win, "RespInstant").IsChecked);
-            Assert.False(win.IsDirty);
-            win.Close();
-        });
-    }
-
-    [Fact]
     public void ProfileSwitchPreservesDrafts_SyncMirrors_UndoRedoWorks()
     {
         StaUi.Run(() =>
@@ -499,19 +478,13 @@ public sealed class FanCurveWindowUiTests
     }
 
     [Fact]
-    public void ToolbarButtons_HaveTooltips_AndCopyTooltipTracksActiveTab()
+    public void CopyTooltip_TracksActiveTab()
     {
         StaUi.Run(() =>
         {
             using var sandbox = HardwareSandbox.Use("anv15-52");
             using var vm = new DashboardViewModel();
             var win = new FanCurveWindow(vm) { SuppressPrompts = true };
-
-            foreach (var name in new[] { "BtnSavePreset", "BtnDeletePreset", "BtnCopyOther", "BtnCopyAll", "BtnExport", "BtnImport" })
-            {
-                var tip = Assert.IsType<string>(Named<Button>(win, name).ToolTip);
-                Assert.False(string.IsNullOrWhiteSpace(tip), $"{name} should have a non-empty tooltip");
-            }
 
             var copyBtn = Named<Button>(win, "BtnCopyOther");
             var cpuTip = Assert.IsType<string>(copyBtn.ToolTip);
@@ -523,9 +496,6 @@ public sealed class FanCurveWindowUiTests
             var gpuTip = Assert.IsType<string>(copyBtn.ToolTip);
             Assert.NotEqual(cpuTip, gpuTip);
             Assert.True(gpuTip.IndexOf("GPU", StringComparison.Ordinal) < gpuTip.IndexOf("CPU", StringComparison.Ordinal));
-
-            var monotonicTip = Assert.IsType<string>(Named<CheckBox>(win, "TogMonotonic").ToolTip);
-            Assert.False(string.IsNullOrWhiteSpace(monotonicTip), "TogMonotonic should have a non-empty tooltip");
 
             win.Close();
         });

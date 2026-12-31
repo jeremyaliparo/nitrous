@@ -391,11 +391,10 @@ public sealed class SmoothChartTests
     [Fact]
     public void SmoothTimePlot_AndSparklineControl_RenderAndEvaluateHoverOnSta()
     {
-        Exception? failure = null;
         ChartHoverEvaluation hover = default;
         var hasHover = false;
 
-        var thread = new Thread(() =>
+        StaUi.Run(() =>
         {
             var prevForceOff = ChartMotionSettings.ForceOff;
             ChartMotionSettings.ForceOff = true;
@@ -457,34 +456,18 @@ public sealed class SmoothChartTests
                 spark.Measure(new Size(200, 18));
                 spark.Arrange(new Rect(0, 0, 200, 18));
             }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
             finally
             {
                 ChartMotionSettings.ForceOff = prevForceOff;
             }
         });
 
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        Assert.Null(failure);
         Assert.True(hasHover);
         Assert.True(hover.Primary.HasValue);
         Assert.Equal(55.0, hover.Primary.Value, precision: 1);
     }
 
-    // --- Settings & XAML wiring tests -----------------------------------------------------------
-
-    private static XDocument LoadEmbeddedXaml(string resource)
-    {
-        using var stream = typeof(SmoothChartTests).Assembly.GetManifestResourceStream(resource);
-        Assert.NotNull(stream);
-        return XDocument.Load(stream!);
-    }
+    // --- Settings tests -------------------------------------------------------------------------
 
     [Theory]
     [InlineData("smooth", ChartMotionMode.Smooth)]
@@ -499,53 +482,5 @@ public sealed class SmoothChartTests
     public void MotionSettings_ParseCoversAllModesAndFallback(string? raw, ChartMotionMode expected)
     {
         Assert.Equal(expected, ChartMotionSettings.Parse(raw));
-    }
-
-    [Theory]
-    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "ChartAnimationBox")]
-    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "ThemeChartAnimBox")]
-    public void ChartAnimationsSelectorAppearsExactlyOnce(string resource, string expectedName)
-    {
-        var doc = LoadEmbeddedXaml(resource);
-        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "TextBlock" &&
-            ((string?)e.Attribute("Text") ?? "").Contains("S0674"));
-
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "ComboBox" &&
-            (string?)e.Attribute(xaml + "Name") == expectedName);
-    }
-
-    [Fact]
-    public void ChartSpansUse1mAndRemove2mBindings()
-    {
-        var compact = LoadEmbeddedXaml("Nitrous.Tests.NitrousDashboard.xaml");
-        var silicon = LoadEmbeddedXaml("Nitrous.Tests.DesktopSiliconPage.xaml");
-
-        string AllAttrs(XDocument doc) => string.Join("\n", doc.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value));
-        var compactAttrs = AllAttrs(compact);
-        var siliconAttrs = AllAttrs(silicon);
-
-        Assert.Contains("Binding ChartSpan1", compactAttrs);
-        Assert.Contains("Binding CpuChartSpan1", compactAttrs);
-        Assert.Contains("Binding GpuChartSpan1", compactAttrs);
-        Assert.DoesNotContain("ChartSpan2", compactAttrs);
-
-        Assert.Contains("Binding CpuChartSpan1", siliconAttrs);
-        Assert.Contains("Binding GpuChartSpan1", siliconAttrs);
-        Assert.DoesNotContain("ChartSpan2", siliconAttrs);
-    }
-
-    [Fact]
-    public void SpanAndAnimationLocalizationKeysResolve()
-    {
-        Assert.Equal("1m", Loc.X("S0015"));
-        Assert.Equal("Show the last 1 minute.", Loc.X("S0016"));
-        Assert.Equal("Chart animations", Loc.X("S0674"));
-        var tip = Loc.X("S0675");
-        Assert.False(string.IsNullOrWhiteSpace(tip));
-        Assert.NotEqual("S0675", tip);
     }
 }

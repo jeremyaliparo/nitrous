@@ -11,74 +11,6 @@ namespace Nitrous.Tests;
 
 public sealed class SetupSearchTests
 {
-    private static XDocument LoadSetupPage()
-    {
-        using var stream = typeof(SetupSearchTests).Assembly
-            .GetManifestResourceStream("Nitrous.Tests.DesktopSetupPage.xaml");
-        Assert.NotNull(stream);
-        return XDocument.Load(stream!);
-    }
-
-    private static XElement ByName(XDocument doc, string localName, string name) =>
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == localName &&
-            e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == name));
-
-    private static XElement ButtonByCommand(XDocument doc, string command) =>
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "Button" &&
-            e.Attributes().Any(a => a.Value.Contains(command)));
-
-    private static string? Attr(XElement e, string localName) =>
-        e.Attributes().FirstOrDefault(a => a.Name.LocalName == localName)?.Value;
-
-    [Fact]
-    public void AcerServiceButtonsGateOnCanDisableRestoreWithDisabledTooltip()
-    {
-        var doc = LoadSetupPage();
-
-        var disable = ButtonByCommand(doc, "DisableAcerServicesCommand");
-        Assert.Equal("{Binding CanDisableAcerServices}", Attr(disable, "IsEnabled"));
-        Assert.Contains(disable.Attributes(), a => a.Name.LocalName.Contains("ShowOnDisabled") && a.Value == "True");
-
-        var restore = ButtonByCommand(doc, "RestoreAcerServicesCommand");
-        Assert.Equal("{Binding CanRestoreAcerServices}", Attr(restore, "IsEnabled"));
-        Assert.Contains(restore.Attributes(), a => a.Name.LocalName.Contains("ShowOnDisabled") && a.Value == "True");
-    }
-
-    [Fact]
-    public void BootLogoCardStartsCollapsedAndRemoveDisabled()
-    {
-        var doc = LoadSetupPage();
-        var card = ByName(doc, "Border", "BootLogoCard");
-        Assert.Equal("Collapsed", Attr(card, "Visibility"));
-
-        var remove = ByName(doc, "Button", "BootLogoRemoveButton");
-        Assert.Equal("False", Attr(remove, "IsEnabled"));
-    }
-
-    [Fact]
-    public void NavRadiosWireClickAsWellAsChecked()
-    {
-        var doc = LoadSetupPage();
-        var radios = doc.Descendants()
-            .Where(e => e.Name.LocalName == "RadioButton" && Attr(e, "GroupName") == "SetupNav")
-            .ToList();
-        Assert.Equal(6, radios.Count);
-        Assert.All(radios, r =>
-        {
-            Assert.Equal("SetupNav_Checked", Attr(r, "Checked"));
-            Assert.Equal("SetupNav_Click", Attr(r, "Click"));
-        });
-    }
-
-    [Fact]
-    public void AppRunningBoxWiresDropDownOpened()
-    {
-        var box = ByName(LoadSetupPage(), "ComboBox", "AppRunningBox");
-        Assert.Equal("AppRunningBox_DropDownOpened", Attr(box, "DropDownOpened"));
-    }
-
     private static readonly string[] ExtraSearchUiKeys =
     [
         "No settings match \"{0}\".",
@@ -88,7 +20,7 @@ public sealed class SetupSearchTests
 
     private static Dictionary<string, string> LoadLocale(string code)
     {
-        var assembly = typeof(Nitrous.Localization.Loc).Assembly;
+        var assembly = typeof(Loc).Assembly;
         using var stream = assembly.GetManifestResourceStream($"Nitrous.Localization.strings.{code}.json");
         Assert.NotNull(stream);
         var map = JsonSerializer.Deserialize<Dictionary<string, string>>(stream!);
@@ -107,8 +39,9 @@ public sealed class SetupSearchTests
 
         Assert.True(keys.Length >= 50, $"Expected all indexed search keys, got {keys.Length}");
 
-        foreach (var code in new[] { "en", "ru", "uk", "tr", "pt", "es", "de", "fr", "id" })
+        foreach (var language in Loc.Languages)
         {
+            var code = language.Code;
             var map = LoadLocale(code);
             foreach (var key in keys)
             {
@@ -122,7 +55,7 @@ public sealed class SetupSearchTests
     [Fact]
     public void EverySearchTargetExistsInSetupPageXaml()
     {
-        var doc = LoadSetupPage();
+        var doc = EmbeddedXaml.LoadSetupPage();
         foreach (var entry in SetupSearchEngine.Entries)
         {
             var target = doc.Descendants().SingleOrDefault(e =>

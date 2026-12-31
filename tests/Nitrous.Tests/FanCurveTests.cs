@@ -166,4 +166,33 @@ public sealed class FanCurveTests
         FanCurveAudition.ClearLease();
         Assert.False(FanCurveAudition.IsActive(t0));
     }
+
+    [Theory]
+    [InlineData(-10, 1)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(65, 65)]
+    [InlineData(150, 100)]
+    public void FanSafety_Clamp_EnforcesBounds(int input, int expected) =>
+        Assert.Equal(expected, FanSafety.Clamp(input));
+
+    [Fact]
+    public void FanRampState_HoldsThenRampsAndOverridesAt90C()
+    {
+        var ramp = new FanRampState();
+        var t0 = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+
+        Assert.Equal(80, ramp.Next(80, 75, 10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), t0));
+        Assert.Equal(80, ramp.Next(40, 75, 10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), t0.AddSeconds(1)));
+        Assert.Equal(80, ramp.Next(40, 75, 10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), t0.AddSeconds(3)));
+        Assert.Equal(70, ramp.Next(40, 75, 10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), t0.AddSeconds(4)));
+        Assert.Equal(40, ramp.Next(40, 90, 10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), t0.AddSeconds(5)));
+    }
+
+    [Fact]
+    public void FanRamp_UnknownFallsBackToBalancedAndOffIsZero()
+    {
+        Assert.Equal(FanRamp.PerSecondFor(FanRamp.Balanced), FanRamp.PerSecondFor("localized-label"));
+        Assert.Equal(0, FanRamp.PerSecondFor(FanRamp.Off));
+    }
 }

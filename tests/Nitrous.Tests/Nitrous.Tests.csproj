@@ -23,6 +23,5 @@
 		<EmbeddedResource Include="..\..\app\Ui\NitrousDashboard.xaml" LogicalName="Nitrous.Tests.NitrousDashboard.xaml" />
 		<EmbeddedResource Include="..\..\app\Ui\Desktop\DesktopDashboard.xaml" LogicalName="Nitrous.Tests.DesktopDashboard.xaml" />
 		<EmbeddedResource Include="..\..\app\Ui\Desktop\Pages\SetupPage.xaml" LogicalName="Nitrous.Tests.DesktopSetupPage.xaml" />
-		<EmbeddedResource Include="..\..\app\Ui\Desktop\Pages\SiliconPage.xaml" LogicalName="Nitrous.Tests.DesktopSiliconPage.xaml" />
 	</ItemGroup>
 </Project>

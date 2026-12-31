@@ -354,13 +354,6 @@ public sealed class SmoothScrollTests
         Assert.Equal(400.0, final.Offset);
     }
 
-    private static XDocument LoadEmbeddedXaml(string resourceName)
-    {
-        using var stream = typeof(SmoothScrollTests).Assembly.GetManifestResourceStream(resourceName);
-        Assert.NotNull(stream);
-        return XDocument.Load(stream!);
-    }
-
     [Fact]
     public void SmoothScrollPresetsHaveExpectedOrderedSettleTimesAndStayMonotonic()
     {
@@ -414,31 +407,5 @@ public sealed class SmoothScrollTests
     public void SmoothScrollSettingsParseHandlesAllModesAndAliases(string? raw, string expected)
     {
         Assert.Equal(Enum.Parse<SmoothScrollMode>(expected), SmoothScrollSettings.Parse(raw));
-    }
-
-    [Theory]
-    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "SmoothScrollBox")]
-    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "ThemeSmoothScrollBox")]
-    public void SmoothScrollSelectorAppearsExactlyOnce(string resource, string expectedName)
-    {
-        var doc = LoadEmbeddedXaml(resource);
-        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "TextBlock" &&
-            ((string?)e.Attribute("Text") ?? "").Contains("S0676"));
-
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "ComboBox" &&
-            (string?)e.Attribute(xaml + "Name") == expectedName);
-    }
-
-    [Fact]
-    public void SmoothScrollLocalizationKeysResolve()
-    {
-        Assert.Equal("Smooth scrolling", Loc.X("S0676"));
-        var tip = Loc.X("S0677");
-        Assert.False(string.IsNullOrWhiteSpace(tip));
-        Assert.NotEqual("S0677", tip);
     }
 }

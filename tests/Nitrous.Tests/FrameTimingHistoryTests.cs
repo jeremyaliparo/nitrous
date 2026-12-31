@@ -68,27 +68,4 @@ public sealed class FrameTimingHistoryTests
         Assert.Equal(50, history.RecentFrameCount(2500));
         Assert.Equal(0, history.RecentFrameCount(3800));
     }
-
-    [Theory]
-    [InlineData("Nitrous", "custom-build", true)]
-    [InlineData("NITROUS-0.25.2-test.3", "custom-build", true)]
-    [InlineData("custom-build", "custom-build", true)]
-    [InlineData("explorer", "custom-build", true)]
-    [InlineData("dwm", "custom-build", true)]
-    [InlineData("Game.exe", "custom-build", false)]
-    [InlineData(null, "custom-build", true)]
-    public void ExcludesNitrousDashboardAndShellButNotGames(string? name, string ownName, bool excluded)
-    {
-        Assert.Equal(excluded, FrameRateMonitor.IsExcludedProcess(name, ownName));
-    }
-
-    [Fact]
-    public void ExistingMetricsAndDefaultsArePreserved()
-    {
-        var old = MonitorOverlayPreferences.ParseMetrics(MonitorOverlayPreferences.DefaultMetricsString);
-        Assert.Equal(MonitorMetric.None, old & MonitorMetric.FrameMetrics);
-        var all = old | MonitorMetric.FrameMetrics;
-        Assert.Equal(all, MonitorOverlayPreferences.ParseMetrics(MonitorOverlayPreferences.SerializeMetrics(all)));
-        Assert.Equal("cpu_temp,cpu_load,gpu_temp,gpu_load,ram", MonitorOverlayPreferences.SerializeMetrics(old));
-    }
 }

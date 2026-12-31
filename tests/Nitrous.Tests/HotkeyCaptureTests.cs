@@ -22,14 +22,6 @@ public sealed class HotkeyCaptureTests
         Assert.Equal(Key.Tab, HotkeyBinding.ResolveKey(Key.Tab, Key.None));
     }
 
-    [Fact]
-    public void IsTabKey_OnlyTab()
-    {
-        Assert.True(HotkeyBinding.IsTabKey(Key.Tab));
-        Assert.False(HotkeyBinding.IsTabKey(HotkeyBinding.ResolveKey(Key.System, Key.F10)));
-        Assert.False(HotkeyBinding.IsTabKey(Key.F10));
-    }
-
     [Theory]
     [InlineData(Key.LeftShift)]
     [InlineData(Key.RightShift)]

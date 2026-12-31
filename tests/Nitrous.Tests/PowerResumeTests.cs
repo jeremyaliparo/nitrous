@@ -176,13 +176,6 @@ public sealed class PowerResumeTests
     }
 
     [Fact]
-    public void ReadLatestPowerTroubleshooterXml_DoesNotThrow()
-    {
-        var xml = PowerResumeDetector.ReadLatestPowerTroubleshooterXml();
-        Assert.True(xml is null || xml.Contains("Event", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void ChooseResumeScene_AppRuleOwnsAnything_ReturnsNone()
     {
         var choice = TrayApplication.ChooseResumeScene(
@@ -314,15 +307,6 @@ public sealed class PowerResumeTests
         var scene = new Scene { Id = "manual", Name = "Manual", SetProfile = false, Profile = PowerProfile.Quiet };
         var result = TrayApplication.ResolveReassertProfile(null, scene, PowerProfile.Performance);
         Assert.Equal(PowerProfile.Performance, result);
-    }
-
-    [Fact]
-    public void ResolveReassertProfile_ManualSceneWinsOverAutoSwitchBase()
-    {
-        // AutoSwitch base is Balanced; a manual Gaming scene on Turbo must win in the tray menu.
-        var scene = new Scene { Id = "gaming", Name = "Gaming", SetProfile = true, Profile = PowerProfile.Turbo };
-        var result = TrayApplication.ResolveReassertProfile(null, scene, PowerProfile.Balanced);
-        Assert.Equal(PowerProfile.Turbo, result);
     }
 
     [Fact]

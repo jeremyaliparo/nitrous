@@ -117,6 +117,27 @@ internal static class StaUi
     /// <summary>Pumps the STA dispatcher for a fixed interval.</summary>
     public static void Pump(int milliseconds) => PumpUntil(() => false, milliseconds);
 
+    /// <summary>
+    /// Raises <see cref="FrameworkElement.UnloadedEvent"/> on dispose so unhosted WPF pages
+    /// (notably <c>SetupPage</c>) release registered wait handles, kernel events, and debouncers.
+    /// </summary>
+    public static IDisposable AutoUnload(FrameworkElement element) => new UnloadScope(element);
+
+    private sealed class UnloadScope(FrameworkElement element) : IDisposable
+    {
+        private FrameworkElement? _element = element;
+
+        public void Dispose()
+        {
+            var el = Interlocked.Exchange(ref _element, null);
+            if (el is null) return;
+            if (el.Dispatcher.CheckAccess())
+                el.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+            else
+                el.Dispatcher.Invoke(() => el.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent)));
+        }
+    }
+
     private static void PumpCore(Func<bool> condition, int timeoutMs)
     {
         if (condition())

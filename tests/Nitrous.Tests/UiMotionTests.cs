@@ -1,21 +1,14 @@
 using System;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Xml.Linq;
-using Nitrous.Localization;
 using Nitrous.Ui;
 using Xunit;
 using Size = System.Windows.Size;
 
 namespace Nitrous.Tests;
 
-/// <summary>
-/// Unit tests ported from Argus's <c>src-gpui/src/frontend/icon_motion.rs</c>, plus checks that the
-/// dedicated ANIMATIONS section and all four controls appear once on both dashboards.
-/// </summary>
 public sealed class UiMotionTests
 {
     private static bool IsAtRest(IconPose pose) =>
@@ -25,13 +18,6 @@ public sealed class UiMotionTests
         Math.Abs(pose.OffsetX) < 1e-4 &&
         Math.Abs(pose.OffsetY) < 1e-4 &&
         pose.Opacity > 0.9999;
-
-    private static XDocument LoadEmbeddedXaml(string resourceName)
-    {
-        using var stream = typeof(UiMotionTests).Assembly.GetManifestResourceStream(resourceName);
-        Assert.NotNull(stream);
-        return XDocument.Load(stream!);
-    }
 
     [Fact]
     public void EveryIconMotionEndsAtRestAndStaysBounded()
@@ -120,42 +106,6 @@ public sealed class UiMotionTests
         Assert.Equal(IconMotionSpec.Pop, IconMotionMath.SpecForKey("UnknownIcon"));
     }
 
-    [Theory]
-    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "TogPageTransitions", "TogIconAnimations")]
-    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "TogThemeTransitions", "TogThemeIconAnim")]
-    public void AnimationsCardAndAllFourControlsAppearExactlyOnce(
-        string resource,
-        string transitionsToggle,
-        string iconsToggle)
-    {
-        var doc = LoadEmbeddedXaml(resource);
-        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-        Assert.Single(doc.Descendants(), e =>
-            ((string?)e.Attribute("Text") ?? "").Contains("S0678"));
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0680"));
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0682"));
-
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == transitionsToggle);
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == iconsToggle);
-    }
-
-    [Fact]
-    public void AnimationsLocalizationKeysResolve()
-    {
-        Assert.Equal("ANIMATIONS", Loc.X("S0678"));
-        foreach (var key in new[] { "S0679", "S0680", "S0681", "S0682", "S0683", "S0684", "S0685" })
-        {
-            var value = Loc.X(key);
-            Assert.False(string.IsNullOrWhiteSpace(value), $"{key} is empty");
-            Assert.NotEqual(key, value);
-        }
-    }
-
     [Fact]
     public void WindowFadeShowAndHideCurvesMatchArgusInvariants()
     {
@@ -178,7 +128,6 @@ public sealed class UiMotionTests
         Assert.InRange(hideMid, 180, 200);
         Assert.Equal((0, true), WindowFadeMath.SampleAlpha(255, 0, false, hideDuration, hideDuration));
 
-        // Interrupted fade starts at current alpha and takes proportional time.
         var resumeDuration = WindowFadeMath.ComputeDurationMs(hideMid, 255, showing: true);
         Assert.True(resumeDuration > 0.0 && resumeDuration < showDuration);
         var (resumeStart, _) = WindowFadeMath.SampleAlpha(hideMid, 255, true, 0.0, resumeDuration);
@@ -186,84 +135,40 @@ public sealed class UiMotionTests
         Assert.Equal((255, true), WindowFadeMath.SampleAlpha(hideMid, 255, true, resumeDuration + 5.0, resumeDuration));
     }
 
-    [Theory]
-    [InlineData("Nitrous.Tests.NitrousDashboard.xaml", "TogWindowTransitions")]
-    [InlineData("Nitrous.Tests.DesktopSetupPage.xaml", "TogThemeWindowTransitions")]
-    public void WindowTransitionsToggleAppearsExactlyOnceInBothDashboards(string resource, string toggleName)
-    {
-        var doc = LoadEmbeddedXaml(resource);
-        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "TextBlock" && ((string?)e.Attribute("Text") ?? "").Contains("S0684"));
-        Assert.Single(doc.Descendants(), e =>
-            e.Name.LocalName == "CheckBox" && (string?)e.Attribute(xaml + "Name") == toggleName);
-    }
-
     [Fact]
     public void ToggleCheckedBeforeTemplateAppliedShowsOnAfterLayout()
     {
-        Exception? failure = null;
-        var thread = new Thread(() =>
+        StaUi.Run(() =>
         {
-            try
-            {
-                // Pack-URI resource load is unavailable in the test host (no WPF Application
-                // registers the pack scheme), so build the real ToggleSwitch template's parts.
-                string xaml =
-                    "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
-                    " xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" TargetType=\"{x:Type CheckBox}\">" +
-                    "<Grid Background=\"Transparent\">" +
-                    "<Border x:Name=\"TrackOn\" Opacity=\"0\"/>" +
-                    "<Grid x:Name=\"Knob\"><Grid.RenderTransform><TranslateTransform x:Name=\"KnobShift\"/></Grid.RenderTransform>" +
-                    "<Border x:Name=\"KnobOn\" Opacity=\"0\"/></Grid></Grid></ControlTemplate>";
-                var template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
-                var style = new Style(typeof(System.Windows.Controls.CheckBox));
-                style.Setters.Add(new Setter(System.Windows.Controls.Control.TemplateProperty, template));
-                var cb = new System.Windows.Controls.CheckBox { Style = style };
-                ToggleKnobMotion.SetTravel(cb, 19);
-                cb.IsChecked = true; // fires Checked before the template is applied (first reveal)
-                cb.Measure(new Size(36, 19));
-                cb.Arrange(new Rect(0, 0, 36, 19));
+            const string xaml =
+                "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
+                " xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" TargetType=\"{x:Type CheckBox}\">" +
+                "<Grid Background=\"Transparent\">" +
+                "<Border x:Name=\"TrackOn\" Opacity=\"0\"/>" +
+                "<Grid x:Name=\"Knob\"><Grid.RenderTransform><TranslateTransform x:Name=\"KnobShift\"/></Grid.RenderTransform>" +
+                "<Border x:Name=\"KnobOn\" Opacity=\"0\"/></Grid></Grid></ControlTemplate>";
+            var template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
+            var style = new Style(typeof(System.Windows.Controls.CheckBox));
+            style.Setters.Add(new Setter(System.Windows.Controls.Control.TemplateProperty, template));
+            var cb = new System.Windows.Controls.CheckBox { Style = style };
+            ToggleKnobMotion.SetTravel(cb, 19);
+            cb.IsChecked = true;
+            cb.Measure(new Size(36, 19));
+            cb.Arrange(new Rect(0, 0, 36, 19));
 
-                var shift = Assert.IsType<TranslateTransform>(cb.Template!.FindName("KnobShift", cb));
-                var trackOn = Assert.IsAssignableFrom<UIElement>(cb.Template.FindName("TrackOn", cb));
-                var knobOn = Assert.IsAssignableFrom<UIElement>(cb.Template.FindName("KnobOn", cb));
-                Assert.Equal(ToggleKnobMotion.GetTravel(cb), shift.X);
-                Assert.Equal(1.0, trackOn.Opacity);
-                Assert.Equal(1.0, knobOn.Opacity);
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
+            var shift = Assert.IsType<TranslateTransform>(cb.Template!.FindName("KnobShift", cb));
+            var trackOn = Assert.IsAssignableFrom<UIElement>(cb.Template.FindName("TrackOn", cb));
+            var knobOn = Assert.IsAssignableFrom<UIElement>(cb.Template.FindName("KnobOn", cb));
+            Assert.Equal(ToggleKnobMotion.GetTravel(cb), shift.X);
+            Assert.Equal(1.0, trackOn.Opacity);
+            Assert.Equal(1.0, knobOn.Opacity);
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        Assert.Null(failure);
-    }
-
-    [Fact]
-    public void CompactModernToggleUsesKnobShiftAndSlidingIndicatorsPresent()
-    {
-        var compact = LoadEmbeddedXaml("Nitrous.Tests.NitrousDashboard.xaml");
-        var setup = LoadEmbeddedXaml("Nitrous.Tests.DesktopSetupPage.xaml");
-        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-        Assert.Single(compact.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "KnobShift");
-        Assert.Single(compact.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "BottomNavIndicator");
-        Assert.Contains(compact.Descendants().SelectMany(e => e.Attributes()), a =>
-            a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "BottomBar");
-        Assert.Contains(setup.Descendants().SelectMany(e => e.Attributes()), a =>
-            a.Name.LocalName == "SlidingTrack.Mode" && a.Value == "BottomBar");
     }
 
     [Fact]
     public void SlidingTrackRestoresIndicatorAfterParentCollapsedAndReopened()
     {
-        Exception? failure = null;
-        var thread = new Thread(() =>
+        StaUi.Run(() =>
         {
             System.Windows.Interop.HwndSource? source = null;
             try
@@ -293,7 +198,7 @@ public sealed class UiMotionTests
                 page.Children.Add(border);
                 source.RootVisual = page;
 
-                PumpDispatcher(System.Windows.Threading.DispatcherPriority.Loaded);
+                page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
 
                 var host = Assert.IsType<Grid>(border.Child);
                 var indicator = host.Children.OfType<Border>().Single();
@@ -303,49 +208,30 @@ public sealed class UiMotionTests
                 Assert.True(indicator.Width > 0, $"expected indicator.Width > 0, got {indicator.Width}");
                 Assert.True(shift.X > 80, $"expected indicator over tab2 (X > 80), got {shift.X}");
 
-                // Navigate away (collapse parent page) and return (make visible again).
                 page.Visibility = Visibility.Collapsed;
-                PumpDispatcher(System.Windows.Threading.DispatcherPriority.Loaded);
+                page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
 
                 page.Visibility = Visibility.Visible;
                 Assert.Equal(Visibility.Visible, indicator.Visibility);
                 Assert.True(indicator.Width > 0, $"expected immediate indicator.Width > 0, got {indicator.Width}");
                 Assert.True(shift.X > 80, $"expected immediate indicator over tab2 (X > 80), got {shift.X}");
 
-                PumpDispatcher(System.Windows.Threading.DispatcherPriority.Loaded);
+                page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
                 Assert.Equal(Visibility.Visible, indicator.Visibility);
                 Assert.True(indicator.Width > 0, $"expected settled indicator.Width > 0, got {indicator.Width}");
                 Assert.True(shift.X > 80, $"expected settled indicator over tab2 (X > 80), got {shift.X}");
 
-                // A genuinely collapsed checked tab must still hide the indicator.
                 tab2.Visibility = Visibility.Collapsed;
                 page.Visibility = Visibility.Collapsed;
-                PumpDispatcher(System.Windows.Threading.DispatcherPriority.Loaded);
+                page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
                 page.Visibility = Visibility.Visible;
-                PumpDispatcher(System.Windows.Threading.DispatcherPriority.Loaded);
+                page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
                 Assert.Equal(Visibility.Collapsed, indicator.Visibility);
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
             }
             finally
             {
                 source?.Dispose();
             }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        Assert.Null(failure);
-    }
-
-    private static void PumpDispatcher(System.Windows.Threading.DispatcherPriority priority)
-    {
-        var frame = new System.Windows.Threading.DispatcherFrame();
-        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
-            priority,
-            new Action(() => frame.Continue = false));
-        System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 }

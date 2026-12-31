@@ -4,43 +4,15 @@ using Xunit;
 
 namespace Nitrous.Tests;
 
-public class HardwareSandboxTests
+public sealed class HardwareSandboxTests
 {
     [Fact]
-    public void AllProfiles_LoadWithExpectedShape()
+    public void AvailableProfiles_ContainsAllCommittedModels()
     {
         Assert.Contains("anv15-52", HardwareSandbox.AvailableProfiles);
         Assert.Contains("an16s-61", HardwareSandbox.AvailableProfiles);
         Assert.Contains("anv15-41", HardwareSandbox.AvailableProfiles);
         Assert.Contains("anv16-41", HardwareSandbox.AvailableProfiles);
-
-        var anv1552 = new VirtualLaptop(LaptopProfiles.Load("anv15-52"));
-        Assert.Equal(CpuVendorKind.Intel, anv1552.CpuVendor);
-        Assert.True(anv1552.CpuSupported);
-        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.EcHid, anv1552.BrightnessPath);
-        Assert.Equal(new[] { 0, 25, 50, 75, 100 }, anv1552.BrightnessLevels);
-        Assert.False(anv1552.LightingAvailable);
-        Assert.NotNull(anv1552.EcHid);
-        Assert.Equal((ushort?)1, anv1552.EcHid!.Adapter);
-
-        var an16 = new VirtualLaptop(LaptopProfiles.Load("an16s-61"));
-        Assert.Equal(CpuVendorKind.Amd, an16.CpuVendor);
-        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.EcHid, an16.BrightnessPath);
-        Assert.True(an16.LightingAvailable);
-        Assert.True(an16.Profile.Keyboard.Zoned);
-
-        var anv1541 = new VirtualLaptop(LaptopProfiles.Load("anv15-41"));
-        Assert.Equal(CpuVendorKind.Amd, anv1541.CpuVendor);
-        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.Wmi, anv1541.BrightnessPath);
-        Assert.Equal(new[] { 0, 50, 100 }, anv1541.BrightnessLevels);
-        Assert.Null(anv1541.ReadKeyboardTimeout());
-        Assert.Null(anv1541.EcHid);
-
-        var anv1641 = new VirtualLaptop(LaptopProfiles.Load("anv16-41"));
-        Assert.Equal(CpuVendorKind.Amd, anv1641.CpuVendor);
-        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.Wmi, anv1641.BrightnessPath);
-        Assert.Equal(new[] { 0, 25, 50, 75, 100 }, anv1641.BrightnessLevels);
-        Assert.Null(anv1641.EcHid);
     }
 
     [Fact]
@@ -72,10 +44,114 @@ public class HardwareSandboxTests
     }
 
     [Fact]
+    public void Anv15_52_Wiring()
+    {
+        using var sandbox = HardwareSandbox.Use("anv15-52");
+
+        Assert.Equal(CpuVendorKind.Intel, CpuVendor.Kind);
+        Assert.False(PawnIo.HasAmdCpu);
+        Assert.True(PawnIo.HasSupportedCpu);
+        Assert.False(PawnIo.IsInstalled);
+        Assert.Null(PawnIo.ReadMsr(0x610));
+
+        var current = AcerCapabilitiesProvider.Current;
+        Assert.Equal(HardwareSandbox.Profile.Model, current.Model);
+        Assert.Equal((ushort?)1, current.Smbios.KeyboardColor);
+        Assert.NotNull(current.EcHid);
+        Assert.Equal(HardwareSandbox.Laptop.Capabilities, AcerCapabilitiesProvider.Refresh());
+        Assert.Equal((ushort?)1, AcerSmbios.Read().KeyboardColor);
+
+        AcerCapabilitiesProvider.Invalidate();
+        var afterInvalidate = AcerCapabilitiesProvider.Current;
+        Assert.Equal(HardwareSandbox.Profile.Model, afterInvalidate.Model);
+        Assert.NotNull(afterInvalidate.EcHid);
+
+        Assert.False(KeyboardLighting.IsAvailable());
+        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.EcHid, AcerWmiManager.GetKeyboardBacklightPath());
+        Assert.Equal((50, 60), AcerWmiManager.GetKeyboardBacklightTimeout());
+        Assert.Null(AcerWmiManager.GetWmiKeyboardBacklight());
+        Assert.Equal(new[] { 0, 25, 50, 75, 100 }, AcerWmiManager.KeyboardBrightnessLevels);
+        Assert.Equal(AcerWmiManager.KeyboardBrightnessLevels, AcerWmiManager.LoadKeyboardBrightnessLevels());
+
+        Assert.True(AcerWmiManager.SetKeyboardBacklightTimeout(300, null));
+        Assert.Equal((50, 60), AcerWmiManager.GetKeyboardBacklightTimeout());
+
+        Assert.True(AcerWmiManager.SetKeyboardBacklightTimeout(30, null));
+        Assert.Equal(30, AcerWmiManager.GetKeyboardBacklightTimeout()?.TimeoutSeconds);
+
+        Assert.True(AcerWmiManager.SetKeyboardBrightness(75));
+        Assert.Null(AcerWmiManager.GetWindowsKeyLock());
+        Assert.False(AcerWmiManager.SetWindowsKeyLock(true));
+    }
+
+    [Fact]
+    public void An16s_61_Wiring()
+    {
+        using var sandbox = HardwareSandbox.Use("an16s-61");
+
+        Assert.Equal(CpuVendorKind.Amd, CpuVendor.Kind);
+        Assert.True(KeyboardLighting.IsAvailable());
+        Assert.True(HardwareSandbox.Profile.Keyboard.Zoned);
+        Assert.NotNull(AcerWmiManager.GetKeyboardBacklightTimeout());
+        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.EcHid, AcerWmiManager.GetKeyboardBacklightPath());
+        Assert.False(AcerWmiManager.KeyboardBrightnessStepsReduced);
+    }
+
+    [Fact]
+    public void Anv15_41_Wiring()
+    {
+        using var sandbox = HardwareSandbox.Use("anv15-41");
+
+        Assert.Equal(CpuVendorKind.Amd, CpuVendor.Kind);
+        Assert.False(KeyboardLighting.IsAvailable());
+        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.Wmi, AcerWmiManager.GetKeyboardBacklightPath());
+        Assert.Equal(new[] { 0, 50, 100 }, AcerWmiManager.KeyboardBrightnessLevels);
+        Assert.True(AcerWmiManager.KeyboardBrightnessStepsReduced);
+        Assert.Null(AcerWmiManager.GetKeyboardBacklightTimeout());
+        Assert.Equal((100, 0), AcerWmiManager.GetWmiKeyboardBacklight());
+        Assert.Null(AcerWmiManager.GetKeyboardAutoOff());
+        Assert.Null(AcerCapabilitiesProvider.CachedAdapterStatus);
+    }
+
+    [Fact]
+    public void Anv16_41_Wiring()
+    {
+        using var sandbox = HardwareSandbox.Use("anv16-41");
+
+        Assert.Equal(CpuVendorKind.Amd, CpuVendor.Kind);
+        Assert.Equal(AcerWmiManager.KeyboardBacklightPath.Wmi, AcerWmiManager.GetKeyboardBacklightPath());
+        Assert.False(KeyboardLighting.IsAvailable());
+        Assert.Equal(new[] { 0, 25, 50, 75, 100 }, AcerWmiManager.KeyboardBrightnessLevels);
+        Assert.Equal((100, 0), AcerWmiManager.GetWmiKeyboardBacklight());
+    }
+
+    [Fact]
+    public void SuppressWrites_BlocksRegistryWrites()
+    {
+        var prevSuppress = SettingsManager.SuppressWrites;
+        SettingsManager.SuppressWrites = true;
+        try
+        {
+            const string key = "__nitrous_suppressed_test__";
+            Assert.True(SettingsManager.TrySave(key, 1));
+            Assert.False(SettingsManager.TryGet<int>(key, out _));
+            Assert.Equal(-1, SettingsManager.Get<int>(key, -1));
+
+            var ex = Record.Exception(() => SettingsManager.Delete(key));
+            Assert.Null(ex);
+        }
+        finally
+        {
+            SettingsManager.SuppressWrites = prevSuppress;
+        }
+    }
+
+    [Fact]
     public void SettingsOverlay_IsolatedAndSuppressWritesDoesNotBlock()
     {
         const string uniqueKey = "__nitrous_sandbox_overlay_test__";
         var before = SettingsManager.Get(uniqueKey, -1);
+        var prevSuppress = SettingsManager.SuppressWrites;
 
         SettingsManager.SuppressWrites = true;
         try
@@ -87,7 +163,6 @@ public class HardwareSandboxTests
                 Assert.Equal(60, SettingsManager.Get<int>("KbBacklightTimeout", -1));
                 Assert.True(SettingsManager.TryGet<int>("KbBacklightTimeout", out var seeded));
                 Assert.Equal(60, seeded);
-                // Missing key never falls back to registry while overlay is active.
                 Assert.False(SettingsManager.TryGet<int>(uniqueKey, out _));
 
                 Assert.True(SettingsManager.TrySave("KbBacklightTimeout", 30));
@@ -101,7 +176,6 @@ public class HardwareSandboxTests
                 Assert.False(SettingsManager.TryGet<int>("KbBacklightTimeout", out _));
                 Assert.Equal(-1, SettingsManager.Get<int>("KbBacklightTimeout", -1));
 
-                // Nested overlay restores the outer one on dispose.
                 using (HardwareSandbox.Use("an16s-61", new Dictionary<string, object?> { ["KbBacklightTimeout"] = 300 }))
                 {
                     Assert.Equal("an16s-61", HardwareSandbox.Profile.Id);
@@ -114,13 +188,12 @@ public class HardwareSandboxTests
 
             Assert.False(HardwareSandbox.Active);
             Assert.Throws<System.InvalidOperationException>(() => _ = HardwareSandbox.Laptop);
-            // Registry behaviour unchanged: the unique key was never written.
             Assert.Equal(before, SettingsManager.Get(uniqueKey, -1));
             Assert.Equal(-1, before);
         }
         finally
         {
-            SettingsManager.SuppressWrites = true;
+            SettingsManager.SuppressWrites = prevSuppress;
         }
     }
 }

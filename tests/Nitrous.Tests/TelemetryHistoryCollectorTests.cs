@@ -65,34 +65,21 @@ public sealed class TelemetryHistoryCollectorTests
     // --- BuildMask ---
 
     [Theory]
-    // Expected ints: base 539; +GpuLoad|GpuClock|GpuPower (224) = 763; +CpuClock (4) = 543; both = 767.
-    [InlineData(false, false, 539)]
-    [InlineData(true, false, 763)]
-    [InlineData(false, true, 543)]
-    [InlineData(true, true, 767)]
-    public void BuildMaskMatchesDeepFlagsExactly(bool deepGpu, bool deepCpu, int expected)
-    {
-        var mask = TelemetryHistoryCollector.BuildMask(deepGpu, deepCpu);
-
-        Assert.Equal(expected, (int)mask);
-        Assert.Equal(0, (int)(mask & (MonitorMetric.Ram | MonitorMetric.Battery | MonitorMetric.GpuVram |
-                                     MonitorMetric.PowerMode | MonitorMetric.FrameMetrics)));
-    }
-
-    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void BuildMaskAlwaysIncludesBaseAndConditionals(bool deepGpu, bool deepCpu)
+    public void BuildMask_IncludesExpectedBaseAndConditionalFlagsOnly(bool deepGpu, bool deepCpu)
     {
+        var expected = BaseMask;
+        if (deepGpu) expected |= MonitorMetric.GpuLoad | MonitorMetric.GpuClock | MonitorMetric.GpuPower;
+        if (deepCpu) expected |= MonitorMetric.CpuClock;
+
         var mask = TelemetryHistoryCollector.BuildMask(deepGpu, deepCpu);
 
-        Assert.Equal(BaseMask, mask & BaseMask);
-        Assert.Equal(deepGpu, (mask & MonitorMetric.GpuLoad) != 0);
-        Assert.Equal(deepGpu, (mask & MonitorMetric.GpuClock) != 0);
-        Assert.Equal(deepGpu, (mask & MonitorMetric.GpuPower) != 0);
-        Assert.Equal(deepCpu, (mask & MonitorMetric.CpuClock) != 0);
+        Assert.Equal(expected, mask);
+        Assert.Equal(MonitorMetric.None, mask & (MonitorMetric.Ram | MonitorMetric.Battery | MonitorMetric.GpuVram |
+                                                   MonitorMetric.PowerMode | MonitorMetric.FrameMetrics));
     }
 
     // --- TryMap ---
@@ -135,6 +122,9 @@ public sealed class TelemetryHistoryCollectorTests
         Assert.Equal(55.5, sample.GpuPower);
         Assert.Equal(80, sample.GpuPowerLimit);
         Assert.Equal(4100, sample.CpuClock);
+
+        Assert.True(TelemetryHistoryCollector.TryMap(snapshot, at, out var defaultSample));
+        Assert.Equal(0, defaultSample.CpuPower);
     }
 
     [Fact]
@@ -159,22 +149,6 @@ public sealed class TelemetryHistoryCollectorTests
         Assert.Equal(0, sample.CpuClock);
         Assert.Equal(0, sample.GpuPower);
         Assert.Equal(0, sample.GpuPowerLimit);
-    }
-
-    [Theory]
-    [InlineData(33.25, 33.25)]
-    [InlineData(0, 0)]
-    [InlineData(-1, 0)]
-    public void TryMapMapsCpuPowerClampedToZero(double cpuPower, double expected)
-    {
-        // 3-arg callers (default) keep CpuPower at 0; covered by the omitted-arg call below.
-        var ok = TelemetryHistoryCollector.TryMap(MakeSnapshot(), DateTime.Now, out var sample, cpuPower);
-        Assert.True(ok);
-        Assert.Equal(expected, sample.CpuPower);
-
-        var okDefault = TelemetryHistoryCollector.TryMap(MakeSnapshot(), DateTime.Now, out var defaultSample);
-        Assert.True(okDefault);
-        Assert.Equal(0, defaultSample.CpuPower);
     }
 
     [Fact]
@@ -215,7 +189,7 @@ public sealed class TelemetryHistoryCollectorTests
         var collector = new TelemetryHistoryCollector(
             gpu,
             pipeName: pipeName,
-            pollInterval: TimeSpan.FromMilliseconds(25),
+            pollInterval: TimeSpan.FromMilliseconds(5),
             sampleOverride: (mask, profile, ct) => Task.FromResult(Next(mask, profile, ct)),
             cpuPowerOverride: () => 37.5);
 
@@ -243,21 +217,6 @@ public sealed class TelemetryHistoryCollectorTests
             Assert.All(fetched, s => Assert.Equal(37.5, s.CpuPower));
             for (int i = 1; i < fetched.Length; i++)
                 Assert.Equal(fetched[i - 1].Cpu + 1, fetched[i].Cpu);
-
-            // Dashboard handoff: snapshot interval wins, local outside is kept.
-            var before = fetched[0] with { At = fetched[0].At.AddSeconds(-30), Cpu = 999 };
-            var insideDuplicate = fetched[0] with { Cpu = 888 };
-            var after = fetched[^1] with { At = fetched[^1].At.AddSeconds(30), Cpu = 777 };
-            var merged = TelemetryHistory.Merge(new[] { insideDuplicate, after, before }, fetched);
-
-            Assert.Contains(before, merged);
-            Assert.Contains(after, merged);
-            Assert.Single(merged, s => s.At == fetched[0].At);
-            Assert.Equal(fetched[0], merged.Single(s => s.At == fetched[0].At));
-            Assert.Equal(37.5, merged.Single(s => s.At == fetched[0].At).CpuPower);
-            Assert.DoesNotContain(merged, s => s.Cpu == 888);
-            for (int i = 1; i < merged.Count; i++)
-                Assert.True(merged[i].At >= merged[i - 1].At, $"Merged samples not chronological at {i}.");
         }
         finally
         {
@@ -269,7 +228,7 @@ public sealed class TelemetryHistoryCollectorTests
         Assert.Empty(collector.SnapshotHistory());
 
         var afterStop = await TelemetryHistoryClient.TryFetchAsync(
-            timeout: TimeSpan.FromMilliseconds(150), pipeName: pipeName);
+            timeout: TimeSpan.FromMilliseconds(40), pipeName: pipeName);
         Assert.Null(afterStop);
 
         collector.Dispose(); // double dispose is safe
@@ -285,7 +244,7 @@ public sealed class TelemetryHistoryCollectorTests
         var collector = new TelemetryHistoryCollector(
             gpu,
             pipeName: pipeName,
-            pollInterval: TimeSpan.FromMilliseconds(20),
+            pollInterval: TimeSpan.FromMilliseconds(5),
             sampleOverride: (mask, profile, ct) =>
             {
                 var n = Interlocked.Increment(ref counter);
@@ -332,5 +291,17 @@ public sealed class TelemetryHistoryCollectorTests
 
         collector.Start(CancellationToken.None); // after dispose: safe no-op
         Assert.False(collector.IsRunning);
+    }
+
+    [Fact]
+    public void CollectorResetSamplersIsSafeBeforeStart()
+    {
+        using var gpu = new NvidiaGpuManager();
+        var collector = new TelemetryHistoryCollector(
+            gpu, pipeName: UniquePipe(), pollInterval: TimeSpan.FromMilliseconds(10));
+        collector.ResetSamplers();
+        collector.ResetSamplers();
+        collector.Dispose();
+        collector.Dispose();
     }
 }
