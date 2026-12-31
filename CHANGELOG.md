@@ -18,6 +18,7 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **NVIDIA tools no longer crash Nitrous at startup on localized Windows.** Start Menu shortcut detection now skips inaccessible folders and NTFS reparse points (such as the pt-BR `Programas` junction) and materializes the shortcut list inside its error handling, so an `UnauthorizedAccessException` can no longer escape tray initialization.
 - **Custom Fan Curve save, layout and tray wake-up fixes.** `SAVE & APPLY` now activates curve override transactionally while `Cancel` discards unsaved curve, toggle, ramp, response and sleep edits with a dirty prompt on close; saving immediately wakes the tray fan engine and resets ramp/smoother state via `FanCurveChangeSignal`; axis labels and gridlines align exactly with `14 px` plot padding so the `(30°C, 1%)` handle no longer overlaps `1%`; hover/drag tooltips clamp inside the plot and flip near the top edge; dragging no longer cancels on `MouseLeave`; radio groups for `RAMP DOWN`, `RESPONSE` and `dGPU SLEEP` are isolated; and Desktop mode opens the editor modelessly as a single instance.
 
 - **SCENES active indicators now update live on AC/DC Auto-switch.** When the tray applies the Auto-switch scene while the SCENES page is open, the active pill, saved-scene Active badge, editor badge and Apply/Applied button refresh immediately on both Desktop and Compact without leaving the page, preserving the current editor selection and unsaved edits.
