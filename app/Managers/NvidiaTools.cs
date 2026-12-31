@@ -256,11 +256,18 @@ public static class NvidiaTools
         return roots.Where(root => !string.IsNullOrEmpty(root));
     }
 
-    private static IEnumerable<string> EnumerateShortcuts(string root)
+    internal static IReadOnlyList<string> EnumerateShortcuts(string root)
     {
+        // Eager .ToList() inside the try + IgnoreInaccessible/skipping reparse points: a lazy enumeration would throw on localized Start Menu junctions (e.g. Programas -> Programs) outside this catch.
         try
         {
-            return Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories);
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.ReparsePoint
+            };
+            return Directory.EnumerateFiles(root, "*.lnk", options).ToList();
         }
         catch (Exception ex)
         {
