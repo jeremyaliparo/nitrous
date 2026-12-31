@@ -57,6 +57,9 @@ public sealed partial class DesktopDashboard : Window
 
     private int _page;
     private bool _wasMinimized;
+    private bool _restoreMaximized;
+    private long _restoredFromMinimizeAt;
+    private const long RestoreMaximizedGuardMs = 500;
 
     private string _lastActiveSceneId = "";
     private bool _keyboardAvailable;
@@ -250,6 +253,7 @@ public sealed partial class DesktopDashboard : Window
         WindowState = SettingsManager.Get("DesktopMaximized", 1) == 1
             ? WindowState.Maximized
             : WindowState.Normal;
+        _restoreMaximized = WindowState == WindowState.Maximized;
 
         StateChanged += (_, _) => { UpdateChrome(); OnWindowStateChanged(); };
         // Snap and unsnap can change the bounds while WindowState stays Normal.
@@ -638,14 +642,27 @@ public sealed partial class DesktopDashboard : Window
             return;
         }
 
+        // SW_RESTORE clears both minimise and maximise, and a shell can send a second restore
+        // queued behind the first (one taskbar click, two SC_RESTOREs): coming back to Normal
+        // straight from minimised/maximised, or within the guard window after that restore,
+        // was never a deliberate un-maximise.
+        if (ShouldRestoreMaximized(WindowState, _restoreMaximized, _wasMinimized,
+                _restoredFromMinimizeAt == 0 ? long.MaxValue : Environment.TickCount64 - _restoredFromMinimizeAt))
+        {
+            WindowState = WindowState.Maximized;
+            return;
+        }
+
         if (!_tick.IsEnabled) _tick.Start();
         if (_wasMinimized)
         {
             _wasMinimized = false;
+            _restoredFromMinimizeAt = Environment.TickCount64;
             if (_page == 2) _light?.OnShown();
         }
         Vm?.SetTelemetryEnabled(IsVisible);
         UpdateStatusBar();
+        _restoreMaximized = WindowState == WindowState.Maximized;
     }
 
     private void Window_Activated(object sender, EventArgs e)
@@ -1611,6 +1628,11 @@ public sealed partial class DesktopDashboard : Window
             RowBSpacer2.Width = showDisplay ? new GridLength(10) : new GridLength(0);
         }
     }
+
+    internal static bool ShouldRestoreMaximized(
+        System.Windows.WindowState state, bool wasMaximized, bool fromMinimized, long msSinceRestore) =>
+        state == System.Windows.WindowState.Normal && wasMaximized &&
+        (fromMinimized || msSinceRestore is >= 0 and <= RestoreMaximizedGuardMs);
 
     /// <summary>Normal-window size to show: live bounds when Normal, restore bounds when maximised, else saved.</summary>
     internal static (int Width, int Height) ResolveNormalSize(

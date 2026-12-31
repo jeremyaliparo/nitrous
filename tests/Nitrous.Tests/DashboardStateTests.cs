@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using Nitrous.Diagnostics;
 using Nitrous.Helpers;
 using Nitrous.Managers;
@@ -69,6 +70,18 @@ public sealed class DashboardStateTests
         Assert.Equal((1280, 820), DesktopDashboard.ResolveNormalSize(false, 1920, 1080, double.NaN, 0, 1280, 820));
         Assert.Equal((1200, 800), DesktopDashboard.ResolveNormalSize(true, double.NaN, double.NaN, 1200, 800, 1280, 820));
     }
+
+    [Theory]
+    [InlineData(WindowState.Normal, true, true, long.MaxValue, true)]
+    [InlineData(WindowState.Normal, true, false, 50, true)]
+    [InlineData(WindowState.Normal, true, false, 500, true)]
+    [InlineData(WindowState.Normal, true, false, 501, false)]
+    [InlineData(WindowState.Normal, true, false, long.MaxValue, false)]
+    [InlineData(WindowState.Normal, false, true, 0, false)]
+    [InlineData(WindowState.Maximized, true, true, 0, false)]
+    public void ShouldRestoreMaximized_CoversTaskbarRestoreAndSecondRestore(
+        WindowState state, bool wasMaximized, bool fromMinimized, long msSinceRestore, bool expected) =>
+        Assert.Equal(expected, DesktopDashboard.ShouldRestoreMaximized(state, wasMaximized, fromMinimized, msSinceRestore));
 
     [Theory]
     [InlineData(true, 4, 10.0, 115.0, true)]
