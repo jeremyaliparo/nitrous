@@ -246,6 +246,65 @@ public sealed class SetupPageLayoutTests
         _ = ByName(doc, "Button", "HudPreviewBackdropBtn");
     }
 
+    [Theory]
+    [InlineData("Bottom centre", System.Windows.HorizontalAlignment.Center, System.Windows.VerticalAlignment.Bottom, false)]
+    [InlineData("Top centre", System.Windows.HorizontalAlignment.Center, System.Windows.VerticalAlignment.Top, true)]
+    [InlineData("Bottom right", System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Bottom, false)]
+    [InlineData("Bottom left", System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Bottom, false)]
+    public void ComputeToastPreviewLayoutMapsAllPositions(
+        string position,
+        System.Windows.HorizontalAlignment expectedH,
+        System.Windows.VerticalAlignment expectedV,
+        bool expectedSlideFromTop)
+    {
+        var result = SetupPage.ComputeToastPreviewLayout(
+            UiPreferences.ToastDesign.Card,
+            100,
+            position,
+            stageWidth: 340,
+            stageHeight: 74,
+            hostScale: 1.0);
+
+        Assert.Equal(expectedH, result.HorizontalAlign);
+        Assert.Equal(expectedV, result.VerticalAlign);
+        Assert.Equal(expectedSlideFromTop, result.SlideFromTop);
+        Assert.True(result.DisplayWidth > 0 && result.DisplayHeight > 0);
+    }
+
+    [Fact]
+    public void ComputeToastPreviewLayoutScalesByDesignSizeHostScaleAndFit()
+    {
+        var small = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Card, 80, "Bottom centre", 400, 100);
+        var medium = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Card, 100, "Bottom centre", 400, 100);
+        var large = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Card, 120, "Bottom centre", 400, 100);
+        Assert.True(small.DisplayWidth < medium.DisplayWidth && medium.DisplayWidth < large.DisplayWidth);
+
+        var minimal = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Minimal, 100, "Bottom centre", 400, 100);
+        var compact = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Compact, 100, "Bottom centre", 400, 100);
+        Assert.True(minimal.DisplayWidth < compact.DisplayWidth && compact.DisplayWidth < medium.DisplayWidth);
+
+        var scaled = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Card, 100, "Bottom centre", 400, 100, hostScale: 1.25);
+        Assert.Equal(medium.DisplayWidth / 1.25, scaled.DisplayWidth, 2);
+        Assert.Equal(medium.DisplayHeight / 1.25, scaled.DisplayHeight, 2);
+
+        var cramped = SetupPage.ComputeToastPreviewLayout(UiPreferences.ToastDesign.Card, 120, "Bottom centre", 100, 40);
+        Assert.True(cramped.DisplayWidth <= 100.01);
+        Assert.True(cramped.DisplayHeight <= 40.01);
+    }
+
+    [Fact]
+    public void ToastPreviewElementsExistInDesktopSetupPage()
+    {
+        var doc = LoadSetupPage();
+        _ = ByName(doc, "Border", "ToastPreviewFrame");
+        _ = ByName(doc, "Grid", "ToastPreviewViewport");
+        _ = ByName(doc, "Image", "ToastPreviewImage");
+        _ = ByName(doc, "Image", "TrayPreviewIcon1");
+        _ = ByName(doc, "Image", "TrayPreviewIcon2");
+        _ = ByName(doc, "TextBlock", "ToastPreviewMetaText");
+        _ = ByName(doc, "Button", "ToastPreviewBackdropBtn");
+    }
+
     // --- L13d: live normal window size ---
 
     [Fact]

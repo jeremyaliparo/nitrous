@@ -515,4 +515,106 @@ public sealed class HardwareSandboxUiTests
                     yield return inner;
         }
     }
+
+    [Fact]
+    public void SetupPage_ToastPreview_RendersRealToastAndTrayIcons()
+    {
+        StaUi.Run(() =>
+        {
+            using var sandbox = HardwareSandbox.Use("anv15-52", new Dictionary<string, object?>
+            {
+                ["OsdDesign"] = "Card",
+                ["OsdPosition"] = "Bottom centre",
+                ["OsdDuration"] = 2,
+                ["OsdSize"] = 100,
+                ["TrayIconStyle"] = "logo"
+            });
+
+            var page = new SetupPage();
+            page.SelectCategory("theme");
+            Named<System.Windows.Controls.RadioButton>(page, "ThemeHudTab").IsChecked = true;
+            page.Measure(new Size(1200, 820));
+            page.Arrange(new Rect(0, 0, 1200, 820));
+            page.UpdateLayout();
+
+            var toastImage = Named<System.Windows.Controls.Image>(page, "ToastPreviewImage");
+            var tray1 = Named<System.Windows.Controls.Image>(page, "TrayPreviewIcon1");
+            var tray2 = Named<System.Windows.Controls.Image>(page, "TrayPreviewIcon2");
+            var meta = Named<TextBlock>(page, "ToastPreviewMetaText");
+            var backdropBtn = Named<System.Windows.Controls.Button>(page, "ToastPreviewBackdropBtn");
+            var backdropText = Named<TextBlock>(page, "ToastPreviewBackdropText");
+            var designBox = Named<ComboBox>(page, "OsdDesignBox");
+            var posBox = Named<ComboBox>(page, "OsdPositionBox");
+            var durationBox = Named<ComboBox>(page, "OsdDurationBox");
+            var sizeBox = Named<ComboBox>(page, "OsdSizeBox");
+            var trayBox = Named<ComboBox>(page, "TrayIconBox");
+
+            var initialToast = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(toastImage.Source);
+            var initialTray = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(tray1.Source);
+            Assert.True(initialToast.IsFrozen && initialToast.PixelWidth > 0 && initialToast.PixelHeight > 0);
+            Assert.True(initialTray.IsFrozen && initialTray.PixelWidth > 0 && initialTray.PixelHeight > 0);
+            Assert.Equal(Visibility.Collapsed, tray2.Visibility);
+
+            // Switch designs.
+            designBox.SelectedIndex = 1; // Compact
+            var compactToast = toastImage.Source;
+            Assert.NotSame(initialToast, compactToast);
+            designBox.SelectedIndex = 2; // Minimal
+            Assert.NotSame(compactToast, toastImage.Source);
+            designBox.SelectedIndex = 3; // Nitro
+            Assert.NotSame(compactToast, toastImage.Source);
+            designBox.SelectedIndex = 0; // Card
+
+            // Size 80% -> 120% grows pixel dimensions.
+            sizeBox.SelectedIndex = 0; // 80%
+            var small = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(toastImage.Source);
+            sizeBox.SelectedIndex = UiPreferences.OsdSizes.Length - 1; // 120%
+            var large = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(toastImage.Source);
+            Assert.True(large.PixelWidth > small.PixelWidth);
+            Assert.True(large.PixelHeight > small.PixelHeight);
+
+            // Position & duration update alignment and metadata footer.
+            posBox.SelectedIndex = 1; // Top centre
+            Assert.Equal(VerticalAlignment.Top, toastImage.VerticalAlignment);
+            Assert.Contains(Loc.T("Top centre"), meta.Text);
+            posBox.SelectedIndex = 3; // Bottom left
+            Assert.Equal(System.Windows.HorizontalAlignment.Left, toastImage.HorizontalAlignment);
+            Assert.Equal(VerticalAlignment.Bottom, toastImage.VerticalAlignment);
+            posBox.SelectedIndex = 2; // Bottom right
+            Assert.Equal(System.Windows.HorizontalAlignment.Right, toastImage.HorizontalAlignment);
+
+            durationBox.SelectedIndex = UiPreferences.OsdDurations.Length - 1; // 4 seconds
+            Assert.Contains(Loc.F("{0} seconds", 4), meta.Text);
+
+            // Cycle through all 5 tray icon styles.
+            var lastTray = tray1.Source;
+            for (var i = 1; i < UiPreferences.TrayIconStyles.Length; i++)
+            {
+                trayBox.SelectedIndex = i;
+                var currentTray = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(tray1.Source);
+                Assert.True(currentTray.IsFrozen);
+                Assert.NotSame(lastTray, currentTray);
+                lastTray = currentTray;
+
+                if (UiPreferences.TrayIconStyles[i] == "temperature")
+                {
+                    Assert.Equal(Visibility.Visible, tray2.Visibility);
+                    var gpuTray = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(tray2.Source);
+                    Assert.True(gpuTray.IsFrozen && gpuTray.PixelWidth > 0);
+                }
+                else
+                {
+                    Assert.Equal(Visibility.Collapsed, tray2.Visibility);
+                }
+            }
+
+            // On monochrome icon, toggling backdrop flips Dark <-> Light and re-renders ink.
+            trayBox.SelectedIndex = 1; // nitrous-mono
+            var monoBefore = tray1.Source;
+            var labelBefore = backdropText.Text;
+            backdropBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.NotEqual(labelBefore, backdropText.Text);
+            Assert.NotSame(monoBefore, tray1.Source);
+        });
+    }
 }

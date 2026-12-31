@@ -21,9 +21,16 @@ internal static class TrayIconRenderer
 
     public static Icon Create(string glyph, Color fill, Color glyphColor, bool square = false)
     {
-        const int size = 32;
+        using var bitmap = RenderGlyphBitmap(glyph, fill, glyphColor, square);
+        return WrapInIco(bitmap);
+    }
 
-        using var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+    internal static Bitmap RenderGlyphBitmap(string glyph, Color fill, Color glyphColor, bool square = false, int size = 32)
+    {
+        var s = size / 32f;
+        var pad = 1f * s;
+
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         using (var graphics = Graphics.FromImage(bitmap))
         {
             graphics.Clear(Color.Transparent);
@@ -32,11 +39,11 @@ internal static class TrayIconRenderer
 
             using var background = new SolidBrush(fill);
             if (square)
-                graphics.FillRectangle(background, 1, 1, size - 2, size - 2);
+                graphics.FillRectangle(background, pad, pad, size - 2f * pad, size - 2f * pad);
             else
-                graphics.FillEllipse(background, 1, 1, size - 2, size - 2);
+                graphics.FillEllipse(background, pad, pad, size - 2f * pad, size - 2f * pad);
 
-            using var font = new Font("Segoe UI", GlyphPixelSize(glyph, square),
+            using var font = new Font("Segoe UI", GlyphPixelSize(glyph, square) * s,
                 FontStyle.Bold, GraphicsUnit.Pixel);
             using var format = new StringFormat
             {
@@ -48,19 +55,24 @@ internal static class TrayIconRenderer
             graphics.DrawString(glyph, font, text, new RectangleF(0, 0, size, size), format);
         }
 
-        return WrapInIco(bitmap);
+        return bitmap;
     }
 
     public static Icon? CreateMonochrome(string resourceName, Color ink)
     {
-        const int size = 32;
-        const int box = 30;
+        using var bitmap = RenderMonochromeBitmap(resourceName, ink);
+        return bitmap is null ? null : WrapInIco(bitmap);
+    }
+
+    internal static Bitmap? RenderMonochromeBitmap(string resourceName, Color ink, int size = 32)
+    {
+        var box = Math.Max(2, size - 2);
 
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
         if (stream is null) return null;
 
         using var source = Image.FromStream(stream);
-        using var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         using (var graphics = Graphics.FromImage(bitmap))
         {
             graphics.Clear(Color.Transparent);
@@ -95,7 +107,31 @@ internal static class TrayIconRenderer
             bitmap.UnlockBits(data);
         }
 
-        return WrapInIco(bitmap);
+        return bitmap;
+    }
+
+    internal static Bitmap? RenderLogoBitmap(int size = 32)
+    {
+        var box = Math.Max(2, size - 2);
+
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(NitrousMarkResource);
+        if (stream is null) return null;
+
+        using var source = Image.FromStream(stream);
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            var scale = Math.Min((float)box / source.Width, (float)box / source.Height);
+            var width = Math.Max(1, (int)Math.Round(source.Width * scale));
+            var height = Math.Max(1, (int)Math.Round(source.Height * scale));
+            graphics.DrawImage(source, (size - width) / 2, (size - height) / 2, width, height);
+        }
+
+        return bitmap;
     }
 
     private static Icon WrapInIco(Bitmap bitmap)

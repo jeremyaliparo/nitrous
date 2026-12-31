@@ -236,7 +236,9 @@ public sealed class OsdForm : Form
         }
 
         surface = CardSurface.Create(layout.Size.Width, layout.Size.Height,
-            graphics => RenderCardCore(graphics, layout.Size, color, caption, title, layout.Design));
+            graphics => RenderCardCore(graphics, layout.Size, color, caption, title, layout.Design,
+                layout.Design == UiPreferences.ToastDesign.Card ? EnsureLogo() : null,
+                layout.Design == UiPreferences.ToastDesign.Nitro ? EnsureNitroMark() : null));
         _statusCards[key] = surface;
         _statusCardOrder.Enqueue(key);
         return surface;
@@ -468,10 +470,12 @@ public sealed class OsdForm : Form
         }
     }
 
-    private Bitmap? EnsureLogo()
-    {
-        if (_logo != null) return _logo;
+    private Bitmap? EnsureLogo() => _logo ??= LoadLogoBitmap();
 
+    private Bitmap? EnsureNitroMark() => _nitroMark ??= LoadNitroMarkBitmap();
+
+    private static Bitmap? LoadLogoBitmap()
+    {
         try
         {
             using var stream = Assembly.GetExecutingAssembly()
@@ -479,11 +483,11 @@ public sealed class OsdForm : Form
             if (stream == null) return null;
 
             using var source = Image.FromStream(stream);
-            _logo = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb);
-            using var graphics = Graphics.FromImage(_logo);
+            var bitmap = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb);
+            using var graphics = Graphics.FromImage(bitmap);
             graphics.Clear(Color.Transparent);
             graphics.DrawImage(source, 0, 0, source.Width, source.Height);
-            return _logo;
+            return bitmap;
         }
         catch (Exception ex)
         {
@@ -492,10 +496,8 @@ public sealed class OsdForm : Form
         }
     }
 
-    private Bitmap? EnsureNitroMark()
+    private static Bitmap? LoadNitroMarkBitmap()
     {
-        if (_nitroMark != null) return _nitroMark;
-
         try
         {
             using var stream = Assembly.GetExecutingAssembly()
@@ -503,14 +505,50 @@ public sealed class OsdForm : Form
             if (stream == null) return null;
 
             using var source = Image.FromStream(stream);
-            _nitroMark = new Bitmap(source);
-            return _nitroMark;
+            return new Bitmap(source);
         }
         catch (Exception ex)
         {
             Logger.Warn("OSD: could not load the Nitro mark.", ex);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Renders an offscreen toast preview using the live OSD's exact GDI+ layout and artwork.
+    /// </summary>
+    internal static Bitmap RenderPreview(
+        UiPreferences.ToastDesign design,
+        PowerProfile profile,
+        Color accent,
+        int sizePercent = 100,
+        float scale = 2f)
+    {
+        var clampedScale = Math.Clamp(scale, 1f, 4f);
+        var clampedSize = Math.Clamp(sizePercent, 50, 200);
+        var (baseW, baseH) = UiPreferences.SizeOf(design);
+        var effectiveScale = clampedScale * (clampedSize / 100f);
+        var width = Math.Max(16, (int)Math.Round(baseW * effectiveScale));
+        var height = Math.Max(16, (int)Math.Round(baseH * effectiveScale));
+
+        using var logo = design == UiPreferences.ToastDesign.Card ? LoadLogoBitmap() : null;
+        using var nitroMark = design == UiPreferences.ToastDesign.Nitro ? LoadNitroMarkBitmap() : null;
+
+        var bitmap = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            RenderCardCore(
+                graphics,
+                new Size(width, height),
+                accent,
+                Loc.T("POWER PROFILE"),
+                Loc.T(profile.ToString().ToUpperInvariant()),
+                design,
+                logo,
+                nitroMark);
+        }
+
+        return bitmap;
     }
 
     private CardSurface GetSurface(PowerProfile profile, Color accent, OsdLayout layout)
@@ -527,10 +565,12 @@ public sealed class OsdForm : Form
     private void RenderCard(Graphics graphics, Size size, PowerProfile profile, Color accent,
         UiPreferences.ToastDesign design) =>
         RenderCardCore(graphics, size, accent, Loc.T("POWER PROFILE"),
-            Loc.T(profile.ToString().ToUpperInvariant()), design);
+            Loc.T(profile.ToString().ToUpperInvariant()), design,
+            design == UiPreferences.ToastDesign.Card ? EnsureLogo() : null,
+            design == UiPreferences.ToastDesign.Nitro ? EnsureNitroMark() : null);
 
-    private void RenderCardCore(Graphics graphics, Size size, Color accent, string caption, string title,
-        UiPreferences.ToastDesign design)
+    private static void RenderCardCore(Graphics graphics, Size size, Color accent, string caption, string title,
+        UiPreferences.ToastDesign design, Bitmap? logo, Bitmap? nitroMark)
     {
         var scale = size.Width / (float)UiPreferences.SizeOf(design).Width;
         var width = (float)size.Width;
@@ -599,7 +639,6 @@ public sealed class OsdForm : Form
                 logoSize,
                 logoSize);
 
-            var logo = EnsureLogo();
             if (logo != null)
             {
                 graphics.DrawImage(logo, logoBounds, new RectangleF(0, 0, logo.Width, logo.Height),
@@ -620,14 +659,13 @@ public sealed class OsdForm : Form
         }
         else if (design == UiPreferences.ToastDesign.Nitro)
         {
-            var mark = EnsureNitroMark();
-            if (mark != null)
+            if (nitroMark != null)
             {
                 var markHeight = 56f * scale;
-                var markWidth = markHeight * (mark.Width / (float)mark.Height);
-                graphics.DrawImage(mark,
+                var markWidth = markHeight * (nitroMark.Width / (float)nitroMark.Height);
+                graphics.DrawImage(nitroMark,
                     new RectangleF(30f * scale, (height - markHeight) / 2f, markWidth, markHeight),
-                    new RectangleF(0, 0, mark.Width, mark.Height), GraphicsUnit.Pixel);
+                    new RectangleF(0, 0, nitroMark.Width, nitroMark.Height), GraphicsUnit.Pixel);
             }
         }
 

@@ -506,11 +506,17 @@ public sealed partial class SetupPage : UserControl
     private static System.Windows.Media.Imaging.BitmapSource BitmapToFrozenSource(
         System.Drawing.Bitmap bitmap, float renderScale)
     {
+        var isPremultiplied = bitmap.PixelFormat == System.Drawing.Imaging.PixelFormat.Format32bppPArgb;
+        var gdiFormat = isPremultiplied
+            ? System.Drawing.Imaging.PixelFormat.Format32bppPArgb
+            : System.Drawing.Imaging.PixelFormat.Format32bppArgb;
+        var wpfFormat = isPremultiplied ? PixelFormats.Pbgra32 : PixelFormats.Bgra32;
+
         var rect = new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height);
         var data = bitmap.LockBits(
             rect,
             System.Drawing.Imaging.ImageLockMode.ReadOnly,
-            System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            gdiFormat);
         try
         {
             var byteCount = data.Stride * bitmap.Height;
@@ -522,7 +528,7 @@ public sealed partial class SetupPage : UserControl
                 bitmap.Height,
                 dpi,
                 dpi,
-                PixelFormats.Pbgra32,
+                wpfFormat,
                 null,
                 pixels,
                 data.Stride);
@@ -788,23 +794,330 @@ public sealed partial class SetupPage : UserControl
         };
     }
 
-    private PowerProfile _toastPreviewProfile = PowerProfile.Performance;
+    internal readonly record struct ToastPreviewLayoutResult(
+        double DisplayWidth,
+        double DisplayHeight,
+        System.Windows.HorizontalAlignment HorizontalAlign,
+        VerticalAlignment VerticalAlign,
+        bool SlideFromTop);
 
-    private void UpdateToastPreview()
+    /// <summary>
+    /// Computes preview toast display size, alignment, and slide direction inside the miniature
+    /// desktop stage, compensating for <paramref name="hostScale"/>.
+    /// </summary>
+    internal static ToastPreviewLayoutResult ComputeToastPreviewLayout(
+        UiPreferences.ToastDesign design,
+        int sizePercent,
+        string position,
+        double stageWidth,
+        double stageHeight,
+        double hostScale = 1.0)
     {
-        if (ToastPreviewBorder is null || ToastPreviewDot is null || ToastPreviewTitle is null || ToastPreviewSub is null) return;
-        var colour = ModeColors.For(_toastPreviewProfile);
-        var brush = new SolidColorBrush(Color.FromRgb(colour.R, colour.G, colour.B));
-        ToastPreviewDot.Fill = brush;
-        ToastPreviewTitle.Text = Loc.T(_toastPreviewProfile.ToString());
+        const double previewRatio = 0.56;
+        var scaleDiv = hostScale > 0.01 ? hostScale : 1.0;
+        var (baseW, baseH) = UiPreferences.SizeOf(design);
+        var sizeMul = Math.Clamp(sizePercent, 50, 200) / 100.0;
+        var desiredW = baseW * sizeMul * previewRatio / scaleDiv;
+        var desiredH = baseH * sizeMul * previewRatio / scaleDiv;
 
-        var design = OsdDesignBox.SelectedIndex switch { 1 => "Compact", 2 => "Minimal", 3 => "Nitro", _ => "Card" };
-        ToastPreviewSub.Visibility = design == "Minimal" ? Visibility.Collapsed : Visibility.Visible;
-        if (design == "Nitro")
-            ToastPreviewBorder.BorderBrush = brush;
-        else
-            ToastPreviewBorder.SetResourceReference(Border.BorderBrushProperty, "DesktopLine2Brush");
-        ToastPreviewBorder.Padding = design is "Compact" or "Minimal" ? new Thickness(10, 5, 10, 5) : new Thickness(12, 8, 12, 8);
+        var availW = Math.Max(48.0, stageWidth > 0 ? stageWidth : 320.0);
+        var availH = Math.Max(24.0, stageHeight > 0 ? stageHeight : 74.0);
+        var fit = Math.Min(1.0, Math.Min(availW / desiredW, availH / desiredH));
+
+        var hAlign = position.EndsWith("left", StringComparison.OrdinalIgnoreCase)
+            ? System.Windows.HorizontalAlignment.Left
+            : position.EndsWith("right", StringComparison.OrdinalIgnoreCase)
+                ? System.Windows.HorizontalAlignment.Right
+                : System.Windows.HorizontalAlignment.Center;
+        var slideFromTop = position.StartsWith("Top", StringComparison.OrdinalIgnoreCase);
+        var vAlign = slideFromTop ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+
+        return new ToastPreviewLayoutResult(
+            Math.Max(1.0, desiredW * fit),
+            Math.Max(1.0, desiredH * fit),
+            hAlign,
+            vAlign,
+            slideFromTop);
+    }
+
+    private sealed record TaskbarBrushSet(
+        Brush Background,
+        Brush Border,
+        Brush AppIcon,
+        Brush Chevron,
+        Brush Divider,
+        Brush Clock);
+
+    private static readonly TaskbarBrushSet DarkTaskbar = CreateTaskbarBrushes(isLight: false);
+    private static readonly TaskbarBrushSet LightTaskbar = CreateTaskbarBrushes(isLight: true);
+
+    private static TaskbarBrushSet CreateTaskbarBrushes(bool isLight)
+    {
+        SolidColorBrush Frozen(byte a, byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            brush.Freeze();
+            return brush;
+        }
+
+        return isLight
+            ? new TaskbarBrushSet(
+                Background: Frozen(0xD8, 0xEC, 0xF0, 0xF6),
+                Border: Frozen(0x28, 0x0F, 0x17, 0x2A),
+                AppIcon: Frozen(0x32, 0x33, 0x41, 0x55),
+                Chevron: Frozen(0xA8, 0x33, 0x41, 0x55),
+                Divider: Frozen(0x28, 0x0F, 0x17, 0x2A),
+                Clock: Frozen(0x88, 0x33, 0x41, 0x55))
+            : new TaskbarBrushSet(
+                Background: Frozen(0xCC, 0x0C, 0x0F, 0x18),
+                Border: Frozen(0x24, 0xFF, 0xFF, 0xFF),
+                AppIcon: Frozen(0x26, 0xFF, 0xFF, 0xFF),
+                Chevron: Frozen(0x88, 0xCB, 0xD5, 0xE1),
+                Divider: Frozen(0x26, 0xFF, 0xFF, 0xFF),
+                Clock: Frozen(0x66, 0xCB, 0xD5, 0xE1));
+    }
+
+    private PowerProfile _toastPreviewProfile = PowerProfile.Performance;
+    private UiPreferences.ToastDesign _toastPreviewDesign = UiPreferences.ToastDesign.Card;
+    private int _toastPreviewSizePercent = 100;
+    private string _toastPreviewPosition = UiPreferences.OsdPositions[0];
+    private int _toastPreviewDuration = 2;
+    private bool _toastPreviewSlideFromTop;
+    private bool? _toastPreviewBackdropOverride;
+    private double _toastPreviewLastViewportWidth;
+    private string _toastPreviewRenderSignature = string.Empty;
+    private string _trayPreviewRenderSignature = string.Empty;
+
+    private void UpdateToastPreview(bool animate = false)
+    {
+        if (ToastPreviewImage is null || OsdDesignBox is null) return;
+
+        var design = OsdDesignBox.SelectedIndex >= 0
+            ? (UiPreferences.ToastDesign)Math.Clamp(OsdDesignBox.SelectedIndex, 0, UiPreferences.OsdDesigns.Length - 1)
+            : UiPreferences.OsdDesign;
+        var position = OsdPositionBox?.SelectedIndex is >= 0
+            ? UiPreferences.OsdPositions[Math.Min(OsdPositionBox.SelectedIndex, UiPreferences.OsdPositions.Length - 1)]
+            : UiPreferences.OsdPosition;
+        var duration = OsdDurationBox?.SelectedIndex is >= 0
+            ? UiPreferences.OsdDurations[Math.Min(OsdDurationBox.SelectedIndex, UiPreferences.OsdDurations.Length - 1)]
+            : UiPreferences.OsdDurationSeconds;
+        var sizePercent = OsdSizeBox?.SelectedIndex is >= 0
+            ? UiPreferences.OsdSizes[Math.Min(OsdSizeBox.SelectedIndex, UiPreferences.OsdSizes.Length - 1)]
+            : UiPreferences.OsdSizePercent;
+        var trayStyle = TrayIconBox?.SelectedIndex is >= 0
+            ? UiPreferences.TrayIconStyles[Math.Min(TrayIconBox.SelectedIndex, UiPreferences.TrayIconStyles.Length - 1)]
+            : UiPreferences.TrayIconStyle;
+
+        var profile = _toastPreviewProfile;
+        var accent = ModeColors.For(profile);
+        var lightScene = _toastPreviewBackdropOverride ?? ThemeManager.IsLight;
+
+        var dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var renderScale = (float)Math.Clamp(double.IsFinite(dpiScale) ? Math.Max(2.0, dpiScale) : 2.0, 2.0, 4.0);
+
+        var toastSig = $"{(int)design}|{(int)profile}|{accent.ToArgb()}|{sizePercent}|{Loc.Code}|{renderScale:0.##}";
+        if (ToastPreviewImage.Source is null || !string.Equals(toastSig, _toastPreviewRenderSignature, StringComparison.Ordinal))
+        {
+            using var toastBmp = OsdForm.RenderPreview(design, profile, accent, sizePercent, renderScale);
+            ToastPreviewImage.Source = BitmapToFrozenSource(toastBmp, renderScale);
+            _toastPreviewRenderSignature = toastSig;
+        }
+
+        if (TrayPreviewIcon1 is not null && TrayPreviewIcon2 is not null)
+        {
+            var cpuAccent = ThemeManager.ResolveTrayAccent();
+            var gpuAccent = ThemeManager.ResolveTrayGpuAccent();
+            var taskbarInk = ThemeManager.TrayInk(lightScene);
+            var cpuVal = TemperatureDisplay.Convert(82);
+            var gpuVal = TemperatureDisplay.Convert(68);
+            var traySig = $"{trayStyle}|{(int)profile}|{accent.ToArgb()}|{lightScene}|{cpuAccent.ToArgb()}|{gpuAccent.ToArgb()}|{cpuVal}|{gpuVal}";
+
+            if (TrayPreviewIcon1.Source is null || !string.Equals(traySig, _trayPreviewRenderSignature, StringComparison.Ordinal))
+            {
+                if (string.Equals(trayStyle, "nitrous-mono", StringComparison.Ordinal))
+                {
+                    using var bmp = TrayIconRenderer.RenderMonochromeBitmap(TrayIconRenderer.NitrousMarkResource, taskbarInk, 32);
+                    TrayPreviewIcon1.Source = bmp is not null ? BitmapToFrozenSource(bmp, 2f) : null;
+                    TrayPreviewIcon1.ToolTip = "Nitrous";
+                    TrayPreviewIcon2.Source = null;
+                    TrayPreviewIcon2.Visibility = Visibility.Collapsed;
+                }
+                else if (string.Equals(trayStyle, "nitro-mono", StringComparison.Ordinal))
+                {
+                    using var bmp = TrayIconRenderer.RenderMonochromeBitmap(TrayIconRenderer.NitroMarkResource, taskbarInk, 32);
+                    TrayPreviewIcon1.Source = bmp is not null ? BitmapToFrozenSource(bmp, 2f) : null;
+                    TrayPreviewIcon1.ToolTip = "Nitrous";
+                    TrayPreviewIcon2.Source = null;
+                    TrayPreviewIcon2.Visibility = Visibility.Collapsed;
+                }
+                else if (string.Equals(trayStyle, "mode", StringComparison.Ordinal))
+                {
+                    using var bmp = TrayIconRenderer.RenderGlyphBitmap(profile.ToString()[..1], accent, ModeColors.InkFor(accent), square: false, size: 32);
+                    TrayPreviewIcon1.Source = BitmapToFrozenSource(bmp, 2f);
+                    TrayPreviewIcon1.ToolTip = Loc.F("Nitrous \u00b7 {0}", Loc.T(profile.ToString()));
+                    TrayPreviewIcon2.Source = null;
+                    TrayPreviewIcon2.Visibility = Visibility.Collapsed;
+                }
+                else if (string.Equals(trayStyle, "temperature", StringComparison.Ordinal))
+                {
+                    using var cpuBmp = TrayIconRenderer.RenderGlyphBitmap($"{cpuVal}", cpuAccent, ModeColors.InkFor(cpuAccent), square: true, size: 32);
+                    using var gpuBmp = TrayIconRenderer.RenderGlyphBitmap($"{gpuVal}", gpuAccent, ModeColors.InkFor(gpuAccent), square: true, size: 32);
+                    TrayPreviewIcon1.Source = BitmapToFrozenSource(cpuBmp, 2f);
+                    TrayPreviewIcon1.ToolTip = Loc.F("Nitrous \u00b7 CPU {0}", TemperatureDisplay.Short(82));
+                    TrayPreviewIcon2.Source = BitmapToFrozenSource(gpuBmp, 2f);
+                    TrayPreviewIcon2.ToolTip = Loc.F("Nitrous \u00b7 GPU {0}", TemperatureDisplay.Short(68));
+                    TrayPreviewIcon2.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    using var bmp = TrayIconRenderer.RenderLogoBitmap(32);
+                    TrayPreviewIcon1.Source = bmp is not null ? BitmapToFrozenSource(bmp, 2f) : null;
+                    TrayPreviewIcon1.ToolTip = "Nitrous";
+                    TrayPreviewIcon2.Source = null;
+                    TrayPreviewIcon2.Visibility = Visibility.Collapsed;
+                }
+
+                _trayPreviewRenderSignature = traySig;
+            }
+        }
+
+        _toastPreviewDesign = design;
+        _toastPreviewSizePercent = sizePercent;
+        _toastPreviewPosition = position;
+        _toastPreviewDuration = duration;
+
+        ApplyToastPreviewBackdrop();
+        ApplyToastPreviewLayout();
+        if (animate)
+            PlayToastPreviewEntrance(_toastPreviewSlideFromTop);
+    }
+
+    private void ApplyToastPreviewBackdrop()
+    {
+        if (ToastPreviewSceneBase is null || ToastPreviewSceneGlow is null || ToastPreviewSceneGrid is null)
+            return;
+
+        var lightScene = _toastPreviewBackdropOverride ?? ThemeManager.IsLight;
+        var set = lightScene ? LightBackdrop : DarkBackdrop;
+        var tb = lightScene ? LightTaskbar : DarkTaskbar;
+
+        ToastPreviewSceneBase.Background = set.Base;
+        ToastPreviewSceneGlow.Background = set.Glow;
+        ToastPreviewSceneGrid.Background = set.Grid;
+
+        if (ToastPreviewTaskbar is not null)
+        {
+            ToastPreviewTaskbar.Background = tb.Background;
+            ToastPreviewTaskbar.BorderBrush = tb.Border;
+        }
+        if (ToastPreviewApp1 is not null) ToastPreviewApp1.Background = tb.AppIcon;
+        if (ToastPreviewApp2 is not null) ToastPreviewApp2.Background = tb.AppIcon;
+        if (ToastPreviewApp3 is not null) ToastPreviewApp3.Background = tb.AppIcon;
+        if (ToastPreviewChevron is not null) ToastPreviewChevron.Stroke = tb.Chevron;
+        if (ToastPreviewTrayDivider is not null) ToastPreviewTrayDivider.Background = tb.Divider;
+        if (ToastPreviewClockTop is not null) ToastPreviewClockTop.Background = tb.Clock;
+        if (ToastPreviewClockBottom is not null) ToastPreviewClockBottom.Background = tb.Clock;
+
+        if (ToastPreviewBackdropDot is not null)
+        {
+            ToastPreviewBackdropDot.Fill = set.DotFill;
+            ToastPreviewBackdropDot.Stroke = set.DotStroke;
+        }
+        if (ToastPreviewBackdropText is not null)
+            ToastPreviewBackdropText.Text = Loc.T(lightScene ? "Light" : "Dark");
+        if (ToastPreviewBackdropBtn is not null)
+            ToastPreviewBackdropBtn.ToolTip = Loc.T("Switch dark or light preview backdrop");
+    }
+
+    private void ApplyToastPreviewLayout()
+    {
+        if (ToastPreviewImage is null) return;
+
+        var stageW = ToastPreviewStage?.ActualWidth > 0
+            ? ToastPreviewStage.ActualWidth
+            : ToastPreviewViewport?.ActualWidth > 0
+                ? Math.Max(48.0, ToastPreviewViewport.ActualWidth - 20.0)
+                : 320.0;
+        var stageH = ToastPreviewStage?.ActualHeight > 0
+            ? ToastPreviewStage.ActualHeight
+            : 74.0;
+
+        var result = ComputeToastPreviewLayout(
+            _toastPreviewDesign,
+            _toastPreviewSizePercent,
+            _toastPreviewPosition,
+            stageW,
+            stageH,
+            PreviewHostScale());
+
+        ToastPreviewImage.Width = result.DisplayWidth;
+        ToastPreviewImage.Height = result.DisplayHeight;
+        ToastPreviewImage.HorizontalAlignment = result.HorizontalAlign;
+        ToastPreviewImage.VerticalAlignment = result.VerticalAlign;
+        _toastPreviewSlideFromTop = result.SlideFromTop;
+
+        if (ToastPreviewMetaText is not null)
+        {
+            var durationLabel = _toastPreviewDuration == 1
+                ? Loc.T("1 second")
+                : Loc.F("{0} seconds", _toastPreviewDuration);
+            ToastPreviewMetaText.Text = $"{Loc.T(_toastPreviewPosition)} \u00b7 {_toastPreviewSizePercent}% \u00b7 {durationLabel}";
+        }
+    }
+
+    private void PlayToastPreviewEntrance(bool slideFromTop)
+    {
+        if (ToastPreviewImage is null || ToastPreviewSlide is null) return;
+
+        ToastPreviewImage.BeginAnimation(OpacityProperty, null);
+        ToastPreviewSlide.BeginAnimation(TranslateTransform.YProperty, null);
+
+        if (!UiTransitionSettings.EffectiveEnabled || !IsLoaded)
+        {
+            ToastPreviewImage.Opacity = 1.0;
+            ToastPreviewSlide.Y = 0.0;
+            return;
+        }
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = new Duration(TimeSpan.FromMilliseconds(160));
+        var fromY = slideFromTop ? -8.0 : 8.0;
+
+        ToastPreviewSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromY, 0.0, duration) { EasingFunction = ease });
+        ToastPreviewImage.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, duration) { EasingFunction = ease });
+    }
+
+    private void UpdateToastPreviewClip()
+    {
+        if (ToastPreviewFrame is null || ToastPreviewClipHost is null) return;
+        var w = ToastPreviewClipHost.ActualWidth;
+        var h = ToastPreviewClipHost.ActualHeight;
+        if (w <= 0 || h <= 0) return;
+
+        var radius = Math.Max(0.0, ToastPreviewFrame.CornerRadius.TopLeft - 1.0);
+        ToastPreviewClipHost.Clip = new RectangleGeometry(new Rect(0, 0, w, h), radius, radius);
+    }
+
+    private void ToastPreviewFrame_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateToastPreviewClip();
+
+    private void ToastPreviewViewport_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Math.Abs(e.NewSize.Width - _toastPreviewLastViewportWidth) <= 0.5)
+            return;
+        _toastPreviewLastViewportWidth = e.NewSize.Width;
+        if (ToastPreviewImage?.Source is not null)
+            ApplyToastPreviewLayout();
+    }
+
+    private void ToastPreviewViewport_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        PlayToastPreviewEntrance(_toastPreviewSlideFromTop);
+
+    private void ToastPreviewBackdrop_Click(object sender, RoutedEventArgs e)
+    {
+        var current = _toastPreviewBackdropOverride ?? ThemeManager.IsLight;
+        _toastPreviewBackdropOverride = !current;
+        UpdateToastPreview();
     }
 
     private bool _clearingSearch;
@@ -1420,6 +1733,7 @@ public sealed partial class SetupPage : UserControl
         try
         {
             _hudPreviewBackdropOverride = null;
+            _toastPreviewBackdropOverride = null;
             ThemeDarkTab.IsChecked = ThemeManager.Mode == AppTheme.Dark;
             ThemeLightTab.IsChecked = ThemeManager.Mode == AppTheme.Light;
             ThemeSystemTab.IsChecked = ThemeManager.Mode == AppTheme.System;
@@ -1746,7 +2060,7 @@ public sealed partial class SetupPage : UserControl
         var design = (UiPreferences.ToastDesign)Math.Clamp(
             OsdDesignBox.SelectedIndex, 0, UiPreferences.OsdDesigns.Length - 1);
         SettingsManager.Save("OsdDesign", design.ToString());
-        UpdateToastPreview();
+        UpdateToastPreview(animate: true);
     }
 
     private void OsdPosition_Changed(object sender, SelectionChangedEventArgs e)
@@ -1755,6 +2069,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save("OsdPosition",
             UiPreferences.OsdPositions[Math.Min(OsdPositionBox.SelectedIndex, UiPreferences.OsdPositions.Length - 1)]);
+        UpdateToastPreview(animate: true);
     }
 
     private void OsdDuration_Changed(object sender, SelectionChangedEventArgs e)
@@ -1763,6 +2078,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save("OsdDuration",
             UiPreferences.OsdDurations[Math.Min(OsdDurationBox.SelectedIndex, UiPreferences.OsdDurations.Length - 1)]);
+        UpdateToastPreview();
     }
 
     private void OsdSize_Changed(object sender, SelectionChangedEventArgs e)
@@ -1771,6 +2087,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save("OsdSize",
             UiPreferences.OsdSizes[Math.Min(OsdSizeBox.SelectedIndex, UiPreferences.OsdSizes.Length - 1)]);
+        UpdateToastPreview(animate: true);
     }
 
     private void TrayIcon_Changed(object sender, SelectionChangedEventArgs e)
@@ -1779,6 +2096,7 @@ public sealed partial class SetupPage : UserControl
 
         SettingsManager.Save("TrayIconStyle",
             UiPreferences.TrayIconStyles[Math.Min(TrayIconBox.SelectedIndex, UiPreferences.TrayIconStyles.Length - 1)]);
+        UpdateToastPreview();
 
         // The tray redraws its icon from this; no need to wait for its poll.
         AppearanceChangeSignal.Notify();
@@ -2083,6 +2401,7 @@ public sealed partial class SetupPage : UserControl
         // The palette carries ChamferCutSize, so it has to be rebuilt for the new corners to show.
         ThemeManager.Set(Application.Current, ThemeManager.Choice);
         UpdateHudPreviewClip();
+        UpdateToastPreviewClip();
     }
 
     private void ThemeUnit_Changed(object sender, SelectionChangedEventArgs e)
@@ -2092,6 +2411,7 @@ public sealed partial class SetupPage : UserControl
         SettingsProfile.Save("TemperatureUnit", ThemeUnitBox.SelectedIndex == 1 ? 1 : 0);
         Vm?.RefreshTemperatureLabels();
         UpdateHudPreview();
+        UpdateToastPreview();
         AppearanceChangeSignal.Notify();
     }
 
@@ -2156,6 +2476,7 @@ public sealed partial class SetupPage : UserControl
         SettingsProfile.Save("UiScale", percent);
         Shell?.ApplyDesktopScale(percent);
         ApplyHudPreviewLayout();
+        ApplyToastPreviewLayout();
     }
 
     private void ThemeOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -1377,23 +1377,100 @@
                                 <TextBlock FontSize="8.5" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}"
                                            Text="{loc:Tr S0217}" Margin="0,0,0,8"/>
 
-                                <!-- Live toast preview -->
-                                <Border CornerRadius="{DynamicResource DesktopInnerRadius}" Padding="10" Margin="0,0,0,10"
+                                <!-- Live toast & tray preview -->
+                                <Border x:Name="ToastPreviewFrame" CornerRadius="{DynamicResource DesktopInnerRadius}" Margin="0,0,0,10"
                                         Background="{DynamicResource DesktopBgBrush}"
-                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1">
-                                    <Border x:Name="ToastPreviewBorder" HorizontalAlignment="Center"
-                                            CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DesktopLine2Brush}"
-                                            Background="{DynamicResource DesktopPanelInnerBrush}" Padding="12,8">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Ellipse x:Name="ToastPreviewDot" Width="10" Height="10" Margin="0,0,9,0" Fill="#E01E37"/>
-                                            <StackPanel>
-                                                <TextBlock x:Name="ToastPreviewTitle" Text="Performance" FontSize="10" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                                <TextBlock x:Name="ToastPreviewSub" Text="{loc:Tr S0781}" FontSize="8"
-                                                           Foreground="{DynamicResource TextDimBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
+                                        BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="1"
+                                        SnapsToDevicePixels="True" SizeChanged="ToastPreviewFrame_SizeChanged">
+                                    <Grid x:Name="ToastPreviewClipHost">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid x:Name="ToastPreviewViewport" Grid.Row="0" Height="112" ClipToBounds="True"
+                                              Cursor="Hand"
+                                              SizeChanged="ToastPreviewViewport_SizeChanged"
+                                              MouseLeftButtonUp="ToastPreviewViewport_MouseLeftButtonUp">
+                                            <Grid x:Name="ToastPreviewBackdrop" IsHitTestVisible="False">
+                                                <Border x:Name="ToastPreviewSceneBase"/>
+                                                <Border x:Name="ToastPreviewSceneGlow"/>
+                                                <Border x:Name="ToastPreviewSceneGrid"/>
+                                            </Grid>
+
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*"/>
+                                                    <RowDefinition Height="22"/>
+                                                </Grid.RowDefinitions>
+
+                                                <Grid x:Name="ToastPreviewStage" Grid.Row="0" Margin="10,8,10,8">
+                                                    <Image x:Name="ToastPreviewImage" Stretch="Fill"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                           SnapsToDevicePixels="True" UseLayoutRounding="False"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                                        <Image.RenderTransform>
+                                                            <TranslateTransform x:Name="ToastPreviewSlide"/>
+                                                        </Image.RenderTransform>
+                                                    </Image>
+                                                </Grid>
+
+                                                <Border x:Name="ToastPreviewTaskbar" Grid.Row="1" Height="22"
+                                                        BorderThickness="0,1,0,0" Padding="8,0">
+                                                    <Grid>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                                            <Border x:Name="ToastPreviewApp1" Width="9" Height="9" CornerRadius="2"/>
+                                                            <Border x:Name="ToastPreviewApp2" Width="9" Height="9" CornerRadius="2" Margin="5,0"/>
+                                                            <Border x:Name="ToastPreviewApp3" Width="9" Height="9" CornerRadius="2"/>
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                            <Path x:Name="ToastPreviewChevron" Data="M0,3 L2.5,0.5 L5,3"
+                                                                  StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                                  VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                                            <Image x:Name="TrayPreviewIcon1" Width="13" Height="13" Stretch="Uniform"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True"
+                                                                   Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                            <Image x:Name="TrayPreviewIcon2" Width="13" Height="13" Stretch="Uniform"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True"
+                                                                   Margin="3,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                            <Border x:Name="ToastPreviewTrayDivider" Width="1" Height="10"
+                                                                    Margin="6,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                                            <StackPanel VerticalAlignment="Center" IsHitTestVisible="False">
+                                                                <Border x:Name="ToastPreviewClockTop" Width="18" Height="2" CornerRadius="1"/>
+                                                                <Border x:Name="ToastPreviewClockBottom" Width="13" Height="2" CornerRadius="1"
+                                                                        Margin="0,2.5,0,0" HorizontalAlignment="Right"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </Grid>
+                                        </Grid>
+
+                                        <Border x:Name="ToastPreviewFooter" Grid.Row="1"
+                                                Background="{DynamicResource DesktopPanelInnerBrush}"
+                                                BorderBrush="{DynamicResource DesktopLineBrush}" BorderThickness="0,1,0,0"
+                                                Padding="9,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="ToastPreviewMetaText" Grid.Column="0"
+                                                           FontSize="8.5" FontFamily="{DynamicResource NumFontFamily}"
+                                                           Foreground="{DynamicResource TextDimBrush}"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                <Button x:Name="ToastPreviewBackdropBtn" Grid.Column="1" Style="{StaticResource ChipButton}"
+                                                        Height="18" Padding="7,0" FontSize="8" Margin="8,0,0,0"
+                                                        Click="ToastPreviewBackdrop_Click">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Ellipse x:Name="ToastPreviewBackdropDot" Width="7" Height="7"
+                                                                 StrokeThickness="1" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="ToastPreviewBackdropText" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
                                 </Border>
 
                                 <Grid Margin="0,4">

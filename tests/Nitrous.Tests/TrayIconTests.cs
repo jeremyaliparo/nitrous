@@ -193,4 +193,79 @@ public sealed class TrayIconTests
             UiPreferences.TrayIconStyles);
         Assert.Equal(UiPreferences.TrayIconStyles.Length, UiPreferences.TrayIconLabels.Length);
     }
+
+    [Fact]
+    public void OsdForm_RenderPreview_SupportsAllDesignsSizesAndColours()
+    {
+        var perf = Color.FromArgb(224, 30, 55);
+        var eco = Color.FromArgb(52, 199, 89);
+
+        using var cardSmall = OsdForm.RenderPreview(UiPreferences.ToastDesign.Card, Nitrous.Enums.PowerProfile.Performance, perf, 80, 1f);
+        using var cardLarge = OsdForm.RenderPreview(UiPreferences.ToastDesign.Card, Nitrous.Enums.PowerProfile.Performance, perf, 120, 1f);
+        using var compact = OsdForm.RenderPreview(UiPreferences.ToastDesign.Compact, Nitrous.Enums.PowerProfile.Performance, perf, 100, 1f);
+        using var minimal = OsdForm.RenderPreview(UiPreferences.ToastDesign.Minimal, Nitrous.Enums.PowerProfile.Performance, perf, 100, 1f);
+        using var nitro = OsdForm.RenderPreview(UiPreferences.ToastDesign.Nitro, Nitrous.Enums.PowerProfile.Performance, perf, 100, 1f);
+        using var cardEco = OsdForm.RenderPreview(UiPreferences.ToastDesign.Card, Nitrous.Enums.PowerProfile.Eco, eco, 100, 1f);
+        using var cardPerf = OsdForm.RenderPreview(UiPreferences.ToastDesign.Card, Nitrous.Enums.PowerProfile.Performance, perf, 100, 1f);
+
+        Assert.True(cardLarge.Width > cardSmall.Width);
+        Assert.True(cardLarge.Height > cardSmall.Height);
+        Assert.True(minimal.Width < compact.Width && compact.Width < cardPerf.Width);
+        Assert.Equal(cardPerf.Size, nitro.Size);
+
+        var cardNitroDiffer = false;
+        for (var y = 0; y < cardPerf.Height && !cardNitroDiffer; y++)
+        for (var x = 0; x < cardPerf.Width; x++)
+        {
+            if (cardPerf.GetPixel(x, y) != nitro.GetPixel(x, y))
+            {
+                cardNitroDiffer = true;
+                break;
+            }
+        }
+        Assert.True(cardNitroDiffer);
+
+        var colourDiffer = false;
+        for (var y = 0; y < cardPerf.Height && !colourDiffer; y++)
+        for (var x = 0; x < cardPerf.Width; x++)
+        {
+            if (cardPerf.GetPixel(x, y) != cardEco.GetPixel(x, y))
+            {
+                colourDiffer = true;
+                break;
+            }
+        }
+        Assert.True(colourDiffer);
+    }
+
+    [Fact]
+    public void TrayIconRenderer_PreviewBitmaps_RenderAllStylesCleanly()
+    {
+        var ink = Color.White;
+        var fill = Color.FromArgb(47, 212, 230);
+
+        using var logo = TrayIconRenderer.RenderLogoBitmap(32);
+        using var nitrousMono = TrayIconRenderer.RenderMonochromeBitmap(TrayIconRenderer.NitrousMarkResource, ink, 32);
+        using var nitroMono = TrayIconRenderer.RenderMonochromeBitmap(TrayIconRenderer.NitroMarkResource, ink, 32);
+        using var temp = TrayIconRenderer.RenderGlyphBitmap("82", fill, ModeColors.InkFor(fill), square: true, size: 32);
+
+        foreach (var bmp in new[] { logo, nitrousMono, nitroMono, temp })
+        {
+            Assert.NotNull(bmp);
+            Assert.Equal(32, bmp!.Width);
+            Assert.Equal(32, bmp.Height);
+
+            var hasOpaque = false;
+            for (var y = 0; y < 32 && !hasOpaque; y++)
+            for (var x = 0; x < 32; x++)
+            {
+                if (bmp.GetPixel(x, y).A > 0)
+                {
+                    hasOpaque = true;
+                    break;
+                }
+            }
+            Assert.True(hasOpaque);
+        }
+    }
 }
