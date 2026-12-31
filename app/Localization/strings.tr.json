@@ -1585,5 +1585,8 @@
   "Fit": "Sığdır",
   "Inspect at actual 1:1 size (drag to pan)": "Gerçek 1:1 boyutta incele (kaydırmak için sürükleyin)",
   "Scale to fit the entire overlay in the preview": "Tüm katmanı önizlemeye sığdıracak şekilde ölçekle",
-  "Switch dark or light preview backdrop": "Koyu veya açık önizleme arka planını değiştir"
+  "Switch dark or light preview backdrop": "Koyu veya açık önizleme arka planını değiştir",
+  "CLOCK OFFSETS": "SAAT OFSETLERİ",
+  "THERMAL & BOOST CAPS": "SICAKLIK VE BOOST SINIRLARI",
+  "ACTIVE LIMITS": "AKTİF SINIRLAR"
 }

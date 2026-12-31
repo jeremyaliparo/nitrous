@@ -252,4 +252,37 @@ public sealed class CpuPowerTests
         Assert.NotNull(stream);
         Assert.True(stream!.Length > 0);
     }
+
+    // --- Inline CPU limit parser ---
+
+    [Theory]
+    [InlineData("65", 10, 125, 65)]
+    [InlineData("65 W", 10, 125, 65)]
+    [InlineData(" 90a ", 10, 125, 90)]
+    [InlineData("+45", 10, 125, 45)]
+    [InlineData("5", 10, 125, 10)]
+    [InlineData("999", 10, 125, 125)]
+    public void TryParseLimitValue_ParsesAndClamps(string text, double min, double max, int expected)
+    {
+        Assert.True(Nitrous.Ui.CpuPowerLimitsSection.TryParseLimitValue(text, min, max, out var parsed));
+        Assert.Equal(expected, parsed);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abc")]
+    [InlineData("12.5")]
+    [InlineData("W")]
+    public void TryParseLimitValue_RejectsInvalid(string? text)
+    {
+        Assert.False(Nitrous.Ui.CpuPowerLimitsSection.TryParseLimitValue(text, 10, 125, out _));
+    }
+
+    [Fact]
+    public void TryParseLimitValue_RejectsReversedRange()
+    {
+        Assert.False(Nitrous.Ui.CpuPowerLimitsSection.TryParseLimitValue("50", 100, 50, out _));
+    }
 }

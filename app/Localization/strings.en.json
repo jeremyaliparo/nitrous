@@ -1585,5 +1585,8 @@
   "Fit": "Fit",
   "Inspect at actual 1:1 size (drag to pan)": "Inspect at actual 1:1 size (drag to pan)",
   "Scale to fit the entire overlay in the preview": "Scale to fit the entire overlay in the preview",
-  "Switch dark or light preview backdrop": "Switch dark or light preview backdrop"
+  "Switch dark or light preview backdrop": "Switch dark or light preview backdrop",
+  "CLOCK OFFSETS": "CLOCK OFFSETS",
+  "THERMAL & BOOST CAPS": "THERMAL & BOOST CAPS",
+  "ACTIVE LIMITS": "ACTIVE LIMITS"
 }

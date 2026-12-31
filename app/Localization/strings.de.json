@@ -1585,5 +1585,8 @@
   "Fit": "Einpassen",
   "Inspect at actual 1:1 size (drag to pan)": "In Originalgröße 1:1 ansehen (zum Verschieben ziehen)",
   "Scale to fit the entire overlay in the preview": "Gesamtes Overlay in die Vorschau einpassen",
-  "Switch dark or light preview backdrop": "Dunklen oder hellen Vorschauhintergrund umschalten"
+  "Switch dark or light preview backdrop": "Dunklen oder hellen Vorschauhintergrund umschalten",
+  "CLOCK OFFSETS": "TAKTOFFSETS",
+  "THERMAL & BOOST CAPS": "TEMPERATUR- & BOOST-LIMITS",
+  "ACTIVE LIMITS": "AKTIVE LIMITS"
 }

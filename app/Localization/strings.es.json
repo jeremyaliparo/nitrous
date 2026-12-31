@@ -1585,5 +1585,8 @@
   "Fit": "Ajustar",
   "Inspect at actual 1:1 size (drag to pan)": "Ver a tamaño real 1:1 (arrastra para desplazar)",
   "Scale to fit the entire overlay in the preview": "Escalar para ajustar toda la superposición en la vista previa",
-  "Switch dark or light preview backdrop": "Alternar fondo oscuro o claro en la vista previa"
+  "Switch dark or light preview backdrop": "Alternar fondo oscuro o claro en la vista previa",
+  "CLOCK OFFSETS": "DESPLAZAMIENTOS DE RELOJ",
+  "THERMAL & BOOST CAPS": "LÍMITES TÉRMICOS Y DE BOOST",
+  "ACTIVE LIMITS": "LÍMITES ACTIVOS"
 }

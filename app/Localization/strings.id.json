@@ -1585,5 +1585,8 @@
   "Fit": "Paskan",
   "Inspect at actual 1:1 size (drag to pan)": "Lihat ukuran asli 1:1 (seret untuk menggeser)",
   "Scale to fit the entire overlay in the preview": "Skalakan agar seluruh overlay muat di pratinjau",
-  "Switch dark or light preview backdrop": "Ganti latar pratinjau gelap atau terang"
+  "Switch dark or light preview backdrop": "Ganti latar pratinjau gelap atau terang",
+  "CLOCK OFFSETS": "OFFSET CLOCK",
+  "THERMAL & BOOST CAPS": "BATAS SUHU & BOOST",
+  "ACTIVE LIMITS": "BATAS AKTIF"
 }

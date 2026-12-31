@@ -1066,7 +1066,17 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public string GpuTempColor { get => _gpuTempColor; set => SetProperty(ref _gpuTempColor, value); }
 
     private string _applyBtnText = Loc.T("APPLY");
-    public string ApplyBtnText { get => _applyBtnText; set => SetProperty(ref _applyBtnText, value); }
+    public string ApplyBtnText
+    {
+        get => _applyBtnText;
+        set
+        {
+            if (!SetProperty(ref _applyBtnText, value)) return;
+            OnPropertyChanged(nameof(DesktopApplyBtnText));
+        }
+    }
+
+    public string DesktopApplyBtnText => ApplyBtnText == Loc.T("APPLY") ? Loc.T("Apply") : ApplyBtnText;
 
     private string _applyBtnColor = ThemeManager.AccentDeepHex;
     public string ApplyBtnColor { get => _applyBtnColor; set => SetProperty(ref _applyBtnColor, value); }
@@ -1407,8 +1417,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         {
             if (!SetProperty(ref _gpuClockMinimum, value)) return;
             OnPropertyChanged(nameof(GpuClockEditable));
+            OnPropertyChanged(nameof(GpuClockMinimumText));
         }
     }
+
+    public string GpuClockMinimumText => GpuClockMaximum <= 0 ? "\u2014" : Loc.F("{0} MHz", GpuClockMinimum);
+    public string GpuClockMaximumText => GpuClockMaximum <= 0 ? "\u2014" : Loc.F("{0} MHz", GpuClockMaximum);
 
     private int _gpuClockStockMaximum;
 
@@ -1439,6 +1453,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     private void RaiseClockCeilingChanged()
     {
         OnPropertyChanged(nameof(GpuClockMaximum));
+        OnPropertyChanged(nameof(GpuClockMinimumText));
+        OnPropertyChanged(nameof(GpuClockMaximumText));
         OnPropertyChanged(nameof(GpuClockEditable));
         OnPropertyChanged(nameof(GpuClockLimitText));
         OnPropertyChanged(nameof(GpuClockHintText));

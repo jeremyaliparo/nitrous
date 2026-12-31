@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,7 @@ using Nitrous.Managers;
 using Button = System.Windows.Controls.Button;
 using Slider = System.Windows.Controls.Slider;
 using TextBlock = System.Windows.Controls.TextBlock;
+using TextBox = System.Windows.Controls.TextBox;
 using Brushes = System.Windows.Media.Brushes;
 
 namespace Nitrous.Ui;
@@ -48,7 +50,13 @@ internal sealed class CpuPowerLimitsSection
         Button Apply,
         Button Reset,
         TextBlock? SustainedHint = null,
-        TextBlock? BurstHint = null);
+        TextBlock? BurstHint = null,
+        TextBox? SustainedInput = null,
+        TextBox? BurstInput = null,
+        TextBox? TdcInput = null,
+        TextBlock? SustainedUnit = null,
+        TextBlock? BurstUnit = null,
+        TextBlock? TdcUnit = null);
 
     private readonly Dispatcher _dispatcher;
     private readonly Controls _ui;
@@ -380,6 +388,55 @@ internal sealed class CpuPowerLimitsSection
     {
         if (_updating || !_prepared) return;
         if (PawnIo.HasAmdCpu) UpdateAmdLabels(_amdCeiling);
+    }
+
+    internal static bool TryParseLimitValue(string? text, double minimum, double maximum, out int value)
+    {
+        value = 0;
+        if (maximum < minimum || string.IsNullOrWhiteSpace(text)) return false;
+
+        var trimmed = text.Trim();
+        if (trimmed.EndsWith("W", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.EndsWith("A", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed[..^1].Trim();
+        }
+        if (trimmed.StartsWith("+", StringComparison.Ordinal))
+            trimmed = trimmed[1..].Trim();
+        if (trimmed.Length == 0) return false;
+
+        if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            return false;
+
+        var lo = (int)Math.Ceiling(minimum);
+        var hi = (int)Math.Floor(maximum);
+        if (hi < lo) return false;
+
+        value = Math.Clamp(parsed, lo, hi);
+        return true;
+    }
+
+    public void CommitSustainedInput(string? text) =>
+        CommitSliderInput(_ui.Sustained, _ui.SustainedInput, text, OnSustainedChanged);
+
+    public void CommitBurstInput(string? text) =>
+        CommitSliderInput(_ui.Burst, _ui.BurstInput, text, OnBurstChanged);
+
+    public void CommitTdcInput(string? text) =>
+        CommitSliderInput(_ui.Tdc, _ui.TdcInput, text, OnTdcChanged);
+
+    private void CommitSliderInput(Slider slider, TextBox? input, string? text, Action onChanged)
+    {
+        if (_updating || !_prepared || !slider.IsEnabled) return;
+
+        if (TryParseLimitValue(text, slider.Minimum, slider.Maximum, out var parsed))
+        {
+            slider.Value = parsed;
+            onChanged();
+        }
+
+        if (input is not null)
+            input.Text = $"{(int)Math.Round(slider.Value)}";
     }
 
     public async Task ApplyAsync() => await ApplyCurrentAsync();
@@ -750,6 +807,10 @@ internal sealed class CpuPowerLimitsSection
 
         _ui.SustainedValue.Text = $"{sustained} W";
         _ui.BurstValue.Text = $"{burst} W";
+        if (_ui.SustainedInput is not null) _ui.SustainedInput.Text = $"{sustained}";
+        if (_ui.SustainedUnit is not null) _ui.SustainedUnit.Text = "W";
+        if (_ui.BurstInput is not null) _ui.BurstInput.Text = $"{burst}";
+        if (_ui.BurstUnit is not null) _ui.BurstUnit.Text = "W";
 
         _ui.SustainedFloor.Text = $"{CpuPowerCap.FloorWatts} W";
         _ui.BurstFloor.Text = $"{sustained} W";
@@ -764,6 +825,8 @@ internal sealed class CpuPowerLimitsSection
     {
         var ppt = (int)Math.Round(_ui.Sustained.Value);
         _ui.SustainedValue.Text = $"{ppt} W";
+        if (_ui.SustainedInput is not null) _ui.SustainedInput.Text = $"{ppt}";
+        if (_ui.SustainedUnit is not null) _ui.SustainedUnit.Text = "W";
         _ui.SustainedFloor.Text = $"{Math.Round(_ui.Sustained.Minimum)} W";
         var pptTop = (int)Math.Round(_ui.Sustained.Maximum);
         _ui.SustainedCeiling.Text = mode?.FastWatts == pptTop ? Loc.F("{0} W \u00b7 this mode", pptTop) : $"{pptTop} W";
@@ -772,6 +835,8 @@ internal sealed class CpuPowerLimitsSection
         {
             var edc = (int)Math.Round(_ui.Burst.Value);
             _ui.BurstValue.Text = $"{edc} A";
+            if (_ui.BurstInput is not null) _ui.BurstInput.Text = $"{edc}";
+            if (_ui.BurstUnit is not null) _ui.BurstUnit.Text = "A";
             _ui.BurstFloor.Text = $"{Math.Round(_ui.Burst.Minimum)} A";
             var edcTop = (int)Math.Round(_ui.Burst.Maximum);
             _ui.BurstCeiling.Text = mode?.EdcAmps == edcTop ? Loc.F("{0} A \u00b7 this mode", edcTop) : $"{edcTop} A";
@@ -781,6 +846,8 @@ internal sealed class CpuPowerLimitsSection
         {
             var tdc = (int)Math.Round(_ui.Tdc.Value);
             _ui.TdcValue.Text = $"{tdc} A";
+            if (_ui.TdcInput is not null) _ui.TdcInput.Text = $"{tdc}";
+            if (_ui.TdcUnit is not null) _ui.TdcUnit.Text = "A";
             _ui.TdcFloor.Text = $"{Math.Round(_ui.Tdc.Minimum)} A";
             var tdcTop = (int)Math.Round(_ui.Tdc.Maximum);
             _ui.TdcCeiling.Text = mode?.TdcAmps == tdcTop ? Loc.F("{0} A \u00b7 this mode", tdcTop) : $"{tdcTop} A";
@@ -792,6 +859,9 @@ internal sealed class CpuPowerLimitsSection
         _ui.Sustained.IsEnabled = enabled;
         _ui.Burst.IsEnabled = enabled;
         _ui.Tdc.IsEnabled = enabled;
+        if (_ui.SustainedInput is not null) _ui.SustainedInput.IsEnabled = enabled;
+        if (_ui.BurstInput is not null) _ui.BurstInput.IsEnabled = enabled;
+        if (_ui.TdcInput is not null) _ui.TdcInput.IsEnabled = enabled;
         _ui.Apply.IsEnabled = enabled;
         _ui.Reset.IsEnabled = enabled;
     }
@@ -811,6 +881,9 @@ internal sealed class CpuPowerLimitsSection
             _ui.SustainedValue.Text = "\u2014";
             _ui.BurstValue.Text = "\u2014";
             _ui.TdcValue.Text = "\u2014";
+            if (_ui.SustainedInput is not null) _ui.SustainedInput.Text = "\u2014";
+            if (_ui.BurstInput is not null) _ui.BurstInput.Text = "\u2014";
+            if (_ui.TdcInput is not null) _ui.TdcInput.Text = "\u2014";
 
             // The headline goes on the status line so it reads before the explanation.
             _ui.Status.Text = text;

@@ -1585,5 +1585,8 @@
   "Fit": "Вместить",
   "Inspect at actual 1:1 size (drag to pan)": "Показать в масштабе 1:1 (перетаскивайте для прокрутки)",
   "Scale to fit the entire overlay in the preview": "Вместить весь оверлей в область предпросмотра",
-  "Switch dark or light preview backdrop": "Переключить тёмный или светлый фон предпросмотра"
+  "Switch dark or light preview backdrop": "Переключить тёмный или светлый фон предпросмотра",
+  "CLOCK OFFSETS": "СМЕЩЕНИЯ ЧАСТОТ",
+  "THERMAL & BOOST CAPS": "ЛИМИТЫ ТЕМПЕРАТУРЫ И ЧАСТОТЫ",
+  "ACTIVE LIMITS": "АКТИВНЫЕ ЛИМИТЫ"
 }

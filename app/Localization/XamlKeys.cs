@@ -837,6 +837,9 @@ internal static class XamlKeys
         ["S0837"] = "Copy this profile's CPU and GPU curves to the clipboard as JSON to share or back up.",
         ["S0838"] = "Load CPU and GPU curves from the clipboard into this profile (supports exported JSON or temp,speed pairs).",
         ["S0839"] = "Prevent fan speed from dropping at higher temperatures. Dragging a point up raises warmer points, and dragging down lowers cooler ones.",
+        ["S0840"] = "CLOCK OFFSETS",
+        ["S0841"] = "THERMAL & BOOST CAPS",
+        ["S0842"] = "ACTIVE LIMITS",
     };
 
     public static bool TryGet(string id, out string source) => Map.TryGetValue(id, out source!);

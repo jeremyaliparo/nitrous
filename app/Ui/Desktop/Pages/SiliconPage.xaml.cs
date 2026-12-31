@@ -71,7 +71,13 @@ public sealed partial class SiliconPage : UserControl
             CpuPowerCapStatusBox,
             CpuPowerLimitsCaption,
             CpuPowerCapApplyButton,
-            CpuPowerCapResetButton), showWhenUnsupported: true);
+            CpuPowerCapResetButton,
+            SustainedInput: CpuPowerCapInput,
+            BurstInput: CpuPowerCapBurstInput,
+            TdcInput: CpuPowerCapTdcInput,
+            SustainedUnit: CpuPowerCapUnitText,
+            BurstUnit: CpuPowerCapBurstUnitText,
+            TdcUnit: CpuPowerCapTdcUnitText), showWhenUnsupported: true);
 
         Scroller.VerticalScrollBarVisibility = SettingsProfile.Get("ShowScrollbars", 1) == 1
             ? ScrollBarVisibility.Auto
@@ -203,6 +209,33 @@ public sealed partial class SiliconPage : UserControl
             _ when ReferenceEquals(box, GpuClockInput) => vm.GpuClockLimitText,
             _ => vm.GpuCoreOffsetText,
         };
+    }
+
+    private void GpuOffsetInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        GpuOffsetInput_LostFocus(sender, e);
+        if (sender is System.Windows.Controls.TextBox box) box.SelectAll();
+        e.Handled = true;
+    }
+
+    private void CpuLimitInput_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBox box) return;
+        if (ReferenceEquals(box, CpuPowerCapBurstInput))
+            _cpuLimits.CommitBurstInput(box.Text);
+        else if (ReferenceEquals(box, CpuPowerCapTdcInput))
+            _cpuLimits.CommitTdcInput(box.Text);
+        else
+            _cpuLimits.CommitSustainedInput(box.Text);
+    }
+
+    private void CpuLimitInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        CpuLimitInput_LostFocus(sender, e);
+        if (sender is System.Windows.Controls.TextBox box) box.SelectAll();
+        e.Handled = true;
     }
 
     private async void GpuMuxApply_Click(object sender, RoutedEventArgs e)
