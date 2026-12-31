@@ -20,6 +20,7 @@ published from the matching section of this file.
 
 ### Fixed
 
+- **Desktop window stays maximised when restored from the taskbar.** Minimising a maximised Desktop dashboard and restoring it from its taskbar button used to bring it back as a restored 1280×820 window because the shell's second restore cleared the maximised state; the window now returns maximised, including when the taskbar button is double-clicked.
 - **NVIDIA tools no longer crash Nitrous at startup on localized Windows.** Start Menu shortcut detection now skips inaccessible folders and NTFS reparse points (such as the pt-BR `Programas` junction) and materializes the shortcut list inside its error handling, so an `UnauthorizedAccessException` can no longer escape tray initialization.
 - **Custom Fan Curve save, layout and tray wake-up fixes.** `SAVE & APPLY` now activates curve override transactionally while `Cancel` discards unsaved curve, toggle, ramp, response and sleep edits with a dirty prompt on close; saving immediately wakes the tray fan engine and resets ramp/smoother state via `FanCurveChangeSignal`; axis labels and gridlines align exactly with `14 px` plot padding so the `(30°C, 1%)` handle no longer overlaps `1%`; hover/drag tooltips clamp inside the plot and flip near the top edge; dragging no longer cancels on `MouseLeave`; radio groups for `RAMP DOWN`, `RESPONSE` and `dGPU SLEEP` are isolated; and Desktop mode opens the editor modelessly as a single instance.
 
