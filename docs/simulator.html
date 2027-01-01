@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nitrous simulator — TOTAL LIGHTNING CONTROL</title>
-  <meta name="description" content="An interactive simulation of Nitrous on the Acer Nitro 16S AN16S-61: four-zone lighting, screen sync, sound sync, Spectrum, Beat and the lid logo.">
+  <title>Nitrous Simulator — Total Lighting &amp; Hardware Control</title>
+  <meta name="description" content="Interactive browser simulation of Nitrous on the Acer Nitro 16S AN16S-61: four-zone backlit keyboard, lid logo, real-time screen sync, Web Audio sound sync, thermal telemetry, Silicon tuning, and Scenes.">
   <meta name="theme-color" content="#06060a">
   <link rel="canonical" href="https://jeremyaliparo.github.io/nitrous/simulator.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nitrous">
-  <meta property="og:title" content="Nitrous simulator - TOTAL LIGHTNING CONTROL">
-  <meta property="og:description" content="An interactive simulation of Nitrous lighting on the Nitro 16S: four zones, screen sync, sound sync and the lid logo. Simulation only - it draws the keyboard, it does not touch your hardware.">
+  <meta property="og:title" content="Nitrous Simulator — Total Lighting &amp; Hardware Control">
+  <meta property="og:description" content="Interactive browser simulation of Nitrous on the Acer Nitro 16S AN16S-61: four-zone RGB keyboard, cover logo, live screen sync, audio sync, Silicon tuning and Scenes.">
   <meta property="og:url" content="https://jeremyaliparo.github.io/nitrous/simulator.html">
   <meta property="og:image" content="https://jeremyaliparo.github.io/nitrous/assets/og.jpg">
-  <meta property="og:image:alt" content="Nitrous wordmark and tagline 'Pure hardware control for Acer Nitro laptops' beside a matte obsidian architectural blueprint of the Twin Conduit N mark with violet and cyan rim highlights and compass construction lines.">
+  <meta property="og:image:alt" content="Nitrous wordmark and tagline 'Pure hardware control for Acer Nitro laptops' beside a matte obsidian architectural blueprint of the Twin Conduit N mark.">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Nitrous simulator - TOTAL LIGHTNING CONTROL">
-  <meta name="twitter:description" content="An interactive simulation of Nitrous lighting on the Nitro 16S: four zones, screen sync, sound sync and the lid logo.">
+  <meta name="twitter:title" content="Nitrous Simulator — Total Lighting &amp; Hardware Control">
+  <meta name="twitter:description" content="Try Nitrous lighting, real-time screen sync, sound sync, lid logo, Silicon tuning and Scenes right in your browser.">
   <meta name="twitter:image" content="https://jeremyaliparo.github.io/nitrous/assets/og.jpg">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192x192.png">
@@ -41,116 +41,378 @@
         <stop offset="55%" stop-color="#00E5FF"/>
         <stop offset="100%" stop-color="#2588F5"/>
       </linearGradient>
+      <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5m0 0 6 6m-6-6 6-6"/>
+      </symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/>
+      </symbol>
+      <symbol id="i-volume-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>
+      </symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/>
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/>
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+      </symbol>
+      <symbol id="i-hud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10h4m4 0h4M6 14h12"/>
+      </symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>
+      </symbol>
+      <symbol id="i-battery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><path d="M6 11h8v2H6z" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+      </symbol>
     </defs>
   </svg>
+
   <header class="sim-nav">
-    <a class="sim-brand" href="index.html" aria-label="Nitrous home">
-      <svg class="sim-brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-        <path d="M12 52 V16.2 L39.3 52" fill="none" stroke="url(#nitroGradViolet)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M52 12 V47.8 L24.7 12" fill="none" stroke="url(#nitroGradCyan)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span class="sim-brand-name">Nitrous</span>
-    </a>
-    <span class="sim-badge">Interactive demo</span>
-    <a class="sim-back" href="index.html">Back to site <span aria-hidden="true">↗</span></a>
+    <div class="sim-nav-inner">
+      <a class="sim-brand" href="index.html" aria-label="Nitrous home">
+        <svg class="sim-brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M12 52 V16.2 L39.3 52" fill="none" stroke="url(#nitroGradViolet)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M52 12 V47.8 L24.7 12" fill="none" stroke="url(#nitroGradCyan)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="sim-brand-name">Nitrous</span>
+        <span class="sim-brand-ver">v0.28.0</span>
+      </a>
+
+      <span class="sim-badge">Interactive Simulator · AN16S-61</span>
+
+      <div class="sim-nav-actions">
+        <a class="sim-back" href="index.html">
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+          <span>Back to site</span>
+        </a>
+        <a class="btn btn-primary btn-sm sim-dl" href="https://github.com/jeremyaliparo/nitrous/releases/latest/download/Nitrous.exe">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+          <span>Download</span>
+        </a>
+      </div>
+    </div>
   </header>
 
   <main class="sim-main">
-    <section class="sim-intro">
-      <p class="sim-eyebrow">TOTAL LIGHTNING CONTROL</p>
-      <h1>Meet the lighting,<br><span>before you install.</span></h1>
-      <p class="sim-lede">
-        A live simulation of Nitrous on the Nitro 16S — the AN16S-61. Change the four zones,
-        follow the screen, pulse to a beat, or combine the two.
-      </p>
-      <div class="sim-quick" aria-label="Demo shortcuts">
-        <button type="button" data-preset="screen">Try screen sync</button>
-        <button type="button" data-preset="sound">Try sound sync</button>
-        <button type="button" data-preset="hybrid">Screen + beat</button>
-        <button type="button" class="quiet" data-preset="reset">Reset</button>
+    <section class="sim-intro" aria-label="Simulator introduction">
+      <div class="sim-intro-copy">
+        <p class="sim-eyebrow"><span class="eyebrow-bar" aria-hidden="true"></span>TOTAL LIGHTING &amp; HARDWARE CONTROL</p>
+        <h1>Meet Nitrous, <span>before you install.</span></h1>
+        <p class="sim-lede">
+          Live browser simulation of an <strong>Acer Nitro 16S (AN16S-61)</strong> — four-zone RGB, cover logo,
+          pixel-sampled screen sync, Web Audio sound sync, Silicon limits, and Scenes.
+        </p>
       </div>
-      <p class="sim-disclaimer">
-        Simulation only — this page draws the keyboard, it does not touch your hardware.
-        The real app is a portable Windows executable that talks to the controller.
-      </p>
+
+      <div class="sim-intro-actions">
+        <div class="sim-quick" role="group" aria-label="Demo shortcuts">
+          <button type="button" data-preset="screen">Screen sync</button>
+          <button type="button" data-preset="sound">Sound sync</button>
+          <button type="button" data-preset="hybrid">Screen + beat</button>
+          <button type="button" data-preset="zones">4-Zone split</button>
+          <button type="button" data-preset="gaming">Gaming load</button>
+          <button type="button" class="quiet" data-preset="reset">Reset</button>
+        </div>
+        <p class="sim-disclaimer">
+          Simulation only — nothing here touches your hardware or captures system audio. Type on your keyboard or click keys &amp; zones directly.
+        </p>
+      </div>
     </section>
 
-    <section class="sim-stage" aria-label="Nitrous simulator">
-      <div class="laptop-area">
-        <div class="laptop" id="laptop">
-          <div class="laptop-lid">
-            <div class="laptop-camera" aria-hidden="true"></div>
-            <div class="laptop-screen" id="laptopScreen">
-              <div class="screen-top">
-                <span>NOW PLAYING</span>
-                <span id="screenSceneName">Neon sky</span>
+    <section class="sim-stage" aria-label="Nitrous simulator stage">
+      <!-- Hardware stage -->
+      <div class="chamfer laptop-stage-frame">
+        <div class="chamfer-inner laptop-area" id="laptopArea" data-view="deck" data-render="3d" data-ambient="studio">
+          <div class="stage-bar">
+            <div class="stage-nav-group">
+              <div class="stage-view-tabs stage-render-mode" id="renderModeTabs" role="group" aria-label="Render mode">
+                <button type="button" class="is-active" data-render-mode="3d" aria-pressed="true">3D</button>
+                <button type="button" data-render-mode="2d" aria-pressed="false">2D</button>
               </div>
-              <div class="screen-content" id="screenContent">
-                <div class="screen-art" id="screenArt">
-                  <div class="album-disc" aria-hidden="true"></div>
-                  <div class="album-copy">
-                    <b id="albumTitle">TOTAL LIGHTNING CONTROL</b>
-                    <span>Acer Nitro 16S · AN16S-61</span>
+
+              <div class="stage-view-tabs stage-cam-tabs" id="camViewTabs" role="group" aria-label="3D camera view">
+                <button type="button" class="is-active" data-cam-view="desk" aria-pressed="true">Desk</button>
+                <button type="button" data-cam-view="pov" aria-pressed="false">POV</button>
+                <button type="button" data-cam-view="lid" aria-pressed="false">Rear Lid</button>
+                <button type="button" data-cam-view="side" aria-pressed="false">Side</button>
+                <button type="button" data-cam-view="top" aria-pressed="false">Top</button>
+              </div>
+
+              <div class="stage-view-tabs" id="hwViewTabs2d" role="group" aria-label="2D hardware view" hidden>
+                <button type="button" class="is-active" data-hw-view="deck" aria-pressed="true">Open Deck</button>
+                <button type="button" data-hw-view="lid" aria-pressed="false">Rear Lid</button>
+              </div>
+            </div>
+
+            <div class="stage-status" aria-live="polite">
+              <span class="stage-chip" id="stagePowerChip">
+                <i class="mode-dot" aria-hidden="true"></i>
+                <span id="stageModeLabel">PERFORMANCE</span>
+              </span>
+              <span class="stage-chip mono" id="stageThermalChip">48°C · 1 200 RPM</span>
+              <span class="stage-chip mono stage-dgpu-chip" id="stageDgpuChip">dGPU D3</span>
+            </div>
+
+            <div class="stage-tools">
+              <button type="button" class="stage-tool-btn is-active" id="toggleHudBtn" title="Toggle simulated Hardware Resource Monitor HUD on screen" aria-pressed="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-hud"/></svg>
+                <span>HUD</span>
+              </button>
+              <button type="button" class="stage-tool-btn" id="toggleDarkRoomBtn" title="Dim room lighting to inspect RGB glow" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+                <span>Dark desk</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="stage-viewport" id="stageViewport">
+            <!-- Shared live overlays (zero duplicate IDs across 3D & 2D) -->
+            <div class="stage-hud-layer" aria-hidden="false">
+              <div class="sim-hud" id="simHud" data-design="nitro" aria-label="Simulated Nitrous Hardware Overlay HUD">
+                <div class="sim-hud-item">
+                  <span class="sh-k">CPU</span>
+                  <span class="sh-bar"><i id="hudCpuBar" style="width: 34%"></i></span>
+                  <span class="sh-v" id="hudCpuVal">48°C</span>
+                </div>
+                <span class="sh-sep" aria-hidden="true"></span>
+                <div class="sim-hud-item">
+                  <span class="sh-k">GPU</span>
+                  <span class="sh-bar"><i class="is-gpu" id="hudGpuBar" style="width: 12%"></i></span>
+                  <span class="sh-v is-gpu" id="hudGpuVal">D3</span>
+                </div>
+                <span class="sh-sep" aria-hidden="true"></span>
+                <div class="sim-hud-item">
+                  <span class="sh-k">FAN</span>
+                  <span class="sh-v" id="hudFanVal">1200</span>
+                </div>
+                <span class="sh-sep" aria-hidden="true"></span>
+                <div class="sim-hud-item">
+                  <span class="sh-k">FPS</span>
+                  <span class="sh-v" id="hudFpsVal">--</span>
+                </div>
+                <span class="sh-sep" aria-hidden="true"></span>
+                <div class="sim-hud-item">
+                  <span class="sh-v sh-mode" id="hudModeVal">PERF</span>
+                </div>
+              </div>
+
+              <div class="sim-osd" id="simOsd" role="status" aria-live="polite" aria-hidden="true">
+                <span class="sim-osd-bar" id="simOsdBar" aria-hidden="true"></span>
+                <div class="sim-osd-text">
+                  <b id="simOsdTitle">PERFORMANCE</b>
+                  <small id="simOsdSub">POWER MODE</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3D STUDIO STAGE (Three.js) -->
+            <div class="stage-3d" id="stage3d">
+              <canvas id="canvas3d" class="stage-3d-canvas" aria-label="Interactive 3D Acer Nitro 16S laptop"></canvas>
+
+              <div class="stage-3d-bar" id="stage3dBar">
+                <label class="lid-angle-ctl" for="lidAngle" title="Open or close the 3D display lid">
+                  <span>LID</span>
+                  <input type="range" id="lidAngle" min="25" max="135" value="112">
+                  <b id="lidAngleValue">112°</b>
+                </label>
+                <button type="button" class="stage-3d-reset" id="resetCamBtn" title="Reset camera to Desk view">Reset view</button>
+                <span class="orbit-hint" id="orbitHint">Drag to orbit · Scroll to zoom · Click keys</span>
+              </div>
+            </div>
+
+            <!-- 2D STAGE (also supplies live #screenCanvas & #keyboardCanvas textures for 3D) -->
+            <div class="stage-2d" id="stage2d" hidden>
+              <!-- OPEN DECK VIEW -->
+              <div class="laptop" id="laptopDeckView">
+                <div class="laptop-lid">
+                  <div class="laptop-camera" aria-hidden="true">
+                    <i class="cam-lens"></i>
+                  </div>
+
+                  <div class="laptop-screen" id="laptopScreen">
+                    <canvas class="screen-canvas" id="screenCanvas" width="360" height="225" aria-label="Simulated laptop display canvas"></canvas>
+
+                    <div class="screen-chrome-top">
+                      <span class="screen-kicker" id="screenModeTag">LIVE DISPLAY · 165 HZ</span>
+                      <span class="screen-scene-title" id="screenSceneName">Neon Sky</span>
+                    </div>
+                  </div>
+
+                  <div class="laptop-bezel-brand" aria-hidden="true">NITRO</div>
+                </div>
+
+                <div class="laptop-hinge" aria-hidden="true">
+                  <i class="hinge-vent"></i>
+                  <i class="hinge-center"></i>
+                  <i class="hinge-vent"></i>
+                </div>
+
+                <div class="laptop-base">
+                  <div class="screen-spill" id="screenSpill" aria-hidden="true"></div>
+                  <div class="deck-glow" id="deckGlow" aria-hidden="true"></div>
+
+                  <div class="deck-top-strip">
+                    <span class="deck-strip-label">ACER NITRO 16S · AN16S-61</span>
+                    <div class="deck-vents" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <span class="deck-strip-hint">ENEK 4-ZONE</span>
+                  </div>
+
+                  <div class="keyboard-well" id="keyboardWell">
+                    <canvas class="keyboard-canvas" id="keyboardCanvas" role="img" aria-label="Simulated four-zone backlit Acer Nitro 16S keyboard with numpad"></canvas>
+                  </div>
+
+                  <div class="palmrest">
+                    <div class="laptop-pad" id="laptopPad" title="Click to toggle simulated touchpad (Fn+F10)">
+                      <span class="pad-status" id="padStatus" hidden>TOUCHPAD DISABLED</span>
+                    </div>
                   </div>
                 </div>
-                <div class="screen-bars" id="screenBars" aria-label="Screen colour samples">
+              </div>
+
+              <!-- REAR LID VIEW -->
+              <div class="rear-lid-stage" id="laptopLidView" hidden>
+                <div class="rear-lid-chassis" id="rearLidChassis">
+                  <div class="rear-lid-lines" aria-hidden="true"></div>
+                  <div class="rear-lid-halo" id="rearLidHalo" aria-hidden="true"></div>
+                  <div class="rear-lid-emblem" id="rearLidEmblem" aria-label="Simulated rear cover logo">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                      <path d="M13 51 V16 L39 51" fill="none" stroke="currentColor" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M51 13 V48 L25 13" fill="none" stroke="currentColor" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <span class="rear-lid-caption">ACER NITRO 16S · COVER LOGO (HID 0x83)</span>
+                </div>
+                <div class="rear-lid-note">
+                  <span id="rearLidStatus">Driven by Global preset · supports Static, Breathing, and Neon.</span>
+                  <button type="button" class="text-btn" data-hw-view="deck">Return to Open Deck →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shared control dock beneath both 3D & 2D stages -->
+          <div class="stage-controls-dock">
+            <div class="dock-row dock-row-top">
+              <div class="screen-scenes" id="screenScenes" role="group" aria-label="Simulated screen scene">
+                <button type="button" data-scene="0" class="active" aria-pressed="true">Neon Sky</button>
+                <button type="button" data-scene="1" aria-pressed="false">Sunset Drive</button>
+                <button type="button" data-scene="2" aria-pressed="false">Aurora</button>
+                <button type="button" data-scene="3" aria-pressed="false">Cyber Arena</button>
+                <button type="button" data-scene="4" aria-pressed="false">Spotlight</button>
+                <label class="screen-upload-btn" title="Drop or pick an image to sample with Screen Sync">
+                  <input type="file" id="screenImageInput" accept="image/*" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+                  <span>Image</span>
+                </label>
+                <button type="button" id="screenPauseBtn" class="screen-pause-btn" title="Pause or resume display animation" aria-pressed="false">⏸</button>
+              </div>
+
+              <div class="screen-sample-wrap" id="screenSampleWrap" title="Live 4-zone colour samples read from the display">
+                <span class="sample-label" id="sampleLabel">ZONES</span>
+                <div class="screen-bars" id="screenBars" aria-label="Live screen zone samples">
                   <i></i><i></i><i></i><i></i>
                 </div>
               </div>
-              <div class="screen-scenes" id="screenScenes" aria-label="Screen content">
-                <button type="button" data-scene="0" class="active">Neon sky</button>
-                <button type="button" data-scene="1">Sunset drive</button>
-                <button type="button" data-scene="2">Four bars</button>
+            </div>
+
+            <div class="dock-row dock-row-hw">
+              <div class="dock-hw-left">
+                <button type="button" class="hw-mode-btn" id="modeKey" title="Physical Nitro Mode key — click to cycle power modes">
+                  <span class="hw-mode-led mode-dot" aria-hidden="true"></span>
+                  <span class="hw-mode-icon" aria-hidden="true">M</span>
+                  <span class="hw-mode-label" id="modeKeyText">Performance</span>
+                </button>
+                <span class="deck-led" id="ledAc" title="Power source"><i class="led-dot is-on"></i>AC</span>
+                <span class="deck-led" id="ledWinLock" title="Windows key lock" hidden><i class="led-dot is-warn"></i>WIN LOCK</span>
               </div>
+
+              <div class="kb-zone-guides dock-zone-guides" id="kbZoneGuides" aria-label="Click a zone to edit its colour">
+                <button type="button" data-pick-zone="0">Z1</button>
+                <button type="button" data-pick-zone="1">Z2</button>
+                <button type="button" data-pick-zone="2">Z3</button>
+                <button type="button" data-pick-zone="3">Z4</button>
+              </div>
+
+              <button type="button" class="lid-pip" id="lidPreviewPip" title="Live cover logo preview — click to inspect rear lid">
+                <span class="lid-pip-mark" id="lidPreview" aria-hidden="true">
+                  <svg viewBox="0 0 40 40">
+                    <path d="M9 32 V10 L25 32" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M31 8 V30 L15 8" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="lid-pip-meta">
+                  <b>Lid logo</b>
+                  <small id="lidSyncHint">Global</small>
+                </span>
+              </button>
             </div>
           </div>
 
-          <div class="laptop-base">
-            <div class="deck-glow" aria-hidden="true"></div>
-            <div class="keyboard" id="keyboard" data-effect="Static" aria-label="Simulated four-zone keyboard"></div>
-            <div class="mode-key" id="modeKey" title="Power mode key">
-              <span class="mode-dot" aria-hidden="true"></span>
-              <span id="modeKeyText">Performance</span>
+          <div class="laptop-foot">
+            <div class="foot-specs">
+              <span>AN16S-61</span>
+              <span class="foot-sep" aria-hidden="true">·</span>
+              <span>Ryzen 7 350 AI</span>
+              <span class="foot-sep" aria-hidden="true">·</span>
+              <span>RTX 5060 Laptop</span>
+              <span class="foot-sep" aria-hidden="true">·</span>
+              <span>ENEK 4-Zone + Lid 0x83</span>
             </div>
-            <div class="laptop-pad" aria-hidden="true"></div>
-          </div>
-        </div>
-
-        <div class="laptop-foot">
-          <span>AN16S-61 · four-zone RGB · lid logo</span>
-          <div class="lid-preview" id="lidPreview" data-effect="Static" aria-label="Simulated lid logo">
-            <span class="lid-n">N</span>
-            <small>lid logo</small>
+            <span class="foot-tip" id="footTip">Tip: press keys on your keyboard or drag on Spotlight scene</span>
           </div>
         </div>
       </div>
 
-      <aside class="sim-app" aria-label="Nitrous simulated app">
+      <!-- Simulated Nitrous v0.28.0 Compact App Panel -->
+      <aside class="sim-app" id="simApp" aria-label="Nitrous simulated dashboard">
         <header class="app-head">
           <span class="app-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64"><path d="M12 52 V16.2 L39.3 52" fill="none" stroke="url(#nitroGradViolet)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 12 V47.8 L24.7 12" fill="none" stroke="url(#nitroGradCyan)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 64 64">
+              <path d="M12 52 V16.2 L39.3 52" fill="none" stroke="url(#nitroGradViolet)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M52 12 V47.8 L24.7 12" fill="none" stroke="url(#nitroGradCyan)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
           </span>
           <div class="app-title">
-            <b>Nitrous</b>
+            <b>Nitrous <em>0.28.0</em></b>
             <small>The Nitro AN16S-61</small>
           </div>
-          <button type="button" class="app-mode" id="appMode" title="Change power mode">
-            <span class="mode-dot" aria-hidden="true"></span>
-            <span id="appModeText">Performance</span>
-          </button>
+          <div class="app-head-pills">
+            <button type="button" class="app-ac-pill" id="powerSourceBtn" title="Toggle AC adapter vs Battery (enables Eco mode)">
+              <svg class="icon" id="powerSourceIcon" aria-hidden="true"><use href="#i-bolt"/></svg>
+              <span id="powerSourceText">AC</span>
+            </button>
+            <button type="button" class="app-mode" id="appMode" title="Cycle power profile">
+              <span class="mode-dot" aria-hidden="true"></span>
+              <span id="appModeText">Performance</span>
+            </button>
+          </div>
         </header>
 
         <nav class="app-tabs" role="tablist" aria-label="Nitrous pages">
-          <button type="button" data-tab="dash" role="tab">DASH</button>
-          <button type="button" data-tab="gpu" role="tab">GPU</button>
+          <button type="button" data-tab="dash" role="tab" aria-selected="false">DASH</button>
+          <button type="button" data-tab="silicon" role="tab" aria-selected="false">SILICON</button>
           <button type="button" data-tab="light" role="tab" class="active" aria-selected="true">LIGHT</button>
-          <button type="button" data-tab="setup" role="tab">SETUP</button>
+          <button type="button" data-tab="scenes" role="tab" aria-selected="false">SCENES</button>
+          <button type="button" data-tab="setup" role="tab" aria-selected="false">SETUP</button>
         </nav>
 
         <div class="app-body" id="appBody">
+          <!-- ======================= LIGHT PAGE ======================= -->
           <section data-page="light">
             <div class="page-line">
-              <span class="page-kicker">LIGHTING</span>
+              <span class="page-kicker">LIGHTING · 4 ZONES + LID</span>
               <span class="page-status" id="lightStatus">Static</span>
             </div>
 
@@ -161,7 +423,8 @@
 
             <div id="globalPanel">
               <div class="card">
-                <p class="card-hint">One effect for the keyboard and the cover logo.</p>
+                <div class="card-title"><span>GLOBAL PRESET</span><small>Keyboard + Lid</small></div>
+                <p class="card-hint" id="globalHint">One effect for the keyboard and the cover logo.</p>
                 <div class="ctl">
                   <label for="globalEffect">Effect</label>
                   <select id="globalEffect">
@@ -170,8 +433,8 @@
                     <option>Snake</option><option>Disco</option>
                   </select>
                 </div>
-                <div class="ctl">
-                  <label>Colour</label>
+                <div class="ctl" id="globalColorRow">
+                  <label>Colour <b id="globalColorNote"></b></label>
                   <div class="colour-line">
                     <div class="swatches" id="globalSwatches"></div>
                     <input type="color" id="globalColor" value="#b388ff" title="Custom colour">
@@ -181,8 +444,8 @@
                   <label for="globalBrightness">Brightness <b id="globalBrightnessValue">100%</b></label>
                   <input type="range" id="globalBrightness" min="0" max="100" value="100">
                 </div>
-                <div class="ctl">
-                  <label for="globalSpeed">Speed <b id="globalSpeedValue">3</b></label>
+                <div class="ctl" id="globalSpeedRow">
+                  <label for="globalSpeed">Speed <b id="globalSpeedValue">not used by Static</b></label>
                   <input type="range" id="globalSpeed" min="1" max="5" value="3">
                 </div>
               </div>
@@ -203,6 +466,11 @@
 
                   <div id="staticArea">
                     <div class="zones" id="zones"></div>
+                    <div class="zone-actions">
+                      <button type="button" class="mini-btn" id="zoneSyncAll">Apply Z1 to all</button>
+                      <button type="button" class="mini-btn" id="zoneGradient">Nitro gradient</button>
+                      <button type="button" class="mini-btn" id="zoneCyber">Cyberpunk</button>
+                    </div>
                     <div class="ctl">
                       <label for="areaBrightness">Brightness <b id="areaBrightnessValue">100%</b></label>
                       <input type="range" id="areaBrightness" min="0" max="100" value="100">
@@ -218,6 +486,13 @@
                       </select>
                     </div>
                     <div class="ctl">
+                      <label>Direction</label>
+                      <div class="seg small" id="areaDir" role="group" aria-label="Effect direction">
+                        <button type="button" data-dir="right" class="active">Left → Right</button>
+                        <button type="button" data-dir="left">Right → Left</button>
+                      </div>
+                    </div>
+                    <div class="ctl">
                       <label for="areaSpeed">Speed <b id="areaSpeedValue">4</b></label>
                       <input type="range" id="areaSpeed" min="1" max="9" value="4">
                     </div>
@@ -229,16 +504,15 @@
                 </div>
 
                 <div id="logoArea" hidden>
-                  <p class="card-hint" id="logoLock" hidden>
-                    Sync is driving the lid logo while "Keyboard + lid logo" is selected. Sound sync
-                freezes it to Static so it cannot stutter.
+                  <p class="card-hint lock-banner" id="logoLock" hidden>
+                    Sync owns the lid logo while "Keyboard + lid logo" is selected. Sound sync freezes it to Static so it cannot stutter.
                   </p>
                   <div class="ctl">
                     <label for="logoEffect">Effect</label>
                     <select id="logoEffect"><option>Static</option><option>Breathing</option><option>Neon</option></select>
                   </div>
-                  <div class="ctl">
-                    <label>Colour</label>
+                  <div class="ctl" id="logoColorRow">
+                    <label>Colour <b id="logoColorNote"></b></label>
                     <div class="colour-line">
                       <div class="swatches" id="logowatches"></div>
                       <input type="color" id="logoColor" value="#b388ff" title="Lid logo colour">
@@ -248,8 +522,8 @@
                     <label for="logoBrightness">Brightness <b id="logoBrightnessValue">100%</b></label>
                     <input type="range" id="logoBrightness" min="0" max="100" value="100">
                   </div>
-                  <div class="ctl">
-                    <label for="logoSpeed">Speed <b id="logoSpeedValue">3</b></label>
+                  <div class="ctl" id="logoSpeedRow">
+                    <label for="logoSpeed">Speed <b id="logoSpeedValue">not used by Static</b></label>
                     <input type="range" id="logoSpeed" min="1" max="5" value="3">
                   </div>
                 </div>
@@ -258,158 +532,355 @@
 
             <div class="card sync-card">
               <div class="card-title"><span>SYNC</span><small>Software effect</small></div>
-              <p class="card-hint">
-                Follow the screen or the system audio. Screen owns the colours; Sound runs the
-                preset's effect and drives its brightness, while the lid stays static.
+              <div class="seg three" id="syncSourceSeg" role="group" aria-label="Lighting sync source">
+                <button type="button" data-sync="off" class="active">Off</button>
+                <button type="button" data-sync="screen">Screen</button>
+                <button type="button" data-sync="sound">Sound</button>
+              </div>
+              <p class="card-hint" id="syncHint">
+                Follow the live screen canvas or audio engine. Screen owns the colours; Sound scales brightness while keeping animations moving.
               </p>
 
-              <div class="toggle-row">
-                <div><b>Screen sync</b><span>Follows the screen's colours.</span></div>
-                <label class="switch"><input type="checkbox" id="screenSync"><i></i></label>
-              </div>
-
-              <div class="sub" id="screenOptions">
+              <!-- Screen Sync Panel -->
+              <div class="sync-panel" id="screenOptions" hidden>
                 <div class="ctl">
                   <label for="saturation">Screen saturation <b id="saturationValue">100%</b></label>
                   <input type="range" id="saturation" min="0" max="200" value="100">
                 </div>
                 <div class="toggle-row">
-                  <div><b>Pulse with sound</b><span>Brightness follows the audio.</span></div>
+                  <div><b>Pulse with sound</b><span>Brightness follows the beat while Screen owns colours.</span></div>
                   <label class="switch"><input type="checkbox" id="pulse"><i></i></label>
                 </div>
-                <div class="ctl" id="floorCtl">
+                <div class="ctl" id="floorCtl" hidden>
                   <label for="floor">Silence floor <b id="floorValue">0%</b></label>
                   <input type="range" id="floor" min="0" max="10" value="0">
                   <small class="range-note">Brightness between hits: 0% is off, 10% keeps a dim glow.</small>
                 </div>
-                <button type="button" class="beat-btn" id="beatBtnScreen">▶ Play demo beat</button>
               </div>
 
-              <div class="toggle-row">
-                <div><b>Sound sync</b><span>Drives the active effect's brightness from the system audio.</span></div>
-                <label class="switch"><input type="checkbox" id="soundSync"><i></i></label>
-              </div>
-
-              <div class="sub" id="soundOptions">
+              <!-- Sound Sync Panel -->
+              <div class="sync-panel" id="soundOptions" hidden>
                 <div class="ctl">
                   <label for="soundMode">Sound mode</label>
-                  <select id="soundMode"><option>Peak</option><option selected>Spectrum</option><option>Beat</option><option>Vibe</option></select>
+                  <select id="soundMode">
+                    <option value="Spectrum" selected>Spectrum (4-band zones)</option>
+                    <option value="Vibe">Vibe (Beat + Highs + Voice steps)</option>
+                    <option value="Beat">Beat (Kick punch)</option>
+                    <option value="Peak">Peak (Overall presence)</option>
+                  </select>
                 </div>
                 <div class="ctl">
                   <label for="sensitivity">Sensitivity <b id="sensitivityValue">4</b></label>
                   <input type="range" id="sensitivity" min="1" max="10" value="4">
                 </div>
-                <button type="button" class="beat-btn" id="beatBtn">▶ Play demo beat</button>
-                <small class="range-note">
-                  The demo beat is synthesised in this page. It never captures your system audio.
+              </div>
+
+              <!-- Shared Audio Engine Controls (visible when Sound sync OR Screen+Pulse is active) -->
+              <div class="audio-deck" id="audioDeck" hidden>
+                <div class="audio-meter" id="audioMeter" aria-label="Live 4-band audio meter">
+                  <div class="meter-col"><span><i id="mBand0"></i></span><small>SUB</small></div>
+                  <div class="meter-col"><span><i id="mBand1"></i></span><small>LOW</small></div>
+                  <div class="meter-col"><span><i id="mBand2"></i></span><small>MID</small></div>
+                  <div class="meter-col"><span><i id="mBand3"></i></span><small>HIGH</small></div>
+                </div>
+                <div class="audio-vibe-strip" id="vibeStrip" hidden>
+                  <span>VIBE STEP</span>
+                  <div class="vibe-steps" id="vibeSteps"><i></i><i></i><i></i><i></i></div>
+                  <b id="vibeLayerLabel">Idle</b>
+                </div>
+                <div class="audio-row">
+                  <select id="beatTrack" aria-label="Demo synth track">
+                    <option value="synthwave">Synthwave · 120 BPM</option>
+                    <option value="dnb">Cyber DnB · 168 BPM</option>
+                    <option value="pulse">Deep Pulse · 96 BPM</option>
+                  </select>
+                  <button type="button" class="icon-mini-btn" id="muteBtn" title="Mute speaker while keeping visual beat running" aria-pressed="false">
+                    <svg class="icon" id="muteIcon" aria-hidden="true"><use href="#i-volume"/></svg>
+                  </button>
+                  <button type="button" class="icon-mini-btn" id="micBtn" title="Use your microphone locally in-browser (never uploaded)" aria-pressed="false">
+                    <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+                  </button>
+                </div>
+                <button type="button" class="beat-btn" id="beatBtn">▶ Play demo track</button>
+                <small class="range-note" id="audioNote">
+                  Synthesised locally with Web Audio API. Mute speaker to run silently.
                 </small>
               </div>
 
-              <div class="ctl">
+              <div class="ctl" id="followRow">
                 <label for="follow">Follow</label>
                 <select id="follow">
                   <option value="both">Keyboard + lid logo</option>
-                  <option value="keyboard">Keyboard</option>
+                  <option value="keyboard">Keyboard only</option>
                 </select>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>BEHAVIOUR</span><small>Firmware</small></div>
+              <div class="toggle-row compact-row">
+                <div><b>Flash on mode change</b><span>Keyboard blinks the new profile's colour briefly.</span></div>
+                <label class="switch"><input type="checkbox" id="blinkOnMode" checked><i></i></label>
               </div>
             </div>
           </section>
 
+          <!-- ======================= DASH PAGE ======================= -->
           <section data-page="dash" hidden>
             <div class="page-line">
-              <span class="page-kicker">DASHBOARD</span>
-              <span class="page-status">Simulated</span>
+              <span class="page-kicker">DASHBOARD · TELEMETRY</span>
+              <span class="page-status" id="dashPowerBadge">AC · 30 W</span>
             </div>
 
-            <div class="card mock-stats">
-              <div><span>CPU</span><b id="dashCpuTemp">48 °C</b><small id="dashCpuRpm">1 200 RPM</small></div>
-              <div><span>GPU</span><b id="dashGpuTemp">44 °C</b><small id="dashGpuRpm">1 100 RPM</small></div>
-              <div><span>MODE</span><b id="dashMode">Performance</b><small id="dashPower">30 W</small></div>
+            <div class="card dash-gauges">
+              <div class="gauge-tile">
+                <div class="gauge-head"><span>CPU · 350 AI</span><b id="dashCpuTemp">48 °C</b></div>
+                <div class="gauge-bar"><i id="dashCpuBar" style="width: 36%"></i></div>
+                <div class="gauge-foot"><small id="dashCpuRpm">1 200 RPM</small><small id="dashCpuWatts">18 W</small></div>
+              </div>
+              <div class="gauge-tile">
+                <div class="gauge-head"><span>GPU · RTX 5060</span><b id="dashGpuTemp">D3 Sleep</b></div>
+                <div class="gauge-bar"><i class="is-gpu" id="dashGpuBar" style="width: 0%"></i></div>
+                <div class="gauge-foot"><small id="dashGpuRpm">1 100 RPM</small><small id="dashGpuWatts">0 W</small></div>
+              </div>
             </div>
 
             <div class="card">
-              <div class="card-title"><span>WORKLOAD</span><small>Demo load</small></div>
+              <div class="card-title"><span>THERMAL HISTORY</span><small>Live 60 s</small></div>
+              <canvas class="spark-canvas" id="thermalChart" width="320" height="72" aria-label="Simulated CPU and GPU thermal chart"></canvas>
+              <div class="chart-legend">
+                <span><i class="leg-cpu"></i>CPU</span>
+                <span><i class="leg-gpu"></i>GPU</span>
+                <span class="leg-note" id="whisperBadge" hidden>WHISPER ACTIVE</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>WORKLOAD</span><small>Simulated load</small></div>
               <div class="seg four" id="workload" role="group" aria-label="Demo workload">
                 <button type="button" data-load="idle">Idle</button>
                 <button type="button" data-load="office" class="active">Office</button>
                 <button type="button" data-load="gaming">Gaming</button>
                 <button type="button" data-load="stress">Stress</button>
               </div>
-              <p class="card-hint" style="margin-bottom:0">The temperatures and fans respond to this load.</p>
+              <p class="card-hint" style="margin-bottom:0">Idle puts the RTX 5060 into D3 sleep (0 W, zero idle wakes).</p>
             </div>
 
             <div class="card">
-              <div class="card-title"><span>POWER</span><small>Limits and fan curve</small></div>
-              <div class="seg four" id="dashModes" role="group" aria-label="Power mode">
-                <button type="button" data-mode="0">Quiet</button>
-                <button type="button" data-mode="1">Balanced</button>
-                <button type="button" data-mode="2" class="active">Performance</button>
-                <button type="button" data-mode="3">Turbo</button>
+              <div class="card-title"><span>POWER PROFILE</span><small id="modePowerHint">AC · 100 W TGP</small></div>
+              <div class="seg five" id="dashModes" role="group" aria-label="Power mode">
+                <button type="button" data-mode="0" title="Battery-only mode">Eco</button>
+                <button type="button" data-mode="1">Quiet</button>
+                <button type="button" data-mode="2">Bal</button>
+                <button type="button" data-mode="3" class="active">Perf</button>
+                <button type="button" data-mode="4" title="AC-only mode">Turbo</button>
               </div>
-              <div class="ctl last">
-                <label for="refreshRate">Refresh rate</label>
-                <select id="refreshRate">
-                  <option value="60">60 Hz</option>
-                  <option value="144" selected>144 Hz</option>
-                </select>
+              <div class="split-ctls">
+                <div class="ctl">
+                  <label for="refreshRate">Refresh rate</label>
+                  <select id="refreshRate">
+                    <option value="60">60 Hz</option>
+                    <option value="165" selected>165 Hz</option>
+                  </select>
+                </div>
+                <div class="ctl">
+                  <label for="trueHarmony">TrueHarmony</label>
+                  <select id="trueHarmony">
+                    <option value="Game">Game</option>
+                    <option value="Music" selected>Music</option>
+                    <option value="Movie">Movie</option>
+                    <option value="Voice">Voice</option>
+                  </select>
+                </div>
               </div>
             </div>
 
             <div class="card">
-              <div class="card-title"><span>FANS</span><small>Auto follows the temperature</small></div>
+              <div class="card-title"><span>FANS</span><small id="fanHint">Auto curve</small></div>
               <div class="seg three" id="fanMode" role="group" aria-label="Fan mode">
                 <button type="button" data-fan="auto" class="active">Auto</button>
                 <button type="button" data-fan="max">Max</button>
                 <button type="button" data-fan="custom">Custom</button>
               </div>
+              <div class="toggle-row compact-row" id="coolBoostRow">
+                <div><b>CoolBoost</b><span>Higher fan headroom under sustained load.</span></div>
+                <label class="switch"><input type="checkbox" id="coolBoost"><i></i></label>
+              </div>
               <div id="customFans" hidden>
                 <div class="ctl">
-                  <label for="cpuFan">CPU fan <b id="cpuFanValue">40%</b></label>
-                  <input type="range" id="cpuFan" min="1" max="100" value="40">
+                  <label for="cpuFan">CPU fan <b id="cpuFanValue">45%</b></label>
+                  <input type="range" id="cpuFan" min="1" max="100" value="45">
                 </div>
                 <div class="ctl">
-                  <label for="gpuFan">GPU fan <b id="gpuFanValue">40%</b></label>
-                  <input type="range" id="gpuFan" min="1" max="100" value="40">
+                  <label for="gpuFan">GPU fan <b id="gpuFanValue">45%</b></label>
+                  <input type="range" id="gpuFan" min="1" max="100" value="45">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ======================= SILICON PAGE ======================= -->
+          <section data-page="silicon" hidden>
+            <div class="page-line">
+              <span class="page-kicker">SILICON · CPU &amp; GPU</span>
+              <span class="page-status" id="siliconStateBadge">D3 Sleeping</span>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>PROCESSOR</span><small>Ryzen 7 350 AI</small></div>
+              <div class="mock-stats">
+                <div><span>CLOCK</span><b id="cpuClockVal">3.85 GHz</b><small>Effective</small></div>
+                <div><span>PACKAGE</span><b id="cpuPkgVal">18 W</b><small>RAPL</small></div>
+                <div><span>PPT CAP</span><b id="cpuPptRead">54 W</b><small>SMU</small></div>
+              </div>
+              <div class="toggle-row compact-row" style="margin-top:8px">
+                <div><b>Manage CPU power</b><span>Apply AMD SMU PPT cap &amp; boost mode.</span></div>
+                <label class="switch"><input type="checkbox" id="manageCpu" checked><i></i></label>
+              </div>
+              <div id="cpuTuningBox">
+                <div class="ctl">
+                  <label for="cpuPpt">PPT sustained limit <b id="cpuPptValue">54 W</b></label>
+                  <input type="range" id="cpuPpt" min="25" max="65" value="54">
+                </div>
+                <div class="ctl">
+                  <label for="cpuBoost">Processor boost</label>
+                  <select id="cpuBoost">
+                    <option value="Aggressive" selected>Aggressive</option>
+                    <option value="Efficient">Efficient enabled</option>
+                    <option value="Disabled">Disabled (cooler)</option>
+                  </select>
                 </div>
               </div>
             </div>
 
-            <p class="card-hint">
-              Simulated telemetry and fan response. The real dashboard reads the EC and the NVIDIA
-              driver; nothing here writes to your hardware.
-            </p>
-          </section>
-
-          <section data-page="gpu" hidden>
-            <div class="page-line"><span class="page-kicker">GPU</span><span class="page-status">RTX 5060</span></div>
-            <div class="card mock-stats">
-              <div><span>CORE</span><b>1 800 MHz</b><small>+100 offset</small></div>
-              <div><span>MEMORY</span><b>9 001 MHz</b><small>+900 offset</small></div>
-              <div><span>POWER</span><b>58 W</b><small>P0</small></div>
-            </div>
-            <p class="card-hint">Simulated telemetry. The real GPU page is read-only unless clock ownership is enabled.</p>
-          </section>
-
-          <section data-page="setup" hidden>
-            <div class="page-line"><span class="page-kicker">SETUP</span></div>
             <div class="card">
-              <p class="card-hint">
-                The real Setup page holds CPU power, fan modes, battery limits, hotkeys and the
-                Acer service snapshot. This demo focuses on lighting.
+              <div class="card-title"><span>GRAPHICS</span><small>RTX 5060 Laptop</small></div>
+              <div class="mock-stats">
+                <div><span>CORE</span><b id="gpuCoreVal">--</b><small id="gpuCoreOff">+0 MHz</small></div>
+                <div><span>MEMORY</span><b id="gpuMemVal">--</b><small id="gpuMemOff">+0 MHz</small></div>
+                <div><span>POWER</span><b id="gpuPowerVal">0 W</b><small id="gpuPstate">D3</small></div>
+              </div>
+              <div class="toggle-row compact-row" style="margin-top:8px">
+                <div><b>Clock ownership</b><span>Opt in before adjusting positive-only offsets.</span></div>
+                <label class="switch"><input type="checkbox" id="gpuOwn"><i></i></label>
+              </div>
+              <div id="gpuTuningBox" class="is-locked">
+                <div class="ctl">
+                  <label for="gpuCoreSlider">Core clock offset <b id="gpuCoreSliderVal">+0 MHz</b></label>
+                  <input type="range" id="gpuCoreSlider" min="0" max="300" step="15" value="0" disabled>
+                </div>
+                <div class="ctl">
+                  <label for="gpuMemSlider">Memory clock offset <b id="gpuMemSliderVal">+0 MHz</b></label>
+                  <input type="range" id="gpuMemSlider" min="0" max="1000" step="50" value="0" disabled>
+                </div>
+                <div class="ctl">
+                  <label for="gpuThermCap">Thermal target <b id="gpuThermCapVal">87 °C</b></label>
+                  <input type="range" id="gpuThermCap" min="75" max="87" value="87" disabled>
+                </div>
+              </div>
+              <p class="card-hint" style="margin-top:8px;margin-bottom:0">
+                Positive-only offsets (0..+300 core, 0..+1000 mem). Switch workload to Gaming to wake the dGPU.
               </p>
-              <a class="sim-link" href="index.html">Back to the Nitrous site →</a>
+            </div>
+          </section>
+
+          <!-- ======================= SCENES PAGE ======================= -->
+          <section data-page="scenes" hidden>
+            <div class="page-line">
+              <span class="page-kicker">SCENES · BUNDLES</span>
+              <span class="page-status" id="activeSceneBadge">Custom</span>
+            </div>
+
+            <p class="card-hint">
+              One-click bundles of power mode, fans, refresh rate, and lighting. Applying a scene updates the laptop immediately and pops an OSD toast.
+            </p>
+
+            <div class="scene-list" id="sceneList"></div>
+
+            <button type="button" class="beat-btn" id="saveSceneBtn" style="margin-top:10px">
+              + Snapshot current state as Scene
+            </button>
+          </section>
+
+          <!-- ======================= SETUP PAGE ======================= -->
+          <section data-page="setup" hidden>
+            <div class="page-line">
+              <span class="page-kicker">SETUP · CONTROLS</span>
+              <span class="page-status">Simulated</span>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>HARDWARE OVERLAY &amp; OSD</span><small>Tray GDI+</small></div>
+              <div class="toggle-row compact-row">
+                <div><b>Resource Monitor HUD</b><span>Show live telemetry on the laptop display.</span></div>
+                <label class="switch"><input type="checkbox" id="setupHudToggle" checked><i></i></label>
+              </div>
+              <div class="ctl" style="margin-top:8px">
+                <label for="hudDesignSelect">HUD design</label>
+                <select id="hudDesignSelect">
+                  <option value="nitro" selected>Nitro</option>
+                  <option value="card">Card</option>
+                  <option value="pill">Pill</option>
+                  <option value="minimal">Minimal</option>
+                </select>
+              </div>
+              <div class="toggle-row compact-row">
+                <div><b>Status OSD toasts</b><span>Show mode, scene, Win lock &amp; touchpad cards.</span></div>
+                <label class="switch"><input type="checkbox" id="setupOsdToggle" checked><i></i></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>KEYS &amp; POWER</span><small>EC / WMI</small></div>
+              <div class="toggle-row compact-row">
+                <div><b>Windows key lock</b><span>Locks the Win key via firmware (Fn+Win).</span></div>
+                <label class="switch"><input type="checkbox" id="winLockToggle"><i></i></label>
+              </div>
+              <div class="toggle-row compact-row">
+                <div><b>Touchpad enabled</b><span>Toggle precision trackpad (Fn+F10).</span></div>
+                <label class="switch"><input type="checkbox" id="touchpadToggle" checked><i></i></label>
+              </div>
+              <div class="toggle-row compact-row">
+                <div><b>80% battery charge limit</b><span>Preserves cell health on AC power.</span></div>
+                <label class="switch"><input type="checkbox" id="battLimitToggle" checked><i></i></label>
+              </div>
+              <div class="ctl" style="margin-top:8px">
+                <label for="backlightTimeout">Backlight auto-off</label>
+                <select id="backlightTimeout">
+                  <option value="0" selected>Never</option>
+                  <option value="30">30 seconds</option>
+                  <option value="60">1 minute</option>
+                  <option value="300">5 minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>APP ACCENT</span><small>Theme</small></div>
+              <div class="swatches" id="accentSwatches"></div>
             </div>
           </section>
         </div>
+
+        <footer class="app-status-bar">
+          <span class="asb-live"><i aria-hidden="true"></i>LIVE</span>
+          <span id="asbInfo">EC sim · dGPU D3</span>
+          <span class="asb-mode" id="asbMode">Performance</span>
+        </footer>
       </aside>
     </section>
   </main>
 
   <footer class="sim-footer">
-    <span>Nitrous simulator · not the real app</span>
-    <a href="index.html">nitrous</a>
+    <span>Nitrous interactive simulator · browser demo only · zero hardware writes</span>
+    <div class="sim-footer-links">
+      <a href="index.html">Nitrous site</a>
+      <a href="https://github.com/jeremyaliparo/nitrous" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/jeremyaliparo/nitrous/releases/latest" target="_blank" rel="noopener">Releases</a>
+    </div>
   </footer>
 
   <script src="js/simulator.js"></script>
+  <script type="module" src="js/simulator-3d.js"></script>
 </body>
 </html>

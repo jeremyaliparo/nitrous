@@ -60,6 +60,13 @@ Neither font declares a Reserved Font Name, so the subsets keep their original f
 The application itself bundles **no font**: the SETUP font list offers whichever families Windows
 reports, and nothing is installed or shipped.
 
+## Three.js 0.169.0 — MIT
+
+- Copyright © 2010–2024 three.js authors. Full text: [licences/MIT-three.txt](licences/MIT-three.txt).
+- Shipped **unmodified** at `docs/js/vendor/three.module.min.js` for the browser-based 3D laptop
+  simulator (`docs/simulator.html`) on GitHub Pages only. Never embedded in or shipped inside the
+  Windows executable.
+
 ## Trademarks
 
 Acer, Nitro, NitroSense and Predator are trademarks of Acer Inc. Nitrous is an unofficial project,
